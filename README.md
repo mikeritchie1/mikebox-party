@@ -1,0 +1,107 @@
+# Mikebox Party
+
+A local party-game platform: one computer runs the server, everyone joins in their phone browser. Play Durak or Drawing Game. A TV is optional.
+
+## Start the server
+
+Install **Node.js 22 or newer**, open PowerShell in this folder, then run:
+
+```powershell
+npm install
+npm start
+```
+
+Dependencies are already installed in this workspace, so `npm start` is enough here. Leave the terminal running; press **Ctrl+C** to stop it.
+
+- **This computer:** <http://localhost:3000>
+- **Phones and TV:** use the `Phone / TV` address printed in your terminal, for example `http://192.168.1.171:3000`. All devices must be on the same local network.
+- Your computer's address can change when you change Wi-Fi. The terminal and lobby show the current address.
+
+Do not use `localhost` on the phone: that means the phone itself. If a phone cannot connect, allow Node.js through Windows Firewall for **Private networks**, check the computer and phone are on the same Wi-Fi, and avoid a guest network that isolates devices. Keep the computer awake while playing.
+
+To change the port:
+
+```powershell
+$env:PORT = '3001'
+npm start
+```
+
+For automatic server restart while developing, use `npm run dev`. Restarting clears existing rooms.
+
+## Play
+
+1. Choose a name and one of ten human avatars from the dashboard. The first avatar option is **+**: use **Take photo** or **Choose file** for a custom photo. Photos are center-cropped and resized to 192 x 192, saved in this browser, and shown in room lists and shared with players and spectators in your room. Robot avatars are reserved for bots.
+
+   Camera previews request video permission on localhost/HTTPS. On the local HTTP phone link, Take photo uses the device camera picker where supported. File selection works as a fallback. Camera streams stop when the photo window closes.
+2. Click **Durak** or **Drawing Game** to browse its rooms. The first tile is **Host game**, which creates a lobby as a player. Other tiles show active rooms on this server and join them directly. Games already playing, or full rooms, open as spectators. **Join room** beside your profile opens the room-code form; your saved name is used automatically and can be edited.
+3. The green **Playing** button switches to orange **Spectating** when you choose to watch. Spectators do not consume the eight player seats. A spectator host keeps host controls.
+4. Players click **Ready**; gray means not ready and green means ready. Bots are ready automatically. The host adds bots by clicking empty player slots. Only the host can click **Play game**, and starting requires at least two players with everyone ready and connected. Switching from spectator to player requires getting ready again.
+5. Tap highlighted cards to play. Use **Take**, **Pass**, or **Done** when needed. The last person holding cards is the Durak.
+6. The phone/table icon switches between the shared board and hand-only mode. The game remains in a sideways landscape layout when a phone is held vertically. Fullscreen is available from the top bar where supported.
+7. The right-side controls switch card order between **Numbers** (default) and **Suits** and open ten emoji reactions. Reactions and basic card sounds are shared through the local game session.
+8. The arrow at the top left slides the information bar away and brings it back. Help contains quick rules; edit your profile directly from the header.
+9. After leaving, your last active room is listed immediately after Host game. Returning to the site reopens that game's room list if the room is still active. Room tiles show the host, all player avatars/names, player count, and lobby/game status.
+10. After a game, the host can choose **Lobby** for another game; human players must ready up again.
+
+The same tab can reconnect and recover its seat or spectator-host controls. Offline player seats can be replaced by bots using the host's bot control. Explicitly leaving a running game hands your seat to a bot. If a host disconnects, controls can move to another connected human after 15 seconds. Bots play while someone is connected, including a spectator.
+
+## Drawing Game
+
+Everyone starts a booklet with a word or phrase (30 seconds). Booklets pass one seat left each round: draw the previous phrase (60 seconds), then describe the previous drawing (30 seconds), alternating until every player has contributed once to each booklet. Only the previous page is visible during play. Click **Ready** to submit; everyone ready advances early. At timeout the server uses each player's latest autosaved draft, including unfinished drawings.
+
+The white drawing page is 4096 x 4096. Draw with one finger or a mouse; use two fingers to pan and pinch to zoom. The hand tool pans with one pointer, and mouse-wheel and +/- controls zoom. Brush and eraser have independent sizes. Color, undo, redo and Fit are available. Received drawings fit their actual ink bounds automatically, and viewers can pan and zoom them.
+
+At reveal, everyone sees the same page. The booklet's original owner controls **Back**, **Next** and **Finish**; Finish at the last page moves to the next player?s booklet. If the owner disconnects, the host can present it. Spectators watch the shared reveal without seeing private pages earlier. After all booklets, only the host can restart or return everyone to the lobby. Drawing Game supports 2-8 players. Optional practice bots make simple sketches and guesses; they are not an AI image-recognition service.
+
+## Durak rules used here
+
+Individual throw-in Durak with configurable house rules. The traditional rules were based on [Pagat](https://www.pagat.com/beating/podkidnoy_durak.html); joker transfers below are this project's custom rules.
+
+- **Deck:** 36 ordinary cards for 2-6 players, or 52 for 7-8. Two jokers are included by default; the host can turn them off.
+- **Starting hand:** six by default. The host adjusts it with minus/plus; hands refill to that same size after bouts, starting with the original attacker and moving clockwise through every seat. Hands already at or above that size do not draw. Nobody goes out until this refill is complete and the stock is empty. A deal that needs more cards than the deck is marked red and cannot start.
+- **Attackers:** by default only the defender's two active neighbors can add matching ranks. Both may add while cards remain undefended, without waiting for one another; outstanding attacks cannot exceed the defender?s remaining hand. The host can instead enable everyone attacking. A bout has at most six ordinary attack cards, reduced when the defender cannot handle that many. The defender can cover any outstanding attack; clicking a card prefers a same-suit target before spending it as a trump.
+- **Defense:** cover with a higher card of the same suit or a trump; higher trump beats lower trump. The exposed final stock card determines trump and is always an ordinary card. Taking collects the attack/defense cards; successful defense discards them.
+- **Joker transfer:** while defending an uncovered attack, select a joker and then an eligible player. The target must have enough cards for all outstanding attacks. Already-covered pairs stay on the table. The new defender's permitted attackers are recalculated. Jokers cannot beat ordinary cards directly.
+- **Chained transfers:** the second joker can redirect the attack again. After the bout, the first joker player leads next, skipping them only if they have already finished. Transfer jokers are discarded at the end of the bout, including when the final defender takes.
+- **Joker-only lead:** if an attacker holds only jokers, they may play one or both, then click Pass. Played jokers discard, hands refill if stock remains, and the turn moves clockwise.
+- **Timers:** the defender has 25 seconds per card while attacks remain uncovered. Each played card resets the clock. Once every attack is covered, attackers have 15 seconds to add a matching card or Pass; all eligible attackers passing ends the bout immediately. Opening attacks also have 15 seconds; missing an opening skips that player. Defense expiry takes the table, and adding-time expiry discards a covered table.
+- **Drawing:** hands refill clockwise from the original attacker. The exposed trump is the final stock card, included in the deck count; draw animations show it moving into its owner?s hand.
+- **End:** once stock is empty, players with empty hands are out. The last person holding cards is the Durak; a final bout leaving nobody with cards is a draw. No teams or ordinary transfer-by-matching-rank rules.
+
+The host controls lobby options; changing them clears human readiness so everyone can accept the new setup. All rule checks happen on the server.
+
+## Card skins and profile
+
+The profile stays at the right edge of the header in the dashboard, lobby, and game. The customization button beside the avatar is available throughout the site. Open it, then the Durak icon, to extend six card-back choices to the left: classic red, classic blue, midnight, emerald, cosmic, and gold. This preference is local to each browser and survives refresh. It changes stock/discard backs, opponents' card backs, and decorative card backs; face-up card values are unchanged.
+
+Option bars close when clicking elsewhere. The spectator bar is the exception: it stays open until its button is clicked again, lists connected spectators, and shows their reactions dropping below their avatars (or below its button while collapsed). Players can see green defender rings and red attacker rings, with matching outlines on their own hand.
+
+Hosts can select Public or Private in the lobby. Public is the default; private rooms disappear from room discovery and remain accessible by room code.
+
+## Project layout
+
+`server.js` serves the site and owns rooms and player sessions with Socket.IO. `games/index.js` registers game engines and public catalog metadata. `game.js` is the Durak engine; `games/drawing.js` is the Drawing Game engine. `public/` contains the responsive interface. Socket updates include only the receiving player's hand, public player counts, and the shared table; the server validates every move. QR codes are generated locally. No external AI service or keys are required. Google Fonts is optional; system fonts work without internet.
+
+Rooms are held **in memory** and disappear when the server restarts. Rooms with no connected humans expire after two hours. This version is for local game nights; it does not include accounts, persistent storage, or public internet hosting. The home page contains the game library. Selecting a game opens its host tile and live room tiles.
+
+A finished game shows the Durak?s avatar and name. Only the host can restart with the same seats and options, or return everyone to the lobby. Lobby return preserves player order and spectators and clears human readiness. Dashboard tiles animate on entry and when switching library views; reduced-motion preferences are respected.
+
+## Adding a game
+
+1. Add an independent engine in `games/`. Follow `games/drawing.js`: expose `createGame`, `gameView`, `act`, `turnClock`, `expireTurn`, `legalActions` and `botAction`. Optional `saveDraft` supports private autosaving. `gameView` must return only information that viewer may see. Increment `activity` when the current deadline should restart, and set `finished` when host restart/lobby controls are allowed.
+2. Register its ID, title, symbol, defaults, minimum players, option validator and deal validator in `games/index.js`. The shared server routes actions, clocks, bots, private state, sessions and discovery through that adapter. The catalog automatically adds its library tile and filters room lists by game.
+3. Add a browser renderer and CSS under `public/games/`, load them in `public/index.html`, and register the screen adapter in `public/app.js`. Its callbacks provide tile art, lobby options, help and the play screen. Keep game logic in the engine; use the shared lobby for seats, profiles, readiness, privacy, invites and host controls.
+4. Include new browser assets in the `clientAssets` list in `server.js` so open clients refresh when they change. Add engine, socket and browser coverage for the new rules and private views.
+
+Room game IDs are fixed at creation. Existing clients that omit a game ID create Durak rooms. All games use the same create/join/move/start/restart/back-to-lobby events and room layout; game-specific drafts are sent privately with `game-draft`.
+
+## Verification
+
+```powershell
+npm test
+npm run test:browser
+```
+
+Engine and server tests cover rules, 210 complete bot games across 2–8 players, card conservation, host permissions, room capacity/isolation, reconnects, and private hand delivery. Playwright checks spectator hosting, a separate phone player, private spectator views, full-room spectating, reconnect recovery, and the hand-only toggle. On Windows the browser tests use installed Google Chrome; on other platforms install Playwright's Chromium with `npx playwright install chromium` first. Screenshots are saved to `test-results/`. Browser tests start a separate server on port 3100 so they do not share rooms with your running game; set `MIKEBOX_TEST_PORT` to use a different test port.
+
+The library and room browser share a compact four-column, two-row layout on desktop and landscape phones. Each room page contains Host game and up to seven rooms, with arrow buttons for more rooms. Opponent names sit above their larger avatars, and card backs pack into equal-width columns without scrolling. Avatar menus scroll vertically with overflow arrows, reactions stay open for repeated use, and countdown bars turn red near expiry.

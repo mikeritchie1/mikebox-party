@@ -1,0 +1,411 @@
+body,[data-skin=classic]{--card-back:#ab2438;--back-ink:#fff8e8;--back-pattern:repeating-linear-gradient(45deg,transparent 0 4px,#fff7e34a 4px 5px),repeating-linear-gradient(-45deg,transparent 0 4px,#fff7e34a 4px 5px)}
+body[data-card-skin=blue],[data-skin=blue]{--card-back:#234d91;--back-ink:#fff8e8;--back-pattern:repeating-conic-gradient(#ffffff30 0% 25%,transparent 0% 50%) 0 0/8px 8px}
+body[data-card-skin=night],[data-skin=night]{--card-back:#20212d;--back-ink:#dfc780;--back-pattern:repeating-linear-gradient(60deg,transparent 0 7px,#d8bb604a 7px 8px),repeating-linear-gradient(-60deg,transparent 0 7px,#d8bb604a 7px 8px)}
+body[data-card-skin=emerald],[data-skin=emerald]{--card-back:#126552;--back-ink:#e7f4d5;--back-pattern:repeating-radial-gradient(circle at 50% 50%,transparent 0 5px,#d8ebc35c 5px 6px,transparent 6px 10px)}
+body[data-card-skin=cosmic],[data-skin=cosmic]{--card-back:#583e83;--back-ink:#e4d6fb;--back-pattern:radial-gradient(circle,#ecd9ffb3 1px,transparent 1.5px) 0 0/10px 10px,linear-gradient(35deg,#51418c,#a74d7c)}
+body[data-card-skin=gold],[data-skin=gold]{--card-back:#d8ac45;--back-ink:#4c3214;--back-pattern:repeating-conic-gradient(#59371430 0% 25%,transparent 0% 50%) 0 0/9px 9px}
+body[data-card-skin=classic]{--card-back:#ab2438;--back-ink:#fff8e8}
+body .card-back,body .card-back.discarded{background-color:var(--card-back);border:2px solid #f8edda;box-shadow:2px -2px 0 #263b30,3px -3px 0 #e9e1ce,5px -5px 0 #263b30,6px -6px 0 #e9e1ce;color:var(--back-ink)}
+body .card-back:before,body .card-back.discarded:before{inset:5px;border:1px solid var(--back-ink);border-radius:3px;background:var(--back-pattern);opacity:1}
+body .card-back:after{content:none;display:none}
+body.in-game .opponent-cards i{background-color:var(--card-back);background-image:var(--back-pattern);border-color:#f8edda}
+body.in-game .pile-count,body.in-game .discarded .pile-count{color:var(--back-ink);text-shadow:0 1px 3px #111,1px 0 2px #111}
+.back-card{background:var(--card-back)}.back-pattern{background:var(--back-pattern);border-color:var(--back-ink)}.back-pattern:after{display:none}
+.skin-control{position:relative;flex-shrink:0;width:56px;height:40px;z-index:45}
+.skin-drawer{position:absolute;top:0;left:0;width:56px;height:40px;border:1px solid #b4c7a84a;border-radius:20px;background:#173f34;overflow:hidden;transition:height .28s ease}
+.skin-control.expanded .skin-drawer{height:min(322px,calc(100dvh - 62px))}
+.skin-control .skin-toggle{width:54px!important;height:38px!important;min-height:38px!important;padding:5px!important;border-radius:20px}
+.skin-swatch{display:block;position:relative;width:18px;height:26px;border:2px solid #fff0d4;border-radius:3px;background-color:var(--card-back);background-image:var(--back-pattern)}
+.skin-options{display:flex;flex-direction:column;max-height:calc(100dvh - 108px);overflow:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility .28s;scrollbar-width:none}
+.skin-control.expanded .skin-options{opacity:1;visibility:visible}
+.skin-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:54px;height:46px;min-height:46px;padding:3px;color:#f3ead0;flex-shrink:0}
+.skin-option small{font-size:6px}.skin-option[aria-pressed=true]{background:#ffffff1c}.skin-option:hover{background:#ffffff12}
+.skin-option .skin-swatch{width:16px;height:23px}
+.game-options{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:15px 0 7px;font-size:11px;color:#111}
+.game-options>label{display:flex;align-items:center;gap:6px;white-space:nowrap}.game-options input{width:16px;height:16px;min-height:16px;margin:0;accent-color:#287946}
+.starting-hand{display:flex;align-items:center;gap:6px;white-space:nowrap}.starting-hand button{width:29px;height:30px;min-height:30px;border:1px solid currentColor;border-radius:6px;font-size:17px;padding:0}.starting-hand output{min-width:20px;text-align:center;font-weight:700}
+.starting-hand.invalid-deal{color:#ff8574}.starting-hand.invalid-deal button{background:#f04c3020}
+body.in-lobby .minimum-players{color:#ff8574;font-size:11px;letter-spacing:0}
+.seats-heading{gap:14px;justify-content:flex-start}
+.empty-seat-slot{min-height:85px;border:1px dashed #111;border-radius:10px;background:#ffffff0b;display:flex;align-items:center;justify-content:center;gap:7px;color:#111;font-size:12px}
+button.empty-seat-slot:hover{background:#ffffff18}
+.joker-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:24px}.joker-targets button{display:flex;gap:9px;align-items:center;border:1px solid #a59b77;border-radius:10px;padding:10px;background:#fff5db;font-size:12px}.joker-targets button:hover{background:#f4dca5}
+.joker-play{opacity:.9;transform:rotate(12deg);display:flex;align-items:center}.joker-play .table-card{width:calc(var(--table-card-w)*.7)!important;height:calc(var(--table-card-w))!important}
+/* Keep the logo and player identity anchored at the same edges in every view. */
+body .site-header{max-width:none;margin:0;width:100%;height:64px;padding:0 20px 0 62px;gap:14px;border:0}
+body.in-game .site-header{height:64px;padding:0 20px 0 62px;overflow:visible}
+body.in-game .game-header-controls{margin-left:auto;gap:6px}
+body.in-game .dashboard-profile{margin-left:0}
+.dashboard-profile{flex-shrink:0;gap:7px}
+.dashboard-avatar-control,.dashboard-avatar-drawer{width:40px;height:40px}
+.dashboard-avatar-drawer .profile-avatar{width:40px;height:40px;min-height:40px;font-size:26px}
+.profile-name{font-size:12px;max-width:120px}
+body.in-game .profile-name{color:#f0ead7}
+body.in-game .dashboard-avatar-drawer{z-index:50}
+body.in-game .site-header>.brand{font-size:24px;flex-shrink:1;min-width:0}
+@media(orientation:landscape) and (max-height:540px){
+ body .site-header,body.in-lobby .site-header,body.in-game .site-header{height:44px;padding:0 14px 0 56px;gap:8px}
+ body .site-header>.brand,body.in-lobby .site-header>.brand,body.in-game .site-header>.brand{font-size:20px}
+ body.in-game .game-header-controls{gap:2px}.game-header-controls .icon-button{width:29px!important;height:36px!important;min-height:36px!important;padding:5px}
+ .header-room{font-size:9px;letter-spacing:1px;margin-right:3px}.dashboard-profile{gap:3px}.profile-name{font-size:10px;max-width:85px;padding:4px}.dashboard-avatar-control,.dashboard-avatar-drawer,.dashboard-avatar-drawer .profile-avatar{width:34px;height:34px;min-height:34px}
+ .skin-control{width:45px;height:34px}.skin-drawer{height:34px;width:45px}.skin-control .skin-toggle{width:43px!important;height:32px!important;min-height:32px!important}.skin-option{width:43px;height:42px;min-height:42px}.skin-control.expanded .skin-drawer{height:min(288px,calc(100dvh - 50px))}
+ .game-options{gap:12px;margin:7px 0 4px;font-size:9px}.game-options input{width:13px;height:13px;min-height:13px}.starting-hand{gap:4px}.starting-hand button{width:23px;height:25px;min-height:25px;font-size:15px}
+ body.in-lobby .lobby-controls{margin:6px 0}.empty-seat-slot{min-height:clamp(48px,15dvh,66px);font-size:10px}body.in-lobby .seat{min-height:clamp(48px,15dvh,66px)}
+}
+body.in-game.header-hidden .site-header{overflow:hidden}
+.site-header>.brand{min-width:0;overflow:hidden;white-space:nowrap;flex-shrink:1}
+@media(orientation:portrait) and (max-width:650px){body:not(.in-game) .site-header{padding-left:16px;padding-right:16px;gap:6px}body:not(.in-game) .site-header>.brand{font-size:21px}.dashboard-profile{gap:3px}.profile-name{max-width:68px;font-size:11px}.header-join-room{padding:8px;min-height:38px;font-size:10px;margin-right:3px}}
+body.in-lobby .seats-heading>.minimum-players{color:#ff8574}
+/* Warm ivory, brass and sage stay legible against the felt. */
+body.in-lobby,body.in-game{--felt-ink:#f6ecd5;--felt-muted:#c1d0b9;--felt-gold:#ead295;--felt-edge:#8eab89}
+body.in-lobby .site-header>.brand,body.in-game .site-header>.brand{color:var(--felt-ink);text-shadow:2px 2px 0 #102e25}
+body.in-lobby .profile-name,body.in-lobby .room-invite .room-code,body.in-lobby .room-invite .icon-button{color:var(--felt-ink)}
+body.in-lobby .lobby-toolbar h1{color:var(--felt-gold);text-shadow:2px 3px 0 #102e25}
+body.in-lobby .header-join-room{color:var(--felt-ink);border-color:var(--felt-edge);background:#183f3380}
+body.in-lobby .game-options,body.in-lobby .seats-heading>span{color:var(--felt-muted)}
+.attack-options{display:flex;flex-direction:column;gap:7px}.attack-options label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+body.in-lobby .game-options input{accent-color:#d9bf78;cursor:pointer}
+body.in-lobby .starting-hand{color:var(--felt-ink)}
+body.in-lobby .starting-hand button{background:#173e3280;border-color:var(--felt-edge)}
+body.in-lobby .starting-hand.invalid-deal{color:#ff8574}body.in-lobby .starting-hand.invalid-deal button{border-color:#ff8574;background:#f04c3020}
+body.in-lobby .seat{background:#15392e80;border-color:var(--felt-edge);color:var(--felt-ink)}
+body.in-lobby .seat strong,body.in-lobby .seat .icon-button{color:var(--felt-ink)}
+body.in-lobby .seat .avatar,body.in-game .opponent .avatar{border-color:var(--felt-edge)}
+body.in-lobby .empty-seat-slot{border-color:var(--felt-edge);color:var(--felt-muted);background:#15392e40}
+body.in-lobby button.empty-seat-slot:hover{background:#385e46;color:var(--felt-ink)}
+body.in-lobby .seat-ready:not(.is-ready){color:var(--felt-muted);border-color:var(--felt-edge)}
+body.in-game .opponent strong{color:var(--felt-ink)}
+body.in-game .opponent.current-player:before{background:var(--felt-gold)}
+body.in-game .game-status:not(.needs-defense-action):not(.can-attack-action){color:var(--felt-muted)}
+body.in-game .header-room,body.in-game .header-toggle,body.in-game .game-header-controls .icon-button{color:var(--felt-ink)}
+body.in-game .empty-pile{border-color:var(--felt-edge);color:var(--felt-muted)}
+/* Customization grows down to game icons, then left to that game's skins. */
+.customization-control{position:relative;flex:0 0 40px;width:40px;height:40px;z-index:55}
+.customization-control .customization-toggle{width:40px;height:40px;min-height:40px;padding:8px;border:1px solid #405b4745;border-radius:50%;color:#254534;background:#fff6dbb0}
+body.in-game .customization-toggle,body.in-lobby .customization-toggle{color:var(--felt-gold);border-color:var(--felt-edge);background:#173f34}
+.customization-games{position:absolute;right:0;top:44px;width:40px;height:48px;border-radius:16px;background:#173f34;border:1px solid #8eab89;color:#f6ecd5;transform:scaleY(0);transform-origin:top;opacity:0;visibility:hidden;transition:transform .25s ease,opacity .2s,visibility .25s}
+.customization-control.expanded .customization-games{transform:scaleY(1);opacity:1;visibility:visible}
+.game-skins-toggle{display:grid;place-items:center;width:38px;height:46px;min-height:46px;color:#ead295;background:transparent;border:0;font-size:29px;border-radius:15px}
+.game-skins-toggle:hover,.game-skins-toggle[aria-expanded=true]{background:#ffffff14}
+.custom-skin-row{position:absolute;right:calc(100% + 5px);top:-1px;width:0;height:48px;display:flex;align-items:center;overflow:hidden;background:#173f34;border-radius:13px;opacity:0;visibility:hidden;transition:width .3s ease,opacity .2s,visibility .3s}
+.customization-control.skins-expanded .custom-skin-row{width:min(324px,calc(100vw - 150px));opacity:1;visibility:visible;overflow-x:auto;scrollbar-width:none;box-shadow:0 3px 12px #09281966}
+.custom-skin-row .skin-option{width:54px;height:46px;min-height:46px;flex:1 0 44px;border:0;border-radius:0;background:transparent;color:#f6ecd5}
+.custom-skin-row .skin-option[aria-pressed=true]{background:#ead29533;box-shadow:inset 0 -2px #ead295}
+.custom-skin-row .skin-option:hover{background:#ffffff1c}
+/* Room controls use the same round brass-and-felt treatment as customization. */
+body.in-game .game-header-controls>.icon-button,body .spectator-toggle{width:40px!important;height:40px!important;min-height:40px!important;padding:8px;border:1px solid var(--felt-edge);border-radius:50%;color:var(--felt-gold)!important;background:#173f34}
+body.in-game .game-header-controls>.icon-button:hover,body .spectator-toggle:hover{background:#315d48}
+body.in-lobby .lobby-header-controls{margin-left:auto;gap:7px}
+body.in-lobby .dashboard-profile{margin-left:0}
+.game-header-controls .header-room{flex-shrink:0;margin-right:2px}
+.spectator-control{display:flex;align-items:center;flex-shrink:0;gap:0}
+.spectator-toggle{position:relative}
+.spectator-count{position:absolute;right:-3px;bottom:-3px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 3px;border:1px solid #173f34;border-radius:10px;background:#ead295;color:#173f34;font-size:10px;font-weight:800;line-height:1}
+.spectator-roster{display:flex;align-items:center;gap:5px;width:0;padding:0;overflow:hidden;visibility:hidden;opacity:0;transition:width .3s ease,opacity .2s,visibility .3s;scrollbar-width:none}
+.spectator-control.expanded .spectator-roster{width:min(calc(var(--spectator-count)*35px),240px,18vw);visibility:visible;opacity:1;overflow-x:auto}
+.spectator-avatar{position:relative;display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;font-size:20px;background:#fff0d4;border:1px solid #c9b775;border-radius:50%}
+.spectator-avatar .avatar-photo{position:absolute;inset:0}
+.visibility-options{display:flex;flex-direction:column;gap:7px}.visibility-options label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+body.in-game .opponent.is-defending .avatar{box-shadow:0 0 0 3px #79d898,0 0 12px #79d89845}
+body.in-game .opponent.is-attacking .avatar{box-shadow:0 0 0 3px #f07d72,0 0 12px #f07d7245}
+body.in-game .hand-section.is-defending .hand .playing-card{box-shadow:0 0 0 3px #79d898,0 5px 12px #09281955}
+body.in-game .hand-section.is-attacking .hand .playing-card{box-shadow:0 0 0 3px #f07d72,0 5px 12px #09281955}
+body.in-game .piles-group .draw-pile .trump-under{top:50%;transform:translateY(-50%) rotate(90deg)}
+body.in-game .game-actions,body.in-game.hand-only .game-actions{position:absolute;top:calc(50% - 32px);right:20px;width:76px;height:auto;transform:translateY(-50%);gap:15px}
+body.in-game .game-actions .rail-button{min-width:60px;min-height:58px;padding:9px 12px;font-size:19px;border-radius:12px}
+body.in-game .rail-button small{font-size:10px}
+body.in-game .emoji-control{width:60px;height:58px}
+body.in-game .emoji-drawer{width:60px;height:58px;border-radius:12px}
+body.in-game .emoji-drawer .emoji-toggle{width:58px;min-width:58px;flex-basis:58px;height:56px;min-height:56px;font-size:30px}
+body.in-game .emoji-control.expanded .emoji-drawer{width:min(460px,calc(100vw - 60px))}
+.spectator-reaction{z-index:80;animation:spectator-reaction 2.4s ease-out forwards;transform:translate(-50%,0)}
+@keyframes spectator-reaction{0%{opacity:0;transform:translate(-50%,-10%) scale(.7)}12%,35%{opacity:1;transform:translate(-50%,10%) scale(1)}100%{opacity:0;transform:translate(-50%,120%) scale(.9)}}
+@media(orientation:landscape) and (max-height:540px){
+ .visibility-options{gap:4px}
+ body.in-game .game-header-controls>.icon-button,body .spectator-toggle{width:34px!important;height:34px!important;min-height:34px!important;padding:6px}
+ body.in-game .game-actions,body.in-game.hand-only .game-actions{top:calc(50% - 22px);right:12px;width:58px;gap:10px}
+ body.in-game .game-actions .rail-button{min-width:52px;min-height:48px;padding:6px 9px;font-size:16px}
+ body.in-game .emoji-control{width:52px;height:48px}body.in-game .emoji-drawer{width:52px;height:48px}
+ body.in-game .emoji-drawer .emoji-toggle{width:50px;min-width:50px;flex-basis:50px;height:46px;min-height:46px;font-size:28px}
+}
+@media(orientation:portrait) and (max-width:1100px){
+ body.phone-device.in-game .game-header-controls>.icon-button,body.phone-device.in-game .spectator-toggle{width:34px!important;height:34px!important;min-height:34px!important;padding:6px}
+ body.phone-device.in-game .game-header-controls{gap:2px}
+ body.phone-device.in-game .spectator-control.expanded .spectator-roster{width:min(calc(var(--spectator-count)*35px),240px,18dvh)}
+ body.phone-device.in-game .game-actions,body.phone-device.in-game.hand-only .game-actions{top:calc(50% - 22px);right:12px;width:58px;gap:10px}
+ body.phone-device.in-game .game-actions .rail-button{min-width:52px;min-height:48px;padding:6px 9px;font-size:16px}
+ body.phone-device.in-game .emoji-control{width:52px;height:48px}body.phone-device.in-game .emoji-drawer{width:52px;height:48px}
+ body.phone-device.in-game .emoji-drawer .emoji-toggle{width:50px;min-width:50px;flex-basis:50px;height:46px;min-height:46px;font-size:28px}
+ body.phone-device.in-game .emoji-control.expanded .emoji-drawer{width:min(460px,calc(100dvh - 60px))}
+}
+@media(orientation:landscape) and (max-height:540px){.attack-options{gap:4px}.customization-control{width:34px;height:34px;flex-basis:34px}.customization-control .customization-toggle{width:34px;height:34px;min-height:34px;padding:6px}.customization-games{top:38px;right:0}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .customization-control{width:34px;height:34px;flex-basis:34px}body.phone-device.in-game .customization-toggle{width:34px;height:34px;min-height:34px;padding:6px}body.phone-device.in-game .customization-games{top:38px}body.phone-device.in-game .skins-expanded .custom-skin-row{width:min(324px,calc(100dvh - 150px))}}
+@media(orientation:landscape) and (max-height:540px){body .site-header .dashboard-avatar-control,body .site-header .dashboard-avatar-drawer,body .site-header .dashboard-avatar-drawer .profile-avatar{width:34px;height:34px;min-height:34px}}
+@media(orientation:portrait) and (max-width:1100px){
+ body.phone-device.in-game .site-header{height:44px;padding:0 14px 0 56px;gap:8px}
+ body.phone-device.in-game .brand{font-size:20px}body.phone-device.in-game .profile-name{font-size:10px;max-width:85px}
+ body.phone-device.in-game .dashboard-avatar-control,body.phone-device.in-game .dashboard-avatar-drawer,body.phone-device.in-game .dashboard-avatar-drawer .profile-avatar{width:34px;height:34px;min-height:34px}
+ body.phone-device.in-game .dashboard-avatar-control.expanded .dashboard-avatar-drawer{height:min(530px,calc(100dvw - 70px))}
+ body.phone-device.in-game .dashboard-avatar-options{max-height:calc(100dvw - 118px)}
+ body.phone-device.in-game .skin-control.expanded .skin-drawer{height:min(288px,calc(100dvw - 50px))}body.phone-device.in-game .skin-options{max-height:calc(100dvw - 100px)}
+}
+
+/* Room previews keep the host tile's square footprint, including full rosters. */
+.room-browser>.host-tile,.room-browser>.room-tile{aspect-ratio:1;min-height:0;height:auto;overflow:hidden}
+.room-browser>.room-tile{container-type:inline-size;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:clamp(4px,1vw,8px);padding:clamp(8px,1.2vw,16px)}
+.room-browser .room-tile-top{min-width:0;gap:4px}.room-browser .room-tile-code{font-size:clamp(12px,9cqw,25px);letter-spacing:2px}
+.room-browser .room-status{font-size:clamp(7px,3cqw,9px);padding:3px 4px}
+.room-browser>.room-tile>.room-host{display:flex;align-items:center;gap:4px;min-width:0;font-size:clamp(8px,3.6cqw,11px);white-space:nowrap}
+.room-browser .room-host strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(8px,4cqw,12px)}
+.last-room-label{margin-left:auto;flex-shrink:0;border-radius:4px;padding:3px 4px;color:#243f32;background:#ead295;font-size:clamp(7px,3cqw,9px);font-weight:800;white-space:nowrap}
+.room-browser .room-players{min-height:0;gap:clamp(3px,2cqw,6px);align-content:start}
+.room-browser .room-player{gap:4px;min-height:0}.room-browser .room-player-avatar{width:clamp(18px,10cqw,25px);height:clamp(18px,10cqw,25px);font-size:clamp(13px,7cqw,18px)}
+.room-browser .room-player-name{font-size:clamp(8px,4cqw,10px)}
+.room-browser>.room-tile>.room-tile-footer{margin-top:0;font-size:clamp(8px,3.5cqw,10px);gap:3px;flex-wrap:nowrap;white-space:nowrap}
+.room-browser .room-join-label{font-size:inherit;gap:3px}.room-browser .room-join-label svg{width:clamp(9px,5cqw,16px);height:clamp(9px,5cqw,16px)}
+/* Larger desktop cards and opponents; phones retain their compact board. */
+@media(min-width:1000px) and (min-height:600px){
+ body.in-game:not(.phone-device){--table-card-w:clamp(110px,min(18dvh,10vw),200px);--hand-card-w:clamp(120px,min(19dvh,10vw),210px)}
+ body.in-game:not(.phone-device):not(.hand-only):not(.tv-mode) .game-page{grid-template-rows:clamp(104px,17dvh,180px) minmax(0,1fr) 58px clamp(180px,30dvh,320px)}
+ body.in-game:not(.phone-device).tv-mode .game-page{grid-template-rows:clamp(110px,20dvh,200px) minmax(0,1fr) 58px}
+ body.in-game:not(.phone-device) .opponents{gap:clamp(14px,2vw,36px)}
+ body.in-game:not(.phone-device) .opponent{min-width:120px;max-width:180px;gap:10px}
+ body.in-game:not(.phone-device) .opponent .avatar{width:42px;height:42px;font-size:27px}
+ body.in-game:not(.phone-device) .opponent strong{font-size:15px;max-width:100px}
+ body.in-game:not(.phone-device) .opponent-cards{min-height:40px}
+ body.in-game:not(.phone-device) .opponent-cards i{width:26px;height:39px;margin-right:-16px}
+ body.in-game:not(.phone-device) .opponent-cards .opponent-count{font-size:21px}
+ body.in-game:not(.phone-device) .pile-count{font-size:30px}
+ body.in-game:not(.phone-device) .trump-label b{font-size:50px}
+}
+
+@media(max-width:360px){.simple-home.room-browser{grid-template-columns:1fr}}
+
+/* The last player holding cards gets the result screen; the table stays behind it. */
+.game-result{position:absolute;inset:0;z-index:15;display:grid;place-items:center;padding:16px;background:#173f34b8;backdrop-filter:blur(4px)}
+.game-result-content{max-width:95%;padding:clamp(24px,5dvh,52px) clamp(26px,5vw,64px);border:2px solid #cdb777;border-radius:28px;background:linear-gradient(145deg,#315b45,#193e32);box-shadow:0 12px 0 #102d2455,0 20px 70px #09281977;animation:result-arrive .45s cubic-bezier(.2,.9,.3,1.2) both;text-align:center}
+.result-announcement{display:flex;flex-direction:column;align-items:center;gap:18px;color:#fff0ce}
+.result-announcement .avatar{display:grid;place-items:center;width:96px;height:96px;font-size:64px;border:3px solid #ead295;box-shadow:0 0 0 8px #ead29515}.result-announcement .avatar>i{display:none}
+.result-announcement h1{font-size:clamp(26px,4vw,48px);line-height:1.2;overflow-wrap:anywhere}.result-announcement h1>span{display:block;font-size:.65em;margin-top:6px;color:#d6ddc0}.result-announcement em{font-size:1.3em;color:#ead295;text-shadow:2px 2px #102e25}
+.result-actions{display:flex;justify-content:center;gap:12px;margin-top:28px;flex-wrap:wrap}.result-restart{background:#39894f;color:#fff4da}.result-lobby{background:#ead295;color:#214d40}
+.game-finished>.opponents,.game-finished>.game-table,.game-finished>.hand-section,.game-finished>.game-status,.game-finished>.game-actions{opacity:.2;pointer-events:none}
+@keyframes result-arrive{from{opacity:0;transform:translateY(22px) scale(.85)}to{opacity:1;transform:translateY(0) scale(1)}}
+.simple-home{view-transition-name:party-tiles}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-group(party-tiles){animation-duration:.3s}
+::view-transition-old(party-tiles){animation:tile-grid-out .18s ease-in both}
+::view-transition-new(party-tiles){animation:tile-grid-in .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes tile-grid-out{to{opacity:0;transform:translateX(-32px) scale(.96)}}
+@keyframes tile-grid-in{from{opacity:0;transform:translateX(32px) scale(.96)}to{opacity:1;transform:translateX(0) scale(1)}}
+@media(orientation:landscape) and (max-height:540px){.game-result-content{padding:18px 34px;border-radius:20px}.result-announcement{gap:10px}.result-announcement .avatar{width:64px;height:64px;font-size:42px}.result-announcement h1{font-size:28px}.result-actions{margin-top:16px}.result-actions .button{min-height:38px;padding:8px 14px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .game-result-content{padding:18px 34px;border-radius:20px}body.phone-device.in-game .result-announcement{gap:10px}body.phone-device.in-game .result-announcement .avatar{width:64px;height:64px;font-size:42px}body.phone-device.in-game .result-announcement h1{font-size:28px}body.phone-device.in-game .result-actions{margin-top:16px}body.phone-device.in-game .result-actions .button{min-height:38px;padding:8px 14px}}
+@media(prefers-reduced-motion:reduce){.game-result-content{animation:none}::view-transition-group(party-tiles),::view-transition-old(party-tiles),::view-transition-new(party-tiles){animation:none}}
+
+/* Fixed-size cards share the available width by tightening their spacing. */
+body.in-game .game-page .hand{gap:0;overflow:visible;scrollbar-width:none}
+body.in-game .hand .playing-card{flex:0 0 var(--hand-card-w);margin-left:0}
+body.in-game .hand .playing-card+.playing-card{margin-left:calc(var(--hand-step,var(--hand-card-w)) - var(--hand-card-w))}
+body.in-game .hand .playing-card:hover,body.in-game .hand .playing-card:focus-visible{z-index:8}
+.table-size-probe{position:absolute;width:var(--table-card-w);height:0;visibility:hidden;pointer-events:none}
+body.in-game .game-table,body.in-game .table-center{position:static}
+body.in-game .battlefield{min-width:0;flex-wrap:nowrap;gap:0;padding-left:var(--pile-rail-width,150px);padding-right:6px;overflow:visible}
+body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{flex:0 0 auto;margin:0}
+body.in-game .battlefield>:not(:first-child){margin-left:var(--battle-gap,16px)}
+body.in-game .battlefield>.joker-play{width:var(--table-card-w);height:calc(var(--table-card-w)*1.97);align-items:flex-start;transform:none}
+body.in-game .battlefield .joker-play .table-card{width:var(--table-card-w)!important;height:calc(var(--table-card-w)*1.43)!important}
+body.in-game .opponents{padding-left:var(--pile-rail-width,150px);gap:clamp(8px,1.8vw,26px)}
+/* The left rail reads from top to bottom: discard, trump, deck. */
+body.in-game .piles-group{position:absolute;top:8px;left:20px;width:calc(var(--pile-card-w,60px)*1.95);height:var(--pile-space,300px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px}
+body.in-game .piles-group .pile-area{width:100%;align-self:auto;position:relative}
+body.in-game .piles-group .draw-pile,body.in-game .piles-group .discard-pile{height:calc(var(--pile-card-w,60px)*1.43);justify-content:flex-start}
+body.in-game .piles-group .card-back,body.in-game .piles-group .empty-pile{width:var(--pile-card-w,60px);height:calc(var(--pile-card-w,60px)*1.43)}
+body.in-game .piles-group .trump-label{position:static;transform:none;left:auto;bottom:auto;display:block;text-align:left;margin:0 0 8px;padding-left:8px;height:36px}
+body.in-game .piles-group .trump-label b{font-size:36px;line-height:1}
+body.in-game .piles-group .draw-pile .trump-under{left:38%;top:50%;width:var(--pile-card-w,60px);transform:translateY(-50%) rotate(90deg)}
+body.in-game .piles-group .draw-pile .trump-under .table-card{width:var(--pile-card-w,60px)!important;height:calc(var(--pile-card-w,60px)*1.43)!important}
+body.in-game .piles-group .draw-pile .trump-under .card-corner{font-size:calc(var(--pile-card-w,60px)*.3)}
+body.in-game .piles-group .draw-pile .trump-under .card-center{font-size:calc(var(--pile-card-w,60px)*.6)}
+.pile-caption{display:block;margin-top:5px;color:#c1d0b9;font-size:11px;line-height:14px;white-space:nowrap}
+/* Both lobby states occupy precisely the same space. */
+body.in-lobby .lobby-controls .role-button{width:116px;min-width:116px;flex:0 0 116px;height:47px;min-height:47px;padding:10px;border:1px solid transparent}
+body.in-lobby .lobby-controls .ready-button{width:76px;min-width:76px;flex:0 0 76px;height:47px;min-height:47px;padding:10px;border:1px solid transparent}
+body.in-lobby .lobby-controls .role-button:hover,body.in-lobby .lobby-controls .ready-button:hover{transform:none}
+/* All three controls use identical outer and button dimensions. */
+body.in-game{--action-width:60px;--action-height:58px}
+body.in-game .game-actions{width:var(--action-width)}
+body.in-game .game-actions .rail-button,body.in-game .emoji-drawer .emoji-toggle{box-sizing:border-box;width:var(--action-width);min-width:var(--action-width);height:var(--action-height);min-height:var(--action-height);padding:6px;flex:none}
+body.in-game .game-actions .turn-actions{width:var(--action-width)}
+body.in-game .emoji-control{width:var(--action-width);height:var(--action-height)}
+body.in-game .emoji-drawer{width:var(--action-width);height:var(--action-height);border:0}
+body.in-game .emoji-drawer .emoji-toggle{border:1px solid #a6be9340;border-radius:12px;flex:0 0 var(--action-width)}
+body.in-game .emoji-control .emoji-picker{height:var(--action-height)}
+@media(orientation:landscape) and (max-height:540px){
+ body.in-game{--action-width:52px;--action-height:48px}
+ body.in-game .piles-group{left:16px;gap:8px}body.in-game .piles-group .trump-label{height:24px;margin-bottom:4px}body.in-game .piles-group .trump-label b{font-size:24px}.pile-caption{font-size:9px;line-height:11px;margin-top:4px}
+ body.in-lobby .lobby-controls .role-button{width:96px;min-width:96px;flex-basis:96px;height:36px;min-height:36px;padding:7px}
+ body.in-lobby .lobby-controls .ready-button{width:66px;min-width:66px;flex-basis:66px;height:36px;min-height:36px;padding:7px}
+}
+@media(orientation:portrait) and (max-width:1100px){
+ body.phone-device.in-game{--action-width:52px;--action-height:48px}
+ body.phone-device.in-game .piles-group{left:16px;gap:8px}body.phone-device.in-game .piles-group .trump-label{height:24px;margin-bottom:4px}body.phone-device.in-game .piles-group .trump-label b{font-size:24px}body.phone-device.in-game .pile-caption{font-size:9px;line-height:11px;margin-top:4px}
+}
+
+body.in-game .game-page{grid-template-columns:minmax(0,1fr)}
+body.in-game .game-page .hand{min-width:0;max-width:100%}
+body.in-game .table-center{min-width:0}
+
+/* Library screens share the same header row and grid origin. */
+.game-picker-top{height:54px;min-height:54px;margin-top:30px}
+::view-transition-group(party-tiles){animation:none}
+::view-transition-old(party-tiles),::view-transition-new(party-tiles){height:auto;object-fit:none;object-position:left top}
+@keyframes tile-grid-out{to{opacity:0}}
+@keyframes tile-grid-in{from{opacity:0}to{opacity:1}}
+/* Readiness has one location, immediately before the host's remove control. */
+body.in-lobby .seat{position:relative;padding-right:44px}
+body.in-lobby .seat.has-kick{padding-right:74px}
+body.in-lobby .seat .seat-ready{position:absolute;top:50%;right:12px;bottom:auto;margin:0;transform:translateY(-50%)}
+body.in-lobby .seat.has-kick .seat-ready{right:42px}
+body.in-lobby .seat .icon-button{position:absolute;right:5px;top:50%;transform:translateY(-50%);margin:0;width:28px;height:28px;min-height:28px;padding:5px}
+body.in-lobby .lobby-play:not(:disabled){background:#f1cd65;color:#203b2e;box-shadow:0 3px 0 #102d2455}
+body.in-lobby .lobby-play:not(:disabled):hover{background:#ffdf86}
+body.in-lobby .ready-button:disabled{opacity:1;background:#747e78;color:#bdc5be;cursor:default}
+body.in-game .opponent.current-player:before{display:none}
+body.in-game .opponent .avatar{position:relative}
+body.in-game .opponent .avatar .passed-badge{position:absolute;right:-7px;top:-9px;display:grid;place-items:center;font-size:14px;width:21px;height:21px;border:1px solid #173f34;border-radius:50%;background:#fff0ce;z-index:3;line-height:1}
+.turn-timer{position:absolute;left:15%;right:15%;bottom:-4px;height:4px;overflow:hidden;border-radius:5px;background:#102e2570;pointer-events:none}
+.turn-timer>span{display:block;width:100%;height:100%;background:#f1cd65;transform-origin:left;animation:turn-countdown var(--time-left) linear forwards}
+@keyframes turn-countdown{from{transform:scaleX(var(--time-fraction))}to{transform:scaleX(0)}}
+body.in-game .hand-section{position:relative}
+body.in-game .hand-section>.own-timer{top:1px;bottom:auto;left:20%;right:20%;height:7px}
+@media(orientation:landscape) and (max-height:540px){body.in-lobby .seat{padding-right:30px}body.in-lobby .seat.has-kick{padding-right:46px}body.in-lobby .seat .seat-ready{width:16px;height:16px;right:8px}body.in-lobby .seat.has-kick .seat-ready{right:27px}body.in-lobby .seat .icon-button{right:3px;width:20px;height:20px;min-height:20px;padding:3px}.game-picker-top{height:54px;min-height:54px}}
+
+.game-stage{position:relative}
+.draw-arriving{visibility:hidden}
+body .flying-card{position:absolute!important;z-index:40;pointer-events:none;margin:0!important;min-height:0;padding:0;transform-origin:center;box-shadow:0 5px 14px #09281966}
+.flying-card .card-corner{font-size:calc(var(--flight-width)*.26);left:7%;top:6%;gap:1px}.flying-card .card-corner small{font-size:.8em}.flying-card .card-corner.bottom{left:auto;top:auto;right:7%;bottom:6%}.flying-card .card-center{font-size:calc(var(--flight-width)*.6)}
+.final-trump-count{position:absolute!important;left:0;bottom:0;padding:2px 5px;background:#ead295!important;color:#173f34!important;font-size:12px!important;border-radius:5px;text-shadow:none!important;z-index:2}
+@media(orientation:landscape) and (max-height:540px){body.in-game .opponent .avatar .passed-badge{width:16px;height:16px;top:-5px;right:-5px;font-size:11px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .opponent .avatar .passed-badge{width:16px;height:16px;top:-5px;right:-5px;font-size:11px}}
+
+.simple-home>.game-tile{width:100%;min-width:0}
+@media(max-width:600px){.simple-home{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.simple-home{grid-template-columns:1fr}}
+
+.simple-home{padding-top:24px}
+body.dashboard-transitioning .simple-home>button{transform:none!important;transition:none!important}
+
+body.in-game .turn-timer>span{display:block;margin:0}
+body.in-game .hand-section>.own-timer{top:-8px}
+
+/* High-contrast seat colors remain identifiable across the table and lobby. */
+.avatar-0{background:#ed5454;color:#231f25}.avatar-1{background:#4396f3;color:#172a43}.avatar-2{background:#ffd54f;color:#43351d}.avatar-3{background:#a677f3;color:#2e2149}
+.avatar-4{background:#25d0d5;color:#163b3a}.avatar-5{background:#ff9f43;color:#4b2c17}.avatar-6{background:#ee68ad;color:#482138}.avatar-7{background:#8bce48;color:#263e1e}
+/* One centered column per opponent; card backs tighten within their own column. */
+body.in-game{--opponent-avatar-size:56px;--opponent-back-w:26px;--opponent-back-h:38px;--header-circle-size:40px}
+body.in-game .game-page .opponents{display:grid;grid-template-columns:repeat(var(--opponent-count,1),minmax(0,1fr));gap:clamp(0px,1vw,18px);align-items:start;justify-content:stretch;overflow:hidden;scrollbar-width:none;padding:3px 10px 8px var(--pile-rail-width,150px);min-width:0;max-width:100%}
+body.in-game .game-page .opponent{width:100%;min-width:0;max-width:none;padding:0 0 4px;gap:7px;align-items:center}
+body.in-game .game-page .opponent-identity{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-width:0}
+body.in-game .game-page .opponent strong{max-width:100%;font-size:15px;line-height:18px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.in-game .game-page .opponent .avatar{width:var(--opponent-avatar-size);height:var(--opponent-avatar-size);min-width:var(--opponent-avatar-size);flex-shrink:0;font-size:calc(var(--opponent-avatar-size)*.67);border-radius:50%}
+body.in-game .game-page .opponent-cards{min-width:0;min-height:var(--opponent-back-h);width:100%;max-width:100%;padding:0;gap:0;justify-content:center}
+body.in-game .game-page .opponent-cards i{width:var(--opponent-back-w);height:var(--opponent-back-h);flex:0 0 var(--opponent-back-w);margin:0}
+body.in-game .game-page .opponent-cards i+i{margin-left:calc(var(--opponent-back-step,12px) - var(--opponent-back-w))}
+body.in-game .game-page .opponent-cards .opponent-count{font-size:20px}
+body.in-game .game-page .opponent .avatar .passed-badge{width:16px;height:16px;right:-3px;top:-3px;font-size:11px}
+@media(min-width:1000px) and (min-height:600px){
+ body.in-game:not(.phone-device):not(.hand-only):not(.tv-mode) .game-page{grid-template-rows:clamp(136px,21dvh,190px) minmax(0,1fr) 58px clamp(180px,30dvh,320px)}
+ body.in-game:not(.phone-device).tv-mode .game-page{grid-template-rows:clamp(136px,21dvh,190px) minmax(0,1fr) 58px}
+ body.in-game:not(.phone-device){--action-width:76px;--action-height:68px}
+ body.in-game:not(.phone-device) .game-table{width:calc(100% - 112px)}
+ body.in-game:not(.phone-device) .game-actions .rail-button{font-size:22px}body.in-game:not(.phone-device) .game-actions .rail-button small{font-size:11px}
+ body.in-game:not(.phone-device) .emoji-drawer .emoji-toggle{font-size:34px}
+ body.in-game:not(.phone-device) .emoji-control.expanded .emoji-drawer{width:min(500px,calc(100vw - 60px))}
+}
+@media(orientation:landscape) and (max-height:540px){
+ body.in-game{--opponent-avatar-size:34px;--opponent-back-w:14px;--opponent-back-h:20px;--header-circle-size:34px}
+ body.in-game:not(.hand-only):not(.tv-mode) .game-page{grid-template-rows:90px minmax(0,1fr) 30px clamp(92px,28.5dvh,118px)}
+ body.in-game.tv-mode .game-page{grid-template-rows:90px minmax(0,1fr) 30px}
+ body.in-game .game-page .opponents{gap:3px;padding-top:2px;padding-right:4px}
+ body.in-game .game-page .opponent{gap:3px}body.in-game .game-page .opponent-identity{gap:3px}
+ body.in-game .game-page .opponent strong{font-size:10px;line-height:12px}
+ body.in-game .game-page .opponent-cards .opponent-count{font-size:14px}
+ body.in-game .game-page .opponent .avatar .passed-badge{width:12px;height:12px;font-size:8px}
+}
+@media(orientation:portrait) and (max-width:1100px){
+ body.phone-device.in-game{--opponent-avatar-size:34px;--opponent-back-w:14px;--opponent-back-h:20px;--header-circle-size:34px}
+ body.phone-device.in-game:not(.hand-only):not(.tv-mode) .game-page{grid-template-rows:90px minmax(0,1fr) 30px clamp(92px,28.5dvw,118px)}
+ body.phone-device.in-game.tv-mode .game-page{grid-template-rows:90px minmax(0,1fr) 30px}
+ body.phone-device.in-game .game-page .opponents{gap:3px;padding-top:2px;padding-right:4px}
+ body.phone-device.in-game .game-page .opponent{gap:3px}body.phone-device.in-game .game-page .opponent-identity{gap:3px}
+ body.phone-device.in-game .game-page .opponent strong{font-size:10px;line-height:12px}
+ body.phone-device.in-game .game-page .opponent-cards .opponent-count{font-size:14px}
+ body.phone-device.in-game .game-page .opponent .avatar .passed-badge{width:12px;height:12px;font-size:8px}
+}
+/* The spectator button never yields width to the expanding spectator roster. */
+body .spectator-toggle{--header-circle-size:40px;width:var(--header-circle-size)!important;min-width:var(--header-circle-size)!important;max-width:var(--header-circle-size)!important;height:var(--header-circle-size)!important;min-height:var(--header-circle-size)!important;max-height:var(--header-circle-size)!important;flex:0 0 var(--header-circle-size);aspect-ratio:1;border-radius:50%}
+@media(orientation:landscape) and (max-height:540px){body .spectator-toggle{--header-circle-size:34px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .spectator-toggle{--header-circle-size:34px}}
+/* Straight piles share a center line, with their labels outside the stack. */
+body.in-game .piles-group .card-back{transform:none}
+body.in-game .piles-group .draw-pile,body.in-game .piles-group .discard-pile{justify-content:flex-start}
+body.in-game .piles-group .pile-caption{width:var(--pile-card-w,60px);text-align:center;margin:6px 0 0}
+body.in-game .piles-group .discard-area>.pile-caption{margin:0 0 6px}
+body.in-game .piles-group .trump-label{width:var(--pile-card-w,60px);text-align:center;padding:0;margin:0 0 12px}
+@media(orientation:landscape) and (max-height:540px){body.in-game .piles-group .pile-caption{margin-top:4px}body.in-game .piles-group .discard-area>.pile-caption{margin:0 0 4px}body.in-game .piles-group .trump-label{margin-bottom:8px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .piles-group .pile-caption{margin-top:4px}body.phone-device.in-game .piles-group .discard-area>.pile-caption{margin:0 0 4px}body.phone-device.in-game .piles-group .trump-label{margin-bottom:8px}}
+/* Countdown color follows elapsed time even after a room update rebuilds the bar. */
+body.in-game .turn-timer>span{animation:turn-countdown var(--time-left) linear forwards,timer-urgency var(--time-duration) linear var(--time-delay) forwards}
+@keyframes timer-urgency{0%,60%{background-color:#f1cd65}85%,100%{background-color:#ed625b}}
+/* Vertical avatar choices have no horizontal pan and advertise offscreen options. */
+.dashboard-avatar-control{--avatar-button-size:40px;--avatar-row-size:46px;--avatar-drawer-limit:calc(100dvh - 80px)}
+body .site-header .dashboard-profile .dashboard-avatar-control.expanded .dashboard-avatar-drawer{height:min(calc(var(--avatar-button-size) + 11*var(--avatar-row-size) + 28px),var(--avatar-drawer-limit))}
+.avatar-scroll-frame{position:relative;visibility:hidden}
+.dashboard-avatar-control.expanded .avatar-scroll-frame{visibility:visible}
+body .site-header .dashboard-avatar-control .dashboard-avatar-options{width:100%;max-width:100%;min-width:0;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none;padding:14px 0;gap:0;max-height:min(calc(11*var(--avatar-row-size) + 28px),calc(var(--avatar-drawer-limit) - var(--avatar-button-size)))}
+body .site-header .dashboard-avatar-control .dashboard-avatar-options button{width:100%;max-width:100%;min-width:0;height:var(--avatar-row-size);min-height:var(--avatar-row-size);flex:0 0 var(--avatar-row-size);padding:0;margin:0}
+.menu-scroll-hint{position:absolute;left:0;right:0;height:14px;display:grid;place-items:center;font-size:10px;line-height:1;color:#3f6650;background:#fff1d9ed;z-index:2;pointer-events:none;opacity:0}
+.menu-scroll-up{top:0}.menu-scroll-down{bottom:0}
+.has-above>.menu-scroll-up,.has-below>.menu-scroll-down{opacity:1}
+@media(orientation:landscape) and (max-height:540px){.dashboard-avatar-control{--avatar-button-size:34px;--avatar-drawer-limit:calc(100dvh - 60px)}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .dashboard-avatar-control{--avatar-button-size:34px;--avatar-drawer-limit:calc(100dvw - 60px)}}
+/* Eight square previews use the same four-by-two grid at desktop and landscape sizes. */
+body:not(.in-game):not(.in-lobby){--dashboard-gap:clamp(10px,1.8vw,24px);--dashboard-overhead:192px}
+body:not(.in-game):not(.in-lobby) .simple-home{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--dashboard-gap);width:min(100%,calc((100dvh - var(--dashboard-overhead))*2 + var(--dashboard-gap)));padding:24px 0 20px}
+.simple-home .game-tile h2{left:0;right:0;text-align:center;bottom:16px}
+.room-pagination{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px}
+.room-pagination button{display:grid;place-items:center;width:30px;height:30px;min-height:30px;border:1px solid #2d433733;border-radius:8px;background:#fff0ce}
+.room-pagination button:first-child svg{transform:rotate(180deg)}
+@media(orientation:landscape) and (max-height:540px){
+ body:not(.in-game):not(.in-lobby){--dashboard-gap:12px;--dashboard-overhead:114px}
+ body:not(.in-game):not(.in-lobby) .game-picker-top{height:38px;min-height:38px;margin-top:8px;gap:10px}
+ body:not(.in-game):not(.in-lobby) .game-picker-top h1{font-size:28px}
+ body:not(.in-game):not(.in-lobby) .back-games-button{height:32px;min-height:32px;padding:5px 10px;font-size:10px}
+ body:not(.in-game):not(.in-lobby) .simple-home{padding:12px 0}
+ .host-tile{font-size:14px;gap:7px;padding:12px}.host-tile>svg{width:28px;height:28px}
+}
+.room-browser>.room-tile{padding:clamp(6px,1vw,14px);gap:clamp(3px,.7vw,7px)}
+.room-browser .room-player-avatar{width:clamp(12px,9cqw,25px);height:clamp(12px,9cqw,25px);font-size:clamp(9px,6.5cqw,18px)}
+.room-browser .room-player-name{font-size:clamp(6px,3.8cqw,10px)}
+.room-browser>.room-tile>.room-host{font-size:clamp(6px,3.6cqw,11px)}.room-browser .room-host strong{font-size:clamp(7px,4cqw,12px)}
+.room-browser>.room-tile>.room-tile-footer{font-size:clamp(6px,3.5cqw,10px)}
+@media(orientation:portrait) and (max-width:650px){body:not(.in-game):not(.in-lobby) .simple-home{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}}
+@media(max-width:360px) and (orientation:portrait){body:not(.in-game):not(.in-lobby) .simple-home{grid-template-columns:1fr}}
+
+body .site-header .spectator-control>.spectator-toggle{width:var(--header-circle-size)!important;min-width:var(--header-circle-size)!important;max-width:var(--header-circle-size)!important;height:var(--header-circle-size)!important;min-height:var(--header-circle-size)!important;max-height:var(--header-circle-size)!important}
+body .site-header .dashboard-avatar-control .dashboard-avatar-options button{display:grid;place-items:center;overflow:hidden;line-height:1;font-size:clamp(22px,calc(var(--avatar-button-size)*.72),28px)}
+
+@media(orientation:landscape) and (max-height:340px){
+ .room-browser>.room-tile{padding:4px;gap:2px}
+ .room-browser .room-tile-code{font-size:11px;line-height:13px}.room-browser .room-status{font-size:5px;padding:2px;line-height:8px}
+ .room-browser>.room-tile>.room-host,.room-browser .room-host strong{font-size:6px;line-height:8px}
+ .room-browser .room-players{gap:2px}.room-browser .room-player-avatar{width:10px;height:10px;font-size:8px}.room-browser .room-player-name{font-size:6px;line-height:8px}
+ .room-browser>.room-tile>.room-tile-footer{font-size:5.5px;line-height:8px}.room-browser .last-room-label{font-size:5px;line-height:8px;padding:1px 2px}
+}
+
+@media(orientation:landscape) and (max-height:540px){.simple-home .game-tile .card-art{inset:0 0 42px;transform:scale(.4)}.simple-home .game-tile h2{font-size:clamp(18px,5dvh,26px);bottom:8px}}
+@media(orientation:landscape) and (max-height:340px){.simple-home .game-tile .card-art{inset:0 0 32px;transform:scale(.3)}}
+
+@media(min-height:541px){
+ body.in-game:not(.phone-device):not(.hand-only):not(.tv-mode) .game-page{grid-template-rows:clamp(136px,21dvh,190px) minmax(0,1fr) 58px clamp(180px,30dvh,320px)}
+ body.in-game:not(.phone-device).tv-mode .game-page{grid-template-rows:clamp(136px,21dvh,190px) minmax(0,1fr) 58px}
+}

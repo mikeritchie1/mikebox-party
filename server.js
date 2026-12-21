@@ -1,0 +1,406 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
+import { randomBytes, randomInt } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { resolve, dirname } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { Server } from 'socket.io';
+import QRCode from 'qrcode';
+import { getGame, catalog } from './games/index.js';
+const engine = room => getGame(room.gameId);
+const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
+
+export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
+  const app = express();
+  const http = createServer(app);
+  const io = new Server(http, {
+    maxHttpBufferSize: 1048576,
+    allowRequest: (request, callback) => {
+      try { callback(null, !request.headers.origin || new URL(request.headers.origin).host === request.headers.host); }
+      catch { callback(null, false); }
+    },
+  });
+  const rooms = new Map();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    next();
+  });
+  app.get('/api/network', (_req, res) => {
+    const port = http.address()?.port || 3000;
+    const addresses = Object.values(networkInterfaces()).flat().filter(n => n && n.family === 'IPv4' && !n.internal);
+    res.json({ port, urls: addresses.map(n => `http://${n.address}:${port}`) });
+  });
+  app.get('/api/qr', async (req, res) => {
+    try {
+      const url = String(req.query.url || '');
+      if (url.length > 500 || !/^https?:\/\//.test(url)) return res.sendStatus(400);
+      const svg = await QRCode.toString(url, { type: 'svg', margin: 1, color: { dark: '#20252b', light: '#ffffff' } });
+      res.type('svg').send(svg);
+    } catch { res.sendStatus(400); }
+  });
+  const publicDirectory = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
+  const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css'];
+  const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
+  app.get('/api/games', (_req,res)=>res.json(catalog));
+  app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));
+  app.get('/', (_req, res) => {
+    const version = clientVersion();
+    const html = readFileSync(resolve(publicDirectory, 'index.html'), 'utf8')
+      .replaceAll('v=table-controls-4', `v=${version}`)
+      .replace('<!--GAME_CATALOG-->', `<script id="game-catalog" type="application/json">${JSON.stringify(catalog)}</script>`)
+      .replace('<body>', `<body data-client-version="${version}">`);
+    res.type('html').send(html);
+  });
+  app.use(express.static(publicDirectory, { cacheControl: false, etag: false, lastModified: false }));
+
+  function publicRooms() {
+    return [...rooms.values()].filter(room => room.isPublic !== false && [...io.sockets.sockets.values()].some(s => s.data.code === room.code)).map(room => ({
+      code: room.code, game: room.gameId || 'durak', host: [...room.players, ...room.spectators].find(p => p.id === room.hostId)?.name || 'Durak',
+      players: room.players.length, maxPlayers: 8, status: room.status,
+      roster: room.players.map(p => ({ id: p.id, name: p.name, avatar: p.bot ? 'robot' : p.avatar, avatarImage: p.bot ? null : p.avatarImage || null, bot: p.bot })),
+    }));
+  }
+  let lastRoomListing = '';
+  function publishRooms() {
+    const listing = publicRooms();
+    const signature = JSON.stringify(listing);
+    if (signature !== lastRoomListing) { lastRoomListing = signature; io.emit('rooms', listing); }
+  }
+  app.get('/api/rooms', (_req, res) => res.json(publicRooms()));
+
+  const publicSeat = p => ({ id: p.id, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
+  function view(room, playerId) {
+    const clock=room.game&&engine(room).turnClock(room.game);
+    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, maxPlayers: 8, serverNow:Date.now(),
+      options: room.options, isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
+      selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
+  }
+  function broadcast(room) {
+    room.touched = Date.now();
+    scheduleTurnClock(room);
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.data.code === room.code) socket.emit('state', { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null });
+    }
+    scheduleBot(room);
+    publishRooms();
+  }
+  function scheduleTurnClock(room) {
+    const game=room.game,clock=game&&engine(room).turnClock(game);
+    if(!clock||room.status!=='playing'||![...io.sockets.sockets.values()].some(s=>s.data.code===room.code)){
+      clearTimeout(room.turnTimer);room.turnEndsAt=null;return;
+    }
+    if(room.clockGame===game&&room.clockActivity===game.activity&&room.clockKind===clock.kind&&room.turnEndsAt)return;
+    clearTimeout(room.turnTimer);
+    room.clockGame=game;room.clockActivity=game.activity;room.clockKind=clock.kind;
+    room.turnDuration=Math.max(1,Math.round(clock.duration*timerScale));room.turnEndsAt=Date.now()+room.turnDuration;
+    const activity=game.activity;
+    room.turnTimer=setTimeout(()=>{
+      if(room.game!==game||room.status!=='playing'||game.finished||game.activity!==activity)return;
+      room.turnEndsAt=null;engine(room).expireTurn(game);broadcast(room);
+    },room.turnDuration);
+    room.turnTimer.unref();
+  }
+  function scheduleBot(room) {
+    clearTimeout(room.botTimer);
+    if (!room.game || room.game.finished || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
+    const actor = room.game.players[room.game.actor]?.id;
+    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&engine(room).legalActions(room.game,id).length);
+    if (!id) return;
+    room.botTimer = setTimeout(() => {
+      try { engine(room).act(room.game, id, engine(room).botAction(room.game,id),context(room)); broadcast(room); }
+      catch (error) { console.error('Bot move failed:', error); }
+    }, botDelay);
+    room.botTimer.unref();
+  }
+  const members = room => [...room.players, ...room.spectators];
+  function chooseHost(room) {
+    if (members(room).some(p => p.id === room.hostId && !p.bot && p.socketId)) return;
+    room.hostId = members(room).find(p => !p.bot && p.socketId)?.id || members(room).find(p => !p.bot)?.id || null;
+  }
+  function leave(socket, explicit = false) {
+    const room = rooms.get(socket.data.code);
+    const member = room && members(room).find(p => p.id === (socket.data.ownerId || socket.data.playerId) && p.socketId === socket.id);
+    if (member) {
+      member.socketId = null;
+      if (explicit) {
+        room.spectators = room.spectators.filter(p => p.id !== member.id);
+        if (room.status === 'lobby') room.players = room.players.filter(p => p.id !== member.id);
+        else if (room.players.includes(member)) { member.bot = true; member.token = null; member.avatar = 'robot'; member.avatarImage = null; member.name += ' (bot)'; }
+        chooseHost(room);
+      } else if (member.id === room.hostId) {
+        const timer = setTimeout(() => { chooseHost(room); broadcast(room); }, 15000); timer.unref();
+      }
+    }
+    socket.data.code = null; socket.data.playerId = null; socket.data.ownerId = null;
+    if (room) broadcast(room);
+  }
+  function bind(socket, room, player, spectator = false) {
+    if (socket.data.code && !(socket.data.code === room.code && (socket.data.playerId || socket.data.ownerId) === player.id)) leave(socket, true);
+    if (player.socketId && player.socketId !== socket.id) {
+      const previous = io.sockets.sockets.get(player.socketId);
+      if (previous) { previous.data = {}; previous.emit('session-replaced'); }
+    }
+    socket.data.code = room.code;
+    socket.data.playerId = spectator ? null : player.id;
+    socket.data.ownerId = spectator ? player.id : null;
+    player.socketId = socket.id;
+  }
+  const token = () => randomBytes(24).toString('hex');
+  const name = raw => {
+    if (typeof raw !== 'string' || !raw.trim()) throw new Error('Enter your name first.');
+    return raw.trim().replace(/[\x00-\x1f]/g, '').slice(0, 20) || 'Player';
+  };
+  const avatars = ['fox', 'cat', 'alien', 'bear', 'dog', 'panda', 'frog', 'owl', 'lion', 'unicorn'];
+  const nameKey = value => value.normalize('NFKC').toLowerCase();
+  function availableName(room, raw, exceptId) {
+    const clean = name(raw);
+    if (room.players.some(p => p.id !== exceptId && nameKey(p.name) === nameKey(clean))) {
+      throw new Error('Someone in the game is already using this name.');
+    }
+    return clean;
+  }
+  function avatarProfile(avatar, image) {
+    if (avatar !== 'custom') return { avatar: avatars.includes(avatar) ? avatar : 'fox', avatarImage: null };
+    if (typeof image !== 'string' || image.length > 40000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) throw new Error('Choose a smaller, valid photo.');
+    const bytes = Buffer.from(image.slice(image.indexOf(',') + 1), 'base64');
+    if (bytes.length < 16 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('Choose a valid photo.');
+    return { avatar: 'custom', avatarImage: image };
+  }
+  const newSeat = (raw, bot = false, avatar = 'fox', image = null) => ({ id: randomBytes(8).toString('hex'), name: name(raw), ...(bot ? { avatar: 'robot', avatarImage: null } : avatarProfile(avatar, image)), token: bot ? null : token(), bot, ready: bot, socketId: null });
+  function roomCode() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let code;
+    do { code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join(''); } while (rooms.has(code));
+    return code;
+  }
+  io.on('connection', socket => {
+    socket.emit('rooms', publicRooms());
+    let budget = 0;
+    let since = Date.now();
+    function on(event, handler) {
+      socket.on(event, (data, ack) => {
+        if (typeof ack !== 'function') return;
+        try {
+          if (Date.now() - since > 10000) { since = Date.now(); budget = 0; }
+          if (++budget > 100) throw new Error('Slow down a little, then try again.');
+          ack({ ok: true, ...handler(data || {}) });
+        } catch (error) { ack({ ok: false, error: error.message }); }
+      });
+    }
+    function current(host = false) {
+      const room = rooms.get(socket.data.code);
+      const player = room && members(room).find(p => p.id === (socket.data.ownerId || socket.data.playerId) && p.socketId === socket.id);
+      if (!room || !player) throw new Error('Join a room to play.');
+      if (host && player.id !== room.hostId) throw new Error('Only the host can do that.');
+      return { room, player };
+    }
+    on('update-profile', data => {
+      const { room, player } = current();
+      const updatedName = room.players.some(p => p.id === player.id) ? availableName(room, data.name, player.id) : name(data.name);
+      if (!avatars.includes(data.avatar) && data.avatar !== 'custom') throw new Error('Choose one of the available avatars.');
+      const updatedAvatar = avatarProfile(data.avatar, data.avatarImage);
+      player.name = updatedName;
+      Object.assign(player, updatedAvatar);
+      const gamePlayer = room.game?.players.find(p => p.id === player.id);
+      if (gamePlayer) gamePlayer.name = updatedName;
+      broadcast(room);
+      return {};
+    });
+    on('set-options', data => {
+      const { room } = current(true);
+      if (room.status !== 'lobby') throw new Error('Change options in the lobby.');
+      room.options = engine(room).validateOptions(data);
+      room.players.forEach(p => { p.ready = p.bot; });
+      broadcast(room); return {};
+    });
+    on('set-visibility', data => {
+      const { room } = current(true);
+      if (room.status !== 'lobby') throw new Error('Change visibility in the lobby.');
+      if (typeof data.isPublic !== 'boolean') throw new Error('Choose public or private.');
+      room.isPublic = data.isPublic;
+      broadcast(room); return {};
+    });
+    on('reaction', data => {
+      const { room, player } = current();
+      const allowed = ['smile', 'laugh', 'love', 'wow', 'sad', 'angry', 'cool', 'think', 'clap', 'party'];
+      if (room.status !== 'playing' || !room.game || !allowed.includes(data.emoji)) throw new Error('Choose an available reaction.');
+      if (Date.now() - (socket.data.lastReaction || 0) < 900) throw new Error('Wait a moment before another reaction.');
+      socket.data.lastReaction = Date.now();
+      for (const other of io.sockets.sockets.values()) {
+        if (other.data.code === room.code) other.emit('reaction', { playerId: player.id, emoji: data.emoji, spectator: room.spectators.includes(player) });
+      }
+      return {};
+    });
+    on('create-room', data => {
+      if (rooms.size >= 300) throw new Error('The server is full. Try again later.');
+      const player = newSeat(data.name, false, data.avatar, data.avatarImage);
+      const definition=getGame(data.game || 'durak');
+      const room = { gameId:definition.id, code: roomCode(), hostId: player.id, players: data.spectator ? [] : [player], spectators: data.spectator ? [player] : [], options: { ...definition.defaults }, status: 'lobby', game: null, touched: Date.now() };
+      rooms.set(room.code, room); bind(socket, room, player, !!data.spectator); broadcast(room);
+      return { code: room.code, token: player.token, spectator: !!data.spectator };
+    });
+    on('join-room', data => {
+      if (typeof data.code !== 'string') throw new Error('Enter the four-letter room code.');
+      const room = rooms.get(data.code.trim().toUpperCase());
+      if (!room) throw new Error('Room not found. Double-check the code.');
+      let player = typeof data.token === 'string' && members(room).find(p => p.token === data.token && !p.bot);
+      let spectator = player ? room.spectators.includes(player) : !!data.spectator || room.status === 'playing';
+      if (!player) {
+        if (!spectator && room.status !== 'lobby') throw new Error('This game has started. Join the next round from its lobby.');
+        if (!spectator && room.players.length >= 8) throw new Error('This room is full (8 players).');
+        player = newSeat(spectator ? data.name || 'Spectator' : availableName(room, data.name), false, data.avatar, data.avatarImage);
+        (spectator ? room.spectators : room.players).push(player);
+      }
+      bind(socket, room, player, spectator); chooseHost(room); broadcast(room);
+      return { code: room.code, token: player.token, spectator };
+    });
+    on('set-ready', data => {
+      const { room, player } = current();
+      if (room.status !== 'lobby' || !room.players.includes(player)) throw new Error('Only players in the lobby can get ready.');
+      player.ready = !!data.ready; broadcast(room); return {};
+    });
+    on('set-spectating', data => {
+      const { room, player } = current();
+      if (room.status !== 'lobby') throw new Error('Change seats in the lobby.');
+      const spectator = !!data.spectator;
+      const already = room.spectators.includes(player);
+      if (spectator !== already) {
+        if (spectator) { room.players = room.players.filter(p => p.id !== player.id); room.spectators.push(player); }
+        else {
+          if (room.players.length >= 8) throw new Error('This room is full (8 players).');
+          availableName(room, player.name, player.id);
+          room.spectators = room.spectators.filter(p => p.id !== player.id); room.players.push(player);
+        }
+        player.ready = false;
+        socket.data.playerId = spectator ? null : player.id; socket.data.ownerId = spectator ? player.id : null;
+      }
+      broadcast(room); return { spectator };
+    });
+    on('watch-room', data => {
+      const room = rooms.get(String(data.code || '').trim().toUpperCase());
+      if (!room) throw new Error('Room not found.');
+      if (socket.data.code) leave(socket, true);
+      const player = newSeat(data.name || 'Spectator', false, data.avatar, data.avatarImage);
+      room.spectators.push(player);
+      bind(socket, room, player, true);
+      broadcast(room);
+      return { code: room.code, token: player.token, spectator: true };
+    });
+    on('add-bot', () => {
+      const { room } = current(true);
+      if (room.status !== 'lobby') throw new Error('Add bots in the lobby.');
+      if (room.players.length >= 8) throw new Error('Your room already has 8 players.');
+      const names = ['Chip', 'Pixel', 'Ziggy', 'Nova', 'Biscuit', 'Orbit', 'Mochi'];
+      let botName = names.find(n => !room.players.some(p => nameKey(p.name) === nameKey(n)));
+      let suffix = 1;
+      while (!botName) {
+        const candidate = `Bot ${suffix++}`;
+        if (!room.players.some(p => nameKey(p.name) === nameKey(candidate))) botName = candidate;
+      }
+      room.players.push(newSeat(botName, true));
+      broadcast(room);
+      return {};
+    });
+    on('remove-player', data => {
+      const { room } = current(true);
+      const player = room.players.find(p => p.id === data.id);
+      if (!player || player.id === room.hostId) throw new Error('Choose another player.');
+      if (room.status !== 'lobby') throw new Error('Players can only be removed in the lobby.');
+      if (player.socketId) {
+        const other = io.sockets.sockets.get(player.socketId);
+        if (other) { other.data = {}; other.emit('removed'); }
+      }
+      room.players = room.players.filter(p => p.id !== player.id);
+      broadcast(room);
+      return {};
+    });
+    on('replace-bot', data => {
+      const { room } = current(true);
+      const player = room.players.find(p => p.id === data.id);
+      if (!player || player.bot || player.socketId || room.status !== 'playing') throw new Error('Only an offline player in a game can be replaced.');
+      player.bot = true;
+      player.avatar = 'robot';
+      player.avatarImage = null;
+      player.token = null;
+      player.name += ' (bot)';
+      broadcast(room);
+      return {};
+    });
+    on('start-game', () => {
+      const { room } = current(true);
+      if (room.status !== 'lobby') throw new Error('The game is already running.');
+      if (room.players.some(p => !p.ready)) throw new Error('All players must be ready before starting.');
+      if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or remove them first.');
+      room.game = engine(room).createGame(room.players, undefined, room.options);
+      room.status = 'playing';
+      broadcast(room);
+      return {};
+    });
+    on('game-draft', data => {
+      const {room,player}=current();
+      if(!room.game||!engine(room).saveDraft)throw new Error('No drawing page open.');
+      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
+      engine(room).saveDraft(room.game,player.id,data);return {};
+    });
+    on('move', data => {
+      const { room, player } = current();
+      if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
+      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
+      engine(room).act(room.game, player.id, data,context(room));
+      broadcast(room);
+      return {};
+    });
+    on('restart-game', () => {
+      const { room } = current(true);
+      if (!room.game?.finished) throw new Error('Finish this game first.');
+      if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
+      room.game = engine(room).createGame(room.players, undefined, room.options);
+      broadcast(room); return {};
+    });
+    on('back-to-lobby', () => {
+      const { room } = current(true);
+      if (!room.game?.finished) throw new Error('Finish this game first.');
+      room.game = null;
+      room.players.forEach(p => { p.ready = p.bot; });
+      room.status = 'lobby';
+      broadcast(room);
+      return {};
+    });
+    on('leave-room', () => { leave(socket, true); return {}; });
+    socket.on('disconnect', () => leave(socket));
+  });
+  const cleanup = setInterval(() => {
+    for (const [code, room] of rooms) {
+      if (![...io.sockets.sockets.values()].some(s => s.data.code === code) && Date.now() - room.touched > 2 * 60 * 60 * 1000) {
+        clearTimeout(room.botTimer);clearTimeout(room.turnTimer);
+        rooms.delete(code);
+      }
+    }
+  }, 60000);
+  cleanup.unref();
+  return { app, http, io, rooms, close: async () => {
+    clearInterval(cleanup);
+    for (const room of rooms.values()) {clearTimeout(room.botTimer);clearTimeout(room.turnTimer);}
+    await new Promise(resolve => io.close(resolve));
+  } };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const party = createPartyServer();
+  const port = Number(process.env.PORT) || 3000;
+  party.http.listen(port, '0.0.0.0', () => {
+    console.log(`\nMikebox Party is ready!\n  Computer: http://localhost:${port}`);
+    for (const net of Object.values(networkInterfaces()).flat()) {
+      if (net && net.family === 'IPv4' && !net.internal) console.log(`  Phone / TV: http://${net.address}:${port}`);
+    }
+    console.log('\nConnect phones to the same Wi-Fi as this computer.\n');
+  });
+  party.http.on('error', error => {
+    console.error(error.code === 'EADDRINUSE' ? `Port ${port} is busy. Stop the other server or set PORT to another port.` : error.message);
+    process.exit(1);
+  });
+}

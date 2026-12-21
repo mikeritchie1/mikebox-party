@@ -1,0 +1,85 @@
+import {test,expect} from '@playwright/test';
+import {io} from 'socket.io-client';
+import {createPartyServer} from '../../server.js';
+
+const ask=(socket,event,data={})=>new Promise((resolve,reject)=>socket.timeout(3000).emit(event,data,(error,result)=>error?reject(error):result.ok?resolve(result):reject(new Error(result.error))));
+
+test('eight dashboard tiles fit two rows, previews retain classic backs, and avatar choices scroll only vertically',async({browser})=>{
+  const party=createPartyServer();await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+  const base=`http://127.0.0.1:${party.http.address().port}`,sockets=[];
+  const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await context.newPage();
+  try{
+    for(let i=0;i<8;i++){
+      const socket=io(base,{transports:['websocket'],forceNew:true});sockets.push(socket);
+      await new Promise((r,j)=>{socket.once('connect',r);socket.once('connect_error',j)});
+      await ask(socket,'create-room',{name:`Host ${i+1}`});
+      if(!i)for(let n=0;n<7;n++)await ask(socket,'add-bot');
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base);await expect(page.locator('#connection')).toContainText('LIVE');
+    await page.getByRole('button',{name:'Customization',exact:true}).click();await page.getByRole('button',{name:'Durak skins',exact:true}).click();await page.getByRole('button',{name:'Classic blue',exact:true}).click();
+    await expect(page.locator('.game-tile .back-card')).toHaveCSS('background-color','rgb(171, 36, 56)');
+    expect(await page.locator('.durak-tile h2').evaluate(e=>getComputedStyle(e).textAlign)).toBe('center');
+    await page.getByRole('button',{name:'Close customization',exact:true}).click();
+    await page.screenshot({path:'test-results/dashboard-library-landscape.png'});
+    await page.getByRole('button',{name:'Durak',exact:true}).click();await expect(page.locator('.room-browser>button')).toHaveCount(8);
+    for(const size of [{width:1280,height:720},{width:844,height:390},{width:568,height:320}]){
+      await page.setViewportSize(size);
+      const layout=await page.locator('.room-browser>button').evaluateAll(tiles=>tiles.map(e=>({x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth,h:e.offsetHeight,bottom:e.getBoundingClientRect().bottom})));
+      expect(new Set(layout.map(r=>r.x)).size).toBe(4);expect(new Set(layout.map(r=>r.y)).size).toBe(2);
+      expect(layout.every(r=>r.w===r.h&&r.bottom<=size.height+1)).toBe(true);
+      const full=page.locator('.room-tile').filter({hasText:'8/8 players'});
+      expect(await full.evaluate(e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll('.room-player-avatar,.room-player-name,.room-tile-footer')].every(p=>{const a=p.getBoundingClientRect();return a.top>=r.top&&a.bottom<=r.bottom+1})})).toBe(true);
+    }
+    await page.setViewportSize({width:844,height:390});await page.screenshot({path:'test-results/dashboard-eight-landscape.png'});
+    await page.getByRole('button',{name:'Next rooms',exact:true}).click();await expect(page.locator('.room-browser>button')).toHaveCount(2);
+    await page.getByRole('button',{name:'Previous rooms',exact:true}).click();await expect(page.locator('.room-browser>button')).toHaveCount(8);
+    await page.getByRole('button',{name:'Choose avatar',exact:true}).click();
+    await expect(page.locator('.menu-scroll-down')).toHaveCSS('opacity','1');await expect(page.locator('.menu-scroll-up')).toHaveCSS('opacity','0');
+    const options=page.locator('.dashboard-avatar-options');
+    const menu=await options.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,overflow:getComputedStyle(e).overflowX,buttons:[...e.children].map(b=>b.offsetWidth)}));expect(menu.scroll<=menu.width&&menu.overflow==='hidden',JSON.stringify(menu)).toBe(true);
+    await options.evaluate(e=>{e.scrollTop=e.scrollHeight;e.scrollLeft=50;});
+    await expect(page.locator('.menu-scroll-up')).toHaveCSS('opacity','1');await expect(page.locator('.menu-scroll-down')).toHaveCSS('opacity','0');
+    expect(await options.evaluate(e=>e.scrollLeft)).toBe(0);
+    await page.getByRole('button',{name:'unicorn',exact:true}).click();await expect(page.locator('.profile-avatar')).toHaveText(String.fromCodePoint(0x1f984));
+    await page.screenshot({path:'test-results/avatar-scroll-arrows.png'});
+  }finally{for(const socket of sockets)socket.disconnect();await context.close();await party.close();}
+});
+
+test('all opponents fit with larger centered avatars, straight piles, circular controls and persistent reactions',async({browser})=>{
+  const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+  const base=`http://127.0.0.1:${party.http.address().port}`;
+  const pc=await browser.newContext(),mobile=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+  const phone=await mobile.newPage(),tv=await pc.newPage();
+  try{
+    await phone.goto(base);await expect(phone.locator('#connection')).toContainText('LIVE');await phone.getByRole('button',{name:'Durak',exact:true}).click();await phone.getByRole('button',{name:'Host game',exact:true}).click();
+    for(let n=0;n<7;n++){await phone.locator('[data-action=bot]').first().click();await expect(phone.locator('.seat')).toHaveCount(n+2);}
+    const colors=await phone.locator('.seat .avatar').evaluateAll(es=>es.map(e=>getComputedStyle(e).backgroundColor));expect(new Set(colors).size).toBe(8);
+    const code=await phone.locator('.room-code').innerText();await tv.goto(`${base}/?watch=${code}`);
+    await phone.getByRole('button',{name:'Ready',exact:true}).click();await phone.getByRole('button',{name:'Play game',exact:true}).click();await expect(phone.locator('.opponent')).toHaveCount(7);await expect(tv.locator('.opponent')).toHaveCount(8);
+    const room=party.rooms.get(code),g=room.game;
+    g.discard.push(g.deck.shift());g.players[1].hand.push(...g.deck.splice(0,g.deck.length-2),...g.players[2].hand.splice(0,5),...g.players[3].hand.splice(0,2));
+    await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
+    for(const [page,sizes] of [[tv,[{width:1280,height:720},{width:900,height:720}]],[phone,[{width:844,height:390},{width:568,height:320},{width:390,height:844}]]]){
+      for(const size of sizes){
+        await page.setViewportSize(size);
+        await expect.poll(()=>page.locator('.opponents').evaluate(e=>({x:e.scrollWidth<=e.clientWidth+1,y:e.scrollHeight<=e.clientHeight+1,overflow:getComputedStyle(e).overflowX}))).toEqual({x:true,y:true,overflow:'hidden'});
+        await expect.poll(()=>page.locator('.opponent').evaluateAll(es=>es.map(e=>{const name=e.querySelector('strong'),a=e.querySelector('.avatar'),cards=e.querySelector('.opponent-cards');return {above:name.offsetTop+name.offsetHeight<=a.offsetTop,centered:Math.abs(a.offsetLeft+a.offsetWidth/2-cards.offsetLeft-cards.offsetWidth/2)<=1,fit:cards.scrollWidth<=cards.clientWidth+1}}))).toEqual(Array(page===tv?8:7).fill({above:true,centered:true,fit:true}));
+        const circle=await page.locator('.spectator-toggle').evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight,min:getComputedStyle(e).minHeight,max:getComputedStyle(e).maxHeight,padding:getComputedStyle(e).padding,variable:getComputedStyle(e).getPropertyValue('--header-circle-size')}));expect(circle.w===circle.h,JSON.stringify(circle)).toBe(true);
+        expect(await page.locator('.opponent .avatar').first().evaluate(e=>e.offsetWidth)).toBeGreaterThanOrEqual(page===tv?56:34);
+      }
+    }
+    await phone.setViewportSize({width:844,height:390});
+    const piles=await phone.evaluate(()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect(),deck=rect('.draw-pile>.card-back'),discard=rect('.discard-pile>.card-back'),trump=rect('.trump-label'),deckLabel=rect('.deck-pile>.pile-caption'),discardLabel=rect('.discard-area>.pile-caption');
+      return {straight:[...document.querySelectorAll('.piles-group .card-back')].every(e=>getComputedStyle(e).transform==='none'),centered:Math.abs(deck.x+deck.width/2-trump.x-trump.width/2)<1,between:Math.abs((discard.bottom+deck.top)/2-trump.y-trump.height/2)<1,labels:discardLabel.bottom<discard.top&&deckLabel.top>deck.bottom};
+    });expect(piles).toEqual({straight:true,centered:true,between:true,labels:true});
+    await tv.getByRole('button',{name:'How to play',exact:true}).click();await expect(tv.locator('.help-profile')).toHaveCount(0);await tv.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+    const timer=tv.locator('.turn-timer>span').first();
+    await timer.evaluate(e=>{const a=e.getAnimations().find(a=>a.animationName==='timer-urgency');a.currentTime=parseFloat(getComputedStyle(e).getPropertyValue('--time-duration'))*.95;});
+    await expect(timer).toHaveCSS('background-color','rgb(237, 98, 91)');
+    await phone.getByRole('button',{name:'Reactions',exact:true}).click();await phone.getByRole('button',{name:'smile',exact:true}).click();await expect(phone.getByRole('button',{name:'Close reactions',exact:true})).toBeVisible();
+    await phone.waitForTimeout(950);await phone.getByRole('button',{name:'clap',exact:true}).click();await expect(tv.locator('.floating-reaction[aria-label$="clap"]')).toBeVisible();
+    await expect(phone.locator('.emoji-control')).toHaveClass(/expanded/);await phone.getByRole('button',{name:'Close reactions',exact:true}).click();await expect(phone.locator('.emoji-picker')).toBeHidden();
+    await phone.screenshot({path:'test-results/seven-opponents-phone.png'});await tv.screenshot({path:'test-results/eight-players-tv.png'});
+  }finally{await mobile.close();await pc.close();await party.close();}
+});

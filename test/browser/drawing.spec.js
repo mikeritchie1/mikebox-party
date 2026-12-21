@@ -1,0 +1,61 @@
+import {test,expect} from '@playwright/test';
+
+test('Drawing Game passes private pages, preserves canvas edits, fits drawings and synchronizes owner-led reveals',async({page,browser})=>{
+  test.setTimeout(60000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');await page.getByRole('button',{name:'Drawing Game',exact:true}).click();
+  await page.getByRole('button',{name:'Host game',exact:true}).click();
+  await expect(page.locator('.simple-lobby h1')).toHaveText('Drawing Game');
+  await expect(page.locator('.starting-hand')).toHaveCount(0);
+  const code=await page.locator('.room-code').innerText();
+  const contexts=[];const pages=[page];
+  try{
+    for(const [name,viewport] of [['Sketcher',{width:844,height:390}],['Guesser',{width:390,height:844}]]){
+      const context=await browser.newContext({viewport,hasTouch:true,isMobile:true});contexts.push(context);
+      const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));pages.push(p);
+      await p.goto(`/?room=${code}`);await p.locator('#join-name').fill(name);await p.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
+    }
+    for(const p of pages)await p.getByRole('button',{name:'Ready',exact:true}).click();
+    await page.getByRole('button',{name:'Play game',exact:true}).click();
+    for(let i=0;i<3;i++){await expect(pages[i].locator('#drawing-phrase')).toBeVisible();await pages[i].locator('#drawing-phrase').fill(`Secret ${i}`);await pages[i].locator('#drawing-ready').click();}
+    for(let i=0;i<3;i++){
+      const p=pages[i];await expect(p.locator('.drawing-prompt strong')).toHaveText(`Secret ${(i+2)%3}`);
+      const canvas=p.locator('canvas'),r=await canvas.boundingBox();
+      await p.mouse.move(r.x+r.width*.4,r.y+r.height*.4);await p.mouse.down();await p.mouse.move(r.x+r.width*.6,r.y+r.height*.6,{steps:15});await p.mouse.up();
+      await expect.poll(()=>p.evaluate(()=>state.game.round)).toBe(1);
+      await p.getByRole('button',{name:'Undo',exact:true}).click();await p.getByRole('button',{name:'Redo',exact:true}).click();
+      if(i===1){
+        const before=await p.locator('.drawing-zoom').innerText();
+        const cdp=await p.context().newCDPSession(p),x=r.x+r.width/2,y=r.y+r.height/2;
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-35,y,id:1},{x:x+35,y,id:2}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-70,y,id:1},{x:x+70,y,id:2}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await expect(p.locator('.drawing-zoom')).not.toHaveText(before);
+        await p.getByRole('button',{name:'Fit',exact:true}).click();await cdp.detach();
+      }
+    }
+    // A remote readiness update must leave the other person's live ink intact.
+    await pages[0].locator('#drawing-ready').click();
+    const inkCount=await pages[1].evaluate(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v>0).length;});expect(inkCount).toBeGreaterThan(100);
+    await pages[1].getByRole('button',{name:'Eraser',exact:true}).click();await expect(pages[1].getByRole('slider',{name:'Eraser size'})).toBeVisible();
+    // The browser can reconnect and recover the same private page from autosaved ink.
+    await expect.poll(()=>pages[2].evaluate(async()=>{const me=state.players.find(p=>p.id===state.selfId);await request('update-profile',{name:me.name,avatar:me.avatar});return state.game.draft?.strokes?.length||0;})).toBeGreaterThan(0);
+    await pages[2].reload();await expect(pages[2].locator('canvas')).toBeVisible();
+    await pages[1].locator('#drawing-ready').click();await pages[2].locator('#drawing-ready').click();
+    for(let i=0;i<3;i++){
+      await expect(pages[i].locator('canvas')).toBeVisible();await expect(pages[i].locator('.drawing-prompt')).toHaveText('What does this drawing show?');
+      await pages[i].locator('#drawing-phrase').fill(`Guess ${i}`);await pages[i].locator('#drawing-ready').click();
+    }
+    for(let book=0;book<3;book++){
+      const owner=pages[book];for(const p of pages)await expect(p.locator('.revealed-phrase')).toHaveText(`Secret ${book}`);
+      await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
+      await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('canvas')).toBeVisible();
+      await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.revealed-phrase')).toHaveText(`Secret ${book}`);
+      await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
+      await owner.getByRole('button',{name:'Finish',exact:true}).click();
+    }
+    for(const p of pages)await expect(p.locator('.drawing-finished')).toBeVisible();
+    await page.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of pages)await expect(p.locator('.seat')).toHaveCount(3);
+    expect(errors).toEqual([]);await page.screenshot({path:'test-results/drawing-lobby.png'});
+  }finally{for(const c of contexts)await c.close();}
+});

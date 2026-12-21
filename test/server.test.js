@@ -1,0 +1,327 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { io as client } from 'socket.io-client';
+import { createPartyServer } from '../server.js';
+
+const ask = (socket, event, data = {}) => new Promise((resolve, reject) => {
+  socket.timeout(3000).emit(event, data, (err, response) => err ? reject(err) : resolve(response));
+});
+async function setup(t,options={}) {
+  const party = createPartyServer({ botDelay: 10,...options });
+  await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${party.http.address().port}`;
+  const clients = [];
+  t.after(async () => { for (const c of clients) c.disconnect(); await party.close(); });
+  async function connect() {
+    const c = client(url, { transports: ['websocket'], forceNew: true });
+    clients.push(c); c.clients=clients;
+    c.on('state', state => { c.state = state; });
+    await new Promise((resolve, reject) => { c.once('connect', resolve); c.once('connect_error', reject); });
+    return c;
+  }
+  return { party, url, connect };
+}
+async function start(socket) {
+  for (const c of socket.clients.filter(c=>c.state?.code===socket.state?.code && c.state?.selfId)) await ask(c,'set-ready',{ready:true});
+  return ask(socket,'start-game');
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 30));
+
+test('server clocks expire openings and defenses, reset on cards, and keep the same deadline on Pass',async t=>{
+  const {connect,party}=await setup(t,{timerScale:.04});const host=await connect(),defender=await connect(),right=await connect();
+  const {code}=await ask(host,'create-room',{name:'Host'});await ask(defender,'join-room',{code,name:'Defender'});await ask(right,'join-room',{code,name:'Right'});await start(host);
+  const room=party.rooms.get(code),g=room.game;
+  const until=async predicate=>{const end=Date.now()+3000;while(!predicate()){assert.ok(Date.now()<end,'clock event did not arrive');await new Promise(r=>setTimeout(r,10));}};
+  const original=g.attacker;assert.equal(host.state.game.timer.duration,600);
+  await until(()=>g.round===2);assert.equal(g.attacker,(original+1)%3);
+  const c=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
+  async function reset(){
+    g.players[0].hand=[c(6),c(6,'diamonds'),c(10)];g.players[1].hand=[c(7),c(7,'spades'),c(7,'diamonds')];g.players[2].hand=[c(6,'spades'),c(12)];
+    Object.assign(g,{attacker:0,refillAttacker:0,defender:1,actor:0,phase:'attack',table:[],passed:[],attackers:[0,2],limit:3,deck:[],discard:[],taking:false});g.activity++;
+    await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+  }
+  await reset();await ask(host,'move',{type:'attack',cardId:'clubs-6'});
+  assert.equal(host.state.game.timer.duration,1000);const first=room.turnEndsAt;
+  await tick();await ask(host,'update-profile',{name:'Host',avatar:'fox'});assert.equal(room.turnEndsAt,first);
+  assert.equal((await ask(host,'move',{type:'pass'})).ok,false);
+  await tick();await ask(right,'move',{type:'attack',cardId:'spades-6'});assert.ok(room.turnEndsAt>first);
+  const second=room.turnEndsAt;await tick();await ask(defender,'move',{type:'defend',cardId:'clubs-7'});assert.ok(room.turnEndsAt>second);
+  await ask(defender,'move',{type:'defend',cardId:'spades-7'});assert.equal(host.state.game.timer.duration,600);
+  const addingDeadline=room.turnEndsAt;await ask(host,'move',{type:'pass'});assert.equal(room.turnEndsAt,addingDeadline);
+  await until(()=>right.state.game.passedIds.length===1);assert.deepEqual(right.state.game.passedIds,[room.players[0].id]);
+  const round=g.round;await ask(right,'move',{type:'pass'});assert.equal(g.round,round+1);assert.equal(g.discard.length,4);
+  await reset();await ask(host,'move',{type:'attack',cardId:'clubs-6'});const beforeTimeout=g.round;
+  await until(()=>g.round>beforeTimeout);
+  assert.equal(g.players[1].hand.length,4);assert.equal(g.attacker,2);assert.equal(g.discard.length,0);
+});
+
+test('simultaneous socket attacks share the defender capacity and bots can attack a waiting human',async t=>{
+  const {connect,party}=await setup(t);const left=await connect(),defender=await connect(),right=await connect();
+  const {code}=await ask(left,'create-room',{name:'Left'});await ask(defender,'join-room',{code,name:'Defender'});await ask(right,'join-room',{code,name:'Right'});await start(left);
+  const room=party.rooms.get(code),g=room.game,c=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
+  g.players[0].hand=[c(6),c(6,'diamonds')];g.players[1].hand=[c(7,'hearts'),c(8,'hearts')];g.players[2].hand=[c(6,'spades'),c(10)];
+  Object.assign(g,{attacker:0,refillAttacker:0,defender:1,actor:0,phase:'attack',table:[],passed:[],attackers:[0,2],limit:2,trump:'hearts'});
+  assert.equal((await ask(left,'move',{type:'attack',cardId:'clubs-6'})).ok,true);
+  const results=await Promise.all([ask(left,'move',{type:'attack',cardId:'diamonds-6'}),ask(right,'move',{type:'attack',cardId:'spades-6'})]);
+  assert.equal(results.filter(r=>r.ok).length,1);assert.equal(g.table.length,2);
+  assert.equal((await ask(defender,'move',{type:'defend',cardId:'hearts-7',target:1})).ok,true);
+  assert.equal((await ask(defender,'move',{type:'defend',cardId:'hearts-8',target:0})).ok,true);
+  assert.equal(g.discard.length,4);
+  g.players[0].hand=[c(6),c(10)];g.players[1].hand=[c(7),c(8),c(9)];g.players[2].hand=[c(6,'spades'),c(11)];
+  room.players[2].bot=true;
+  Object.assign(g,{attacker:0,refillAttacker:0,defender:1,actor:0,phase:'attack',table:[],passed:[],attackers:[0,2],limit:3});
+  await ask(left,'move',{type:'attack',cardId:'clubs-6'});await tick();
+  assert.equal(g.table.length,2);assert.equal(g.table[1].attack.id,'spades-6');assert.equal(g.actor,1);
+});
+
+test('only hosts restart or return finished games to the lobby without moving any seats', async t => {
+  const {connect,party}=await setup(t);const host=await connect();const guest=await connect();const watcher=await connect();
+  const {code}=await ask(host,'create-room',{name:'Host'});
+  await ask(guest,'join-room',{code,name:'Guest'});await ask(watcher,'join-room',{code,name:'Watcher',spectator:true});
+  await start(host);const room=party.rooms.get(code);
+  const seats=room.players.map(p=>p.id),spectators=room.spectators.map(p=>p.id),options={...room.options};
+  assert.equal((await ask(host,'restart-game')).ok,false);assert.equal((await ask(host,'back-to-lobby')).ok,false);
+  room.game.finished=true;room.game.loser=seats[1];
+  assert.equal((await ask(guest,'restart-game')).ok,false);assert.equal((await ask(watcher,'back-to-lobby')).ok,false);
+  const old=room.game;assert.equal((await ask(host,'restart-game')).ok,true);assert.notEqual(room.game,old);
+  assert.equal(room.game.finished,false);assert.equal(room.game.round,1);assert.deepEqual(room.options,options);
+  assert.deepEqual(room.players.map(p=>p.id),seats);assert.deepEqual(room.spectators.map(p=>p.id),spectators);
+  room.game.finished=true;
+  assert.equal((await ask(host,'back-to-lobby')).ok,true);
+  assert.equal(room.game,null);assert.equal(room.status,'lobby');assert.ok(room.players.every(p=>!p.ready));
+  assert.deepEqual(room.players.map(p=>p.id),seats);assert.deepEqual(room.spectators.map(p=>p.id),spectators);
+});
+
+test('private rooms disappear from discovery but remain joinable by code', async t => {
+  const {connect,url}=await setup(t);
+  const host=await connect();const guest=await connect();const observer=await connect();
+  let listing=[];observer.on('rooms',rooms=>{listing=rooms;});
+  const {code}=await ask(host,'create-room',{name:'Host'});await tick();
+  assert.ok(listing.some(r=>r.code===code));
+  assert.equal((await ask(guest,'join-room',{code,name:'Guest'})).ok,true);
+  assert.equal((await ask(guest,'set-visibility',{isPublic:false})).ok,false);
+  assert.equal((await ask(host,'set-visibility',{isPublic:'private'})).ok,false);
+  assert.equal((await ask(host,'set-visibility',{isPublic:false})).ok,true);await tick();
+  assert.ok(!listing.some(r=>r.code===code));
+  assert.ok(!(await (await fetch(`${url}/api/rooms`)).json()).some(r=>r.code===code));
+  assert.equal(host.state.isPublic,false);assert.equal(guest.state.isPublic,false);
+  assert.equal((await ask(observer,'join-room',{code,name:'By code'})).ok,true);
+  assert.equal((await ask(host,'set-visibility',{isPublic:true})).ok,true);await tick();
+  assert.ok(listing.some(r=>r.code===code));
+  await start(host);
+  assert.equal((await ask(host,'set-visibility',{isPublic:false})).ok,false);
+});
+
+test('multiplayer room sync, host permissions, capacity, and private spectator state', async t => {
+  const { connect } = await setup(t);
+  const host = await connect();
+  const created = await ask(host, 'create-room', { name: 'Mike' });
+  assert.equal(created.ok, true);
+  assert.match(created.code, /^[A-Z]{4}$/);
+  const guest = await connect();
+  assert.equal((await ask(guest, 'join-room', { code: created.code.toLowerCase(), name: '<b>Alex</b>' })).ok, true);
+  assert.equal((await ask(guest, 'start-game')).ok, false);
+  assert.equal((await ask(guest, 'add-bot')).ok, false);
+  for (let n = 0; n < 6; n++) assert.equal((await ask(host, 'add-bot')).ok, true);
+  assert.equal((await ask(host, 'add-bot')).ok, false);
+  const extra = await connect();
+  assert.equal((await ask(extra, 'join-room', { code: created.code, name: 'Extra' })).ok, false);
+  assert.equal((await ask(extra, 'watch-room', { code: created.code })).ok, true);
+  assert.equal((await ask(extra, 'start-game')).ok, false);
+  assert.equal((await start(host)).ok, true);
+  await tick();
+  assert.equal(host.state.players.length, 8);
+  assert.equal(host.state.game.deckSize, 54);
+  assert.equal(extra.state.game.hand.length, 0);
+  assert.equal(extra.state.game.legal.length, 0);
+  assert.ok(host.state.game.players.every(p => !('hand' in p)));
+  assert.ok(host.state.players.every(p => !('token' in p) && !('socketId' in p)));
+  assert.notDeepEqual(host.state.game.hand, guest.state.game.hand);
+});
+test('a refresh/reconnect restores the exact seat and cards with its private token', async t => {
+  const { connect } = await setup(t);
+  const host = await connect();
+  const created = await ask(host, 'create-room', { name: 'Host' });
+  const guest = await connect();
+  const joined = await ask(guest, 'join-room', { code: created.code, name: 'Guest' });
+  await start(host);
+  await tick();
+  const old = guest.state;
+  guest.disconnect();
+  await tick();
+  const restored = await connect();
+  assert.equal((await ask(restored, 'join-room', { code: created.code, token: joined.token })).ok, true);
+  await tick();
+  assert.equal(restored.state.selfId, old.selfId);
+  assert.deepEqual(restored.state.game.hand, old.game.hand);
+  assert.equal(restored.state.players.length, 2);
+});
+test('room isolation, invalid codes and moves, and replacing an offline player with a bot', async t => {
+  const { connect } = await setup(t);
+  const a = await connect();
+  const b = await connect();
+  assert.equal((await ask(a, 'join-room', { code: 'NOPE', name: 'A' })).ok, false);
+  const first = await ask(a, 'create-room', { name: 'A' });
+  const second = await ask(b, 'create-room', { name: 'B' });
+  assert.notEqual(first.code, second.code);
+  await ask(a, 'add-bot');
+  await tick();
+  assert.equal(b.state.players.length, 1);
+  const c = await connect();
+  await ask(c, 'join-room', { code: second.code, name: 'C' });
+  await start(b);
+  await tick();
+  const before = b.state.game;
+  assert.equal((await ask(b, 'move', { type: 'attack', cardId: 'clubs-999' })).ok, false);
+  const id = c.state.selfId;
+  c.disconnect();
+  await tick();
+  assert.equal((await ask(b, 'replace-bot', { id })).ok, true);
+  await tick();
+  assert.equal(b.state.players.find(p => p.id === id).bot, true);
+  assert.equal(b.state.game.deckSize, before.deckSize);
+});
+test('HTTP serves the app, LAN discovery and locally generated QR invites', async t => {
+  const { url } = await setup(t);
+  const page = await fetch(url);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Mikebox Party/);
+  const { version } = await (await fetch(`${url}/api/version`)).json();
+  assert.ok(html.includes(`data-client-version="${version}"`));
+  assert.ok(html.includes(`/app.js?v=${version}`));
+  assert.equal(page.headers.get('cache-control'), 'no-store');
+  const network = await (await fetch(`${url}/api/network`)).json();
+  assert.ok(network.port > 0);
+  const qr = await fetch(`${url}/api/qr?url=${encodeURIComponent(`${url}/?room=ABCD`)}`);
+  assert.match(qr.headers.get('content-type'), /svg/);
+  assert.match(await qr.text(), /<svg/);
+});
+
+test('player and spectator reactions use a fixed emoji list and stay inside the room', async t => {
+  const { connect } = await setup(t);
+  const host = await connect();
+  const { code } = await ask(host, 'create-room', { name: 'Host' });
+  const guest = await connect();
+  await ask(guest, 'join-room', { code, name: 'Guest' });
+  const watcher = await connect();
+  await ask(watcher, 'watch-room', { code });
+  const outsider = await connect();
+  await ask(outsider, 'create-room', { name: 'Other room' });
+  const received = [];
+  watcher.on('reaction', data => received.push(data));
+  const outside = [];
+  outsider.on('reaction', data => outside.push(data));
+  assert.equal((await ask(host, 'reaction', { emoji: 'laugh' })).ok, false);
+  await start(host);
+  assert.equal((await ask(watcher, 'reaction', { emoji: 'clap', spectator: false })).ok, true);
+  assert.equal((await ask(guest, 'reaction', { emoji: '<script>' })).ok, false);
+  assert.equal((await ask(guest, 'reaction', { emoji: 'laugh', playerId: 'spoofed' })).ok, true);
+  assert.equal((await ask(guest, 'reaction', { emoji: 'smile' })).ok, false);
+  await tick();
+  assert.equal(received.length, 2);
+  assert.equal(received[0].playerId, watcher.state.selfMemberId);
+  assert.equal(received[0].spectator, true);
+  assert.equal(received[1].playerId, guest.state.selfId);
+  assert.equal(received[1].emoji, 'laugh');
+  assert.equal(received[1].spectator, false);
+  assert.ok(host.state.spectators.some(p=>p.id===watcher.state.selfMemberId));
+  assert.ok(host.state.spectators.every(p=>!('token' in p)&&!('socketId' in p)));
+  assert.equal(outside.length, 0);
+});
+
+test('player names are unique across joins and edits, and profiles sync during play', async t => {
+  const { connect } = await setup(t);
+  const host = await connect();
+  const { code } = await ask(host, 'create-room', { name: 'Mike', avatar: 'cat' });
+  const guest = await connect();
+  const duplicate = await ask(guest, 'join-room', { code, name: '  MIKE  ' });
+  assert.equal(duplicate.ok, false);
+  assert.match(duplicate.error, /already using this name/);
+  await ask(guest, 'join-room', { code, name: 'Pixel', avatar: 'alien' });
+  await start(host);
+  assert.equal((await ask(guest, 'update-profile', { name: 'mike', avatar: 'bear' })).ok, false);
+  assert.equal((await ask(guest, 'update-profile', { name: 'Pixel', avatar: 'robot' })).ok, false);
+  assert.equal((await ask(guest, 'update-profile', { name: 'Nova', avatar: 'bear' })).ok, true);
+  await tick();
+  assert.equal(host.state.players.find(p => p.id === guest.state.selfId).name, 'Nova');
+  assert.equal(host.state.players.find(p => p.id === guest.state.selfId).avatar, 'bear');
+  assert.equal(host.state.game.players.find(p => p.id === guest.state.selfId).name, 'Nova');
+});
+
+
+test('readiness is enforced and spectator role changes preserve host and reconnect identity',async t=>{
+  const {connect}=await setup(t);const host=await connect();const guest=await connect();
+  const created=await ask(host,'create-room',{name:'Host'});
+  const joined=await ask(guest,'join-room',{code:created.code,name:'Guest'});
+  assert.equal((await ask(host,'start-game')).ok,false);
+  await ask(host,'set-ready',{ready:true});
+  assert.equal((await ask(host,'start-game')).ok,false);
+  await ask(guest,'set-ready',{ready:true});await tick();assert.equal(host.state.canStart,true);
+  await ask(guest,'set-ready',{ready:false});await tick();assert.equal(host.state.canStart,false);
+  await ask(host,'set-spectating',{spectator:true});await tick();
+  assert.equal(host.state.isHost,true);assert.equal(host.state.selfId,null);assert.equal(host.state.players.length,1);
+  assert.equal((await ask(host,'set-ready',{ready:true})).ok,false);
+  await ask(host,'add-bot');await ask(guest,'set-ready',{ready:true});
+  assert.equal((await ask(host,'start-game')).ok,true);await tick();
+  assert.equal(host.state.game.hand.length,0);assert.equal(host.state.game.players.length,2);
+  assert.equal((await ask(guest,'set-spectating',{spectator:true})).ok,false);
+  host.disconnect();await tick();const recovered=await connect();
+  assert.equal((await ask(recovered,'join-room',{code:created.code,token:created.token})).ok,true);await tick();
+  assert.equal(recovered.state.isHost,true);assert.equal(recovered.state.selfId,null);
+});
+
+test('spectators can regain a seat in the lobby, but cannot exceed eight seats',async t=>{
+  const {connect}=await setup(t);const host=await connect();
+  await ask(host,'create-room',{name:'Host'});await ask(host,'set-spectating',{spectator:true});
+  for(let n=0;n<8;n++) await ask(host,'add-bot');
+  assert.equal((await ask(host,'set-spectating',{spectator:false})).ok,false);
+  await tick();await ask(host,'remove-player',{id:host.state.players[0].id});
+  assert.equal((await ask(host,'set-spectating',{spectator:false})).ok,true);await tick();
+  assert.equal(host.state.players.length,8);assert.ok(host.state.selfId);assert.equal(host.state.isHost,true);
+  assert.equal(host.state.players.find(p=>p.id===host.state.selfId).ready,false);
+});
+
+test('room discovery publishes only public metadata and tracks active rooms',async t=>{
+  const {connect,url}=await setup(t);const browser=await connect();const host=await connect();
+  const listing=[];browser.on('rooms',rooms=>listing.push(rooms));
+  const created=await ask(host,'create-room',{name:'Public Host'});await tick();
+  const rooms=await (await fetch(`${url}/api/rooms`)).json();
+  assert.equal(rooms.length,1);assert.equal(rooms[0].code,created.code);
+  assert.deepEqual(Object.keys(rooms[0]).sort(),['code','game','host','maxPlayers','players','roster','status']);
+  assert.equal(rooms[0].roster[0].name,'Public Host');assert.ok(!('hand' in rooms[0].roster[0]) && !('token' in rooms[0].roster[0]));
+  assert.equal(rooms[0].host,'Public Host');assert.equal(rooms[0].status,'lobby');
+  await ask(host,'add-bot');await ask(host,'set-ready',{ready:true});await ask(host,'start-game');await tick();
+  assert.equal(listing.at(-1)[0].status,'playing');
+  host.disconnect();await tick();
+  assert.equal((await (await fetch(`${url}/api/rooms`)).json()).length,0);
+});
+
+test('custom avatar payloads are bounded and only JPEG data URLs are accepted',async t=>{
+  const {connect}=await setup(t);const host=await connect();
+  const image='data:image/jpeg;base64,'+Buffer.from([255,216,255,...Array(30).fill(0)]).toString('base64');
+  const created=await ask(host,'create-room',{name:'Photo',avatar:'custom',avatarImage:image});
+  assert.equal(created.ok,true);assert.equal(host.state.players[0].avatarImage,image);
+  assert.equal((await ask(host,'update-profile',{name:'Photo',avatar:'custom',avatarImage:'https://example.com/photo.jpg'})).ok,false);
+  assert.equal((await ask(host,'update-profile',{name:'Photo',avatar:'custom',avatarImage:'data:image/svg+xml;base64,AAAA'})).ok,false);
+  assert.equal((await ask(host,'update-profile',{name:'Photo',avatar:'custom',avatarImage:'data:image/jpeg;base64,'+'A'.repeat(40000)})).ok,false);
+  assert.equal((await ask(host,'update-profile',{name:'Photo',avatar:'cat'})).ok,true);
+  await tick();assert.equal(host.state.players[0].avatarImage,null);
+});
+
+test('only hosts change game options and insufficient deals cannot start',async t=>{
+  const {connect}=await setup(t);const host=await connect();const guest=await connect();
+  const {code}=await ask(host,'create-room',{name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});
+  assert.equal(host.state.options.jokers,true);assert.equal(host.state.options.attackMode,'neighbors');
+  const options={jokers:true,attackMode:'everyone',startingHand:20};
+  assert.equal((await ask(guest,'set-options',options)).ok,false);
+  assert.equal((await ask(host,'set-options',options)).ok,true);
+  await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});await tick();
+  assert.equal(host.state.canStart,false);assert.equal(host.state.deckSize,38);
+  assert.match((await ask(host,'start-game')).error,/Not enough cards/);
+  await ask(host,'set-options',{jokers:false,attackMode:'everyone',startingHand:18});
+  await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});
+  assert.equal((await ask(host,'start-game')).ok,true);await tick();
+  assert.equal(host.state.game.deckSize,36);assert.equal(host.state.game.hand.length,18);assert.equal(guest.state.game.hand.length,18);
+  assert.equal((await ask(host,'set-options',options)).ok,false);
+});

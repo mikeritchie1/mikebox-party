@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f7f2" />
+    <meta name="description" content="Your people. Your phones. A very good game night. Host a room and play Durak together on Mikebox Party." />
+    <title>Mikebox Party — Bring your people.</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css?v=table-controls-4" />
+    <link rel="stylesheet" href="/game-screen.css?v=table-controls-4" />
+    <link rel="stylesheet" href="/card-skins.css?v=table-controls-4" />
+    <script src="/socket.io/socket.io.js" defer></script>
+    <!--GAME_CATALOG-->
+    <link rel="stylesheet" href="/games/drawing.css?v=table-controls-4" />
+    <script src="/games/drawing.js?v=table-controls-4" defer></script>
+    <script src="/app.js?v=table-controls-4" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand" aria-label="Mikebox Party">Mikebox Party</div>
+      <span class="connection" id="connection" role="status"><i></i> CONNECTING</span>
+    </header>
+    <main id="app"><div class="loading">Setting the table<span>…</span></div></main>
+    <dialog id="modal" aria-labelledby="modal-title"><div id="modal-content"></div></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

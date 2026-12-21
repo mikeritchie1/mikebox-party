@@ -1,0 +1,193 @@
+/* The game occupies one continuous felt surface, including the private hand. */
+body.in-game{--felt:#214d40;--table-card-w:clamp(48px,14dvh,136px);--hand-card-w:clamp(54px,16dvh,132px);background-color:var(--felt);background-image:radial-gradient(ellipse at 50% 40%,#42775c55,transparent 75%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='5'%3E%3Ccircle cx='1' cy='1' r='.5' fill='%23ffffff' opacity='.04'/%3E%3C/svg%3E");color:#e8eddb;min-height:100dvh;overflow:hidden}
+body.in-game .site-header{display:flex!important;max-width:none;width:100%;height:64px;padding:0 30px;border:0;background:transparent;gap:16px}
+body.in-game .brand{font-size:22px;font-weight:700;letter-spacing:-.6px;white-space:nowrap;color:#f0efdc;line-height:1.2}
+body.in-game .connection{display:none}
+.game-header-controls{margin-left:auto;display:flex;gap:12px;align-items:center}.header-room{font-size:12px;letter-spacing:3px;color:#c5d2b8;margin-right:16px}.game-header-controls .icon-button{width:44px;height:44px;min-height:44px;color:#dce6cf}.game-header-controls .icon-button:hover{background:#ffffff12}
+body.in-game #app{max-width:none;width:100%;padding:0}
+body.in-game .game-page{height:calc(100dvh - 64px);padding:0 26px;display:grid;grid-template-rows:clamp(42px,10dvh,104px) minmax(0,1fr) clamp(118px,26dvh,250px);position:relative;gap:0}
+body.in-game .opponents{position:static;display:flex;justify-content:center;align-items:center;gap:clamp(12px,3vw,60px);padding:0 12px;margin:0;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;pointer-events:auto;min-width:0;scrollbar-width:thin;scrollbar-color:#ffffff20 transparent}
+body.in-game .opponent{border:0!important;border-radius:0;background:transparent!important;box-shadow:none;min-width:112px;max-width:220px;padding:5px 8px;flex:0 0 auto;gap:9px;pointer-events:auto}
+body.in-game .opponent strong{color:#d9e4ca;font-size:12px;max-width:110px;font-weight:500}.in-game .opponent .avatar{width:27px;height:27px;font-size:12px}.in-game .opponent .avatar svg{width:19px}.in-game .opponent.current-player:before{background:#dbd59e;width:45px;bottom:0}.in-game .opponent-cards{margin-left:6px}.in-game .opponent-cards i{width:21px;height:31px;margin-right:-13px}.in-game .opponent-cards b{color:#cad6bc;font-size:9px}
+body.in-game .game-table{min-height:0;height:100%;padding:12px 0 0;border:0;box-shadow:none;background:transparent;border-radius:0;overflow:visible;display:flex;flex-direction:column;isolation:auto}
+body.in-game .table-grain{display:none}
+body.in-game .table-topline{position:absolute;left:7px;top:7px;height:auto;font-size:8px;letter-spacing:1px;z-index:1}.in-game .table-topline>span:last-child{position:static!important;display:flex!important;font-size:8px;gap:7px}.in-game .table-topline b{font-size:24px}
+body.in-game .table-center{flex:1;min-height:0!important;width:100%;height:100%;display:flex;align-items:center;padding:0;gap:clamp(12px,3vw,60px)}
+body.in-game .battlefield{min-height:0;height:100%;align-content:center;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px clamp(12px,2vw,34px);padding:5px 0;flex:1}
+body.in-game .game-table .table-card{width:var(--table-card-w);height:calc(var(--table-card-w)*1.43);border-radius:7px}
+body.in-game .card-pair{width:calc(var(--table-card-w)*1.28);height:calc(var(--table-card-w)*1.97);margin:0;flex-shrink:0}
+body.in-game .cover-card{top:calc(var(--table-card-w)*.44);left:calc(var(--table-card-w)*.22)}
+body.in-game .table-card .card-corner{font-size:calc(var(--table-card-w)*.25);left:7%;top:6%;gap:1px}.in-game .table-card .card-corner small{font-size:.8em}.in-game .table-card .card-center{font-size:calc(var(--table-card-w)*.58)}.in-game .card-corner.bottom{right:7%;bottom:6%}.in-game .pair-number,.in-game .defense-slot{display:none}
+body.in-game .pile-area{width:clamp(40px,10vw,150px);align-self:center}.in-game .draw-pile,.in-game .discard-pile{height:calc(var(--table-card-w)*1.5)}.in-game .card-back{width:calc(var(--table-card-w)*.8);height:calc(var(--table-card-w)*1.15)}.in-game .empty-pile{width:calc(var(--table-card-w)*.75);height:calc(var(--table-card-w)*1.08)}.in-game .pile-label{font-size:8px;margin-top:13px;letter-spacing:1px}.in-game .pile-label b{font-size:10px}
+body.in-game .trump-under{left:40%;top:23%;width:calc(var(--table-card-w)*.72)}body.in-game .trump-under .table-card{width:calc(var(--table-card-w)*.72)!important;height:calc(var(--table-card-w)*1.03)!important}.in-game .trump-under .card-center{font-size:calc(var(--table-card-w)*.4)}
+body.in-game .table-bottomline{display:none}
+body.in-game .turn-bar{position:absolute;bottom:24px;right:28px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:12px;min-height:0;max-width:180px;padding:0;text-align:right;background:transparent}
+body.in-game .turn-bar h2{font-size:12px;font-weight:500;line-height:1.5;color:#c7d8b8;justify-content:flex-end}.in-game .turn-bar .pulse-dot{background:#dfd59c;box-shadow:none}.in-game .turn-actions .button{min-height:44px;padding:10px 17px;font-size:12px;background:#e6d6a4;color:#263e2e;border:0;box-shadow:0 3px 9px #0b281e30}.in-game .turn-actions .button:hover{background:#f1e5bd}
+body.in-game .hand-section{border:0;background:transparent;box-shadow:none;border-radius:0;padding:0 160px 0 0;min-width:0;display:flex;align-items:center}
+body.in-game .hand-heading,body.in-game .hand-footer{display:none}
+body.in-game .hand{width:100%;min-height:0;height:100%;padding:18px 8px 10px;display:flex;align-items:center;justify-content:safe center;gap:clamp(7px,1vw,16px);scrollbar-color:#ffffff20 transparent}
+body.in-game .hand .playing-card{width:var(--hand-card-w);height:calc(var(--hand-card-w)*1.43);border-radius:7px;box-shadow:0 5px 12px #09281955}
+body.in-game .hand .card-corner{font-size:calc(var(--hand-card-w)*.26);top:6%;left:7%;gap:1px}.in-game .hand .card-corner small{font-size:.8em}.in-game .hand .card-center{font-size:calc(var(--hand-card-w)*.6)}
+body.in-game .hand .playing-card:disabled{background:#f8f2df;filter:none;opacity:1}body.in-game .hand .playing-card.playable{box-shadow:0 0 0 2px #dacd8d,0 7px 15px #09281966;transform:translateY(-6px)}
+body.in-game .empty-hand{min-height:0;height:100%;color:#b6cfaa}
+body.in-game.tv-mode .game-page{grid-template-rows:clamp(62px,14dvh,120px) minmax(0,1fr) 68px}
+body.in-game.tv-mode .opponents{flex-wrap:wrap;overflow:auto;gap:12px 28px}.in-game.tv-mode .opponent{min-width:145px}.in-game.tv-mode .turn-bar{bottom:22px}.in-game.tv-mode .tv-caption{display:none}
+body.in-game.hand-only .game-page{display:flex;align-items:center;justify-content:center;padding:0 26px}
+body.in-game.hand-only .game-table,body.in-game.hand-only .opponents{display:none!important}
+body.in-game.hand-only .hand-section{width:100%;height:100%;padding-right:150px}.in-game.hand-only .turn-bar>div:first-child{display:flex}
+body.in-game.hand-only{--hand-card-w:clamp(78px,24dvh,190px)}
+body.in-game.hand-only{--hand-card-w:clamp(70px,min(27dvh,calc((100vw - 270px)/6)),190px)}
+@media(max-width:650px){body.in-game .site-header{height:52px;padding:0 12px;gap:8px}.in-game .brand{font-size:15px;letter-spacing:-.4px}.game-header-controls{gap:2px}.header-room{font-size:9px;letter-spacing:1.5px;margin-right:2px}.game-header-controls .icon-button{width:36px;height:44px;padding:7px}body.in-game .game-page{height:calc(100dvh - 52px);padding:0 12px;grid-template-rows:65px minmax(0,1fr) 210px}body.in-game{--table-card-w:clamp(43px,12vw,65px);--hand-card-w:72px}body.in-game .opponents{justify-content:flex-start;gap:8px;padding:0}.in-game .opponent{min-width:115px;padding:5px}.in-game .opponent strong{font-size:10px;max-width:65px}.in-game .opponent-cards i{width:15px;height:23px;margin-right:-10px}.in-game .opponent .avatar{width:24px;height:24px;font-size:10px}body.in-game .table-center{gap:9px}.in-game .pile-label{font-size:6px;letter-spacing:.4px}.in-game .pile-label b{font-size:8px}body.in-game .battlefield{gap:15px 8px}body.in-game .hand-section{padding:0 0 63px}body.in-game .turn-bar{bottom:12px;right:14px;flex-direction:row;align-items:center;max-width:100%;gap:15px}.in-game .turn-bar h2{font-size:10px}body.in-game.hand-only .game-page{padding:0 12px}body.in-game.hand-only .hand-section{padding:0 0 64px}body.in-game.hand-only{--hand-card-w:clamp(80px,24vw,130px)}body.in-game.tv-mode .game-page{grid-template-rows:130px minmax(0,1fr) 52px}.in-game.tv-mode .opponents{gap:6px}.in-game.tv-mode .opponent{min-width:130px}}
+@media(orientation:landscape) and (max-height:540px){body.in-game .site-header{height:44px;padding:0 20px}.in-game .brand{font-size:17px}.header-room{font-size:10px}.game-header-controls{gap:8px}body.in-game .game-page{height:calc(100dvh - 44px);grid-template-rows:38px minmax(0,1fr) 112px;padding:0 20px}body.in-game{--table-card-w:clamp(40px,13dvh,62px);--hand-card-w:clamp(48px,17dvh,76px)}body.in-game .opponents{position:static;gap:15px;justify-content:center}.in-game .opponent{min-width:105px;max-width:140px;padding:2px 5px;gap:6px}.in-game .opponent .avatar{height:20px;width:20px;font-size:9px}.in-game .opponent strong{font-size:9px;max-width:60px}.in-game .opponent-cards i{height:20px;width:13px;margin-right:-9px}body.in-game .game-table{padding-top:3px}body.in-game .table-center{gap:16px}.in-game .pile-label{font-size:6px;margin-top:6px}body.in-game .hand-section{padding:0 140px 0 0}body.in-game .turn-bar{bottom:14px;right:20px;flex-direction:column;gap:7px;max-width:145px}.in-game .turn-bar h2{font-size:10px}.in-game .turn-actions .button{min-height:36px;font-size:10px;padding:8px 13px}.in-game .table-topline b{font-size:18px}.in-game .table-topline>span:last-child{font-size:6px}body.in-game .hand{padding-top:10px;padding-bottom:4px}body.in-game.hand-only{--hand-card-w:clamp(74px,31dvh,150px)}body.in-game.hand-only .hand-section{padding-right:140px;padding-bottom:0}body.in-game.tv-mode .game-page{grid-template-rows:55px minmax(0,1fr) 40px}body.in-game.tv-mode .opponents{flex-wrap:nowrap;overflow:auto;justify-content:flex-start}}
+@media(orientation:landscape) and (max-height:540px){body.in-game.hand-only{--hand-card-w:clamp(65px,min(27dvh,calc((100vw - 270px)/6)),150px)}}
+body.in-game.hand-only .turn-bar>div:first-child{display:block!important}
+@media(max-width:650px){body.in-game .brand{font-size:17px}}
+/* Piles and action rail flank the shared table; the hand uses the full width. */
+body.in-game .game-table{width:calc(100% - 110px)}
+body.in-game .piles-group{display:flex;align-items:center;gap:clamp(14px,2vw,32px);flex-shrink:0}
+body.in-game .piles-group .pile-area{width:calc(var(--table-card-w)*1.35)}
+body.in-game .piles-group .draw-pile,body.in-game .piles-group .discard-pile{height:calc(var(--table-card-w)*1.65)}
+body.in-game .piles-group .trump-under{left:62%;top:27%;transform:rotate(90deg);z-index:0}
+body.in-game .piles-group .draw-pile>.card-back{z-index:1}
+body.in-game .piles-group .trump-under .card-corner{font-size:calc(var(--table-card-w)*.23)}
+body.in-game .pile-label{font-size:12px;letter-spacing:0;color:#d0ddc1;margin-top:5px;font-weight:600}
+body.in-game .game-actions{position:absolute;right:25px;top:clamp(64px,17dvh,155px);width:95px;display:flex;flex-direction:column;align-items:center;gap:13px;z-index:5}
+.action-status{font-size:11px;color:#d5dfc6;text-align:center;line-height:1.5;overflow-wrap:anywhere;width:100%}
+.rail-button{min-height:42px;min-width:48px;padding:8px 11px;border:1px solid #a6be9340;border-radius:7px;color:#e8edd7;background:#173e3233;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px;line-height:1.2}
+.rail-button:hover{background:#ffffff12}.rail-button small{font-size:9px;color:#adca9e}.rail-button.take-button{background:#e6d6a4;color:#263e2e;border:0;font-size:13px}.emoji-control{position:relative}.emoji-toggle{font-size:25px}.emoji-picker{position:absolute;right:calc(100% + 10px);bottom:0;display:flex;gap:3px;padding:7px;background:#163c31f5;border:1px solid #73956c55;border-radius:12px;box-shadow:0 5px 20px #08221944;width:max-content;max-width:calc(100vw - 110px);flex-wrap:wrap;justify-content:flex-end}.emoji-picker button{width:39px;min-height:40px;font-size:25px;padding:3px;border-radius:7px}.emoji-picker button:hover{background:#ffffff14;transform:translateY(-3px)}
+body.in-game .hand-section,body.in-game.hand-only .hand-section{padding:0!important}
+body.in-game .opponent-count{display:block;color:#cfddbf;font-size:11px;white-space:nowrap;margin-left:4px}
+body.in-game .opponent{max-width:260px;overflow:visible}
+.floating-reaction{position:fixed;z-index:12;font-size:44px;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 4px #09261d66);animation:float-reaction 2.4s ease-out forwards;transform:translate(-50%,-100%)}
+@keyframes float-reaction{0%{opacity:0;transform:translate(-50%,-60%) scale(.7)}12%{opacity:1;transform:translate(-50%,-100%) scale(1.1)}35%{opacity:1;transform:translate(-50%,-115%) scale(1)}100%{opacity:0;transform:translate(-50%,-210%) scale(1)}}
+body.in-game.hand-only .game-actions{top:12px}
+body.in-game.hand-only{--hand-card-w:clamp(70px,min(27dvh,calc((100vw - 130px)/6)),190px)}
+@media(max-width:650px){body.in-game .game-table{width:calc(100% - 66px)}body.in-game .game-actions{right:10px;top:90px;width:58px;gap:10px}.action-status{font-size:9px}.rail-button{padding:7px;min-height:40px;min-width:43px}.rail-button small{font-size:8px}body.in-game .piles-group{gap:9px;flex-direction:row}body.in-game .piles-group .pile-area{width:calc(var(--table-card-w)*1.02)}body.in-game .pile-label{font-size:10px}body.in-game .opponent-count{font-size:10px}.emoji-picker button{width:35px;min-height:38px}.emoji-picker{max-width:calc(100vw - 90px)}body.in-game .table-center{gap:10px}body.in-game.hand-only .game-actions{top:5px}body.in-game.hand-only{--hand-card-w:clamp(75px,24vw,130px)}}
+@media(orientation:landscape) and (max-height:540px){body.in-game .game-actions{top:43px;right:17px;width:75px;gap:7px}body.in-game .game-table{width:calc(100% - 85px)}.action-status{font-size:9px}.rail-button{min-height:33px;padding:6px 10px;font-size:13px}.rail-button small{font-size:7px}.emoji-toggle{font-size:22px}.emoji-picker{bottom:0;padding:5px;gap:1px}.emoji-picker button{width:34px;min-height:36px;font-size:23px}body.in-game .pile-label{font-size:9px}body.in-game .opponent-count{font-size:9px}body.in-game .piles-group{gap:18px}body.in-game.hand-only{--hand-card-w:clamp(65px,min(27dvh,calc((100vw - 130px)/6)),150px)}body.in-game.hand-only .game-actions{top:5px}}
+@media(prefers-reduced-motion:reduce){.floating-reaction{animation:reaction-fade 2.4s forwards!important}@keyframes reaction-fade{0%,85%{opacity:1}100%{opacity:0}}}
+/* Controls have a dedicated row immediately above the private hand. */
+body.in-game .game-page{grid-template-rows:clamp(42px,10dvh,104px) minmax(0,1fr) 58px clamp(118px,26dvh,250px)}
+body.in-game .game-table{width:100%;grid-row:2}
+body.in-game .game-actions{position:relative;top:auto;right:auto;bottom:auto;grid-row:3;width:100%;height:58px;display:flex;flex-direction:row;justify-content:flex-end;align-items:center;gap:12px;padding:0 8px;align-self:end}
+body.in-game .action-status{width:auto;max-width:200px;text-align:right;margin-right:7px;font-size:12px}
+body.in-game .hand-section{grid-row:4;min-height:0}
+body.in-game .turn-actions:empty{display:none}
+body.in-game .rail-button{min-height:42px;min-width:46px}
+body.in-game .emoji-picker{bottom:calc(100% + 7px);right:0;max-width:calc(100vw - 40px)}
+body.in-game .deck-pile{position:relative}
+body.in-game .trump-label{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:10px;color:#c3d1b7}
+body.in-game .trump-label b{font-family:Georgia,serif;font-size:23px;color:#ebe8d1;font-weight:400}
+body.in-game .trump-label b.warm-suit{color:#f4ac91}
+body.in-game .piles-group{gap:calc(var(--table-card-w)*.65)}
+body.in-game .piles-group .pile-area{width:calc(var(--table-card-w)*1.4)}
+body.in-game .piles-group .draw-pile .trump-under{left:58%;top:20%;width:calc(var(--table-card-w)*.9);transform:rotate(90deg)}
+body.in-game .piles-group .draw-pile .trump-under .table-card{width:calc(var(--table-card-w)*.9)!important;height:calc(var(--table-card-w)*1.28)!important}
+body.in-game .piles-group .draw-pile .trump-under .card-corner{font-size:calc(var(--table-card-w)*.27);left:6%;top:5%}
+body.in-game .piles-group .draw-pile .trump-under .card-center{font-size:calc(var(--table-card-w)*.47)}
+body.in-game.hand-only .game-page{display:grid;grid-template-rows:minmax(0,1fr) 58px clamp(160px,42dvh,340px) minmax(0,1fr);align-items:stretch}
+body.in-game.hand-only .game-actions{grid-row:2;position:relative;top:auto;right:auto}
+body.in-game.hand-only .hand-section{grid-row:3;height:100%}
+body.in-game.tv-mode .game-page{grid-template-rows:clamp(62px,14dvh,120px) minmax(0,1fr) 58px}
+@media(max-width:650px){body.in-game .game-page{grid-template-rows:65px minmax(0,1fr) 56px 180px}body.in-game .game-actions{top:auto;right:auto;height:56px;gap:8px;padding:0}body.in-game .action-status{font-size:10px;max-width:135px;margin-right:auto}body.in-game .rail-button{min-height:42px;padding:6px 9px}body.in-game .piles-group{gap:calc(var(--table-card-w)*.65)}body.in-game .piles-group .pile-area{width:calc(var(--table-card-w)*1.4)}body.in-game .trump-label{font-size:9px}body.in-game .trump-label b{font-size:19px}body.in-game.hand-only .game-page{grid-template-rows:minmax(0,1fr) 56px 200px minmax(0,1fr)}body.in-game.hand-only .game-actions{top:auto;right:auto}body.in-game.tv-mode .game-page{grid-template-rows:130px minmax(0,1fr) 56px}}
+@media(orientation:landscape) and (max-height:540px){body.in-game .game-page{grid-template-rows:34px minmax(0,1fr) 46px 105px}body.in-game .game-actions{top:auto;right:auto;height:46px;gap:10px;padding:0}body.in-game .rail-button{min-height:40px;padding:5px 9px}body.in-game .action-status{font-size:10px}body.in-game .piles-group{gap:calc(var(--table-card-w)*.65)}body.in-game .trump-label{font-size:8px;bottom:calc(100% + 1px)}body.in-game .trump-label b{font-size:18px}body.in-game.hand-only .game-page{grid-template-rows:minmax(0,1fr) 46px clamp(130px,45dvh,200px) minmax(0,1fr)}body.in-game.hand-only .game-actions{top:auto;right:auto}body.in-game.tv-mode .game-page{grid-template-rows:50px minmax(0,1fr) 46px}}
+/* One central status; a compact vertical rail for the player's controls. */
+body.in-game .game-status{grid-row:3;align-self:center;justify-self:center;text-align:center;font-size:14px;color:#d8e3ca;line-height:1.4;max-width:calc(100% - 40px);padding:4px 8px}
+body.in-game .game-status.needs-defense-action{color:#ff8c7c;font-weight:600}
+body.in-game .game-status.can-attack-action{color:#9ee794;font-weight:600}
+body.in-game .game-actions{position:absolute;top:clamp(70px,17dvh,160px);right:22px;bottom:auto;width:75px;height:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0;gap:11px}
+body.in-game .game-table{width:calc(100% - 90px)}
+body.in-game .game-actions .turn-actions{flex-direction:column}
+body.in-game .emoji-picker{right:calc(100% + 8px);bottom:0;max-width:calc(100vw - 120px)}
+body.in-game.hand-only .game-actions{position:absolute;top:10px;right:22px;grid-row:auto}
+body.in-game.hand-only .game-status{grid-row:2}
+.landscape-prompt{display:none}
+@media(max-width:650px){body.in-game .site-header{gap:5px;padding:0 10px}body.in-game .brand{font-size:15px}.game-header-controls{gap:0}.game-header-controls .icon-button{width:34px}body.in-game .game-status{font-size:11px}body.in-game .game-actions{top:85px;right:10px;width:56px;gap:9px}body.in-game .game-table{width:calc(100% - 65px)}body.in-game.hand-only .game-actions{top:8px;right:10px}}
+@media(orientation:landscape) and (max-height:540px){body.in-game .game-actions{top:42px;right:15px;width:64px;gap:7px}body.in-game .game-status{font-size:11px}body.in-game .game-table{width:calc(100% - 75px)}body.in-game .game-actions .rail-button{min-height:36px;padding:5px 9px}body.in-game.hand-only .game-actions{top:5px;right:15px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .landscape-prompt{position:fixed;inset:52px 0 0;z-index:10;background:#214d40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;color:#e5ecd6;font-size:17px}body.phone-device.in-game #app{visibility:hidden}body.phone-device.in-game .site-header{position:relative;z-index:11}}
+body.in-game .game-actions{grid-row:auto;grid-column:auto}
+/* Trump tint applies to the hand and to face-up cards on the table. */
+body.in-game .playing-card.trump-card,body.in-game .hand .playing-card.trump-card:disabled{background:linear-gradient(135deg,#fff0b4 0%,#efd078 45%,#dfb550 100%);border-color:#e2bc59;filter:none}
+body.in-game .hand .playing-card.trump-card.playable{box-shadow:0 0 0 2px #ffe09a,0 7px 15px #09281966}
+body.in-game .game-actions .take-button{background:#b94139;color:#fff4ec;border-color:#dd7166}
+body.in-game .game-actions .take-button:hover{background:#d45248}
+body.in-game .game-actions .pass-button{background:#37864d;color:#f0ffe9;border-color:#79b77d}
+body.in-game .game-actions .pass-button:hover{background:#459d5b}
+body.in-game .emoji-control{width:46px;height:42px;flex-shrink:0}
+.emoji-drawer{position:absolute;right:0;bottom:0;width:46px;height:42px;display:flex;flex-direction:row-reverse;align-items:center;overflow:hidden;border:1px solid #a6be9355;border-radius:7px;background:#1a4236;box-shadow:0 3px 12px #0c2a2040;transition:width .3s cubic-bezier(.22,.8,.3,1)}
+.emoji-control.expanded .emoji-drawer{width:min(446px,calc(100vw - 60px))}
+body.in-game .emoji-drawer .emoji-toggle{width:44px;height:40px;min-height:40px;min-width:44px;flex:0 0 44px;padding:0;border:0;background:transparent;border-radius:0;z-index:1}
+body.in-game .emoji-control .emoji-picker{position:static;right:auto;bottom:auto;width:auto;max-width:none;min-width:0;height:40px;flex:1;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .3s}
+body.in-game .emoji-control.expanded .emoji-picker{opacity:1;visibility:visible;pointer-events:auto}
+body.in-game .emoji-control .emoji-picker button{width:40px;height:40px;min-height:40px;flex:0 0 40px;padding:3px;font-size:25px}
+@media(orientation:landscape) and (max-height:540px){body.in-game .emoji-control{height:40px}.emoji-drawer{height:40px}body.in-game .emoji-drawer .emoji-toggle{height:38px;min-height:38px}body.in-game .emoji-control .emoji-picker{height:38px}body.in-game .emoji-control .emoji-picker button{height:38px;min-height:38px}}
+/* Compact names above hands, with counts printed directly on the backs. */
+body.in-game .opponent{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:88px;padding:5px 8px;position:relative}
+body.in-game .opponent-identity{display:flex;align-items:center;gap:7px}
+body.in-game .opponent-identity>.avatar{display:flex}
+body.in-game .opponent-cards{position:relative;display:flex;justify-content:center;align-items:center;min-width:38px;min-height:31px;margin:0;padding:0 12px 0 0}
+body.in-game .opponent-cards .opponent-count{display:grid;place-items:center;position:absolute;inset:0;margin:0;color:#263d2a;font-size:16px;font-weight:800;line-height:1;text-shadow:0 0 4px #fff1b5,1px 0 #fff1b5,-1px 0 #fff1b5,0 1px #fff1b5,0 -1px #fff1b5}
+body.in-game .opponent:has(.opponent-cards:empty){opacity:.6}
+body.in-game .pile-count{display:grid;place-items:center;position:relative;width:auto;height:auto;background:none;border:0;border-radius:0;color:#263d2a;font-family:'DM Sans',sans-serif;font-size:24px;font-weight:800;line-height:1;text-shadow:0 0 5px #fce6a3,1px 0 #fce6a3,-1px 0 #fce6a3,0 1px #fce6a3,0 -1px #fce6a3;z-index:2}
+body.in-game .discarded .pile-count{color:#e9efda;text-shadow:0 1px 4px #153f2a,1px 0 #153f2a,-1px 0 #153f2a}
+body.in-game .empty-pile .pile-count{font-size:18px;color:#91ae87;text-shadow:none}
+body.in-game .pile-label{display:none}
+body.in-game .trump-label b{font-size:42px;line-height:1}
+body.in-game .game-page{grid-template-rows:clamp(76px,14dvh,120px) minmax(0,1fr) 58px clamp(118px,26dvh,250px)}
+body.in-game.tv-mode .game-page{grid-template-rows:clamp(90px,17dvh,145px) minmax(0,1fr) 58px}
+/* The arrow remains fixed while the entire information bar slides away. */
+body.in-game .site-header{padding-left:74px;overflow:hidden;transition:height .3s ease,transform .3s ease}
+body.in-game .brand{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.in-game .game-header-controls{flex-shrink:0}
+.header-toggle{position:fixed;top:10px;left:16px;z-index:30;width:44px;height:44px;min-height:44px;color:#e3ebd3;background:#214d4040}
+.header-toggle:hover{background:#ffffff12}
+body.in-game .game-page{transition:height .3s ease}
+body.in-game.header-hidden .site-header{height:0!important;transform:translateY(-100%);padding-top:0;padding-bottom:0;pointer-events:none}
+body.in-game.header-hidden .game-page{height:100dvh}
+body.in-game.header-hidden .landscape-prompt{inset:0}
+@media(max-width:650px){body.in-game .site-header{padding-left:54px}.header-toggle{left:7px;top:7px;width:36px;height:38px;min-height:38px}body.in-game .brand{font-size:13px}body.in-game .opponent{min-width:90px;gap:5px}body.in-game .opponent-cards{min-height:26px}body.in-game .opponent-cards .opponent-count{font-size:14px}body.in-game .pile-count{font-size:17px}body.in-game .trump-label b{font-size:33px}body.in-game .game-page{grid-template-rows:76px minmax(0,1fr) 56px 180px}}
+@media(orientation:landscape) and (max-height:540px){body.in-game .site-header{padding-left:62px}.header-toggle{left:12px;top:3px;width:36px;height:38px;min-height:38px}body.in-game .opponent{min-width:88px;gap:4px;padding:3px 7px}body.in-game .opponent-cards{min-height:24px}body.in-game .opponent-cards .opponent-count{font-size:13px}body.in-game .pile-count{font-size:17px}body.in-game .trump-label b{font-size:29px}body.in-game .game-page{grid-template-rows:62px minmax(0,1fr) 46px 105px}body.in-game.tv-mode .game-page{grid-template-rows:70px minmax(0,1fr) 46px}}
+body.in-game.hand-only .game-page{grid-template-rows:minmax(0,1fr) 58px clamp(160px,42dvh,340px) minmax(0,1fr)}
+@media(orientation:landscape) and (max-height:540px){body.in-game.hand-only .game-page{grid-template-rows:minmax(0,1fr) 46px clamp(130px,45dvh,200px) minmax(0,1fr)}}
+body.in-game .opponent strong{color:#111}
+body.in-game .opponent .avatar{border:1px solid #111}
+body.in-game .opponent.current-player:before{background:#111}
+body.in-game .opponent-cards i{border-color:#111}
+body.in-game .game-header-controls [data-action=leave]{background:#287946;border-radius:8px;color:#fff7e1}
+body.in-game .game-header-controls [data-action=leave]:hover{background:#359253}
+/* Portrait phones keep a fully usable landscape board, rotated as one stage. */
+@media(orientation:portrait) and (max-width:1100px){
+  body.phone-device.in-game .game-stage{position:fixed;left:100vw;top:0;width:100dvh;height:100dvw;transform:rotate(90deg);transform-origin:0 0;overflow:hidden}
+  body.phone-device.in-game #app{visibility:visible!important;width:100%;padding:0}
+  body.phone-device.in-game .site-header{position:relative;height:44px;padding:0 20px 0 62px;gap:12px}
+  body.phone-device.in-game .brand{font-size:17px}
+  body.phone-device.in-game .game-header-controls{gap:8px}
+  body.phone-device.in-game .game-header-controls .icon-button{width:36px}
+  body.phone-device.in-game{--table-card-w:clamp(40px,13dvw,62px);--hand-card-w:clamp(48px,17dvw,76px)}
+  body.phone-device.in-game .game-page{height:calc(100dvw - 44px);width:100%;padding:0 20px;grid-template-rows:62px minmax(0,1fr) 46px 105px}
+  body.phone-device.in-game.header-hidden .game-page{height:100dvw}
+  body.phone-device.in-game .header-toggle{left:12px;top:3px;width:36px;height:38px;min-height:38px}
+  body.phone-device.in-game .opponents{justify-content:center;gap:15px}
+  body.phone-device.in-game .opponent{min-width:88px;max-width:150px;padding:3px 7px;gap:4px}
+  body.phone-device.in-game .opponent .avatar{width:20px;height:20px;font-size:13px}
+  body.phone-device.in-game .opponent strong{font-size:10px}
+  body.phone-device.in-game .opponent-cards{min-height:24px}
+  body.phone-device.in-game .opponent-cards i{height:20px;width:13px;margin-right:-9px}
+  body.phone-device.in-game .opponent-count{font-size:13px}
+  body.phone-device.in-game .game-table{width:calc(100% - 75px);padding-top:3px}
+  body.phone-device.in-game .table-center{gap:16px}
+  body.phone-device.in-game .trump-label{bottom:calc(100% + 1px)}
+  body.phone-device.in-game .trump-label b{font-size:29px}
+  body.phone-device.in-game .game-actions{top:42px;right:15px;width:64px;gap:7px}
+  body.phone-device.in-game .game-actions .rail-button{min-height:36px;padding:5px 9px}
+  body.phone-device.in-game .game-status{font-size:11px}
+  body.phone-device.in-game .hand{padding-top:10px;padding-bottom:4px;gap:9px}
+  body.phone-device.in-game .emoji-control{height:40px}
+  body.phone-device.in-game .emoji-drawer{height:40px}
+  body.phone-device.in-game .emoji-control.expanded .emoji-drawer{width:min(446px,calc(100dvh - 60px))}
+  body.phone-device.in-game .emoji-picker{max-width:none}
+  body.phone-device.in-game.hand-only{--hand-card-w:clamp(65px,min(27dvw,calc((100dvh - 130px)/6)),150px)}
+  body.phone-device.in-game.hand-only .game-page{grid-template-rows:minmax(0,1fr) 46px clamp(130px,45dvw,200px) minmax(0,1fr)}
+  body.phone-device.in-game.hand-only .game-actions{top:5px}
+  body.phone-device.in-game.tv-mode .game-page{grid-template-rows:70px minmax(0,1fr) 46px}
+  body.phone-device.in-game dialog{width:min(510px,calc(100dvh - 30px));max-width:none;max-height:calc(100dvw - 30px);transform:rotate(90deg)}
+}

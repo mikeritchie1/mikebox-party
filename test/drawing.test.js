@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as drawing from '../games/drawing.js';
+import { createPartyServer } from '../server.js';
+import { io } from 'socket.io-client';
+const players=n=>Array.from({length:n},(_,i)=>({id:`p${i}`,name:`Player ${i}`}));
+const ink=[{color:'#123456',size:10,tool:'brush',points:[[100,100],[200,200]]}];
+
+test('2–8 booklets pass left, alternate pages, keep history private, and reveal under their owner’s control',()=>{
+  for(let n=2;n<=8;n++){
+    const seats=players(n),g=drawing.createGame(seats);
+    for(let round=0;round<n;round++){
+      assert.equal(drawing.turnClock(g).duration,round%2?60000:30000);
+      for(let i=0;i<n;i++){
+        const v=drawing.gameView(g,seats[i].id),bookIndex=(i-round+n)%n;
+        assert.equal(v.previous?.authorId,round?seats[(i-1+n)%n].id:undefined);
+        if(round===1)assert.equal(v.previous.text,`book ${bookIndex}`);
+        assert.equal(v.books,undefined);assert.equal(v.drafts,undefined);
+      }
+      assert.equal(drawing.gameView(g,'spectator').previous,undefined);
+      for(const p of seats)drawing.act(g,p.id,{type:'submit',round,...round%2?{strokes:ink}:{text:round?`guess ${round}`:`book ${seats.indexOf(p)}`}});
+    }
+    assert.equal(g.phase,'reveal');assert.equal(g.books.length,n);
+    for(let b=0;b<n;b++){
+      assert.equal(g.books[b].pages.length,n);
+      assert.equal(g.books[b].pages[0].text,`book ${b}`);
+      assert.equal(g.books[b].pages.at(-1).kind,n%2?'text':'drawing');
+      assert.throws(()=>drawing.act(g,seats[(b+1)%n].id,{type:'next'}),/owner/);
+      assert.throws(()=>drawing.act(g,seats[b].id,{type:'finish-book'}),/unavailable/);
+      for(let p=1;p<n;p++)drawing.act(g,seats[b].id,{type:'next'});
+      drawing.act(g,seats[b].id,{type:'back'});assert.equal(g.revealPage,n-2);
+      drawing.act(g,seats[b].id,{type:'next'});drawing.act(g,seats[b].id,{type:'finish-book'});
+    }
+    assert.equal(g.finished,true);
+  }
+});
+
+test('autosaved drafts survive deadlines, readiness keeps a fixed clock, and stale/forged pages are rejected',()=>{
+  const g=drawing.createGame(players(3));
+  drawing.saveDraft(g,'p0',{round:0,text:'unfinished thought'});
+  drawing.act(g,'p1',{type:'submit',round:0,text:'ready'});
+  assert.equal(g.activity,0);assert.equal(drawing.gameView(g,'p2').draft,null);
+  assert.throws(()=>drawing.saveDraft(g,'p1',{round:0,text:'changed'}),/closed/);
+  assert.throws(()=>drawing.saveDraft(g,'stranger',{round:0,text:'bad'}),/Players/);
+  drawing.expireTurn(g);assert.equal(g.books[0].pages[0].text,'unfinished thought');assert.equal(g.books[2].pages[0].text,'');
+  assert.throws(()=>drawing.saveDraft(g,'p0',{round:0,text:'late'}),/closed/);
+  assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],points:[[NaN,2]]}]}),/inside/);
+  assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],color:'url(bad)'}]}),/brush/);
+  drawing.saveDraft(g,'p0',{round:1,strokes:ink});drawing.expireTurn(g);
+  assert.deepEqual(g.books[2].pages[1].strokes,ink);
+  drawing.expireTurn(g);
+  drawing.act(g,'host-spectator',{type:'next'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,1);
+});
+
+test('drawing rooms share discovery, ready checks, private drafts, spectators, server deadlines and lobby return',async t=>{
+  const party=createPartyServer({timerScale:.015,botDelay:10});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+  const url=`http://127.0.0.1:${party.http.address().port}`,clients=[];
+  t.after(async()=>{clients.forEach(c=>c.disconnect());await party.close();});
+  const connect=async()=>{const c=io(url,{transports:['websocket']});clients.push(c);c.on('state',s=>c.state=s);await new Promise(r=>c.on('connect',r));return c;};
+  const ask=(c,event,data={})=>new Promise(r=>c.emit(event,data,r));
+  const host=await connect(),guest=await connect(),watch=await connect();
+  const created=await ask(host,'create-room',{game:'drawing',name:'Host'});assert.equal(created.ok,true);
+  const code=created.code;await ask(guest,'join-room',{code,name:'Guest'});await ask(watch,'join-room',{code,name:'TV',spectator:true});
+  const rooms=await(await fetch(url+'/api/rooms')).json();assert.equal(rooms[0].game,'drawing');
+  assert.equal((await ask(host,'start-game')).ok,false);
+  await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});await ask(host,'start-game');
+  const room=party.rooms.get(code),initialDeadline=room.turnEndsAt;
+  await ask(host,'game-draft',{round:0,text:'saved before timeout'});
+  await ask(guest,'move',{type:'submit',round:0,text:'guest phrase'});
+  assert.equal(room.turnEndsAt,initialDeadline);assert.equal(watch.state.game.draft,undefined);assert.equal(guest.state.game.draft.text,'guest phrase');
+  const until=async pred=>{const end=Date.now()+4000;while(!pred()){assert.ok(Date.now()<end);await new Promise(r=>setTimeout(r,10));}};
+  await until(()=>host.state.game.phase==='drawing');assert.equal(guest.state.game.previous.text,'saved before timeout');
+  await ask(host,'game-draft',{round:1,strokes:ink});
+  await until(()=>host.state.game.phase==='reveal');
+  assert.equal((await ask(watch,'move',{type:'next'})).ok,false);
+  await ask(host,'move',{type:'next'});await ask(host,'move',{type:'finish-book'});
+  await ask(guest,'move',{type:'next'});await ask(guest,'move',{type:'finish-book'});
+  assert.equal(room.game.finished,true);assert.equal((await ask(guest,'back-to-lobby')).ok,false);
+  await ask(host,'back-to-lobby');assert.equal(room.status,'lobby');assert.equal(room.players.length,2);assert.equal(room.spectators.length,1);
+});

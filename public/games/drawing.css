@@ -1,0 +1,47 @@
+.drawing-tile{background:#fdfbf5!important;color:#27243f!important;border:2px solid #27243f!important}
+.drawing-art{position:absolute;inset:7% 0 27%;display:grid;place-content:center;font-size:clamp(48px,9vw,110px);color:#7c3aed;transform:rotate(-12deg)}
+.drawing-art span{font-size:.5em;line-height:.3;color:#f97316}
+body.drawing-theme{background:#fff!important;color:#29243c!important}
+body.drawing-theme .game-stage,body.drawing-theme #app,body.drawing-theme .simple-lobby{background:transparent!important;color:#29243c!important}
+body.drawing-theme .site-header{color:#29243c!important;background:#fff!important}
+body.drawing-theme .site-header button,body.drawing-theme .header-room{color:#29243c!important}
+body.drawing-theme .game-header-controls>.icon-button,body.drawing-theme .spectator-toggle,body.drawing-theme .customization-toggle{border:1px solid #ddd6fe!important;border-radius:50%;background:#f5f3ff!important;color:#312e81!important;width:40px!important;height:40px!important;min-height:40px!important}
+body.drawing-theme .header-room{font-size:12px;letter-spacing:2px;font-weight:800}
+.drawing-theme .seat,.drawing-theme .empty-seat-slot{color:#29243c!important;border-color:#c4b5fd!important;background:#f5f3ff!important}
+.drawing-theme .game-options,.drawing-theme .seats-heading{color:#29243c!important}
+.drawing-theme .drawing-room{background:#f5f3ff!important;color:#29243c!important;border:2px solid #c4b5fd!important}
+.drawing-theme .room-tile *{color:inherit!important}
+.drawing-round-length{font-weight:700;color:#7c3aed}
+.drawing-theme:has(.drawing-game){height:100dvh;overflow:hidden}
+.drawing-theme:has(.drawing-game) .game-stage{height:100dvh!important;width:100%!important;position:relative!important;transform:none!important;display:flex;flex-direction:column}
+.drawing-theme:has(.drawing-game) .site-header{flex:none;position:relative!important;inset:auto!important;min-height:52px;padding:7px 16px!important;width:100%!important;max-width:none!important;z-index:20}
+.drawing-theme:has(.drawing-game) #app{flex:1;min-height:0;position:relative;padding:0!important;margin:0!important;width:100%!important;max-width:none!important;overflow:hidden}
+.drawing-game{position:absolute;inset:0;overflow:hidden;background:white;color:#29243c;font-family:inherit}
+.drawing-canvas{position:absolute;inset:68px 0 100px;width:100%;height:calc(100% - 168px);touch-action:none;cursor:crosshair;background:white}
+.phase-drawing .drawing-canvas{inset:65px 0 112px;height:calc(100% - 177px)}
+.drawing-round{position:absolute;top:4px;left:16px;right:16px;display:flex;gap:14px;align-items:center;justify-content:flex-end;font-weight:700;pointer-events:none;z-index:2}
+.drawing-timer{font-variant-numeric:tabular-nums;color:#9a6700}.drawing-timer.urgent{color:#dc2626}
+.drawing-ready-players{display:flex;gap:5px}.drawing-person{position:relative;display:inline-flex;opacity:.5}.drawing-person.submitted{opacity:1}.drawing-person .avatar{width:26px!important;height:26px!important;font-size:18px!important}.drawing-person b{position:absolute;right:-4px;bottom:-4px;background:#22c55e;color:white;border-radius:50%;font-size:12px;width:14px;height:14px;text-align:center}
+.drawing-prompt{position:absolute;top:35px;left:16px;right:16px;display:flex;justify-content:center;align-items:center;gap:10px;font-size:clamp(16px,2vw,24px);text-align:center;z-index:2;pointer-events:none}.drawing-prompt>span{font-size:14px;color:#817591}.drawing-prompt .avatar{width:32px!important;height:32px!important;font-size:22px!important}.drawing-prompt strong{max-width:80%;overflow-wrap:anywhere}
+.drawing-tools{position:absolute;bottom:58px;left:14px;right:14px;display:flex;align-items:center;justify-content:center;gap:6px;z-index:3;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:18px;padding:8px;max-width:850px;margin:auto}
+.drawing-game button{font:inherit;font-weight:750;border:1px solid #ddd6fe;border-radius:12px;background:#f5f3ff;color:#312e81;padding:8px 13px;min-height:36px;cursor:pointer;touch-action:manipulation}
+.drawing-game button:hover,.drawing-game button[aria-pressed=true]{background:#ede9fe;border-color:#8b5cf6}.drawing-game button:disabled{opacity:.5;cursor:default}
+.drawing-tools input[type=color]{width:32px;height:32px;padding:0;border:0;background:transparent;cursor:pointer}.brush-size{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.brush-size input{width:90px;accent-color:#7c3aed}
+.drawing-colors{display:flex;gap:4px}.drawing-colors button{background:var(--ink)!important;width:22px;height:22px;min-height:0;padding:0;border:2px solid white;border-radius:50%}
+.tools-locked{opacity:.5;pointer-events:none}
+.drawing-navigation{position:absolute;left:14px;bottom:12px;display:flex;align-items:center;gap:5px;z-index:3}.drawing-zoom{min-width:40px;text-align:center;font-size:12px}
+.drawing-submit{position:absolute;right:16px;bottom:12px;display:flex;align-items:center;gap:12px}.drawing-game #drawing-ready,.reveal-controls button:last-child{background:#7c3aed;color:#fff;border-color:#7c3aed;min-width:100px}
+.drawing-progress{font-size:13px;color:#756c85}.drawing-word-form{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(90%,700px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}.drawing-word-form input{flex:1;min-width:120px;border:2px solid #ddd6fe;background:white;color:#29243c;border-radius:14px;font:inherit;padding:14px}.drawing-word-form input:focus{outline:2px solid #a78bfa}
+.word-splash{position:absolute;inset:20% 0 25%;display:grid;place-content:center;color:#ddd6fe;font-size:150px;pointer-events:none}
+.drawing-wait,.drawing-finished{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px}.drawing-wait-icon{font-size:90px;color:#a78bfa}.drawing-finished h1{font-size:clamp(32px,6vw,72px);color:#7c3aed}.drawing-finished .button{margin:8px}
+.revealed-phrase{position:absolute;inset:90px 8% 75px;display:flex;align-items:center;justify-content:center;font-size:clamp(24px,5vw,64px);font-weight:800;text-align:center;overflow-wrap:anywhere;overflow:auto;color:#312e81}
+.reveal-controls{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:12px}
+@media(max-width:700px){.drawing-colors{display:none}.drawing-tools{gap:4px;left:8px;right:8px;padding:6px}.drawing-game button{padding:7px 10px}.brush-size input{width:65px}.drawing-ready-players{gap:2px}.drawing-person .avatar{width:22px!important;height:22px!important;font-size:15px!important}.drawing-round{left:10px;right:10px;gap:8px;font-size:12px}.drawing-theme:has(.drawing-game) .brand-game-title{display:none}.drawing-theme:has(.drawing-game) .site-header{padding:5px 8px!important;gap:6px}.drawing-theme:has(.drawing-game) .profile-name{max-width:70px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-height:500px){.drawing-canvas,.phase-drawing .drawing-canvas{inset:55px 0 95px;height:calc(100% - 150px)}.drawing-tools{bottom:48px;padding:4px}.drawing-round{top:0}.drawing-prompt{top:26px;font-size:16px}.drawing-game button{min-height:30px;padding:5px 10px}.drawing-word-form{bottom:8px}.drawing-word-form input{padding:8px}}
+@media(max-width:650px) and (orientation:portrait){
+ .drawing-theme:has(.drawing-game) .site-header{height:94px!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:40px 40px;gap:4px!important}
+ .drawing-theme:has(.drawing-game) .brand{grid-column:1;grid-row:1;font-size:18px!important;white-space:nowrap}
+ .drawing-theme:has(.drawing-game) .dashboard-profile{grid-column:2;grid-row:1;margin:0;position:relative;right:auto}
+ .drawing-theme:has(.drawing-game) .game-header-controls{grid-column:1/-1;grid-row:2;justify-content:center;gap:8px;width:100%;margin:0}
+ .drawing-theme:has(.drawing-game) .game-header-controls>.icon-button,.drawing-theme:has(.drawing-game) .spectator-toggle{width:34px!important;height:34px!important;min-height:34px!important}
+}
