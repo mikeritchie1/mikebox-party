@@ -281,7 +281,7 @@ test('dashboard saves profiles, prefills names, rejects duplicates, and offers c
     await page.screenshot({path:'test-results/durak-lobby-felt.png',fullPage:true});
     await startGame(page,[guest]);
     await expect(page.locator('.hand')).toBeVisible();
-    expect(await page.locator('.game-header-controls').evaluate(e=>[...e.children].map(c=>c.dataset.action||'room'))).toEqual(['room','room','hand-toggle','rules','leave','fullscreen']);
+    expect(await page.locator('.game-header-controls').evaluate(e=>[...e.children].map(c=>c.dataset.action||'room'))).toEqual(['room','room','room','rules','hand-toggle','fullscreen','leave']);
     await page.getByRole('button',{name:'How to play',exact:true}).click();
     await expect(page.locator('.quick-rules')).toContainText('25 seconds to defend; 15 to start or add an attack');
     await expect(page.locator('.help-profile')).toHaveCount(0);

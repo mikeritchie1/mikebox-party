@@ -1,0 +1,91 @@
+/* Shared chrome uses the current screen's palette, including open option bars. */
+body{--chrome-bg:#fff6db;--chrome-ink:#254534;--chrome-edge:#405b4745}
+body.in-game,body.in-lobby{--chrome-bg:#173f34;--chrome-ink:#f2dfad;--chrome-edge:#8eab8970}
+body.drawing-theme{--chrome-bg:#f5f3ff;--chrome-ink:#312e81;--chrome-edge:#c4b5fd;--header-circle-size:40px}
+body .site-header .customization-toggle,body .site-header .customization-games,body .site-header .custom-skin-row,body .site-header .game-skins-toggle,body .site-header .skin-option,body .site-header .header-join-room{background:var(--chrome-bg)!important;color:var(--chrome-ink)!important;border-color:var(--chrome-edge)!important}
+body .site-header .header-join-room{border:1px solid var(--chrome-edge);border-radius:24px;min-height:40px;padding:7px 14px;font-weight:700}
+body .site-header .game-header-controls{margin-left:auto;flex-shrink:0}
+body:has(.game-header-controls) .dashboard-profile{margin-left:0}
+body .site-header .game-header-controls [data-action=leave]{background:#a83d40!important;border-color:#e98585!important;color:#fff3ef!important}
+body .site-header .game-header-controls [data-action=leave]:hover{background:#c44b4e!important}
+/* The hand is its own stack: hovering never changes its left-to-right order. */
+body.in-game .hand-section{isolation:isolate;z-index:1}
+body.in-game .hand{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.in-game .hand .playing-card,body.in-game .hand .playing-card:hover,body.in-game .hand .playing-card:focus-visible{position:relative;z-index:var(--card-layer,1)!important}
+body.in-game .hand .playing-card.hand-preview{transform:translateY(-22px)!important;filter:brightness(1.04)}
+body.in-game .game-page>.game-actions{z-index:65!important}
+body.in-game .game-result{z-index:90}
+body.in-game .game-page .opponent .avatar .passed-badge{width:22px;height:22px;font-size:16px;right:-6px;top:-6px}
+@media(min-height:541px){
+ body.in-game .piles-group .pile-caption{font-size:15px;line-height:19px}
+ body.in-game .game-status{font-size:20px;transform:translateY(-12px);align-self:start}
+}
+@media(orientation:landscape) and (max-height:540px){
+ body.in-game .game-status{transform:translateY(-5px)}
+ body.in-game .game-page .opponent .avatar .passed-badge{width:17px;height:17px;font-size:12px;right:-4px;top:-4px}
+}
+@media(orientation:portrait) and (max-width:1100px){
+ body.phone-device.in-game .game-status{font-size:11px;transform:translateY(-5px)}
+ body.phone-device.in-game .piles-group .pile-caption{font-size:9px;line-height:11px}
+ body.phone-device.in-game .game-page .opponent .avatar .passed-badge{width:17px;height:17px;font-size:12px;right:-4px;top:-4px}
+}
+
+/* Drawing uses the same single-row, right-aligned header as Durak. */
+body.drawing-theme:has(.drawing-game) .site-header{display:flex!important;height:64px!important;min-height:64px!important;padding:0 20px!important;gap:10px!important}
+body.drawing-theme:has(.drawing-game) .site-header .brand{flex:1 1 auto;font-size:24px!important;min-width:0;overflow:hidden}
+body.drawing-theme:has(.drawing-game) .site-header .game-header-controls{width:auto;justify-content:flex-end;gap:6px;flex:0 0 auto}
+body.drawing-theme:has(.drawing-game) .site-header .dashboard-profile{flex:0 0 auto;margin:0}
+body.drawing-theme .seat strong,body.drawing-theme .seat-ready,body.drawing-theme .room-code,body.drawing-theme .room-invite .icon-button,body.drawing-theme .visibility-options,body.drawing-theme .seats-heading{color:#29243c!important;text-shadow:none}
+body.drawing-theme .brand{color:#29243c!important;text-shadow:1px 1px #e3d9fb!important}
+body.drawing-theme .seat .icon-button{color:#9f2440!important}
+body.drawing-theme .seat-ready.is-ready{color:#14803c!important}
+/* Opponents occupy the same evenly spaced row in both games. */
+.drawing-opponents{position:absolute;top:0;left:0;right:0;height:132px;display:grid;grid-template-columns:repeat(var(--opponent-count),minmax(0,1fr));gap:clamp(0px,1vw,18px);padding:8px 10px 8px 150px;overflow:hidden}
+.drawing-opponents .opponent{width:100%;min-width:0;max-width:none;display:flex;flex-direction:column;align-items:center;gap:7px;color:#29243c;background:transparent;border:0;border-radius:0;padding:0}
+.drawing-opponents .opponent-identity{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%}
+.drawing-opponents strong{font-size:15px;line-height:18px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.drawing-game .drawing-opponents .opponent-identity>.avatar{display:flex!important;width:56px;height:56px;font-size:38px;min-width:56px}
+.drawing-opponents .drawing-seat-ready{display:block;font-size:12px;color:#7c3aed;min-height:18px}
+.drawing-opponents .submitted .drawing-seat-ready{color:#14803c}
+.drawing-game .drawing-round{top:132px;pointer-events:none}
+.drawing-game .drawing-prompt{top:136px;left:80px;right:100px;font-size:20px}
+.drawing-game .drawing-canvas,.drawing-game.phase-drawing .drawing-canvas{inset:174px 0 112px;width:100%;height:calc(100% - 286px)}
+.drawing-game .revealed-phrase{top:174px}
+.drawing-game .drawing-actions{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:65}
+.drawing-game .drawing-actions .emoji-control{width:76px;height:68px}
+.drawing-game .drawing-actions .emoji-drawer{width:76px;height:68px;background:#f5f3ff;border-color:#c4b5fd;border-radius:12px}
+.drawing-game .drawing-actions .emoji-toggle{width:74px;min-width:74px;height:66px;min-height:66px;flex:0 0 74px;background:transparent;border:0;padding:0;font-size:32px}
+.drawing-game .drawing-actions .emoji-picker{position:static;display:flex;flex:1;flex-wrap:nowrap;min-width:0;width:auto;max-width:none;height:66px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0;gap:0;border:0;background:transparent;opacity:0;visibility:hidden;pointer-events:none}
+.drawing-game .drawing-actions .emoji-picker button{flex:0 0 40px;font-size:25px;padding:3px;border:0;background:transparent}
+.drawing-game .drawing-actions .expanded .emoji-drawer{width:min(500px,calc(100vw - 40px))}
+.drawing-game .drawing-actions .expanded .emoji-picker{opacity:1;visibility:visible;pointer-events:auto}
+.brush-cursor{position:absolute;display:none;pointer-events:none;border:1px solid #202124;border-radius:50%;box-shadow:0 0 0 1px #fff9;transform:translate(-50%,-50%);z-index:4}
+.drawing-canvas.is-brush{cursor:none}.drawing-canvas.is-pan{cursor:grab}.drawing-canvas.is-pan:active{cursor:grabbing}
+@media(max-width:700px),(max-height:540px){
+ body.drawing-theme:has(.drawing-game) .site-header{height:44px!important;min-height:44px!important;padding:0 10px!important;gap:5px!important}
+ body.drawing-theme:has(.drawing-game) .site-header .brand{font-size:18px!important}
+ body.drawing-theme:has(.drawing-game) .site-header .game-header-controls{gap:3px}
+ body.drawing-theme:has(.drawing-game) .site-header .profile-name{max-width:55px}
+ body.drawing-theme:has(.drawing-game) .site-header .game-header-controls>.icon-button,body.drawing-theme:has(.drawing-game) .site-header .spectator-toggle{width:30px!important;min-width:30px!important;max-width:30px!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:5px}
+ .drawing-game .drawing-opponents{height:80px;padding:4px 6px 4px 105px;gap:3px}
+ .drawing-opponents .opponent,.drawing-opponents .opponent-identity{gap:3px}
+ .drawing-opponents strong{font-size:10px;line-height:12px}.drawing-game .drawing-opponents .opponent-identity>.avatar{width:34px;min-width:34px;height:34px;font-size:23px}
+ .drawing-seat-ready{font-size:10px;line-height:12px;min-height:12px}
+ .drawing-game .drawing-round{top:80px;font-size:11px}
+ .drawing-game .drawing-prompt{top:83px;left:10px;right:90px;font-size:15px}
+ .drawing-game .drawing-canvas,.drawing-game.phase-drawing .drawing-canvas{inset:112px 0 100px;height:calc(100% - 212px)}
+ .drawing-game .revealed-phrase{top:112px}
+ .drawing-game .drawing-actions{right:12px}.drawing-game .drawing-actions .emoji-control,.drawing-game .drawing-actions .emoji-drawer{width:52px;height:48px}
+ .drawing-game .drawing-actions .emoji-toggle{width:50px;min-width:50px;height:46px;min-height:46px;flex-basis:50px;font-size:26px}
+ .drawing-game .drawing-actions .emoji-picker{height:46px}
+}
+@media(max-width:650px) and (orientation:portrait){
+ body.drawing-theme:has(.drawing-game) .site-header{padding:0 6px!important;gap:3px!important}
+ body.drawing-theme:has(.drawing-game) .site-header .brand{font-size:14px!important;gap:3px;letter-spacing:-.6px}
+ body.drawing-theme:has(.drawing-game) .site-header .game-header-controls{gap:2px}
+ body.drawing-theme:has(.drawing-game) .site-header .header-room{font-size:9px;letter-spacing:1px}
+ body.drawing-theme:has(.drawing-game) .customization-control{flex-basis:28px;width:28px;height:28px}
+ body.drawing-theme:has(.drawing-game) .site-header .customization-toggle,body.drawing-theme:has(.drawing-game) .site-header .game-header-controls>.icon-button,body.drawing-theme:has(.drawing-game) .site-header .spectator-toggle{width:28px!important;min-width:28px!important;max-width:28px!important;height:28px!important;min-height:28px!important;max-height:28px!important;padding:4px}
+ body.drawing-theme:has(.drawing-game) .dashboard-avatar-control,body.drawing-theme:has(.drawing-game) .dashboard-avatar-drawer,body.drawing-theme:has(.drawing-game) .profile-avatar{--avatar-button-size:28px;width:28px;height:28px;min-height:28px;font-size:22px}
+ body.drawing-theme:has(.drawing-game) .profile-name{font-size:10px;max-width:45px;padding:3px}
+}

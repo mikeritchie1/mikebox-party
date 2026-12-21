@@ -43,7 +43,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     } catch { res.sendStatus(400); }
   });
   const publicDirectory = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
-  const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css'];
+  const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css'];
   const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
   app.get('/api/games', (_req,res)=>res.json(catalog));
   app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));

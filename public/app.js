@@ -62,12 +62,12 @@ function unlockAudio() {
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
 function cardSound(kind) {
   if (!audioContext || audioContext.state !== 'running') return;
-  const duration = kind === 'collect' ? .22 : .09;
+  const duration = kind === 'collect' ? .22 : kind==='deal' ? .055 : .09;
   const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / samples.length, 2);
   const source = audioContext.createBufferSource(); source.buffer = buffer;
-  const filter = audioContext.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = kind === 'collect' ? 1100 : 2200;
+  const filter = audioContext.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = kind === 'collect' ? 1100 : kind==='deal' ? 1700 : 2200;
   const gain = audioContext.createGain(); gain.gain.value = .15;
   source.connect(filter).connect(gain).connect(audioContext.destination); source.start();
   source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
@@ -75,12 +75,12 @@ function cardSound(kind) {
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
   const reaction = reactions.find(r => r.id === emoji);
-  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand') : document.querySelector(`[data-player-id="${playerId}"]`);
+  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-submit, .drawing-word-form')||document.querySelector('.drawing-round') : document.querySelector(`[data-player-id="${playerId}"]`);
   if (!reaction || !anchor || !anchor.getClientRects().length) return;
   const rect = anchor.getBoundingClientRect();
   const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;
   bubble.setAttribute('role', 'status'); bubble.setAttribute('aria-label', `${[...state.players,...(state.spectators||[])].find(p => p.id === playerId)?.name || ''}: ${emoji}`);
-  const sideways = document.body.classList.contains('phone-device') && innerHeight > innerWidth;
+  const sideways = document.body.classList.contains('in-game') && document.body.classList.contains('phone-device') && innerHeight > innerWidth;
   const width = sideways ? innerHeight : innerWidth;
   const x = sideways ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
   const y = sideways ? innerWidth - (spectator ? rect.left : rect.right) : spectator ? rect.bottom : rect.top;
@@ -104,9 +104,9 @@ if(!cardSkins.some(s=>s.id===cardSkin)) cardSkin='classic';
 document.body.dataset.cardSkin=cardSkin;
 let skinMenuOpen=false, gameSkinsOpen=false;
 let spectatorsOpen=false;
-function roomHeaderPrefix() {
+function roomHeaderPrefix(extra='') {
   const spectators=state.spectators||[];
-  return `<span class="header-room" title="Room code">${state.code}</span><div class="spectator-control ${spectatorsOpen?'expanded':''}" style="--spectator-count:${spectators.length}"><div class="spectator-roster" aria-label="Spectators" aria-hidden="${!spectatorsOpen}" ${!spectatorsOpen?'inert':''}>${spectators.map(p=>`<span class="spectator-avatar" data-spectator-id="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</span>`).join('')}</div><button class="icon-button spectator-toggle" data-action="spectators" aria-label="Spectators" aria-expanded="${spectatorsOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${spectators.length} spectators">${spectators.length}</span></button></div>`;
+  return `<span class="header-room" title="Room code">${state.code}</span>${extra}<div class="spectator-control ${spectatorsOpen?'expanded':''}" style="--spectator-count:${spectators.length}"><div class="spectator-roster" aria-label="Spectators" aria-hidden="${!spectatorsOpen}" ${!spectatorsOpen?'inert':''}>${spectators.map(p=>`<span class="spectator-avatar" data-spectator-id="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</span>`).join('')}</div><button class="icon-button spectator-toggle" data-action="spectators" aria-label="Spectators" aria-expanded="${spectatorsOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${spectators.length} spectators">${spectators.length}</span></button></div>`;
 }
 function setSpectatorsOpen(open) {
   spectatorsOpen=open;
@@ -133,7 +133,7 @@ function renderProfile() {
   let element=document.querySelector('.dashboard-profile');
   if (!element) { element=document.createElement('div'); element.className='dashboard-profile'; document.querySelector('.site-header').append(element); }
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
-  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
+  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
   const options=element.querySelector('.dashboard-avatar-options');options.scrollTop=menuScroll;options.addEventListener('scroll',updateMenuScrollHints,{passive:true});
   requestAnimationFrame(updateMenuScrollHints);
 }
@@ -286,6 +286,7 @@ socket.on('state', data => {
     else if (after.deckCount < before.deckCount || after.discardCount > before.discardCount || after.hand.length > before.hand.length) cardSound('collect');
   }
   state = data; render();
+  if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
   if(data.gameId!=='drawing')animateStateCards(before,after,geometry,previousStatus);
 });
 socket.on('removed', () => { clearSession(); home(); toast('The host removed your seat. You can join another room.'); });
@@ -312,7 +313,7 @@ async function createLobby() {
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {
-  document.body.classList.toggle('drawing-theme',selectedGame==='drawing');
+  document.body.classList.remove('drawing-theme');
   // Room-list updates must not replace the library and interrupt its entrance.
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
@@ -394,6 +395,7 @@ function animateStateCards(before,after,geometry,previousStatus){
   if(!draws.length||(!freshGame&&before?.draw?.id===after.draw?.id)||(!before&&previousStatus!=='lobby'))return;
   const stagger=Math.min(40,480/draws.length);
   draws.forEach((draw,index)=>{
+    const soundGame=after.id;setTimeout(()=>{if(state?.game?.id===soundGame)cardSound('deal');},index*stagger);
     const target=draw.playerId===state.selfId?app.querySelector(`.hand [data-card="${draw.cardId}"]`):app.querySelector(`[data-player-id="${draw.playerId}"] .opponent-cards i:last-of-type`);
     const to=cardRect(target);if(!to)return;
     const from=(draw.faceUp?geometry.trump:geometry.deck)||cardRect(app.querySelector('.draw-pile>.card-back')||app.querySelector('.draw-pile .trump-under')||app.querySelector('.draw-pile>.empty-pile'));
@@ -430,6 +432,7 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
   const content = `<span class="card-corner">${rank}<small>${symbol}</small></span><span class="card-center">${symbol}</span><span class="card-corner bottom">${rank}<small>${symbol}</small></span>`;
   return tabletop ? `<div class="${classes}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}${c.suit === state.game.trump ? '<span class="trump-dot" title="Trump"></span>' : ''}</button>`;
 }
+function reactionPicker(){return `<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
 function renderGame() {
   const g = state.game;
   const watch = !state.selfId;
@@ -473,14 +476,46 @@ function renderGame() {
     </div>
     <div class="game-status ${statusClass}" role="status">${esc(status)}</div><aside class="game-actions">
       ${!watch ? `<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode === 'rank' ? 'Numbers' : 'Suits'}" title="Change card order">${sortMode === 'rank' ? '123' : symbols.spades + symbols.hearts}<small>${sortMode === 'rank' ? 'Numbers' : 'Suits'}</small></button>` : ''}
-      ${`<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`}
+      ${reactionPicker()}
       <div class="turn-actions">${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}</div>
     </aside>
     ${!watch ? `<div class="hand-section ${!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':''}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length ? hand.map(c=>card(c,{playable:g.legal.some(a=>a.cardId===c.id)})).join('') : '<div class="empty-hand"></div>'}</div></div>` : ''}
     ${gameResult(g)}
   </section>`;
   if(g.finished) app.querySelectorAll('.game-page> :not(.game-result)').forEach(element=>{element.inert=true;});
+  bindHandBrowsing();
   observeGameLayout();
+}
+function bindHandBrowsing(){
+  const hand=app.querySelector('.hand');if(!hand)return;
+  let pointer=null,start=null,held=false,holdTimer,suppressUntil=0;
+  const preview=event=>{
+    const stage=gameStage.getBoundingClientRect();
+    const sideways=document.body.classList.contains('phone-device')&&innerHeight>innerWidth;
+    const x=sideways?event.clientY-stage.top:event.clientX-stage.left;
+    const cards=[...hand.querySelectorAll('.playing-card')];
+    let selected=cards[0];for(const card of cards){if(cardRect(card).x<=x)selected=card;}
+    cards.forEach(card=>card.classList.toggle('hand-preview',card===selected));
+    if(selected)hand.setAttribute('aria-label',`Your cards: ${selected.getAttribute('aria-label').replace(/^Play /,'')}`);
+  };
+  const begin=event=>{held=true;suppressUntil=Date.now()+700;try{hand.setPointerCapture(event.pointerId);}catch{}preview(event);};
+  hand.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='mouse'||pointer!==null||!event.target.closest('.playing-card'))return;
+    suppressUntil=0;pointer=event.pointerId;start=event;held=false;holdTimer=setTimeout(()=>begin(start),240);
+  },true);
+  hand.addEventListener('pointermove',event=>{
+    if(event.pointerId!==pointer)return;
+    if(!held&&Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>8){clearTimeout(holdTimer);begin(event);}
+    if(held){event.preventDefault();preview(event);}
+  },{passive:false});
+  const end=event=>{
+    if(event.pointerId!==pointer)return;clearTimeout(holdTimer);
+    if(held){suppressUntil=Date.now()+700;event.preventDefault();}
+    pointer=null;held=false;hand.querySelectorAll('.hand-preview').forEach(c=>c.classList.remove('hand-preview'));hand.setAttribute('aria-label','Your cards');
+  };
+  hand.addEventListener('pointerup',end);hand.addEventListener('pointercancel',end);
+  hand.addEventListener('contextmenu',event=>event.preventDefault());
+  hand.addEventListener('click',event=>{if(Date.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 }
 let gameResizeObserver;
 function fitGameLayout() {
@@ -504,6 +539,7 @@ function fitGameLayout() {
   const hand=page.querySelector('.hand');const cards=hand?.querySelectorAll('.playing-card');
   if(cards?.length){
     const style=getComputedStyle(hand),available=hand.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-8;
+    cards.forEach((card,index)=>card.style.setProperty('--card-layer',index+1));
     const width=cards[0].offsetWidth;
     const step=cards.length>1?Math.max(0,Math.min(width+12,(available-width)/(cards.length-1))):width;
     hand.style.setProperty('--hand-step',`${step}px`);
@@ -576,7 +612,7 @@ const gameScreens={
 };
 function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
-function gameHeaderActions(extra=''){return `${roomHeaderPrefix()}${extra}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button><button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button><button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>`;}
+function gameHeaderActions(extra=''){return `${roomHeaderPrefix(skinPicker())}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button><button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');
   gameResizeObserver?.disconnect();document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;
@@ -584,10 +620,10 @@ function renderDrawingGame() {
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.DrawingGame.render({app,state,request,esc,avatar,host:host(),offset:serverClockOffset,toast});
+  window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
 }
 function render() {
-  document.body.classList.toggle('drawing-theme',state?.gameId==='drawing'||(!state&&selectedGame==='drawing'));
+  document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;
   if(activeScreen!==nextScreen)activeScreen?.unmount();activeScreen=nextScreen;
   clearCardFlights();
