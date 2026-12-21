@@ -119,6 +119,8 @@ body.drawing-theme .seat-ready.is-ready{color:#14803c!important}
 @media(orientation:landscape) and (max-height:540px){.shithead-tile .coming-soon-badge{top:7px;padding:4px 8px;font-size:8px;letter-spacing:.8px}}
 
 /* Match the in-game exit control while keeping lobby actions available. */
+body.in-lobby .lobby-help{background:#356fa8;color:#fff}
+body.in-lobby .lobby-help:hover{background:#4283bd}
 body.in-lobby .site-header{gap:16px}
 body.in-lobby .lobby-header-controls>[data-action=leave]{width:40px!important;height:40px!important;min-height:40px!important;padding:8px;border:1px solid #e98585;border-radius:50%;flex-shrink:0}
 @media(max-width:600px) and (orientation:portrait){body.in-lobby .site-header{gap:6px;padding:0 10px}body.in-lobby .lobby-header-controls{gap:4px;min-width:0}body.in-lobby .header-join-room{font-size:9px;padding:6px;margin-right:0}body.in-lobby .profile-name{max-width:45px}}
