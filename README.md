@@ -96,6 +96,19 @@ A finished game shows the Durak?s avatar and name. Only the host can restart wit
 
 Room game IDs are fixed at creation. Existing clients that omit a game ID create Durak rooms. All games use the same create/join/move/start/restart/back-to-lobby events and room layout; game-specific drafts are sent privately with `game-draft`.
 
+### Shithead
+
+Shithead uses the shared lobby, bots, invites, spectators, reconnects, reactions, leave confirmation and rematch controls, with a plum felt theme and ivory cards. Its rules follow the requested house variant rather than every convention in [Pagat’s Shithead rules](https://www.pagat.com/beating/shithead.html).
+
+- A 52-card deck supports 2–8 players. Each gets three face-down and three face-up cards. Auto deals `floor(52 / players) - 6` hand cards each, setting aside the remainder. There is no draw pile. At eight players this means zero hand cards and play begins with face-up cards. The host can choose 0–20 hand cards; an impossible deal disables starting until the hand size or lobby changes.
+- Play matching or higher ranks, selecting one or several cards of the same rank. Clear your hand, then your face-up cards, then choose face-down cards one at a time. An unplayable blind flip adds the revealed card and entire pile to your hand. Picking up ends your turn and starts the next player on an empty pile.
+- Twos reset; fives are invisible; sevens require seven or lower; tens burn and give another turn. Twos, fives and tens are always playable. Four physically consecutive cards of the same rank burn and give another turn; an intervening five breaks a run of another rank.
+- An ace chooses an opponent. Aces and fives return the attack within that same pair. Two ends the exchange and resumes clockwise play; ten burns and lets its player lead; pickup also ends the exchange. Only A, 2, 5 or 10 can defend an ace. Target selection happens after an ace is revealed, including blind aces.
+- Players go out immediately when their hand and table are empty, including on an ace or five. If an ace return is aimed at an out player, it continues clockwise to the next remaining opponent and that becomes the new return pair. A player whose final ace leaves more than one opponent still chooses its initial target. The default win condition is “First player out wins”: the game ends immediately when anyone clears all their cards. The host can choose “Last player left loses” to keep playing until only one player has cards. Out players skip later turns in that mode.
+- Turns last 30 seconds. A missed turn picks up the pile, or opens an empty pile automatically. A missed ace-target choice selects an active opponent.
+
+Engine: `games/shithead.js`; renderer and theme: `public/games/shithead.js` and `public/games/shithead.css`. Private hands, unplayed face-down cards and set-aside card identities stay server-side. Rules and complete bot games are covered by `test/shithead.test.js`; browser coverage is in `test/browser/shithead.spec.js`.
+
 ## Verification
 
 ```powershell

@@ -45,6 +45,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
   });
   const publicDirectory = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
   const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css', 'games/pandemic.js', 'games/pandemic.css', 'games/pandemic/data.json', 'games/pandemic/world.svg'];
+  clientAssets.push('games/shithead.js','games/shithead.css');
   const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
   app.get('/api/games', (_req,res)=>res.json(catalog));
   app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));

@@ -1,6 +1,7 @@
 import * as durak from '../game.js';
 import * as drawing from './drawing.js';
 import * as pandemic from './pandemic.js';
+import * as shithead from './shithead.js';
 
 // Each game owns its engine. Rooms, sessions, profiles and the lobby stay shared.
 export const games = {
@@ -10,7 +11,8 @@ export const games = {
     validateOptions(data){if(typeof data.jokers!=='boolean'||!['neighbors','everyone'].includes(data.attackMode)||!Number.isInteger(data.startingHand)||data.startingHand<1||data.startingHand>54)throw new Error('Choose valid game options.');return {jokers:data.jokers,attackMode:data.attackMode,startingHand:data.startingHand};}},
   drawing: {id:'drawing',title:'Drawing Game',symbol:'✎',minimumPlayers:2,...drawing,defaults:{},canDeal:()=>true,deckSizeFor:()=>null,
     validateOptions(){return {};}},
-  pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true}
+  pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true},
+  shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS}
 };
 export function getGame(id='durak') { if(!Object.hasOwn(games,id))throw new Error('Unknown game.');return games[id]; }
 export const catalog=Object.values(games).map(({id,title,symbol,minimumPlayers,maxPlayers=8})=>({id,title,symbol,minimumPlayers,maxPlayers}));

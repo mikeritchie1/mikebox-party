@@ -75,7 +75,7 @@ function cardSound(kind) {
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
   const reaction = reactions.find(r => r.id === emoji);
-  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-submit, .drawing-word-form, .pandemic-hand')||document.querySelector('.drawing-round') : document.querySelector(`[data-player-id="${playerId}"]`);
+  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-submit, .drawing-word-form, .pandemic-hand, .sh-hand')||document.querySelector('.drawing-round') : document.querySelector(`[data-player-id="${playerId}"]`);
   if (!reaction || !anchor || !anchor.getClientRects().length) return;
   const rect = anchor.getBoundingClientRect();
   const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;
@@ -313,12 +313,12 @@ async function createLobby() {
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {
-  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing');
+  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing');
   // Room-list updates must not replace the library and interrupt its entrance.
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
   if (!selectedGame) {
-    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div><section class="simple-home">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${g.title}">${gameScreen(g.id).tileArt()}<h2>${g.title}</h2></button>`).join('')}<button class="game-tile shithead-tile" disabled aria-label="Shithead — Coming soon"><span class="coming-soon-badge">Coming soon</span>${artCards(false,true)}<h2>Shithead</h2></button></section>`;
+    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div><section class="simple-home">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${g.title}">${gameScreen(g.id).tileArt()}<h2>${g.title}</h2></button>`).join('')}</section>`;
     if(entering)animateDashboardTiles();
     return;
   }
@@ -625,7 +625,7 @@ function setEmojiOpen(open) {
   picker.inert = !open;
 }
 async function lockLandscape() {
-  if(state?.gameId==='drawing'||state?.gameId==='pandemic')return;
+  if(['drawing','pandemic','shithead'].includes(state?.gameId))return;
   try { if (document.fullscreenElement && screen.orientation?.lock) await screen.orientation.lock('landscape'); }
   catch { /* Unsupported browsers use the rotate prompt. */ }
 }
@@ -649,6 +649,7 @@ document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(
 const gameScreens={
   durak:{tileArt:()=>artCards(false,true),lobbyOptions:()=>`<div class="starting-hand ${state.options.startingHand*state.players.length>state.deckSize?'invalid-deal':''}"><span>Starting hand</span><button data-action="starting-minus" aria-label="Decrease starting hand" ${!host()||state.options.startingHand<=1?'disabled':''}>-</button><output>${state.options.startingHand}</output><button data-action="starting-plus" aria-label="Increase starting hand" ${!host()||state.options.startingHand>=54?'disabled':''}>+</button></div><label><input id="option-jokers" type="checkbox" ${state.options.jokers?'checked':''} ${!host()?'disabled':''}>Jokers included</label><div class="attack-options"><label><input id="option-neighbors" type="checkbox" ${state.options.attackMode==='neighbors'?'checked':''} ${!host()?'disabled':''}>Neighbors attack</label><label><input id="option-everyone" type="checkbox" ${state.options.attackMode==='everyone'?'checked':''} ${!host()?'disabled':''}>Everyone attacks</label></div>`,render:()=>renderGame(),rules:()=>durakRules(),unmount:()=>gameResizeObserver?.disconnect()},
   drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>'<span class="drawing-round-length">30s words &middot; 60s drawings</span>',render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
+  shithead:{tileArt:()=>window.ShitheadGame.tileArt(),lobbyOptions:()=>window.ShitheadGame.lobbyOptions(state,host()),render:()=>renderShitheadGame(),rules:()=>openModal(window.ShitheadGame.help()),unmount:()=>window.ShitheadGame.unmount()},
   pandemic:{tileArt:()=>window.PandemicGame.tileArt(),lobbyOptions:()=>window.PandemicGame.lobbyOptions(state,host()),render:()=>renderPandemicGame(),rules:()=>openModal(window.PandemicGame.help()),unmount:()=>window.PandemicGame.unmount()}
 };
 function gameScreen(id='durak'){return gameScreens[id];}
@@ -664,6 +665,14 @@ function renderDrawingGame() {
   controls.innerHTML=gameHeaderActions();
   window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
 }
+function renderShitheadGame(){
+  document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
+  document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;renderBrand(true);
+  let controls=document.querySelector('.game-header-controls');
+  if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
+  controls.innerHTML=gameHeaderActions();
+  window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
+}
 function renderPandemicGame(){
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
   document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;renderBrand(true);
@@ -675,6 +684,8 @@ function renderPandemicGame(){
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
+  document.body.classList.toggle('shithead-theme',!!state&&state.gameId==='shithead');
+  document.body.classList.toggle('shithead-playing',state?.status==='playing'&&state.gameId==='shithead');
   document.body.classList.toggle('pandemic-theme',!!state&&state.gameId==='pandemic');
   document.body.classList.toggle('pandemic-playing',state?.status==='playing'&&state.gameId==='pandemic');
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;

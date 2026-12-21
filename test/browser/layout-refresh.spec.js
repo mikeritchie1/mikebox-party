@@ -18,9 +18,7 @@ test('eight dashboard tiles fit two rows, previews retain classic backs, and ava
     await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base);await expect(page.locator('#connection')).toContainText('LIVE');
     await page.getByRole('button',{name:'Customization',exact:true}).click();await page.getByRole('button',{name:'Durak skins',exact:true}).click();await page.getByRole('button',{name:'Classic blue',exact:true}).click();
     await expect(page.locator('.durak-tile .back-card')).toHaveCSS('background-color','rgb(171, 36, 56)');
-    const comingSoon=page.getByRole('button',{name:'Shithead — Coming soon',exact:true});
-    await expect(comingSoon).toBeDisabled();await expect(comingSoon).toContainText('Coming soon');
-    await comingSoon.evaluate(tile=>tile.click());await expect(page.locator('.game-picker-top h1')).toHaveText('Pick a Game');
+    await expect(page.getByRole('button',{name:'Shithead',exact:true})).toBeEnabled();
     expect(await page.locator('.durak-tile h2').evaluate(e=>getComputedStyle(e).textAlign)).toBe('center');
     await page.getByRole('button',{name:'Close customization',exact:true}).click();
     await page.screenshot({path:'test-results/dashboard-library-landscape.png'});
