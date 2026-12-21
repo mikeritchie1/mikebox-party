@@ -14,7 +14,7 @@ test('aligned dashboards, fixed lobby controls, phase bars, Pass badges and fina
       await host.setViewportSize(size);const tile=await host.locator('.durak-tile').evaluate(e=>({x:e.offsetLeft,y:e.offsetTop,width:e.offsetWidth,height:e.offsetHeight}));
       await host.getByRole('button',{name:'Durak',exact:true}).click();await expect(host.locator('.host-tile')).toBeVisible();
       expect(await host.locator('.host-tile').evaluate(e=>({x:e.offsetLeft,y:e.offsetTop,width:e.offsetWidth,height:e.offsetHeight}))).toEqual(tile);
-      await host.getByRole('button',{name:'Back to games',exact:true}).click();await expect(host.locator('.game-tile')).toHaveCount(2);
+      await host.getByRole('button',{name:'Back to games',exact:true}).click();await expect(host.locator('.game-tile:not(:disabled)')).toHaveCount(3);
     }
     await host.setViewportSize({width:1280,height:720});await host.emulateMedia({reducedMotion:'no-preference'});
     await host.getByRole('button',{name:'Durak',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();

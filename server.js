@@ -9,6 +9,7 @@ import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { getGame, catalog } from './games/index.js';
 const engine = room => getGame(room.gameId);
+const capacity = room => engine(room).maxPlayers || 8;
 const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
 
 export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
@@ -43,7 +44,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     } catch { res.sendStatus(400); }
   });
   const publicDirectory = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
-  const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css'];
+  const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css', 'games/pandemic.js', 'games/pandemic.css', 'games/pandemic/data.json', 'games/pandemic/world.svg'];
   const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
   app.get('/api/games', (_req,res)=>res.json(catalog));
   app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));
@@ -60,7 +61,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
   function publicRooms() {
     return [...rooms.values()].filter(room => room.isPublic !== false && [...io.sockets.sockets.values()].some(s => s.data.code === room.code)).map(room => ({
       code: room.code, game: room.gameId || 'durak', host: [...room.players, ...room.spectators].find(p => p.id === room.hostId)?.name || 'Durak',
-      players: room.players.length, maxPlayers: 8, status: room.status,
+      players: room.players.length, maxPlayers: capacity(room), status: room.status,
       roster: room.players.map(p => ({ id: p.id, name: p.name, avatar: p.bot ? 'robot' : p.avatar, avatarImage: p.bot ? null : p.avatarImage || null, bot: p.bot })),
     }));
   }
@@ -75,7 +76,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
   const publicSeat = p => ({ id: p.id, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game);
-    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, maxPlayers: 8, serverNow:Date.now(),
+    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
   }
@@ -251,7 +252,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
       let spectator = player ? room.spectators.includes(player) : !!data.spectator || room.status === 'playing';
       if (!player) {
         if (!spectator && room.status !== 'lobby') throw new Error('This game has started. Join the next round from its lobby.');
-        if (!spectator && room.players.length >= 8) throw new Error('This room is full (8 players).');
+        if (!spectator && room.players.length >= capacity(room)) throw new Error(`This room is full (${capacity(room)} players).`);
         player = newSeat(spectator ? data.name || 'Spectator' : availableName(room, data.name), false, data.avatar, data.avatarImage);
         (spectator ? room.spectators : room.players).push(player);
       }
@@ -271,7 +272,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
       if (spectator !== already) {
         if (spectator) { room.players = room.players.filter(p => p.id !== player.id); room.spectators.push(player); }
         else {
-          if (room.players.length >= 8) throw new Error('This room is full (8 players).');
+          if (room.players.length >= capacity(room)) throw new Error(`This room is full (${capacity(room)} players).`);
           availableName(room, player.name, player.id);
           room.spectators = room.spectators.filter(p => p.id !== player.id); room.players.push(player);
         }
@@ -293,7 +294,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     on('add-bot', () => {
       const { room } = current(true);
       if (room.status !== 'lobby') throw new Error('Add bots in the lobby.');
-      if (room.players.length >= 8) throw new Error('Your room already has 8 players.');
+      if (room.players.length >= capacity(room)) throw new Error(`Your room already has ${capacity(room)} players.`);
       const names = ['Chip', 'Pixel', 'Ziggy', 'Nova', 'Biscuit', 'Orbit', 'Mochi'];
       let botName = names.find(n => !room.players.some(p => nameKey(p.name) === nameKey(n)));
       let suffix = 1;

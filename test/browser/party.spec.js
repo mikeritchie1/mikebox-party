@@ -50,7 +50,7 @@ test('minimal library, spectator host, phone player, private board and hand togg
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('#connection')).toContainText('LIVE');
-  await expect(page.locator('.game-tile')).toHaveCount(2);
+  await expect(page.locator('.game-tile:not(:disabled)')).toHaveCount(3);
   await page.screenshot({path:'test-results/minimal-library.png'});
   await hostDurak(page);
   await setSpectating(page,true);
@@ -461,7 +461,7 @@ test('leaving an invited room stays on the dashboard and Join shows two plain fi
     await guest.getByRole('button',{name:'Close dialog'}).click();
     const back=guest.getByRole('button',{name:'Back to games'});
     await expect(back).toHaveCSS('border-top-width','2px');await expect(back).toHaveText('Back');
-    await back.click();await expect(guest.locator('.game-tile')).toHaveCount(2);await expect(guest.locator('.host-tile')).toHaveCount(0);
+    await back.click();await expect(guest.locator('.game-tile:not(:disabled)')).toHaveCount(3);await expect(guest.locator('.host-tile')).toHaveCount(0);
   } finally {await context.close();}
 });
 
@@ -500,7 +500,7 @@ test('felt room rosters and last-room priority survive leaving, reloading, and g
     await visitor.reload();await expect(visitor.locator('.room-browser>button').nth(1)).toHaveAttribute('data-code',codeA);
     await leave(hostA);await expect(visitor.locator(`.room-tile[data-code="${codeA}"]`)).toHaveCount(0);
     await expect(visitor.locator(`.room-tile[data-code="${codeB}"]`)).toBeVisible();
-    await visitor.reload();await expect(visitor.locator('.game-tile')).toHaveCount(2);
+    await visitor.reload();await expect(visitor.locator('.game-tile:not(:disabled)')).toHaveCount(3);
     for(let n=0;n<7;n++){await page.locator('[data-action=bot]').first().click();await expect(page.locator('.seat')).toHaveCount(n+2);}
     await visitor.getByRole('button',{name:'Durak',exact:true}).click();
     await expect(visitor.locator(`.room-tile[data-code="${codeB}"] .room-player`)).toHaveCount(8);

@@ -1,6 +1,6 @@
 # Mikebox Party
 
-A local party-game platform: one computer runs the server, everyone joins in their phone browser. Play Durak or Drawing Game. A TV is optional.
+A local party-game platform: one computer runs the server, everyone joins in their phone browser. Play Durak, Drawing Game, or Pandemic. A TV is optional.
 
 ## Start the server
 
@@ -33,8 +33,8 @@ For automatic server restart while developing, use `npm run dev`. Restarting cle
 1. Choose a name and one of ten human avatars from the dashboard. The first avatar option is **+**: use **Take photo** or **Choose file** for a custom photo. Photos are center-cropped and resized to 192 x 192, saved in this browser, and shown in room lists and shared with players and spectators in your room. Robot avatars are reserved for bots.
 
    Camera previews request video permission on localhost/HTTPS. On the local HTTP phone link, Take photo uses the device camera picker where supported. File selection works as a fallback. Camera streams stop when the photo window closes.
-2. Click **Durak** or **Drawing Game** to browse its rooms. The first tile is **Host game**, which creates a lobby as a player. Other tiles show active rooms on this server and join them directly. Games already playing, or full rooms, open as spectators. **Join room** beside your profile opens the room-code form; your saved name is used automatically and can be edited.
-3. The green **Playing** button switches to orange **Spectating** when you choose to watch. Spectators do not consume the eight player seats. A spectator host keeps host controls.
+2. Choose a game to browse its rooms. The first tile is **Host game**, which creates a lobby as a player. Other tiles show active rooms on this server and join them directly. Games already playing, or full rooms, open as spectators. **Join room** beside your profile opens the room-code form; your saved name is used automatically and can be edited.
+3. The green **Playing** button switches to orange **Spectating** when you choose to watch. Spectators do not consume a game's player seats (eight for Durak/Drawing Game, four for Pandemic). A spectator host keeps host controls.
 4. Players click **Ready**; gray means not ready and green means ready. Bots are ready automatically. The host adds bots by clicking empty player slots. Only the host can click **Play game**, and starting requires at least two players with everyone ready and connected. Switching from spectator to player requires getting ready again.
 5. Tap highlighted cards to play. Use **Take**, **Pass**, or **Done** when needed. The last person holding cards is the Durak.
 6. The phone/table icon switches between the shared board and hand-only mode. The game remains in a sideways landscape layout when a phone is held vertically. Fullscreen is available from the top bar where supported.
@@ -112,3 +112,19 @@ On touch devices, hold a card and slide across the hand to preview cards; releas
 Drawing Game shares the right-aligned game header, opponent seating row and reactions control. Brush and eraser cursors show the current on-screen brush diameter; the hand tool uses a grab cursor. Game browsing keeps the colorful dashboard, while lobbies and game screens use their own contrasting palettes. Customization drawers follow their button colors.
 
 The Durak result is displayed in the clear center of the table, keeping player hands and seats visible. Player and spectator reactions remain available after the result, including the expanded spectator bar. Only the host can restart or return everyone to the lobby.
+
+## Pandemic
+
+An unofficial implementation of the standard 2-4 player base-game mechanics, with original graphics and wording. It is not affiliated with or sponsored by Z-Man Games or Asmodee. Pandemic was designed by Matt Leacock; the game names and marks belong to their respective owners. Official commercial board/card images are not bundled.
+
+Rules reference: [official base-game rulebook](https://cdn.svc.asmodee.net/production-zman/uploads/2024/09/Pandemic_Rulebook.pdf). The [publisher IP policy](https://www.zmangames.com/ip-policy/) does not offer a reusable digital-game sprite pack. Map geography comes from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) (public domain), projected and styled locally. No runtime map/CDN service, AI key, database or paid hosting service is needed.
+
+The game has all 48 cities and 93 connections, seven randomly assigned roles, 48 city/player cards, five events, infection cards, difficulty-dependent epidemics, 24 cubes per disease, six research stations, cures, eradication, outbreak chains, and team win/loss conditions. Difficulty selects 4, 5 or 6 epidemic cards. Open hands are the introductory default; choosing Standard or Heroic initially switches to private hands, and the host may allow open hands explicitly.
+
+Use **Actions** for every legal move and role ability. Select a city to inspect it or travel there. City cards open their travel options; event cards can be played out of turn. Sharing and moving another player's pawn request that person's agreement. The Researcher chooses which eligible card to give when another player requests one. Hand limits pause the turn until the receiving player discards or plays an event. The Contingency Planner's stored event is outside the hand limit.
+
+After four actions (or **End actions**), the active player chooses **Draw 2 cards**. Epidemics resolve bottom-card infection first, then offer an event window before **Intensify**. Two epidemics have separate windows. Each **Infect city** resolves one full infection/outbreak chain, allowing events between cards. This deliberately uses visible manual resolution steps rather than racing through event opportunities. Forecast reveals its top cards only to the event owner, who reorders and confirms them. No turn timer is imposed on cooperative planning.
+
+Desktop starts with the whole map; small screens start near your pawn. Drag to pan, pinch/wheel or use +/- to zoom, and use **Fit world map** or **Find city** as needed. Public discard piles and recent game history are available under **Decks**. Spectators see the shared map and public information, and everyone can send reactions. The host alone can restart or return the team to its existing lobby seats. Practice bots use simple legal-move heuristics, not an external strategic AI.
+
+Engine: `games/pandemic.js`; shared map/card/role metadata: `public/games/pandemic/data.json`; renderer/theme: `public/games/pandemic.js` and `public/games/pandemic.css`. Game-specific maximum player counts now flow through discovery, join checks, lobby placeholders and bot capacity, so new games do not inherit an incorrect eight-seat limit.

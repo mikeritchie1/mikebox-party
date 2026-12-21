@@ -1,0 +1,75 @@
+import {test,expect} from '@playwright/test';
+import {createPartyServer} from '../../server.js';
+import {createGame,COLORS,infectCity} from '../../games/pandemic.js';
+
+async function setup(browser){
+  const server=createPartyServer({botDelay:60000});await new Promise(r=>server.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.http.address().port}`;
+  const contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),await browser.newContext()];
+  const [host,phone,tv]=await Promise.all(contexts.map(c=>c.newPage())),errors=[];for(const p of [host,phone,tv])p.on('pageerror',e=>errors.push(e.message));
+  await host.goto(base);await host.getByRole('button',{name:'Pandemic',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
+  await expect(host.locator('.empty-seat-slot')).toHaveCount(3);await expect(host.locator('.seats-heading')).toContainText('1 of 4 players');
+  const code=await host.locator('.room-code').innerText();await phone.goto(`${base}/?room=${code}`);await phone.locator('#join-name').fill('Pixel');await phone.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
+  await host.locator('#pandemic-difficulty').selectOption('5');await expect(host.locator('#pandemic-open-hands')).not.toBeChecked();
+  await expect(phone.locator('#pandemic-difficulty')).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
+  for(const p of [host,phone])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
+  for(const p of [host,phone,tv])await expect(p.locator('.pandemic-map')).toBeVisible();
+  const room=server.rooms.get(code);
+  const publish=()=>host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
+  function fixture(){
+    const g=createGame(room.players,undefined,{difficulty:5,openHands:false});room.game=g;
+    for(const c of Object.values(g.cubes))for(const color of COLORS)c[color]=0;g.supply=Object.fromEntries(COLORS.map(c=>[c,24]));
+    g.actor=0;g.players[0].role='operations-expert';g.players[1].role='researcher';g.players[0].hand=['atlanta','chicago','forecast'];g.players[1].hand=['tokyo','paris'];
+    return g;
+  }
+  return {server,contexts,host,phone,tv,room,publish,fixture,errors,close:async()=>{for(const c of contexts)await c.close();await server.close();}};
+}
+
+test('Pandemic shares its four-seat lobby, role actions, card consent, private hands, turn phases and reactions',async({browser})=>{
+  test.setTimeout(60000);const x=await setup(browser);const {host,phone,tv,room,fixture,publish}=x;
+  try{
+    const g=fixture();g.playerDeck=['madrid','london',...g.playerDeck.filter(id=>!['madrid','london'].includes(id))];await publish();
+    await expect(host.locator('.pandemic-city-node')).toHaveCount(48);await expect(host.locator('.pandemic-own-role')).toContainText('Operations Expert');
+    expect(await tv.evaluate(()=>state.game.hand.length)).toBe(0);expect(await host.evaluate(()=>state.game.players.find(p=>p.id!==state.selfId).hand)).toBeUndefined();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list button').filter({hasText:'Chicago'}).click();
+    expect(g.players[0].city).toBe('chicago');expect(g.actionsLeft).toBe(3);
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=build]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').first().click();expect(g.stations).toContain('chicago');
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list button').filter({hasText:'Atlanta'}).click();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share-take]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').click();
+    await expect(phone.locator('.pandemic-pending')).toBeVisible();await phone.getByRole('button',{name:'Share Tokyo',exact:true}).click();
+    expect(g.players[0].hand).toContain('tokyo');expect(g.phase).toBe('draw');
+    await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();await expect(host.getByRole('button',{name:'Infect city',exact:true})).toBeVisible();
+    await host.getByRole('button',{name:'Infect city',exact:true}).click();await host.getByRole('button',{name:'Infect city',exact:true}).click();expect(g.actor).toBe(1);
+    await host.getByRole('button',{name:'Forecast card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();
+    await expect(host.locator('.pandemic-forecast')).toBeVisible();await expect(phone.locator('.pandemic-forecast')).toHaveCount(0);
+    expect(await phone.evaluate(()=>state.game.forecast.cards)).toBeUndefined();
+    await host.locator('[data-p-action=forecast-down]').first().click();await host.getByRole('button',{name:'Confirm order',exact:true}).click();await expect(host.locator('.pandemic-forecast')).toHaveCount(0);
+    const before=await phone.locator('.pandemic-map').getAttribute('viewBox');await phone.getByRole('button',{name:'Zoom map in',exact:true}).click();expect(await phone.locator('.pandemic-map').getAttribute('viewBox')).not.toBe(before);
+    await phone.getByRole('button',{name:'Reactions',exact:true}).click();await phone.getByRole('button',{name:'smile',exact:true}).click();await expect(tv.locator('.floating-reaction')).toBeVisible();
+    await phone.getByRole('button',{name:'Close reactions',exact:true}).click();
+    await host.screenshot({path:'test-results/pandemic-desktop.png'});await phone.screenshot({path:'test-results/pandemic-phone.png'});
+    await phone.setViewportSize({width:390,height:844});await expect(phone.locator('.pandemic-map')).toBeVisible();
+    expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1)).toBe(true);
+    await phone.screenshot({path:'test-results/pandemic-portrait.png'});expect(x.errors).toEqual([]);expect(room.game.turn).toBe(2);
+  }finally{await x.close();}
+});
+
+test('Pandemic exposes epidemic event windows, cure-card selection, shared victory and host-only restart/lobby return',async({browser})=>{
+  test.setTimeout(60000);const x=await setup(browser);const {host,phone,tv,fixture,publish,room}=x;
+  try{
+    let g=fixture();g.players[0].hand=['resilient-population'];g.playerDeck=['epidemic-1','madrid',...g.playerDeck.filter(id=>!['epidemic-1','madrid'].includes(id))];g.infectionDeck=['tokyo','paris','london'];g.infectionDiscard=['chicago'];
+    await publish();await host.getByRole('button',{name:'End actions',exact:true}).click();await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();
+    await expect(host.getByRole('button',{name:'Intensify',exact:true})).toBeVisible();expect(g.infectionDiscard).toContain('london');
+    await host.getByRole('button',{name:'Resilient Population card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();await host.locator('.pandemic-action-list button').filter({hasText:'London'}).click();
+    expect(g.removedInfections).toContain('london');await host.getByRole('button',{name:'Intensify',exact:true}).click();expect(g.infectionDeck).not.toContain('london');
+    g=fixture();g.players[0].role='scientist';g.players[0].hand=['atlanta','chicago','montreal','new-york'];g.cures.red=g.cures.yellow=g.cures.black=true;await publish();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=cure]').click();await host.locator('[data-p-action=cure-color]').click();
+    for(const box of await host.locator('[data-cure-card]').all())await box.check();await host.getByRole('button',{name:'Discover cure',exact:true}).click();
+    for(const p of [host,phone,tv])await expect(p.locator('.pandemic-result')).toContainText('Humanity wins!');
+    expect(await phone.getByRole('button',{name:'Restart',exact:true}).count()).toBe(0);
+    await host.getByRole('button',{name:'Restart',exact:true}).click();for(const p of [host,phone,tv])await expect(p.locator('.pandemic-result')).toHaveCount(0);
+    g=room.game;g.outbreaks=7;g.players.forEach(p=>p.role='researcher');g.cubes.atlanta.blue=3;g.supply.blue-=3;infectCity(g,'atlanta','blue');await publish();
+    for(const p of [host,phone,tv])await expect(p.locator('.pandemic-result')).toContainText('The outbreak won');
+    await host.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of [host,phone,tv])await expect(p.locator('.seat')).toHaveCount(2);
+    await expect(host.locator('.empty-seat-slot')).toHaveCount(2);expect(x.errors).toEqual([]);
+  }finally{await x.close();}
+});

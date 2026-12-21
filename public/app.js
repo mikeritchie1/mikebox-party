@@ -75,7 +75,7 @@ function cardSound(kind) {
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
   const reaction = reactions.find(r => r.id === emoji);
-  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-submit, .drawing-word-form')||document.querySelector('.drawing-round') : document.querySelector(`[data-player-id="${playerId}"]`);
+  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-submit, .drawing-word-form, .pandemic-hand')||document.querySelector('.drawing-round') : document.querySelector(`[data-player-id="${playerId}"]`);
   if (!reaction || !anchor || !anchor.getClientRects().length) return;
   const rect = anchor.getBoundingClientRect();
   const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;
@@ -313,7 +313,7 @@ async function createLobby() {
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {
-  document.body.classList.remove('drawing-theme');
+  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing');
   // Room-list updates must not replace the library and interrupt its entrance.
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
@@ -354,7 +354,7 @@ function renderLobby() {
   const controls=document.createElement('div');controls.className='game-header-controls lobby-header-controls';
   controls.innerHTML=roomHeaderPrefix();siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
-  app.innerHTML=`${state.gameId==='drawing'?'':`<div class="lobby-decor lobby-decor-left" aria-hidden="true">${artCards()}</div><div class="lobby-decor lobby-decor-right" aria-hidden="true">${artCards()}</div>`}<section class="simple-lobby">
+  app.innerHTML=`${state.gameId!=='durak'?'':`<div class="lobby-decor lobby-decor-left" aria-hidden="true">${artCards()}</div><div class="lobby-decor lobby-decor-right" aria-hidden="true">${artCards()}</div>`}<section class="simple-lobby">
     <div class="lobby-toolbar"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><div class="room-invite"><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
     <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}<div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div></div>
     <div class="lobby-controls">
@@ -363,8 +363,8 @@ function renderLobby() {
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
       ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
     </div>
-    <div class="seats-heading"><span>${state.players.length} of 8 players</span>${state.players.length<state.minimumPlayers?`<span class="minimum-players">You need a minimum of ${state.minimumPlayers} players</span>`:''}</div>
-    <div class="seats">${state.players.map((p,i)=>`<div class="seat ${host()&&p.id!==state.hostId?'has-kick':''}">${avatar(p,i)}<strong>${esc(p.name)}</strong>${p.ready?`<span class="seat-ready is-ready" aria-label="Ready">${icon('check',17)}</span>`:''}${host()&&p.id!==state.hostId?`<button class="icon-button" data-action="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${icon('close',16)}</button>`:''}</div>`).join('')}${Array.from({length:8-state.players.length},(_,i)=>host()?`<button class="empty-seat-slot" data-action="bot" aria-label="Add bot to empty slot ${state.players.length+i+1}">${icon('plus',18)}<span>Add bot</span></button>`:'<div class="empty-seat-slot" aria-label="Empty player slot"></div>').join('')}</div>
+    <div class="seats-heading"><span>${state.players.length} of ${state.maxPlayers} players</span>${state.players.length<state.minimumPlayers?`<span class="minimum-players">You need a minimum of ${state.minimumPlayers} players</span>`:''}</div>
+    <div class="seats">${state.players.map((p,i)=>`<div class="seat ${host()&&p.id!==state.hostId?'has-kick':''}">${avatar(p,i)}<strong>${esc(p.name)}</strong>${p.ready?`<span class="seat-ready is-ready" aria-label="Ready">${icon('check',17)}</span>`:''}${host()&&p.id!==state.hostId?`<button class="icon-button" data-action="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${icon('close',16)}</button>`:''}</div>`).join('')}${Array.from({length:state.maxPlayers-state.players.length},(_,i)=>host()?`<button class="empty-seat-slot" data-action="bot" aria-label="Add bot to empty slot ${state.players.length+i+1}">${icon('plus',18)}<span>Add bot</span></button>`:'<div class="empty-seat-slot" aria-label="Empty player slot"></div>').join('')}</div>
     </section>`;
 }
 let serverClockOffset=0;
@@ -593,7 +593,7 @@ function setEmojiOpen(open) {
   picker.inert = !open;
 }
 async function lockLandscape() {
-  if(state?.gameId==='drawing')return;
+  if(state?.gameId==='drawing'||state?.gameId==='pandemic')return;
   try { if (document.fullscreenElement && screen.orientation?.lock) await screen.orientation.lock('landscape'); }
   catch { /* Unsupported browsers use the rotate prompt. */ }
 }
@@ -616,7 +616,8 @@ document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
 const gameScreens={
   durak:{tileArt:()=>artCards(false,true),lobbyOptions:()=>`<div class="starting-hand ${state.options.startingHand*state.players.length>state.deckSize?'invalid-deal':''}"><span>Starting hand</span><button data-action="starting-minus" aria-label="Decrease starting hand" ${!host()||state.options.startingHand<=1?'disabled':''}>-</button><output>${state.options.startingHand}</output><button data-action="starting-plus" aria-label="Increase starting hand" ${!host()||state.options.startingHand>=54?'disabled':''}>+</button></div><label><input id="option-jokers" type="checkbox" ${state.options.jokers?'checked':''} ${!host()?'disabled':''}>Jokers included</label><div class="attack-options"><label><input id="option-neighbors" type="checkbox" ${state.options.attackMode==='neighbors'?'checked':''} ${!host()?'disabled':''}>Neighbors attack</label><label><input id="option-everyone" type="checkbox" ${state.options.attackMode==='everyone'?'checked':''} ${!host()?'disabled':''}>Everyone attacks</label></div>`,render:()=>renderGame(),rules:()=>durakRules(),unmount:()=>gameResizeObserver?.disconnect()},
-  drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>'<span class="drawing-round-length">30s words &middot; 60s drawings</span>',render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()}
+  drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>'<span class="drawing-round-length">30s words &middot; 60s drawings</span>',render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
+  pandemic:{tileArt:()=>window.PandemicGame.tileArt(),lobbyOptions:()=>window.PandemicGame.lobbyOptions(state,host()),render:()=>renderPandemicGame(),rules:()=>openModal(window.PandemicGame.help()),unmount:()=>window.PandemicGame.unmount()}
 };
 function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
@@ -630,9 +631,19 @@ function renderDrawingGame() {
   controls.innerHTML=gameHeaderActions();
   window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
 }
+function renderPandemicGame(){
+  document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
+  document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;renderBrand(true);
+  let controls=document.querySelector('.game-header-controls');
+  if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
+  controls.innerHTML=gameHeaderActions();
+  window.PandemicGame.render({app,state,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast});
+}
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
+  document.body.classList.toggle('pandemic-theme',!!state&&state.gameId==='pandemic');
+  document.body.classList.toggle('pandemic-playing',state?.status==='playing'&&state.gameId==='pandemic');
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;
   if(activeScreen!==nextScreen)activeScreen?.unmount();activeScreen=nextScreen;
   clearCardFlights();
@@ -734,6 +745,11 @@ document.addEventListener('click', async event => {
   finally { busy = false; }
 });
 document.addEventListener('change', async event => {
+  if(['pandemic-difficulty','pandemic-open-hands'].includes(event.target.id)){
+    const difficulty=+document.querySelector('#pandemic-difficulty').value;
+    const openHands=event.target.id==='pandemic-difficulty'?difficulty===4:document.querySelector('#pandemic-open-hands').checked;
+    try{await request('set-options',{difficulty,openHands});}catch(error){toast(error.message);}return;
+  }
   if(['option-public','option-private'].includes(event.target.id)) {
     const isPublic=event.target.id==='option-public'?event.target.checked:!event.target.checked;
     document.querySelector('#option-public').checked=isPublic;document.querySelector('#option-private').checked=!isPublic;

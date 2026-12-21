@@ -1,0 +1,753 @@
+{
+  "cities": [
+    {
+      "id": "san-francisco",
+      "name": "San Francisco",
+      "color": "blue",
+      "x": 100,
+      "y": 175,
+      "population": 5864000,
+      "neighbors": [
+        "tokyo",
+        "manila",
+        "los-angeles",
+        "chicago"
+      ]
+    },
+    {
+      "id": "chicago",
+      "name": "Chicago",
+      "color": "blue",
+      "x": 245,
+      "y": 145,
+      "population": 9121000,
+      "neighbors": [
+        "los-angeles",
+        "mexico-city",
+        "atlanta",
+        "montreal",
+        "san-francisco"
+      ]
+    },
+    {
+      "id": "montreal",
+      "name": "Montr\u00e9al",
+      "color": "blue",
+      "x": 320,
+      "y": 120,
+      "population": 3429000,
+      "neighbors": [
+        "washington",
+        "new-york",
+        "chicago"
+      ]
+    },
+    {
+      "id": "new-york",
+      "name": "New York",
+      "color": "blue",
+      "x": 370,
+      "y": 150,
+      "population": 20464000,
+      "neighbors": [
+        "washington",
+        "london",
+        "madrid",
+        "montreal"
+      ]
+    },
+    {
+      "id": "washington",
+      "name": "Washington",
+      "color": "blue",
+      "x": 345,
+      "y": 198,
+      "population": 4679000,
+      "neighbors": [
+        "atlanta",
+        "miami",
+        "montreal",
+        "new-york"
+      ]
+    },
+    {
+      "id": "atlanta",
+      "name": "Atlanta",
+      "color": "blue",
+      "x": 270,
+      "y": 232,
+      "population": 4715000,
+      "neighbors": [
+        "miami",
+        "chicago",
+        "washington"
+      ]
+    },
+    {
+      "id": "london",
+      "name": "London",
+      "color": "blue",
+      "x": 560,
+      "y": 110,
+      "population": 8586000,
+      "neighbors": [
+        "madrid",
+        "paris",
+        "essen",
+        "new-york"
+      ]
+    },
+    {
+      "id": "madrid",
+      "name": "Madrid",
+      "color": "blue",
+      "x": 525,
+      "y": 200,
+      "population": 5427000,
+      "neighbors": [
+        "paris",
+        "sao-paulo",
+        "algiers",
+        "new-york",
+        "london"
+      ]
+    },
+    {
+      "id": "paris",
+      "name": "Paris",
+      "color": "blue",
+      "x": 600,
+      "y": 175,
+      "population": 10755000,
+      "neighbors": [
+        "algiers",
+        "essen",
+        "milan",
+        "london",
+        "madrid"
+      ]
+    },
+    {
+      "id": "essen",
+      "name": "Essen",
+      "color": "blue",
+      "x": 640,
+      "y": 100,
+      "population": 575000,
+      "neighbors": [
+        "milan",
+        "st-petersburg",
+        "london",
+        "paris"
+      ]
+    },
+    {
+      "id": "milan",
+      "name": "Milan",
+      "color": "blue",
+      "x": 655,
+      "y": 195,
+      "population": 5232000,
+      "neighbors": [
+        "istanbul",
+        "paris",
+        "essen"
+      ]
+    },
+    {
+      "id": "st-petersburg",
+      "name": "St. Petersburg",
+      "color": "blue",
+      "x": 735,
+      "y": 85,
+      "population": 4879000,
+      "neighbors": [
+        "istanbul",
+        "moscow",
+        "essen"
+      ]
+    },
+    {
+      "id": "los-angeles",
+      "name": "Los Angeles",
+      "color": "yellow",
+      "x": 150,
+      "y": 250,
+      "population": 14900000,
+      "neighbors": [
+        "mexico-city",
+        "sydney",
+        "san-francisco",
+        "chicago"
+      ]
+    },
+    {
+      "id": "mexico-city",
+      "name": "Mexico City",
+      "color": "yellow",
+      "x": 235,
+      "y": 310,
+      "population": 19463000,
+      "neighbors": [
+        "miami",
+        "bogota",
+        "lima",
+        "chicago",
+        "los-angeles"
+      ]
+    },
+    {
+      "id": "miami",
+      "name": "Miami",
+      "color": "yellow",
+      "x": 330,
+      "y": 280,
+      "population": 5582000,
+      "neighbors": [
+        "bogota",
+        "washington",
+        "atlanta",
+        "mexico-city"
+      ]
+    },
+    {
+      "id": "bogota",
+      "name": "Bogot\u00e1",
+      "color": "yellow",
+      "x": 330,
+      "y": 380,
+      "population": 8702000,
+      "neighbors": [
+        "lima",
+        "buenos-aires",
+        "sao-paulo",
+        "mexico-city",
+        "miami"
+      ]
+    },
+    {
+      "id": "lima",
+      "name": "Lima",
+      "color": "yellow",
+      "x": 275,
+      "y": 465,
+      "population": 9121000,
+      "neighbors": [
+        "santiago",
+        "mexico-city",
+        "bogota"
+      ]
+    },
+    {
+      "id": "santiago",
+      "name": "Santiago",
+      "color": "yellow",
+      "x": 295,
+      "y": 565,
+      "population": 6015000,
+      "neighbors": [
+        "lima"
+      ]
+    },
+    {
+      "id": "buenos-aires",
+      "name": "Buenos Aires",
+      "color": "yellow",
+      "x": 405,
+      "y": 555,
+      "population": 13639000,
+      "neighbors": [
+        "sao-paulo",
+        "bogota"
+      ]
+    },
+    {
+      "id": "sao-paulo",
+      "name": "S\u00e3o Paulo",
+      "color": "yellow",
+      "x": 455,
+      "y": 475,
+      "population": 20186000,
+      "neighbors": [
+        "lagos",
+        "madrid",
+        "bogota",
+        "buenos-aires"
+      ]
+    },
+    {
+      "id": "lagos",
+      "name": "Lagos",
+      "color": "yellow",
+      "x": 605,
+      "y": 365,
+      "population": 11547000,
+      "neighbors": [
+        "khartoum",
+        "kinshasa",
+        "sao-paulo"
+      ]
+    },
+    {
+      "id": "kinshasa",
+      "name": "Kinshasa",
+      "color": "yellow",
+      "x": 670,
+      "y": 435,
+      "population": 9046000,
+      "neighbors": [
+        "khartoum",
+        "johannesburg",
+        "lagos"
+      ]
+    },
+    {
+      "id": "johannesburg",
+      "name": "Johannesburg",
+      "color": "yellow",
+      "x": 720,
+      "y": 545,
+      "population": 3888000,
+      "neighbors": [
+        "khartoum",
+        "kinshasa"
+      ]
+    },
+    {
+      "id": "khartoum",
+      "name": "Khartoum",
+      "color": "yellow",
+      "x": 745,
+      "y": 360,
+      "population": 4887000,
+      "neighbors": [
+        "cairo",
+        "lagos",
+        "kinshasa",
+        "johannesburg"
+      ]
+    },
+    {
+      "id": "algiers",
+      "name": "Algiers",
+      "color": "black",
+      "x": 600,
+      "y": 250,
+      "population": 2946000,
+      "neighbors": [
+        "istanbul",
+        "cairo",
+        "madrid",
+        "paris"
+      ]
+    },
+    {
+      "id": "istanbul",
+      "name": "Istanbul",
+      "color": "black",
+      "x": 720,
+      "y": 218,
+      "population": 13576000,
+      "neighbors": [
+        "moscow",
+        "baghdad",
+        "cairo",
+        "milan",
+        "st-petersburg",
+        "algiers"
+      ]
+    },
+    {
+      "id": "cairo",
+      "name": "Cairo",
+      "color": "black",
+      "x": 715,
+      "y": 285,
+      "population": 14718000,
+      "neighbors": [
+        "baghdad",
+        "riyadh",
+        "khartoum",
+        "algiers",
+        "istanbul"
+      ]
+    },
+    {
+      "id": "moscow",
+      "name": "Moscow",
+      "color": "black",
+      "x": 790,
+      "y": 145,
+      "population": 15512000,
+      "neighbors": [
+        "tehran",
+        "st-petersburg",
+        "istanbul"
+      ]
+    },
+    {
+      "id": "baghdad",
+      "name": "Baghdad",
+      "color": "black",
+      "x": 815,
+      "y": 255,
+      "population": 6204000,
+      "neighbors": [
+        "riyadh",
+        "karachi",
+        "tehran",
+        "istanbul",
+        "cairo"
+      ]
+    },
+    {
+      "id": "tehran",
+      "name": "Tehran",
+      "color": "black",
+      "x": 865,
+      "y": 200,
+      "population": 7419000,
+      "neighbors": [
+        "karachi",
+        "delhi",
+        "moscow",
+        "baghdad"
+      ]
+    },
+    {
+      "id": "riyadh",
+      "name": "Riyadh",
+      "color": "black",
+      "x": 790,
+      "y": 325,
+      "population": 5037000,
+      "neighbors": [
+        "karachi",
+        "cairo",
+        "baghdad"
+      ]
+    },
+    {
+      "id": "karachi",
+      "name": "Karachi",
+      "color": "black",
+      "x": 895,
+      "y": 315,
+      "population": 20711000,
+      "neighbors": [
+        "delhi",
+        "mumbai",
+        "baghdad",
+        "tehran",
+        "riyadh"
+      ]
+    },
+    {
+      "id": "mumbai",
+      "name": "Mumbai",
+      "color": "black",
+      "x": 900,
+      "y": 390,
+      "population": 16910000,
+      "neighbors": [
+        "delhi",
+        "chennai",
+        "karachi"
+      ]
+    },
+    {
+      "id": "delhi",
+      "name": "Delhi",
+      "color": "black",
+      "x": 955,
+      "y": 265,
+      "population": 22242000,
+      "neighbors": [
+        "chennai",
+        "kolkata",
+        "tehran",
+        "karachi",
+        "mumbai"
+      ]
+    },
+    {
+      "id": "chennai",
+      "name": "Chennai",
+      "color": "black",
+      "x": 965,
+      "y": 420,
+      "population": 8865000,
+      "neighbors": [
+        "kolkata",
+        "bangkok",
+        "jakarta",
+        "mumbai",
+        "delhi"
+      ]
+    },
+    {
+      "id": "kolkata",
+      "name": "Kolkata",
+      "color": "black",
+      "x": 1020,
+      "y": 310,
+      "population": 14374000,
+      "neighbors": [
+        "bangkok",
+        "hong-kong",
+        "delhi",
+        "chennai"
+      ]
+    },
+    {
+      "id": "beijing",
+      "name": "Beijing",
+      "color": "red",
+      "x": 1080,
+      "y": 140,
+      "population": 17311000,
+      "neighbors": [
+        "shanghai",
+        "seoul"
+      ]
+    },
+    {
+      "id": "seoul",
+      "name": "Seoul",
+      "color": "red",
+      "x": 1160,
+      "y": 165,
+      "population": 22547000,
+      "neighbors": [
+        "shanghai",
+        "tokyo",
+        "beijing"
+      ]
+    },
+    {
+      "id": "tokyo",
+      "name": "Tokyo",
+      "color": "red",
+      "x": 1240,
+      "y": 180,
+      "population": 13189000,
+      "neighbors": [
+        "shanghai",
+        "osaka",
+        "san-francisco",
+        "seoul"
+      ]
+    },
+    {
+      "id": "shanghai",
+      "name": "Shanghai",
+      "color": "red",
+      "x": 1100,
+      "y": 220,
+      "population": 13482000,
+      "neighbors": [
+        "taipei",
+        "hong-kong",
+        "beijing",
+        "seoul",
+        "tokyo"
+      ]
+    },
+    {
+      "id": "hong-kong",
+      "name": "Hong Kong",
+      "color": "red",
+      "x": 1090,
+      "y": 310,
+      "population": 7106000,
+      "neighbors": [
+        "taipei",
+        "manila",
+        "ho-chi-minh-city",
+        "bangkok",
+        "kolkata",
+        "shanghai"
+      ]
+    },
+    {
+      "id": "taipei",
+      "name": "Taipei",
+      "color": "red",
+      "x": 1180,
+      "y": 270,
+      "population": 8338000,
+      "neighbors": [
+        "osaka",
+        "manila",
+        "shanghai",
+        "hong-kong"
+      ]
+    },
+    {
+      "id": "osaka",
+      "name": "Osaka",
+      "color": "red",
+      "x": 1240,
+      "y": 250,
+      "population": 2871000,
+      "neighbors": [
+        "tokyo",
+        "taipei"
+      ]
+    },
+    {
+      "id": "bangkok",
+      "name": "Bangkok",
+      "color": "red",
+      "x": 1035,
+      "y": 380,
+      "population": 7151000,
+      "neighbors": [
+        "ho-chi-minh-city",
+        "jakarta",
+        "chennai",
+        "kolkata",
+        "hong-kong"
+      ]
+    },
+    {
+      "id": "ho-chi-minh-city",
+      "name": "Ho Chi Minh City",
+      "color": "red",
+      "x": 1105,
+      "y": 405,
+      "population": 8314000,
+      "neighbors": [
+        "manila",
+        "jakarta",
+        "hong-kong",
+        "bangkok"
+      ]
+    },
+    {
+      "id": "manila",
+      "name": "Manila",
+      "color": "red",
+      "x": 1205,
+      "y": 360,
+      "population": 20767000,
+      "neighbors": [
+        "sydney",
+        "san-francisco",
+        "hong-kong",
+        "taipei",
+        "ho-chi-minh-city"
+      ]
+    },
+    {
+      "id": "jakarta",
+      "name": "Jakarta",
+      "color": "red",
+      "x": 1050,
+      "y": 480,
+      "population": 26063000,
+      "neighbors": [
+        "sydney",
+        "chennai",
+        "bangkok",
+        "ho-chi-minh-city"
+      ]
+    },
+    {
+      "id": "sydney",
+      "name": "Sydney",
+      "color": "red",
+      "x": 1215,
+      "y": 555,
+      "population": 3785000,
+      "neighbors": [
+        "los-angeles",
+        "manila",
+        "jakarta"
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "medic",
+      "name": "Medic",
+      "color": "#fb923c",
+      "symbol": "+",
+      "description": "Treating removes every cube of one color. Cured diseases are cleared automatically wherever you are, and cannot infect your city."
+    },
+    {
+      "id": "scientist",
+      "name": "Scientist",
+      "color": "#f8fafc",
+      "symbol": "v",
+      "description": "Discover a cure with four matching city cards instead of five."
+    },
+    {
+      "id": "researcher",
+      "name": "Researcher",
+      "color": "#b77954",
+      "symbol": "R",
+      "description": "When sharing, you may give any city card to someone in your city, including on their turn."
+    },
+    {
+      "id": "dispatcher",
+      "name": "Dispatcher",
+      "color": "#d879eb",
+      "symbol": "D",
+      "description": "Use your actions and cards to move any consenting pawn. You may also move a pawn to another occupied city."
+    },
+    {
+      "id": "operations-expert",
+      "name": "Operations Expert",
+      "color": "#68cf65",
+      "symbol": "O",
+      "description": "Build a station without a card. Once on your turn, discard any city card to fly from a station to any city."
+    },
+    {
+      "id": "quarantine-specialist",
+      "name": "Quarantine Specialist",
+      "color": "#33a98e",
+      "symbol": "Q",
+      "description": "Your city and its neighbors cannot receive disease cubes or outbreak. Initial setup is not protected."
+    },
+    {
+      "id": "contingency-planner",
+      "name": "Contingency Planner",
+      "color": "#44c5df",
+      "symbol": "C",
+      "description": "Spend an action to store one discarded event outside your hand. Playing that stored event removes it from the game."
+    }
+  ],
+  "events": [
+    {
+      "id": "airlift",
+      "name": "Airlift",
+      "kind": "event",
+      "description": "Move a consenting player to any city, without using an action."
+    },
+    {
+      "id": "government-grant",
+      "name": "Government Grant",
+      "kind": "event",
+      "description": "Place a research station anywhere. Relocate one if all six are already on the map."
+    },
+    {
+      "id": "forecast",
+      "name": "Forecast",
+      "kind": "event",
+      "description": "Inspect up to six infection cards and choose their order."
+    },
+    {
+      "id": "resilient-population",
+      "name": "Resilient Population",
+      "kind": "event",
+      "description": "Remove one city from the infection discard pile for the rest of this game."
+    },
+    {
+      "id": "one-quiet-night",
+      "name": "One Quiet Night",
+      "kind": "event",
+      "description": "Skip the next infection step."
+    }
+  ]
+}
