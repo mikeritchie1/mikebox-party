@@ -470,7 +470,7 @@ test('felt room rosters and last-room priority survive leaving, reloading, and g
   test.setTimeout(45000);
   const aContext=await browser.newContext();const hostA=await aContext.newPage();
   const visitorContext=await browser.newContext();const visitor=await visitorContext.newPage();
-  async function leave(p){await p.getByRole('button',{name:'Leave',exact:true}).or(p.getByRole('button',{name:'Leave game',exact:true})).click();await p.getByRole('button',{name:'Leave room',exact:true}).click();}
+  async function leave(p){await p.getByRole('button',{name:'Leave',exact:true}).or(p.getByRole('button',{name:'Leave game',exact:true})).first().click();await p.getByRole('button',{name:'Leave room',exact:true}).click();}
   try {
     await page.goto('/');await expect(page.locator('#connection')).toContainText('LIVE');await hostDurak(page);
     const codeB=await page.locator('.room-code').innerText();

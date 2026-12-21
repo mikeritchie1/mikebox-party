@@ -489,27 +489,45 @@ function renderGame() {
   bindHandBrowsing();
   observeGameLayout();
 }
+let handSwipePointer=null,handSwipeSuppressUntil=0;
+document.addEventListener('pointerdown',()=>{if(handSwipePointer===null)handSwipeSuppressUntil=0;},true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,event=>{
+  if(event.pointerId===handSwipePointer){handSwipePointer=null;handSwipeSuppressUntil=Date.now()+500;}
+},true);
+document.addEventListener('click',event=>{
+  if(event.isTrusted&&(handSwipePointer!==null||Date.now()<handSwipeSuppressUntil)&&event.target.closest('.hand .playing-card')){event.preventDefault();event.stopImmediatePropagation();}
+},true);
 function bindHandBrowsing(){
   const hand=app.querySelector('.hand');if(!hand)return;
-  let pointer=null,start=null,held=false,holdTimer,suppressUntil=0;
+  let pointer=null,start=null,held=false,holdTimer,suppressUntil=0,selected=null,anchor=null,swiped=false;
+  const point=event=>{
+    const stage=gameStage.getBoundingClientRect(),sideways=document.body.classList.contains('phone-device')&&innerHeight>innerWidth;
+    return sideways?{x:event.clientY-stage.top,y:stage.right-event.clientX}:{x:event.clientX-stage.left,y:event.clientY-stage.top};
+  };
   const preview=event=>{
-    const stage=gameStage.getBoundingClientRect();
-    const sideways=document.body.classList.contains('phone-device')&&innerHeight>innerWidth;
-    const x=sideways?event.clientY-stage.top:event.clientX-stage.left;
+    const p=point(event),x=p.x;
     const cards=[...hand.querySelectorAll('.playing-card')];
-    let selected=cards[0];for(const card of cards){if(cardRect(card).x<=x)selected=card;}
+    let next=cards[0];for(const card of cards){if(cardRect(card).x<=x)next=card;}
+    if(next!==selected){selected=next;anchor=p;}
     cards.forEach(card=>card.classList.toggle('hand-preview',card===selected));
     if(selected)hand.setAttribute('aria-label',`Your cards: ${selected.getAttribute('aria-label').replace(/^Play /,'')}`);
   };
   const begin=event=>{held=true;suppressUntil=Date.now()+700;try{hand.setPointerCapture(event.pointerId);}catch{}preview(event);};
   hand.addEventListener('pointerdown',event=>{
     if(event.pointerType==='mouse'||pointer!==null||!event.target.closest('.playing-card'))return;
-    suppressUntil=0;pointer=event.pointerId;start=event;held=false;holdTimer=setTimeout(()=>begin(start),240);
+    suppressUntil=0;pointer=event.pointerId;start=event;held=false;selected=null;anchor=null;swiped=false;holdTimer=setTimeout(()=>begin(start),240);
   },true);
   hand.addEventListener('pointermove',event=>{
     if(event.pointerId!==pointer)return;
     if(!held&&Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>8){clearTimeout(holdTimer);begin(event);}
-    if(held){event.preventDefault();preview(event);}
+    if(held){
+      event.preventDefault();if(swiped)return;preview(event);
+      const p=point(event),up=anchor.y-p.y;
+      if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&state?.game?.legal.some(a=>a.cardId===selected.dataset.card)){
+        swiped=true;handSwipePointer=event.pointerId;handSwipeSuppressUntil=Date.now()+1500;
+        selected.click();
+      }
+    }
   },{passive:false});
   const end=event=>{
     if(event.pointerId!==pointer)return;clearTimeout(holdTimer);
@@ -518,7 +536,7 @@ function bindHandBrowsing(){
   };
   hand.addEventListener('pointerup',end);hand.addEventListener('pointercancel',end);
   hand.addEventListener('contextmenu',event=>event.preventDefault());
-  hand.addEventListener('click',event=>{if(Date.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
+  hand.addEventListener('click',event=>{if(event.isTrusted&&Date.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 }
 let gameResizeObserver;
 function fitGameLayout() {
@@ -549,6 +567,15 @@ function fitGameLayout() {
   }
   const table=page.querySelector('.battlefield');const groups=[...table.children].filter(e=>!e.classList.contains('empty-table'));
   if(groups.length){
+    const card=groups[0].querySelector('.table-card'),height=card.offsetHeight;
+    const bottomGap=Math.max(4,Math.min(10,table.clientHeight-height));
+    const availableHeight=Math.max(height,table.clientHeight-bottomGap);
+    const compact=availableHeight<cardWidth*1.97;
+    table.style.setProperty('--battle-bottom-gap',`${bottomGap}px`);
+    table.style.setProperty('--battle-pair-height',`${Math.min(cardWidth*1.97,availableHeight)}px`);
+    table.style.setProperty('--defense-offset',`${Math.min(cardWidth*.44,Math.max(0,availableHeight-height))}px`);
+    table.style.setProperty('--attack-angle',compact?'0deg':'-5deg');
+    table.style.setProperty('--defense-angle',compact?'0deg':'6deg');
     const style=getComputedStyle(table),available=table.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-12;
     const widths=groups.reduce((sum,e)=>sum+e.offsetWidth,0);
     table.style.setProperty('--battle-gap',`${groups.length>1?Math.min(24,(available-widths)/(groups.length-1)):0}px`);

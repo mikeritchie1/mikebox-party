@@ -107,7 +107,7 @@ Engine and server tests cover rules, 210 complete bot games across 2–8 players
 
 The library and room browser share a compact four-column, two-row layout on desktop and landscape phones. Each room page contains Host game and up to seven rooms, with arrow buttons for more rooms. Opponent names sit above their larger avatars, and card backs pack into equal-width columns without scrolling. Avatar menus scroll vertically with overflow arrows, reactions stay open for repeated use, and countdown bars turn red near expiry.
 
-On touch devices, hold a card and slide across the hand to preview cards; releasing does not play a card. Tap a playable card to play it. Hand layers always follow left-to-right order, and the right-side controls stay above the cards. Each animated deal plays a short card sound.
+On touch devices, hold a card and slide across the hand to preview cards. Swipe upward while holding a playable card to play it; simply releasing does not play a card. Tapping a playable card still plays it, and ambiguous trump cards keep their Defend / Pass on choice. Hand layers always follow left-to-right order, and the right-side controls stay above the cards. Each animated deal plays a short card sound.
 
 Drawing Game shares the right-aligned game header, opponent seating row and reactions control. Brush and eraser cursors show the current on-screen brush diameter; the hand tool uses a grab cursor. Game browsing keeps the colorful dashboard, while lobbies and game screens use their own contrasting palettes. Customization drawers follow their button colors.
 

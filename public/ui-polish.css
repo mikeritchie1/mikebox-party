@@ -13,6 +13,11 @@ body.in-game .hand-section{isolation:isolate;z-index:1}
 body.in-game .hand{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.in-game .hand .playing-card,body.in-game .hand .playing-card:hover,body.in-game .hand .playing-card:focus-visible{position:relative;z-index:var(--card-layer,1)!important}
 body.in-game .hand .playing-card.hand-preview{transform:translateY(-22px)!important;filter:brightness(1.04)}
+body.in-game .game-page .game-status{padding:0 8px;transform:none;align-self:center}
+body.in-game .battlefield{align-items:flex-end;padding-top:0;padding-bottom:var(--battle-bottom-gap,10px)}
+body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{height:var(--battle-pair-height,calc(var(--table-card-w)*1.97))}
+body.in-game .battlefield .card-pair>.table-card:not(.cover-card){transform:rotate(var(--attack-angle,-5deg))}
+body.in-game .battlefield .cover-card{top:var(--defense-offset,calc(var(--table-card-w)*.44));transform:rotate(var(--defense-angle,6deg))}
 body.in-game .game-page>.game-actions{z-index:65!important}
 body.in-game .game-result{z-index:90}
 .card-action-choices{display:flex;justify-content:center;gap:12px;margin-top:24px}
@@ -36,14 +41,14 @@ body.in-game .result-actions .button{min-height:36px;padding:8px 12px;font-size:
 body.in-game .game-page .opponent .avatar .passed-badge{width:22px;height:22px;font-size:16px;right:-6px;top:-6px}
 @media(min-height:541px){
  body.in-game .piles-group .pile-caption{font-size:15px;line-height:19px}
- body.in-game .game-status{font-size:20px;transform:translateY(-12px);align-self:start}
+ body.in-game .game-status{font-size:20px}
 }
 @media(orientation:landscape) and (max-height:540px){
- body.in-game .game-status{transform:translateY(-5px)}
+ body.in-game .game-page .game-status{align-self:start}
  body.in-game .game-page .opponent .avatar .passed-badge{width:17px;height:17px;font-size:12px;right:-4px;top:-4px}
 }
 @media(orientation:portrait) and (max-width:1100px){
- body.phone-device.in-game .game-status{font-size:11px;transform:translateY(-5px)}
+ body.phone-device.in-game .game-page .game-status{font-size:11px;align-self:start}
  body.phone-device.in-game .piles-group .pile-caption{font-size:9px;line-height:11px}
  body.phone-device.in-game .game-page .opponent .avatar .passed-badge{width:17px;height:17px;font-size:12px;right:-4px;top:-4px}
 }
@@ -116,4 +121,5 @@ body.drawing-theme .seat-ready.is-ready{color:#14803c!important}
 /* Match the in-game exit control while keeping lobby actions available. */
 body.in-lobby .site-header{gap:16px}
 body.in-lobby .lobby-header-controls>[data-action=leave]{width:40px!important;height:40px!important;min-height:40px!important;padding:8px;border:1px solid #e98585;border-radius:50%;flex-shrink:0}
+@media(max-width:600px) and (orientation:portrait){body.in-lobby .site-header{gap:6px;padding:0 10px}body.in-lobby .lobby-header-controls{gap:4px;min-width:0}body.in-lobby .header-join-room{font-size:9px;padding:6px;margin-right:0}body.in-lobby .profile-name{max-width:45px}}
 @media(orientation:landscape) and (max-height:540px){body.in-lobby .site-header{gap:8px}body.in-lobby .profile-name{font-size:10px;max-width:85px}body.in-lobby .dashboard-avatar-control{width:34px;height:34px;min-height:34px}body.in-lobby .lobby-header-controls>[data-action=leave]{width:34px!important;height:34px!important;min-height:34px!important;padding:6px}}
