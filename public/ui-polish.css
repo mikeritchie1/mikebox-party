@@ -15,6 +15,24 @@ body.in-game .hand .playing-card,body.in-game .hand .playing-card:hover,body.in-
 body.in-game .hand .playing-card.hand-preview{transform:translateY(-22px)!important;filter:brightness(1.04)}
 body.in-game .game-page>.game-actions{z-index:65!important}
 body.in-game .game-result{z-index:90}
+.card-action-choices{display:flex;justify-content:center;gap:12px;margin-top:24px}
+.card-action-choices .defend-choice{background:#39894f;color:#fff4da}
+.card-action-choices .pass-on-choice{background:#ead295;color:#214d40}
+/* Results occupy the clear table space, leaving seats, hands and reactions live. */
+body.in-game .game-finished>.opponents,body.in-game .game-finished>.game-table,body.in-game .game-finished>.hand-section,body.in-game .game-finished>.game-status,body.in-game .game-finished>.game-actions{opacity:1;pointer-events:auto}
+body.in-game .game-finished>.game-status{visibility:hidden}
+body.in-game .game-finished .opponent.player-out{opacity:1;filter:none}
+body.in-game .game-page>.game-result{inset:auto;left:calc(var(--pile-rail-width,130px) + 10px);right:116px;padding:0;display:grid;place-items:center;background:none;backdrop-filter:none;pointer-events:none;z-index:20}
+body.in-game .game-result-content{width:min(100%,430px);max-width:100%;padding:14px 18px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;transform-origin:center;pointer-events:auto}
+body.in-game .result-announcement{flex-direction:row;justify-content:center;gap:12px}
+body.in-game .result-announcement .avatar{width:56px;height:56px;flex:0 0 56px;font-size:37px;box-shadow:none;border-width:2px}
+body.in-game .result-announcement h1{font-size:28px;line-height:1.15}
+body.in-game .result-announcement h1>span{margin-top:3px}
+body.in-game .result-actions{margin:0;gap:10px;flex-wrap:nowrap}
+body.in-game .result-actions .button{min-height:36px;padding:8px 12px;font-size:13px;white-space:nowrap}
+.floating-reaction,.spectator-reaction{z-index:100}
+@media(orientation:landscape) and (max-height:540px){body.in-game .game-page>.game-result{right:80px}body.in-game .result-announcement .avatar{width:40px;height:40px;flex-basis:40px;font-size:27px}body.in-game .result-announcement h1{font-size:23px}body.in-game .game-result-content{padding:9px 12px;gap:8px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .game-page>.game-result{right:80px}body.phone-device.in-game .result-announcement .avatar{width:40px;height:40px;flex-basis:40px;font-size:27px}body.phone-device.in-game .result-announcement h1{font-size:23px}body.phone-device.in-game .game-result-content{padding:9px 12px;gap:8px}}
 body.in-game .game-page .opponent .avatar .passed-badge{width:22px;height:22px;font-size:16px;right:-6px;top:-6px}
 @media(min-height:541px){
  body.in-game .piles-group .pile-caption{font-size:15px;line-height:19px}

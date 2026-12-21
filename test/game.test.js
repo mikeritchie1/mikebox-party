@@ -18,6 +18,47 @@ test('same-suit and trump defense; a trump cannot be beaten off-suit', () => {
   assert.equal(beats(card(14), card(6, 'hearts'), 'hearts'), false);
   assert.equal(beats(card(14, 'spades'), card(6), 'hearts'), false);
 });
+
+test('matching ranks pass an untouched attack left, chain, reset neighbors and keep the original refill leader',()=>{
+  const g=fixture([[card(6),card(11)],[card(6,'diamonds'),card(12)],[card(6,'spades'),card(10),card(11,'spades')],[card(7),card(7,'diamonds'),card(7,'spades'),card(14)]]);
+  act(g,'p0',{type:'attack',cardId:'clubs-6'});
+  const activity=g.activity;
+  act(g,'p1',{type:'pass-on',cardId:'diamonds-6'});
+  assert.equal(g.defender,2);assert.equal(g.actor,2);assert.equal(g.attacker,1);assert.equal(g.refillAttacker,0);assert.ok(g.activity>activity);
+  assert.deepEqual(g.attackers,[1,3]);assert.equal(g.table.length,2);assert.equal(g.table[1].defense,null);
+  assert.deepEqual(turnClock(g).playerIds,['p2']);assert.equal(turnClock(g).duration,25000);
+  act(g,'p2',{type:'pass-on',cardId:'spades-6'});
+  assert.equal(g.defender,3);assert.equal(g.table.length,3);assert.deepEqual(g.attackers,[2,0]);assert.equal(g.limit,4);
+  for(const [suit,target]of [['clubs',0],['diamonds',1],['spades',2]])act(g,'p3',{type:'defend',cardId:`${suit}-7`,target});
+  act(g,'p2',{type:'pass'});act(g,'p0',{type:'pass'});
+  assert.equal(g.discard.length,6);assert.equal(g.attacker,3);assert.equal(g.round,2);
+});
+
+test('a matching trump offers defense and pass-on, while covered attacks, wrong ranks and insufficient hands forbid pass-on',()=>{
+  const create=()=>fixture([[card(6),card(7,'spades')],[card(6,'hearts'),card(7),card(9,'diamonds')],[card(8),card(9),card(10,'spades')]]);
+  const g=create();act(g,'p0',{type:'attack',cardId:'clubs-6'});
+  assert.deepEqual(legalActions(g,'p1').filter(a=>a.cardId==='hearts-6').map(a=>a.type),['defend','pass-on']);
+  const before=JSON.stringify(g);
+  assert.throws(()=>act(g,'p1',{type:'pass-on',cardId:'hearts-6',targetId:'p0'}));
+  assert.throws(()=>act(g,'p1',{type:'pass-on',cardId:'diamonds-9'}));assert.equal(JSON.stringify(g),before);
+  act(g,'p1',{type:'defend',cardId:'clubs-7'});
+  assert.equal(legalActions(g,'p1').some(a=>a.type==='pass-on'),false);
+  act(g,'p0',{type:'attack',cardId:'spades-7'});assert.equal(legalActions(g,'p1').some(a=>a.type==='pass-on'),false);
+  const small=create();small.players[2].hand=[card(8)];act(small,'p0',{type:'attack',cardId:'clubs-6'});
+  assert.equal(legalActions(small,'p1').some(a=>a.type==='pass-on'),false);
+  const passed=create();act(passed,'p0',{type:'attack',cardId:'clubs-6'});act(passed,'p1',{type:'pass-on',cardId:'hearts-6'});
+  assert.equal(passed.table[1].attack.suit,'hearts');assert.equal(passed.table[0].defense,null);
+});
+
+test('matching-rank pass-on skips finished seats, wraps with two players, and collects ordinary transfer cards on pickup',()=>{
+  const g=fixture([[card(6),card(8),card(9)],[card(6,'diamonds'),card(10)],[card(11)],[card(12),card(13)]]);
+  g.players[2].out=true;g.players[2].hand=[];
+  act(g,'p0',{type:'attack',cardId:'clubs-6'});act(g,'p1',{type:'pass-on',cardId:'diamonds-6'});assert.equal(g.defender,3);
+  act(g,'p3',{type:'take'});for(const id of ['p1','p0'])if(legalActions(g,id).some(a=>a.type==='pass'))act(g,id,{type:'pass'});
+  assert.ok(g.players[3].hand.some(c=>c.id==='clubs-6'));assert.ok(g.players[3].hand.some(c=>c.id==='diamonds-6'));assert.equal(g.discard.length,0);
+  const two=fixture([[card(6),card(8),card(9)],[card(6,'diamonds'),card(10)]]);
+  act(two,'p0',{type:'attack',cardId:'clubs-6'});act(two,'p1',{type:'pass-on',cardId:'diamonds-6'});assert.equal(two.defender,0);
+});
 test('deal, deck size, lowest trump, and private public views', () => {
   for (let n = 2; n <= 8; n++) {
     const g = createGame(seats(n));

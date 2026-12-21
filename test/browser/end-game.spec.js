@@ -30,6 +30,20 @@ test('the Durak result syncs to phones and spectators, with host-only restart an
       for(const page of [host,guest,watch]){await expect(page.locator('.game-result h1')).toContainText('Pixel');await expect(page.locator('.game-result h1')).toContainText('is the Durak');await expect(page.locator('.result-announcement .avatar')).toHaveText('🐱');}
     }
     await finishGame();
+    for(const page of [host,guest,watch]){
+      const noOverlap=await page.locator('.game-result-content').evaluate(result=>{
+        const r=result.getBoundingClientRect();
+        return [...document.querySelectorAll('.opponents,.hand')].every(el=>{const a=el.getBoundingClientRect();return Math.min(r.right,a.right)-Math.max(r.left,a.left)<=1||Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top)<=1;});
+      });expect(noOverlap).toBe(true);
+      await expect(page.locator('.opponent').first()).toHaveCSS('opacity','1');
+      await expect(page.getByRole('button',{name:'Reactions',exact:true})).toBeVisible();
+    }
+    await host.getByRole('button',{name:'Spectators',exact:true}).click();
+    await guest.getByRole('button',{name:'Reactions',exact:true}).click();await guest.getByRole('button',{name:'clap',exact:true}).click();
+    await expect(host.locator('.floating-reaction[aria-label$="clap"]')).toBeVisible();
+    await watch.getByRole('button',{name:'Reactions',exact:true}).click();await watch.getByRole('button',{name:'party',exact:true}).click();
+    await expect(host.locator('.spectator-reaction[aria-label$="party"]')).toBeVisible();
+    await expect(guest.locator('.spectator-reaction[aria-label$="party"]')).toBeVisible();
     for(const page of [guest,watch]){await expect(page.getByRole('button',{name:'Restart',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Go to lobby',exact:true})).toHaveCount(0);}
     expect(await guest.locator('.game-result-content').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})).toBe(true);
     await host.screenshot({path:'test-results/durak-result-desktop.png'});await guest.screenshot({path:'test-results/durak-result-phone.png'});

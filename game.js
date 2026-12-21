@@ -132,6 +132,18 @@ function giveAttackPriority(g) {
   else{g.actor=next;g.phase='attack';}
 }
 
+function redirectAttack(g, defender) {
+  g.defender=defender;g.actor=defender;g.phase='defend';g.passed=[];
+  const covered=g.table.filter(pair=>pair.defense).length;
+  g.limit=Math.min(6,covered+g.players[defender].hand.length);
+  let prior=defender;
+  do {prior=(prior-1+g.players.length)%g.players.length;}while(g.players[prior].out);
+  g.attacker=prior;
+  const after=nextActive(g,defender);
+  g.attackers=Array.from({length:g.players.length},(_,n)=>(prior+n)%g.players.length)
+    .filter(i=>i!==defender&&!g.players[i].out&&(g.options.attackMode==='everyone'||i===prior||i===after));
+}
+
 export function legalActions(g, playerId) {
   const index=g.players.findIndex(p=>p.id===playerId);
   if(g.finished||index<0||g.players[index].out)return [];
@@ -146,8 +158,12 @@ export function legalActions(g, playerId) {
   const pending=g.table.flatMap((pair,target)=>pair.defense?[]:[{...pair,target}]);
   if(index===g.defender){
     if(g.taking||!pending.length)return [];
+    const next=nextActive(g,index),rank=g.table[0].attack.rank;
+    const canPassOn=g.table.every(pair=>!pair.defense&&pair.attack.rank===rank)
+      &&next!==index&&g.table.length<6&&g.players[next].hand.length>=g.table.length+1;
     return [
       ...hand.flatMap(c=>pending.filter(pair=>beats(c,pair.attack,g.trump)).sort((a,b)=>Number(b.attack.suit===c.suit)-Number(a.attack.suit===c.suit)||b.attack.rank-a.attack.rank||a.target-b.target).map(pair=>({type:'defend',cardId:c.id,target:pair.target}))),
+      ...(canPassOn?hand.filter(c=>c.suit!=='jokers'&&c.rank===rank).map(c=>({type:'pass-on',cardId:c.id,targetId:g.players[next].id})):[]),
       ...hand.filter(c=>c.suit==='jokers').flatMap(c=>g.players.filter((p,i)=>i!==g.defender&&!p.out&&p.hand.length>=pending.length).map(p=>({type:'transfer',cardId:c.id,targetId:p.id}))),
       {type:'take'},
     ];
@@ -163,7 +179,7 @@ export function legalActions(g, playerId) {
 
 export function act(g, playerId, action) {
   if (!action || typeof action !== 'object') throw new Error('Choose a card or an action.');
-  const legal = legalActions(g, playerId).find(a => a.type === action.type && a.cardId === action.cardId && (a.type !== 'transfer' || a.targetId === action.targetId) && (a.type !== 'defend' || action.target === undefined || a.target === action.target));
+  const legal = legalActions(g, playerId).find(a => a.type === action.type && a.cardId === action.cardId && (a.type !== 'transfer' || a.targetId === action.targetId) && (a.type !== 'pass-on' || action.targetId === undefined || a.targetId === action.targetId) && (a.type !== 'defend' || action.target === undefined || a.target === action.target));
   if (!legal) throw new Error('That move is not available. Wait for your turn or choose a highlighted card.');
   const playerIndex=g.players.findIndex(p=>p.id===playerId);
   const player = g.players[playerIndex];
@@ -172,23 +188,17 @@ export function act(g, playerId, action) {
     const [joker] = player.hand.splice(player.hand.findIndex(c => c.id === legal.cardId), 1);
     g.leadJokers.push(joker); g.phase = 'joker-lead';
     note(g, `${player.name} lays down a joker.`);
+  } else if (legal.type === 'pass-on') {
+    const [card]=player.hand.splice(player.hand.findIndex(c=>c.id===legal.cardId),1);
+    g.table.push({attack:card,defense:null});
+    redirectAttack(g,nextActive(g,playerIndex));
+    note(g,`${player.name} passes the attack on to ${g.players[g.defender].name}.`);
   } else if (legal.type === 'transfer') {
     const previous = playerIndex;
     const [joker] = player.hand.splice(player.hand.findIndex(c => c.id === legal.cardId), 1);
     if (g.jokerLeader === null) g.jokerLeader = previous;
     g.transfers.push({ card: joker, fromId: player.id, toId: legal.targetId });
-    g.defender = g.players.findIndex(p => p.id === legal.targetId);
-    g.actor = g.defender;
-    g.phase = 'defend'; g.passed = [];
-    const covered = g.table.filter(pair => pair.defense).length;
-    g.limit = Math.min(6, covered + g.players[g.defender].hand.length);
-    // The active player immediately before the new defender has attack priority.
-    let prior = g.defender;
-    do { prior = (prior - 1 + g.players.length) % g.players.length; } while (g.players[prior].out);
-    g.attacker = prior;
-    const after = nextActive(g, g.defender);
-    g.attackers = Array.from({length:g.players.length}, (_, n) => (prior + n) % g.players.length)
-      .filter(i => i !== g.defender && !g.players[i].out && (g.options.attackMode === 'everyone' || i === prior || i === after));
+    redirectAttack(g,g.players.findIndex(p=>p.id===legal.targetId));
     note(g, `${player.name} passes the attack to ${g.players[g.defender].name}.`);
   } else if (legal.type === 'take') {
     g.taking = true;

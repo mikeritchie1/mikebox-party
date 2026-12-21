@@ -451,7 +451,7 @@ function renderGame() {
   const hand = [...g.hand].sort((a,b) => sortMode === 'rank' ? a.rank - b.rank || suits.indexOf(a.suit) - suits.indexOf(b.suit) : suits.indexOf(a.suit) - suits.indexOf(b.suit) || a.rank - b.rank);
   document.body.classList.add('in-game');
   document.body.classList.toggle('tv-mode', watch);
-  document.body.classList.toggle('hand-only', handOnly && !watch);
+  document.body.classList.toggle('hand-only', handOnly && !watch && !g.finished);
   renderBrand(true);
   if (!document.querySelector('.header-toggle')) {
     const toggle = document.createElement('button'); toggle.className = 'icon-button header-toggle'; toggle.dataset.action = 'header-toggle';
@@ -482,7 +482,6 @@ function renderGame() {
     ${!watch ? `<div class="hand-section ${!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':''}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length ? hand.map(c=>card(c,{playable:g.legal.some(a=>a.cardId===c.id)})).join('') : '<div class="empty-hand"></div>'}</div></div>` : ''}
     ${gameResult(g)}
   </section>`;
-  if(g.finished) app.querySelectorAll('.game-page> :not(.game-result)').forEach(element=>{element.inert=true;});
   bindHandBrowsing();
   observeGameLayout();
 }
@@ -549,6 +548,15 @@ function fitGameLayout() {
     const style=getComputedStyle(table),available=table.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-12;
     const widths=groups.reduce((sum,e)=>sum+e.offsetWidth,0);
     table.style.setProperty('--battle-gap',`${groups.length>1?Math.min(24,(available-widths)/(groups.length-1)):0}px`);
+  }
+  const result=page.querySelector('.game-result');
+  if(result){
+    const opponents=page.querySelector('.opponents'),hand=page.querySelector('.hand-section');
+    const top=opponents.offsetTop+opponents.offsetHeight+8,bottom=hand?hand.offsetTop-18:page.clientHeight-12;
+    const height=Math.max(36,bottom-top);
+    result.style.top=`${top}px`;result.style.height=`${height}px`;
+    const content=result.querySelector('.game-result-content');
+    content.style.transform=`scale(${Math.min(1,height/(content.offsetHeight+4))})`;
   }
 }
 function observeGameLayout(){
@@ -623,6 +631,7 @@ function renderDrawingGame() {
   window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
 }
 function render() {
+  if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;
   if(activeScreen!==nextScreen)activeScreen?.unmount();activeScreen=nextScreen;
@@ -645,7 +654,7 @@ function openModal(content, { closable = true } = {}) {
 }
 function rules(){gameScreen(state?.gameId).rules();}
 function durakRules(){
-  openModal(`<h2 id="modal-title">How to play Durak</h2><ul class="quick-rules"><li><b>Goal:</b> get rid of your cards. The last player holding cards loses.</li><li><b>Deal:</b> the host chooses the starting hand. The face-up card sets trump; trump cards are gold.</li><li><b>Attack:</b> lead any card. Add cards matching any rank already on the table.</li><li><b>Defend:</b> use a higher card of the same suit, or a trump. Beat a trump with a higher trump.</li><li><b>Take:</b> pick up the entire table and skip your attack. Attackers may add matching cards first.</li><li><b>Pass:</b> stop adding cards. If everyone passes after a full defense, discard the table and the defender attacks next.</li><li><b>Limit:</b> six attacks per bout, or the defender's starting hand size if smaller. The host chooses neighbors-only or everyone attacking.</li><li><b>Timer:</b> 25 seconds to defend; 15 to start or add an attack. Playing a card resets the clock. Defense timeout means taking; a missed opening skips your turn.</li><li><b>Refill:</b> draw up to the starting hand size, starting with the original attacker and continuing clockwise. When the deck is empty, play until one person has cards. Everyone empty means a draw.</li></ul><p class="help-variant">2-6 players: 36 cards; 7-8: 52 cards. Jokers add two cards when enabled. A defending joker passes all outstanding attacks to an eligible player; the first joker player leads the next bout. With only jokers in hand, lead one or both and Pass to discard them. No teams or trump swaps.</p><button class="button dark full" data-action="close">Close</button>`);
+  openModal(`<h2 id="modal-title">How to play Durak</h2><ul class="quick-rules"><li><b>Goal:</b> get rid of your cards. The last player holding cards loses.</li><li><b>Deal:</b> the host chooses the starting hand. The face-up card sets trump; trump cards are gold.</li><li><b>Attack:</b> lead any card. Add cards matching any rank already on the table.</li><li><b>Defend:</b> use a higher card of the same suit, or a trump. Beat a trump with a higher trump.</li><li><b>Pass on:</b> before any card is defended, play the opening rank to add an attack and pass the whole attack left. The next active player must have enough cards; matching ranks can chain. A matching trump may offer Defend or Pass on.</li><li><b>Take:</b> pick up the entire table and skip your attack. Attackers may add matching cards first.</li><li><b>Pass:</b> stop adding cards. If everyone passes after a full defense, discard the table and the defender attacks next.</li><li><b>Limit:</b> six attacks per bout, or the defender's starting hand size if smaller. The host chooses neighbors-only or everyone attacking.</li><li><b>Timer:</b> 25 seconds to defend; 15 to start or add an attack. Playing a card resets the clock. Defense timeout means taking; a missed opening skips your turn.</li><li><b>Refill:</b> draw up to the starting hand size, starting with the original attacker and continuing clockwise. When the deck is empty, play until one person has cards. Everyone empty means a draw.</li></ul><p class="help-variant">2-6 players: 36 cards; 7-8: 52 cards. Jokers add two cards when enabled. A defending joker passes all outstanding attacks to an eligible player; the first joker player leads the next bout. With only jokers in hand, lead one or both and Pass to discard them. No teams or trump swaps.</p><button class="button dark full" data-action="close">Close</button>`);
 }
 async function copy(value, message) {
   try { await navigator.clipboard.writeText(value); toast(message); }
@@ -697,6 +706,11 @@ document.addEventListener('click', async event => {
     if (action === 'confirm-leave') { await request('leave-room'); clearSession(); modal.close(); home(); }
     if (action === 'toggle-role') await request('set-spectating',{spectator:!state.spectating});
     if (action === 'joker-target') { await request('move',{type:'transfer',cardId:button.dataset.card,targetId:button.dataset.target}); modal.close(); }
+    if(action==='choose-card-action'){
+      const move=state.game.legal.find(a=>a.type===button.dataset.move&&a.cardId===button.dataset.card);
+      if(!move)throw new Error('That move is no longer available.');
+      await request('move',move);modal.close();
+    }
     if (action === 'starting-minus' || action === 'starting-plus') await request('set-options',{...state.options,startingHand:state.options.startingHand+(action==='starting-plus'?1:-1)});
     if (action === 'bot') await request('add-bot');
     if (action === 'remove') await request('remove-player', { id: button.dataset.id });
@@ -707,8 +721,11 @@ document.addEventListener('click', async event => {
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {
-      const move = state.game.legal.find(a => a.cardId === button.dataset.card);
-      if (move?.type==='transfer') {
+      const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
+      const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
+      if(defend&&passOn){
+        openModal(`<h2 id="modal-title">Defend or pass on?</h2><div class="card-action-choices"><button class="button defend-choice" data-action="choose-card-action" data-move="defend" data-card="${button.dataset.card}">Defend</button><button class="button pass-on-choice" data-action="choose-card-action" data-move="pass-on" data-card="${button.dataset.card}">Pass on</button></div>`);
+      }else if (move?.type==='transfer') {
         const targets=state.game.legal.filter(a=>a.type==='transfer'&&a.cardId===move.cardId);
         openModal(`<h2 id="modal-title">Pass the attack</h2><div class="joker-targets">${targets.map(a=>{const p=state.players.find(p=>p.id===a.targetId);return `<button data-action="joker-target" data-card="${move.cardId}" data-target="${p.id}">${avatar(p,state.players.indexOf(p))}<span>${esc(p.name)}</span></button>`;}).join('')}</div>`);
       } else if (move) await request('move', move);
