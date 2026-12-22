@@ -84,6 +84,9 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
       options: room.options, isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
   }
+  function socketState(room, socket) {
+    return { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null };
+  }
   function broadcast(room) {
     if(room.gameId==='shithead'&&room.status==='lobby'){
       if(room.optionPlayerCount!==undefined&&room.optionPlayerCount!==room.players.length){room.options={...room.options,startingHand:null};room.players.forEach(p=>{p.ready=p.bot;});}
@@ -92,7 +95,7 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
     room.touched = Date.now();
     scheduleTurnClock(room);
     for (const socket of io.sockets.sockets.values()) {
-      if (socket.data.code === room.code) socket.emit('state', { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null });
+      if (socket.data.code === room.code) socket.emit('state', socketState(room, socket));
     }
     scheduleBot(room);
     publishRooms();
@@ -254,7 +257,7 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
       const definition=getGame(data.game || 'durak');
       const room = { gameId:definition.id, code: roomCode(), hostId: player.id, players: data.spectator ? [] : [player], spectators: data.spectator ? [player] : [], options: { ...definition.defaults }, status: 'lobby', game: null, touched: Date.now() };
       rooms.set(room.code, room); bind(socket, room, player, !!data.spectator); broadcast(room);
-      return { code: room.code, token: player.token, spectator: !!data.spectator };
+      return { code: room.code, token: player.token, spectator: !!data.spectator, state: socketState(room, socket) };
     });
     on('join-room', data => {
       if (typeof data.code !== 'string') throw new Error('Enter the four-letter room code.');

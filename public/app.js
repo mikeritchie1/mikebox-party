@@ -264,7 +264,11 @@ function switchDashboard(game) {
     dashboardTransition?.skipTransition();dashboardTransition=document.startViewTransition(update);const transition=dashboardTransition;transition.finished.then(()=>{if(dashboardTransition===transition){dashboardTransition=null;dashboardChanging=false;document.body.classList.remove('dashboard-transitioning');}},()=>{});
   }else{update();dashboardChanging=false;document.body.classList.remove('dashboard-transitioning');}
 }
-function rememberRoom(code,game) { if(lastRoom?.code===code) return; roomPage=0;lastRoom={code,game:game||'durak'};localStorage.setItem('mikebox-last-room',JSON.stringify(lastRoom)); }
+function rememberRoom(code,game) {
+  if(lastRoom?.code===code)return;
+  roomPage=0;lastRoom={code,game:game||'durak'};
+  try{localStorage.setItem('mikebox-last-room',JSON.stringify(lastRoom));}catch{/* The active room still works without saved history. */}
+}
 let availableRooms = [];
 socket.on('rooms', rooms => { availableRooms = rooms; if (!state) { if(!selectedGame && !userChoseLibrary && rooms.some(r=>r.code===lastRoom?.code)) selectedGame=lastRoom.game; renderHome(); } });
 fetch('/api/network').then(r => r.json()).then(data => { urls = data.urls; if (state?.status === 'lobby') render(); }).catch(() => {});
@@ -287,6 +291,9 @@ function request(event, data = {}) {
   });
 }
 function clearSession() { session = null; sessionStorage.removeItem('mikebox-session'); }
+function persistRoomSession() {
+  try{sessionStorage.setItem('mikebox-session',JSON.stringify(session));}catch{/* Keep the session in memory. */}
+}
 function home() {
   roomPage=0;state = null; selectedGame = availableRooms.some(r=>r.code===lastRoom?.code) ? lastRoom.game : null; userChoseLibrary=false; pendingInviteCode = '';
   document.body.classList.remove('in-game', 'tv-mode');
@@ -302,20 +309,21 @@ socket.on('connect', async () => {
 });
 socket.on('disconnect', () => connection(false));
 socket.on('connect_error', () => connection(false));
-socket.on('state', data => {
+function receiveRoomState(data) {
   const previousStatus=state?.status;
   clearCardFlights();
   const geometry=captureCardLayout();
-  if(data.gameId==='love-letter')geometry.loveLetter=window.LoveLetterGame.capture();
+  if(data.gameId==='love-letter')geometry.loveLetter=window.LoveLetterGame?.capture?.();
   if(data.serverNow)serverClockOffset=data.serverNow-Date.now();
   if(data.code) rememberRoom(data.code,data.gameId);
-  if (session && data.selfMemberId) { session.spectator = data.spectating; sessionStorage.setItem('mikebox-session',JSON.stringify(session)); }
+  if (session?.code===data.code && data.selfMemberId) { session.spectator = data.spectating; persistRoomSession(); }
   const before = state?.code === data.code ? state.game : null;
   const after = data.game;
   state = data; render();
   if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId))animateStateCards(before,after,geometry,previousStatus);
-});
+}
+socket.on('state',receiveRoomState);
 socket.on('removed', () => { clearSession(); home(); toast('The host removed your seat. You can join another room.'); });
 socket.on('session-replaced', () => { clearSession(); home(); toast('Your seat was opened in another tab.'); });
 function connection(online) {
@@ -335,8 +343,11 @@ async function createLobby() {
   busy = true;
   try {
     const response = await request('create-room',{game:selectedGame||'durak',name:savedName || 'Player',avatar:savedAvatar,avatarImage:savedAvatarImage});
-    session={code:response.code,token:response.token,spectator:false}; persistProfile();
-    sessionStorage.setItem('mikebox-session',JSON.stringify(session)); history.replaceState(null,'',`/?room=${response.code}`);
+    session={code:response.code,token:response.token,spectator:response.spectator};
+    if(response.state&&state?.code!==response.code)receiveRoomState(response.state);
+    persistRoomSession();
+    try{persistProfile();}catch{/* The room does not depend on saving the profile. */}
+    history.replaceState(null,'',`/?room=${response.code}`);
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {

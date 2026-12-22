@@ -53,14 +53,18 @@ body.in-game .ll-game .game-status{grid-row:2;max-width:calc(100% - 80px);color:
 .ll-last-action{display:block;font-size:11px;color:#ead0a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.in-game .ll-game .hand-section{grid-row:3;height:var(--ll-card-h);min-height:0;padding:0}
 body.in-game .ll-game .hand{height:100%;min-height:0;padding:0;align-items:center}
-.ll-self-strip{position:absolute;left:calc(50% + var(--ll-card-w)*1.25);bottom:calc(var(--ll-card-h)*.12 + 10px);width:var(--ll-card-w);z-index:2}
+.ll-game{--ll-self-inset:clamp(12px,2vw,28px)}
+body.in-game:not(.hand-only) .ll-game .hand{padding-inline-end:max(0px,calc(var(--ll-card-w)*5.6 + var(--ll-self-inset)*2 + 44px - 100%))}
+.ll-self-strip{position:absolute;right:calc(var(--ll-self-inset) + var(--ll-card-w)*.4);bottom:calc(var(--ll-card-h)*.12 + 10px);width:var(--ll-card-w);z-index:2}
 .ll-self-identity{position:absolute;bottom:calc(100% + 6px);width:100%;display:flex;justify-content:center}
+@media(max-height:540px){.ll-game{--ll-self-inset:calc(var(--action-width)*.75 + 5px)}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device .ll-game{--ll-self-inset:calc(var(--action-width)*.75 + 5px)}}
 body.in-game .ll-game.ll-spectating{grid-template-rows:minmax(0,1fr) 42px!important}
 .ll-preview{--ll-preview-offset:clamp(8px,1vw,20px);--ll-controls-height:0px;--ll-panel-width:min(360px,calc(var(--ll-screen-w)*.34));--ll-preview-width:min(var(--ll-panel-width),calc((var(--ll-screen-h) - var(--ll-header-h) - var(--ll-preview-offset)*2 - var(--ll-controls-height))/1.43));position:absolute;z-index:15;top:50%;left:var(--ll-preview-offset);transform:translateY(-50%);display:grid;justify-items:center;gap:6px;width:var(--ll-preview-width)}
 .ll-preview:has(.ll-preview-actions){--ll-controls-height:43px}
-.ll-preview:has(.ll-choices){--ll-controls-height:90px;max-height:calc(100% - var(--ll-preview-offset)*2);overflow:auto;scrollbar-width:thin}
-.ll-preview:has([data-ll-guess]){--ll-controls-height:126px;width:var(--ll-panel-width)}
-body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:var(--ll-preview-width);height:auto;aspect-ratio:1/1.43;border-radius:9px;cursor:default;box-shadow:0 6px 18px #20091099}
+.ll-preview:has(.ll-choices){--ll-controls-height:90px;max-height:calc(100% - var(--ll-preview-offset)*2);width:calc(var(--ll-preview-width) + 16px);padding:8px;margin-inline-start:-8px;overflow:auto;scrollbar-width:thin}
+.ll-preview:has([data-ll-guess]){--ll-controls-height:126px;width:calc(var(--ll-panel-width) + 16px)}
+body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:var(--ll-preview-width);height:auto;aspect-ratio:1/1.43;border-radius:9px;cursor:default;box-shadow:0 0 0 1px #f3c77d88,0 0 8px #e7ad6266,0 6px 18px #20091099}
 .ll-preview-actions,.ll-choices{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:100%}
 .ll-preview button{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-height:36px;max-width:100%;padding:5px 8px;background:#f4e3c6;color:#42202a;border:1px solid #bf9560;border-radius:7px;font-size:clamp(11px,1.7vw,14px);font-weight:700;overflow-wrap:anywhere}
 .ll-choices:has([data-ll-guess]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -72,6 +76,11 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
 .ll-game .ll-targeted .avatar,.ll-game .hand-section.ll-targeted .ll-card{outline:3px solid #ffd58a;outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){
  .ll-preview[data-phase=reveal]{animation:ll-play-arrive 220ms ease-out both}
+ .ll-preview .ll-card{animation:ll-preview-glow 3.4s ease-in-out infinite alternate}
+ @keyframes ll-preview-glow{
+  from{box-shadow:0 0 0 1px #f3c77d88,0 0 8px #e7ad6266,0 6px 18px #20091099}
+  to{box-shadow:0 0 0 2px #ffe0a8b3,0 0 16px #f6ba7199,0 6px 18px #20091099}
+ }
  .ll-resolving .game-result{animation:ll-result-arrive 220ms ease-out 480ms both}
  .ll-impact{animation:ll-impact 440ms ease-out both}
  .ll-shield-burst{animation:ll-shield-burst 780ms ease-out both}
