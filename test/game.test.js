@@ -304,3 +304,21 @@ test('complete games conserve cards across starting-hand and attacker-rule optio
     assert.ok(g.finished,`Unfinished ${n}/${startingHand}/${jokers}/${attackMode}`);
   }
 });
+
+test('one and two Durak decks have unique physical cards, correct sizes and independent identical faces',()=>{
+ for(const players of [2,8])for(const jokers of [false,true])for(const decks of [1,2]){
+  const g=createGame(seats(players),undefined,{decks,jokers}),cards=[...g.deck,...g.players.flatMap(p=>p.hand)];
+  assert.equal(cards.length,((players>6?52:36)+(jokers?2:0))*decks);assert.equal(g.deckSize,cards.length);assert.equal(new Set(cards.map(c=>c.id)).size,cards.length);
+  assert.equal(cards.filter(c=>c.suit==='clubs'&&c.rank===6).length,decks);
+ }
+ const g=createGame(seats(2),()=>0,{decks:2,jokers:false});g.players[0].hand=[{id:'clubs-6',suit:'clubs',rank:6},{id:'clubs-6-deck-2',suit:'clubs',rank:6}];g.actor=0;g.attacker=0;g.defender=1;g.phase='attack';g.attackers=[0];g.table=[];g.limit=6;
+ act(g,'p0',{type:'attack',cardId:'clubs-6-deck-2'});assert.equal(g.players[0].hand.length,1);assert.equal(g.players[0].hand[0].id,'clubs-6');
+ for(const decks of [0,3,1.5,'2'])assert.throws(()=>createGame(seats(2),undefined,{decks}));
+});
+test('full two-deck Durak games conserve all physical copies through pickup, discard and refill',()=>{
+ for(const count of [2,8]){
+  const g=createGame(seats(count),undefined,{decks:2});let turns=0;
+  while(!g.finished&&turns++<20000){act(g,g.players[g.actor].id,botAction(g));const cards=[...g.deck,...g.discard,...g.players.flatMap(p=>p.hand),...g.table.flatMap(p=>[p.attack,p.defense].filter(Boolean)),...g.transfers.map(t=>t.card),...g.leadJokers];assert.equal(cards.length,g.deckSize);assert.equal(new Set(cards.map(c=>c.id)).size,g.deckSize);}
+  assert.ok(g.finished);
+ }
+});

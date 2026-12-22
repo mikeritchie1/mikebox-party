@@ -3,16 +3,17 @@ import { randomInt, randomUUID } from 'node:crypto';
 export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
 export const suitSymbol = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', jokers: '🃏' };
 export const rankLabel = rank => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: 'JK', 16: 'JK' }[rank] || String(rank));
-export const DEFAULT_OPTIONS = Object.freeze({ jokers: true, attackMode: 'neighbors', startingHand: 6 });
-export const deckSizeFor = (players, options = DEFAULT_OPTIONS) => (players > 6 ? 52 : 36) + (options.jokers ? 2 : 0);
+export const DEFAULT_OPTIONS = Object.freeze({ jokers: true, attackMode: 'neighbors', startingHand: 6, decks: 1 });
+export const deckSizeFor = (players, options = DEFAULT_OPTIONS) => ((players > 6 ? 52 : 36) + (options.jokers ? 2 : 0)) * (options.decks ?? 1);
 
-export function makeDeck(full = false, jokers = false) {
+export function makeDeck(full = false, jokers = false, decks = 1) {
+  if(![1,2].includes(decks))throw new Error('Choose one or two decks.');
   const cards = SUITS.flatMap(suit => Array.from({ length: full ? 13 : 9 }, (_, i) => {
     const rank = i + (full ? 2 : 6);
     return { id: `${suit}-${rank}`, suit, rank };
   }));
   if (jokers) cards.push({ id: 'joker-black', suit: 'jokers', rank: 15 }, { id: 'joker-red', suit: 'jokers', rank: 16 });
-  return cards;
+  return Array.from({length:decks},(_,index)=>cards.map(c=>({...c,id:index?`${c.id}-deck-${index+1}`:c.id}))).flat();
 }
 
 export function beats(card, attack, trump) {
@@ -24,10 +25,11 @@ export function beats(card, attack, trump) {
 export function createGame(seats, random = randomInt, settings = {}) {
   if (seats.length < 2 || seats.length > 8) throw new Error('Durak needs 2–8 players.');
   const options = { ...DEFAULT_OPTIONS, ...settings };
-  if (!Number.isInteger(options.startingHand) || options.startingHand < 1 || options.startingHand > 54) throw new Error('Starting hand must be between 1 and 54.');
+  if(![1,2].includes(options.decks))throw new Error('Choose one or two decks.');
+  if (!Number.isInteger(options.startingHand) || options.startingHand < 1 || options.startingHand > 54*options.decks) throw new Error(`Starting hand must be between 1 and ${54*options.decks}.`);
   if (!['neighbors', 'everyone'].includes(options.attackMode) || typeof options.jokers !== 'boolean') throw new Error('Choose valid game options.');
   const full = seats.length > 6;
-  const deck = makeDeck(full, options.jokers);
+  const deck = makeDeck(full, options.jokers, options.decks);
   if (options.startingHand * seats.length > deck.length) throw new Error('Not enough cards. Reduce the starting hand.');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = random(i + 1);

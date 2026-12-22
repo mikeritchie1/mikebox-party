@@ -1,24 +1,25 @@
 import {randomInt,randomUUID} from 'node:crypto';
 import {makeDeck,rankLabel} from '../game.js';
 
-export const DEFAULT_OPTIONS=Object.freeze({startingHand:null,winCondition:'first-out'});
-export const deckSizeFor=()=>52;
-export const maximumHand=players=>Math.max(0,Math.floor(52/players)-6);
+export const DEFAULT_OPTIONS=Object.freeze({startingHand:null,winCondition:'first-out',decks:1});
+export const deckSizeFor=(_players,options={})=>52*(options.decks??1);
+export const maximumHand=(players,decks=1)=>Math.max(0,Math.floor(52*decks/players)-6);
 export function validateOptions(data){
-  if(data.startingHand!==null&&(!Number.isInteger(data.startingHand)||data.startingHand<0||data.startingHand>20))throw new Error('Choose Auto or 0–20 cards in hand.');
+  const decks=data.decks??1;if(![1,2].includes(decks))throw new Error('Choose one or two decks.');
+  if(data.startingHand!==null&&(!Number.isInteger(data.startingHand)||data.startingHand<0||data.startingHand>maximumHand(2,decks)))throw new Error(`Choose Auto or 0-${maximumHand(2,decks)} cards in hand.`);
   const winCondition=data.winCondition??DEFAULT_OPTIONS.winCondition;
   if(!['first-out','last-out'].includes(winCondition))throw new Error('Choose first out wins or last player loses.');
-  return {startingHand:data.startingHand,winCondition};
+  return {startingHand:data.startingHand,winCondition,decks};
 }
-export const canDeal=(players,options)=>options.startingHand===null||(6+options.startingHand)*players.length<=52;
+export const canDeal=(players,options)=>options.startingHand===null||(6+options.startingHand)*players.length<=deckSizeFor(players.length,options);
 export function createGame(seats,random=randomInt,settings={}){
   if(seats.length<2||seats.length>8)throw new Error('Shithead needs 2–8 players.');
   const options=validateOptions({...DEFAULT_OPTIONS,...settings});
   if(!canDeal(seats,options))throw new Error('Not enough cards. Reduce the starting hand or choose Auto.');
-  const deck=makeDeck(true);
+  const deck=makeDeck(true,false,options.decks);
   for(let i=deck.length-1;i>0;i--){const j=random(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}
   const players=seats.map(({id,name})=>({id,name,hand:[],faceUp:[],faceDown:[],out:false,ready:false}));
-  const handSize=options.startingHand??maximumHand(seats.length);
+  const handSize=options.startingHand??maximumHand(seats.length,options.decks);
   for(const [zone,count] of [['faceDown',3],['faceUp',3],['hand',handSize]])for(let n=0;n<count;n++)for(const p of players)p[zone].push(deck.shift());
   const g={id:randomUUID(),players,options,handSize,unused:deck,pile:[],burned:[],actor:random(players.length),activity:0,finished:false,phase:'planning',acePair:null,winners:[],winner:null,loser:null,log:[],lastPlay:null};
   note(g,'Planning: swap hand and face-up cards, then mark yourself ready.');
@@ -100,7 +101,7 @@ export function act(g,id,action){
     if(zone!=='faceDown'||!Number.isInteger(action.slot)||action.slot<0||action.slot>=p.faceDown.length)throw new Error('Clear your hand and face-up cards before choosing a face-down card.');
     cards=[p.faceDown[action.slot]];
   }else if(action.type==='play'){
-    if(zone==='faceDown'||!Array.isArray(action.cardIds)||!action.cardIds.length||action.cardIds.length>4||new Set(action.cardIds).size!==action.cardIds.length)throw new Error('Select one or more cards of the same rank.');
+    if(zone==='faceDown'||!Array.isArray(action.cardIds)||!action.cardIds.length||action.cardIds.length>4*(g.options.decks??1)||new Set(action.cardIds).size!==action.cardIds.length)throw new Error('Select one or more cards of the same rank.');
     cards=action.cardIds.map(id=>p[zone].find(c=>c.id===id));
     if(cards.some(c=>!c)||cards.some(c=>c.rank!==cards[0].rank))throw new Error('Play cards of the same rank from your current cards.');
     if(!playable(g,cards[0]))throw new Error('That rank cannot be played on this pile.');

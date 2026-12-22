@@ -30,3 +30,10 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
  .room-tile-footer{margin-top:auto!important;font-size:7px!important}
  .room-join-label,.last-room-label{display:none}
 }
+
+/* Room previews keep the chosen game's palette while the dashboard stays neutral. */
+.simple-home.room-browser>.shithead-room{background-color:#493255!important;background-image:radial-gradient(ellipse at 50% 25%,#815d9a77,transparent 80%),repeating-linear-gradient(135deg,transparent 0 16px,#ffffff04 16px 17px)!important;border-color:#b89ac8;color:#fff0df}
+.simple-home.room-browser>.shithead-room:hover{background-color:#614071!important}
+.simple-home.room-browser>.shithead-room .room-host,.simple-home.room-browser>.shithead-room .room-player-name,.simple-home.room-browser>.shithead-room .room-tile-footer{color:#e6d4ee}
+.simple-home.room-browser>.shithead-room .room-host strong,.simple-home.room-browser>.shithead-room .room-join-label{color:#fff0df}
+.simple-home.room-browser>.shithead-room .room-status{background:#e0c5ed;color:#35233f;border-color:#b89ac8}

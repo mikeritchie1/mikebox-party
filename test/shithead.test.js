@@ -167,3 +167,12 @@ test('planning timeout locks every hand and starts play even with no Ready click
  const g=createGame(seats(8));const before=allCards(g).map(c=>c.id);expireTurn(g);
  assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));assert.deepEqual(allCards(g).map(c=>c.id),before);
 });
+
+test('two Shithead decks scale equal hands, support eight matching copies and preserve identity',()=>{
+ assert.equal(createGame(seats(2),undefined,{decks:2,startingHand:46}).handSize,46);assert.throws(()=>createGame(seats(2),undefined,{decks:2,startingHand:47}));
+ for(const n of [2,8]){const g=createGame(seats(n),undefined,{decks:2});assert.equal(g.handSize,maximumHand(n,2));assert.equal(allCards(g).length,104);assert.equal(new Set(allCards(g).map(c=>c.id)).size,104);}
+ const g=fixture();g.options.decks=2;g.players[0].hand=Array.from({length:8},(_,i)=>({id:`eight-${i}`,suit:['clubs','diamonds','hearts','spades'][i%4],rank:8}));
+ const action=legalActions(g,'p0').find(a=>a.cardIds?.length===8);assert.ok(action);act(g,'p0',action);assert.equal(g.burned.length,8);assert.equal(g.players[0].hand.length,0);
+ for(const decks of [0,3,1.5,'2'])assert.throws(()=>createGame(seats(2),undefined,{decks}));
+ for(const n of [2,8]){const game=createGame(seats(n),undefined,{decks:2});expireTurn(game);let turns=0;while(!game.finished&&turns++<15000){act(game,game.players[game.actor].id,botAction(game));assert.equal(allCards(game).length,104);assert.equal(new Set(allCards(game).map(c=>c.id)).size,104);}assert.ok(game.finished);}
+});

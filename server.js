@@ -220,7 +220,9 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     on('set-options', data => {
       const { room } = current(true);
       if (room.status !== 'lobby') throw new Error('Change options in the lobby.');
-      room.options = engine(room).validateOptions(data);
+      const options=engine(room).validateOptions(data);
+      if(room.gameId==='shithead'&&options.decks!==room.options.decks)options.startingHand=null;
+      room.options = options;
       room.players.forEach(p => { p.ready = p.bot; });
       broadcast(room); return {};
     });

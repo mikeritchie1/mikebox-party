@@ -8,7 +8,7 @@ export const games = {
   durak: {id:'durak',title:'Durak',symbol:'♠',minimumPlayers:2,...durak,
     defaults:durak.DEFAULT_OPTIONS,
     canDeal:(players,options)=>options.startingHand*players.length<=durak.deckSizeFor(players.length,options),
-    validateOptions(data){if(typeof data.jokers!=='boolean'||!['neighbors','everyone'].includes(data.attackMode)||!Number.isInteger(data.startingHand)||data.startingHand<1||data.startingHand>54)throw new Error('Choose valid game options.');return {jokers:data.jokers,attackMode:data.attackMode,startingHand:data.startingHand};}},
+    validateOptions(data){const decks=data.decks??1;if(![1,2].includes(decks))throw new Error('Choose one or two decks.');if(typeof data.jokers!=='boolean'||!['neighbors','everyone'].includes(data.attackMode)||!Number.isInteger(data.startingHand)||data.startingHand<1||data.startingHand>54*decks)throw new Error('Choose valid game options.');return {jokers:data.jokers,attackMode:data.attackMode,startingHand:data.startingHand,decks};}},
   drawing: {id:'drawing',title:'Drawing Game',symbol:'✎',minimumPlayers:2,...drawing,defaults:{},canDeal:()=>true,deckSizeFor:()=>null,
     validateOptions(){return {};}},
   pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true},
