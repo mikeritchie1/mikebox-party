@@ -539,7 +539,7 @@ document.addEventListener('click',event=>{
   if(event.isTrusted&&(handSwipePointer!==null||Date.now()<handSwipeSuppressUntil)&&event.target.closest('.hand .playing-card')){event.preventDefault();event.stopImmediatePropagation();}
 },true);
 function bindHandBrowsing(){
-  const hand=app.querySelector('.hand');if(!hand)return;
+  const hand=app.querySelector('.hand');if(!hand||state?.game?.phase==='planning')return;
   let pointer=null,start=null,held=false,holdTimer,suppressUntil=0,selected=null,anchor=null,swiped=false;
   const point=event=>{
     const stage=gameStage.getBoundingClientRect(),sideways=document.body.classList.contains('phone-device')&&innerHeight>innerWidth;
@@ -714,7 +714,7 @@ function renderShitheadGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode});
+  window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,fit:fitGameLayout});
   bindHandBrowsing();observeGameLayout();
 }
 function renderPandemicGame(){
@@ -798,10 +798,11 @@ document.addEventListener('click', async event => {
   if (action === 'share') return copy(joinUrl(), 'Invite link copied. Send it to your people.');
   if (action === 'code') return copy(state.code, 'Room code copied.');
   if (action === 'tv') { window.open(`/?watch=${state.code}`, '_blank', 'noopener'); return; }
-  if (action === 'leave') return openModal(`<div class="leave-confirm"><h2 id="modal-title">Are you sure?</h2><div class="dialog-actions"><button class="button confirm-stay" data-action="close">Stay here</button><button class="button confirm-leave" data-action="confirm-leave">Leave room</button></div></div>`, {closable:false});
+  if (action === 'leave') return openModal(`<div class="leave-confirm"><h2 id="modal-title">Are you sure?</h2><div class="dialog-actions"><button class="button confirm-stay" data-action="close">Stay here</button>${host()&&state?.status==='playing'?'<button class="button confirm-lobby" data-action="return-lobby">Return to lobby</button>':''}<button class="button confirm-leave" data-action="confirm-leave">Leave room</button></div></div>`, {closable:false});
   if (busy) return;
   busy = true;
   try {
+    if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
     if (action === 'confirm-leave') { await request('leave-room'); clearSession(); modal.close(); home(); }
     if (action === 'toggle-role') await request('set-spectating',{spectator:!state.spectating});
     if (action === 'joker-target') { await request('move',{type:'transfer',cardId:button.dataset.card,targetId:button.dataset.target}); modal.close(); }
@@ -820,7 +821,7 @@ document.addEventListener('click', async event => {
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {
-      if(state.gameId==='shithead'){await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
+      if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
       const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
       const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
       if(defend&&passOn){

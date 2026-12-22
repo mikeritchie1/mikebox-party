@@ -99,13 +99,13 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     if(!clock||room.status!=='playing'||![...io.sockets.sockets.values()].some(s=>s.data.code===room.code)){
       clearTimeout(room.turnTimer);room.turnEndsAt=null;return;
     }
-    if(room.clockGame===game&&room.clockActivity===game.activity&&room.clockKind===clock.kind&&room.turnEndsAt)return;
+    if(room.clockGame===game&&room.clockKind===clock.kind&&room.turnEndsAt&&(clock.kind==='planning'||room.clockActivity===game.activity))return;
     clearTimeout(room.turnTimer);
     room.clockGame=game;room.clockActivity=game.activity;room.clockKind=clock.kind;
     room.turnDuration=Math.max(1,Math.round(clock.duration*timerScale));room.turnEndsAt=Date.now()+room.turnDuration;
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
-      if(room.game!==game||room.status!=='playing'||game.finished||game.activity!==activity)return;
+      if(room.game!==game||room.status!=='playing'||game.finished||(clock.kind!=='planning'&&game.activity!==activity))return;
       room.turnEndsAt=null;engine(room).expireTurn(game);broadcast(room);
     },room.turnDuration);
     room.turnTimer.unref();
@@ -125,7 +125,8 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
   const members = room => [...room.players, ...room.spectators];
   function chooseHost(room) {
     if (members(room).some(p => p.id === room.hostId && !p.bot && p.socketId)) return;
-    room.hostId = members(room).find(p => !p.bot && p.socketId)?.id || members(room).find(p => !p.bot)?.id || null;
+    const connected=members(room).filter(p=>!p.bot&&p.socketId),eligible=connected.length?connected:members(room).filter(p=>!p.bot);
+    room.hostId=eligible.length?eligible[Math.floor(Math.random()*eligible.length)].id:null;
   }
   function leave(socket, explicit = false) {
     const room = rooms.get(socket.data.code);
@@ -369,7 +370,6 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     });
     on('back-to-lobby', () => {
       const { room } = current(true);
-      if (!room.game?.finished) throw new Error('Finish this game first.');
       room.game = null;
       room.players.forEach(p => { p.ready = p.bot; });
       room.status = 'lobby';

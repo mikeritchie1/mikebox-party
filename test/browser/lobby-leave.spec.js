@@ -19,7 +19,8 @@ for(const viewport of [{width:1280,height:720},{width:844,height:390}]){
     await page.getByRole('button',{name:'Ready',exact:true}).click();
     await page.getByRole('button',{name:'Play game',exact:true}).click();
     await expect(page.locator('body')).toHaveClass(/in-game/);
-    expect(await leave.boundingBox()).toEqual(lobbyBounds);
+    const gameBounds=await leave.boundingBox();expect({width:gameBounds.width,height:gameBounds.height,y:gameBounds.y}).toEqual({width:lobbyBounds.width,height:lobbyBounds.height,y:lobbyBounds.y});
+    await leave.click();await expect(page.getByRole('button',{name:'Return to lobby',exact:true})).toBeVisible();await page.getByRole('button',{name:'Stay here',exact:true}).click();
     await leave.click();
     await page.getByRole('button',{name:'Leave room',exact:true}).click();
     await expect(page.locator('body')).not.toHaveClass(/in-game|in-lobby/);

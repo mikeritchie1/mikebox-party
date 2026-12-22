@@ -11,7 +11,7 @@ test('first out wins is the default and a final five immediately ends an ace exc
     for(let n=0;n<2;n++)await page.locator('[data-action=bot]').first().click();
     await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();
     const code=await page.evaluate(()=>state.code),room=party.rooms.get(code),g=room.game;
-    g.actor=0;g.acePair=[0,1];g.pile=[c(14)];g.players[0].hand=[];g.players[0].faceUp=[c(5)];g.players[0].faceDown=[];g.activity++;
+    g.phase='play';g.actor=0;g.acePair=[0,1];g.pile=[c(14)];g.players[0].hand=[];g.players[0].faceUp=[c(5)];g.players[0].faceDown=[];g.activity++;
     await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await page.locator('.sh-own-table [data-card="clubs-5"]').click();
     await expect(page.locator('.sh-result h1')).toContainText('wins!');expect(g.winner).toBe(room.players[0].id);expect(g.players.filter(p=>!p.out)).toHaveLength(2);expect(g.loser).toBeNull();
@@ -50,7 +50,7 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     for(const control of ['[data-action=rules]','[data-action=fullscreen]','.emoji-toggle','.emoji-drawer'])await expect(host.locator(control)).toHaveCSS('background-color','rgb(73, 50, 85)');
     await expect(host.locator('.sh-status,.sh-stats,.sh-hand-heading,.sh-deal-note')).toHaveCount(0);
     await expect(host.locator('.opponent-cards')).toHaveCount(1);
-    expect(await host.evaluate(()=>state.game.timer.duration)).toBe(20000);
+    expect(await host.evaluate(()=>state.game.timer.duration)).toBe(45000);
     const headerOrder=await host.locator('.game-header-controls').evaluate(el=>[...el.children].map(child=>child.classList.contains('customization-control')?'customization':child.classList.contains('spectator-control')?'spectators':child.dataset.action||'room'));
     expect(headerOrder.slice(-3)).toEqual(['customization','leave','spectators']);
     await host.getByRole('button',{name:'Hand only',exact:true}).click();
@@ -66,6 +66,7 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     expect(await guest.evaluate(()=>state.game.players.some(p=>'hand'in p||'faceDown'in p))).toBe(false);
     await host.getByRole('button',{name:'How to play',exact:true}).click();await expect(host.getByRole('dialog')).toContainText('Only A, 2, 5 or 10');await host.getByRole('button',{name:'Got it',exact:true}).click();
     const room=party.rooms.get(code),g=room.game;
+    g.phase='play';
     const publish=async()=>{g.activity++;await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));};
     g.actor=0;g.pile=[];g.acePair=null;g.players[0].hand=[c(8),c(8,'hearts'),c(5)];g.players[1].hand=[c(14,'hearts'),c(10),c(3)];await publish();
     await host.locator('.hand [data-card="clubs-8"]').click();
@@ -105,7 +106,7 @@ test('Shithead maximum hand follows lobby size, hand controls stay within bounds
     await page.getByRole('button',{name:'Ready',exact:true}).click();
     await page.getByRole('button',{name:'Play game',exact:true}).click();await expect(page.locator('.sh-own-table .sh-back')).toHaveCount(3);await expect(page.locator('.hand .playing-card')).toHaveCount(0);
     const code=await page.evaluate(()=>state.code),room=party.rooms.get(code),g=room.game;
-    g.actor=1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+    g.phase='play';g.actor=1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await expect.poll(()=>g.activity).toBeGreaterThan(1);
     await page.reload();await expect(page.locator('.sh-game')).toBeVisible();await expect(page.locator('.sh-opponent')).toHaveCount(7);
     await expect(page.getByRole('button',{name:'Leave game',exact:true})).toBeVisible();

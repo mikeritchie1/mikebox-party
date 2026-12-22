@@ -80,7 +80,9 @@ test('only hosts restart or return finished games to the lobby without moving an
   await ask(guest,'join-room',{code,name:'Guest'});await ask(watcher,'join-room',{code,name:'Watcher',spectator:true});
   await start(host);const room=party.rooms.get(code);
   const seats=room.players.map(p=>p.id),spectators=room.spectators.map(p=>p.id),options={...room.options};
-  assert.equal((await ask(host,'restart-game')).ok,false);assert.equal((await ask(host,'back-to-lobby')).ok,false);
+  assert.equal((await ask(host,'restart-game')).ok,false);
+  assert.equal((await ask(guest,'back-to-lobby')).ok,false);assert.equal((await ask(host,'back-to-lobby')).ok,true);
+  assert.equal(room.status,'lobby');assert.equal(room.game,null);await start(host);
   room.game.finished=true;room.game.loser=seats[1];
   assert.equal((await ask(guest,'restart-game')).ok,false);assert.equal((await ask(watcher,'back-to-lobby')).ok,false);
   const old=room.game;assert.equal((await ask(host,'restart-game')).ok,true);assert.notEqual(room.game,old);
@@ -324,4 +326,22 @@ test('only hosts change game options and insufficient deals cannot start',async 
   assert.equal((await ask(host,'start-game')).ok,true);await tick();
   assert.equal(host.state.game.deckSize,36);assert.equal(host.state.game.hand.length,18);assert.equal(guest.state.game.hand.length,18);
   assert.equal((await ask(host,'set-options',options)).ok,false);
+});
+
+test('host can return an active game to lobby and an explicitly departing host hands over to a connected member',async t=>{
+ const {connect,party}=await setup(t,{botDelay:60000}),host=await connect(),a=await connect(),b=await connect();
+ const {code}=await ask(host,'create-room',{name:'Host'});await ask(a,'join-room',{code,name:'Alice'});await ask(b,'join-room',{code,name:'Bob'});await start(host);
+ const room=party.rooms.get(code);assert.equal((await ask(a,'back-to-lobby')).ok,false);
+ assert.equal((await ask(host,'back-to-lobby')).ok,true);assert.equal(room.status,'lobby');assert.equal(room.game,null);assert.equal(room.turnEndsAt,null);
+ await start(host);await ask(host,'leave-room');assert.ok([a.state.selfId,b.state.selfId].includes(room.hostId));assert.notEqual(room.hostId,host.state.selfId);
+ const next=room.hostId===a.state.selfId?a:b;assert.equal((await ask(next,'back-to-lobby')).ok,true);
+});
+test('Shithead planning keeps one deadline through swaps and readiness and automatically starts play',async t=>{
+ const {connect,party}=await setup(t,{timerScale:.01,botDelay:60000}),host=await connect(),guest=await connect();
+ const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await start(host);
+ const room=party.rooms.get(code),g=room.game,p=g.players[0],deadline=room.turnEndsAt;
+ assert.equal(g.phase,'planning');assert.equal(room.turnDuration,450);
+ assert.equal((await ask(host,'move',{type:'swap',handId:p.hand[0].id,faceUpId:p.faceUp[0].id})).ok,true);assert.equal(room.turnEndsAt,deadline);
+ assert.equal((await ask(host,'move',{type:'ready'})).ok,true);assert.equal(room.turnEndsAt,deadline);
+ await new Promise(r=>setTimeout(r,480));assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));
 });

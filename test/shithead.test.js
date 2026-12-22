@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,act,gameView,legalActions,playable,effectiveCard,botAction,expireTurn,maximumHand,validateOptions,canDeal} from '../games/shithead.js';
+import {createGame,act,gameView,legalActions,playable,effectiveCard,botAction,expireTurn,maximumHand,validateOptions,canDeal,turnClock} from '../games/shithead.js';
 
 const seats=n=>Array.from({length:n},(_,i)=>({id:`p${i}`,name:`Player ${i}`}));
 const c=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
 function fixture(){
-  const g=createGame(seats(3),()=>0,{winCondition:'last-out'});g.actor=0;g.pile=[];g.burned=[];g.unused=[];g.log=[];
+  const g=createGame(seats(3),()=>0,{winCondition:'last-out'});g.phase='play';g.actor=0;g.pile=[];g.burned=[];g.unused=[];g.log=[];
   g.players.forEach((p,i)=>{const suit=['clubs','hearts','spades'][i];p.hand=[c(3,suit)];p.faceUp=[c(4,suit)];p.faceDown=[c(6,suit)];});
   return g;
 }
@@ -142,7 +142,7 @@ test('timeouts pick up, open empty piles or choose a pending ace target',()=>{
 });
 test('bots use legal moves and preserve all 52 unique cards throughout full games',()=>{
   for(const winCondition of ['first-out','last-out'])for(const n of [2,3,4,5,6,7,8])for(let round=0;round<10;round++){
-    const g=createGame(seats(n),undefined,{winCondition});
+    const g=createGame(seats(n),undefined,{winCondition});expireTurn(g);
     for(let turn=0;turn<15000&&!g.finished;turn++){
       const id=g.players[g.actor].id,move=botAction(g,id);assert.ok(move);act(g,id,move);
       const cards=allCards(g);assert.equal(cards.length,52);assert.equal(new Set(cards.map(c=>c.id)).size,52);
@@ -150,4 +150,20 @@ test('bots use legal moves and preserve all 52 unique cards throughout full game
     assert.equal(g.finished,true,`${n}-player bots should finish`);
     assert.equal(g.winners.length,winCondition==='first-out'?1:n-(g.loser?1:0));
   }
+});
+
+test('planning allows simultaneous private swaps, locks ready players and starts when all ready',()=>{
+ const g=createGame(seats(3));assert.equal(g.phase,'planning');assert.equal(turnClock(g).duration,45000);
+ const p=g.players[1],hand=p.hand[0],up=p.faceUp[0],down=[...p.faceDown];
+ act(g,p.id,{type:'swap',handId:hand.id,faceUpId:up.id});assert.equal(p.hand[0].id,up.id);assert.equal(p.faceUp[0].id,hand.id);assert.deepEqual(p.faceDown,down);
+ assert.throws(()=>act(g,p.id,{type:'swap',handId:g.players[0].hand[0].id,faceUpId:hand.id}));
+ assert.throws(()=>act(g,p.id,{type:'play',cardIds:[up.id]}));
+ act(g,p.id,{type:'ready'});assert.equal(g.phase,'planning');assert.equal(legalActions(g,p.id).length,0);
+ assert.throws(()=>act(g,p.id,{type:'swap',handId:up.id,faceUpId:hand.id}));
+ act(g,'p0',{type:'ready'});act(g,'p2',{type:'ready'});assert.equal(g.phase,'play');assert.equal(turnClock(g).duration,20000);
+ assert.equal(new Set(allCards(g).map(c=>c.id)).size,52);
+});
+test('planning timeout locks every hand and starts play even with no Ready clicks',()=>{
+ const g=createGame(seats(8));const before=allCards(g).map(c=>c.id);expireTurn(g);
+ assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));assert.deepEqual(allCards(g).map(c=>c.id),before);
 });

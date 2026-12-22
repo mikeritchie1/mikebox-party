@@ -14,34 +14,7 @@ body.shithead-theme .seat .icon-button{color:#ffb3c2}body.shithead-theme .seat-r
 body.shithead-theme .spectator-toggle{background:#493255;color:#fff0df!important;border-color:#b89ac880}
 .sh-starting-hand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.sh-starting-hand select{background:#493255;color:#fff0df;border-color:#b89ac8;max-width:100%}.sh-deal-note{color:#e2cce9;font-size:11px}
 .shithead-room{background:#493255!important;border:1px solid #b89ac8;color:#fff0df!important}.shithead-room .room-tile-top,.shithead-room .room-host,.shithead-room .room-player-name,.shithead-room .room-tile-footer{color:#fff0df!important}.shithead-room .room-status{background:#e0c5ed;color:#35233f}
-.sh-table-cards{--sh-card-w:34px;--sh-card-h:48px;position:relative;width:calc(var(--sh-card-w)*3 + 16px);height:calc(var(--sh-card-h) + 15px);margin:12px auto 0}
-.sh-down-row,.sh-up-row{position:absolute;display:flex;gap:6px;top:13px;left:0;min-height:var(--sh-card-h)}.sh-up-row{top:0;z-index:1}
-.sh-card{width:var(--sh-card-w);height:var(--sh-card-h);min-height:var(--sh-card-h);flex:0 0 var(--sh-card-w);position:relative;display:inline-block;border:1px solid #402a45;border-radius:6px;background:#fff6e5;color:#302338;box-shadow:0 3px 6px #1b102633;font-family:Georgia,serif;vertical-align:top;overflow:hidden;padding:0;text-align:left}
-.sh-card.sh-red{color:#b42a43}.sh-card button{color:inherit}.sh-corner{position:absolute;left:5px;top:4px;display:flex;flex-direction:column;align-items:center;font-size:20px;line-height:1}.sh-corner small{font-size:15px}.sh-suit{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;padding-top:9px}.sh-power{position:absolute;bottom:5px;left:0;right:0;font:600 7px 'Segoe UI',sans-serif;text-align:center;letter-spacing:.2px}
-.sh-small .sh-corner{left:3px;top:3px;font-size:12px}.sh-small .sh-corner small{font-size:10px}.sh-small .sh-suit{font-size:20px;padding-top:11px}
-.sh-card.sh-back{background-color:#68457c;background-image:repeating-linear-gradient(45deg,transparent,transparent 5px,#c9afda55 5px,#c9afda55 6px),repeating-linear-gradient(-45deg,transparent,transparent 5px,#c9afda55 5px,#c9afda55 6px);border:2px solid #e7d5ee;color:#fff0df;box-shadow:inset 0 0 0 3px #493255}
-.sh-back>span{position:absolute;inset:0;display:grid;place-items:center;font:700 20px Georgia,serif;background:#49325550}
-button.sh-card{cursor:pointer;outline-offset:3px}button.sh-card:hover{box-shadow:0 0 0 2px #e0c5ed;filter:brightness(1.05)}.sh-card.sh-selected{box-shadow:0 0 0 3px #f1d392;transform:translateY(-6px)}
 .sh-result{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:4;width:min(95%,460px);padding:25px;border:1px solid #b89ac8;border-radius:18px;background:#392644;box-shadow:0 15px 60px #140f2280;text-align:center;display:flex;flex-direction:column;gap:14px}.sh-result>span{font-size:9px;letter-spacing:2px;color:#e0c5ed}.sh-result h1{font:italic 700 30px Georgia,serif;color:#fff0df}.sh-result p{font-size:13px;color:#e2cce9}.sh-result>div{display:flex;gap:12px;justify-content:center}
-
-/* Shared table, hand and controls inherit Durak's dimensions and placement. */
-.sh-game .sh-own-table-area{position:absolute;left:18px;top:38%;z-index:2}
-.sh-game .sh-own-table{--sh-card-w:34px;--sh-card-h:48px;height:65px}
-.sh-game .sh-pile-stack{position:relative;width:var(--table-card-w);height:calc(var(--table-card-w)*1.43)}
-.sh-pile-stack>.table-card{position:absolute;inset:0;transform:rotate(-7deg)}
-.sh-pile-stack>.table-card:nth-child(2){transform:rotate(6deg)}
-.sh-pile-stack>.table-card:last-child{transform:none}
-body.in-game .sh-game .piles-group{justify-content:center}
-body.in-game .sh-game .opponents{overflow-y:visible}
-body.in-game .sh-game .opponent{position:relative;padding-bottom:52px}
-.sh-game .sh-opponent .sh-table-cards{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:-48px;--sh-card-w:25px;--sh-card-h:35px;height:45px}
-.sh-game .sh-targets{position:absolute;top:40%;left:30%;right:100px;display:flex;gap:8px;justify-content:center;z-index:5}
-@media(max-height:540px){.sh-game .sh-own-table-area{left:8px;top:38%}.sh-game .sh-own-table{--sh-card-w:24px;--sh-card-h:34px}.sh-game .sh-opponent .sh-table-cards{--sh-card-w:19px;--sh-card-h:27px;margin-top:-36px;height:36px}body.in-game .sh-game .opponent{padding-bottom:36px}}
-
-body.in-game .sh-game .sh-own-table-area{top:auto;bottom:24px;left:20px}
-body.in-game .sh-game .sh-own-table{margin:0}
-body.in-game.hand-only .sh-game .sh-own-table-area{display:none}
-body.in-game .game-page.sh-game .opponents{overflow:visible}
 
 /* Plum controls throughout the lobby and table. */
 body.shithead-theme .site-header .game-header-controls>.icon-button,
@@ -54,3 +27,67 @@ body.shithead-theme .game-actions .take-button{background:#e0c5ed!important;colo
 body.shithead-theme.in-lobby .lobby-add-bot:hover,body.shithead-theme.in-lobby button.empty-seat-slot:hover{background:#815d9a;color:#fff0df}
 .sh-win-options{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 body.shithead-theme input[type=checkbox]{accent-color:#b89ac8}
+
+/* Each table has three overlapping pairs; backs use the shared card skin. */
+.sh-table-cards{--sh-card-w:var(--table-card-w);position:relative;width:calc(var(--sh-card-w)*3 + 16px);height:calc(var(--sh-card-w)*1.8);margin:auto;flex-shrink:0}
+.sh-down-row,.sh-up-row{position:absolute;display:flex;gap:8px;inset:0 auto auto 0}
+.sh-down-row{top:calc(var(--sh-card-w)*.35);z-index:0}
+.sh-up-row{z-index:1}
+body.in-game .sh-game .sh-table-cards .playing-card,body.in-game .sh-game .sh-table-cards .sh-back{position:relative;inset:auto;width:var(--sh-card-w);height:calc(var(--sh-card-w)*1.43);min-height:0;flex:0 0 var(--sh-card-w);margin:0;padding:0}
+body.in-game .sh-game .sh-table-cards .playing-card .card-corner{font-size:calc(var(--sh-card-w)*.25);top:6%;left:7%}
+body.in-game .sh-game .sh-table-cards .playing-card .card-corner small{font-size:.8em}
+body.in-game .sh-game .sh-table-cards .playing-card .card-center{font-size:calc(var(--sh-card-w)*.58)}
+body.in-game .sh-game .sh-table-cards .playing-card .card-corner.bottom{top:auto;left:auto;bottom:6%;right:7%}
+.sh-game .sh-selected{outline:3px solid #f1d392!important;outline-offset:2px;transform:translateY(-6px)}
+body.in-game .sh-game .battlefield{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center;align-content:center;justify-items:center;gap:24px;padding:0 8px 0 var(--pile-rail-width,120px)}
+.sh-own-table-area{min-width:0;justify-self:center}
+.sh-pile-stack{position:relative;width:var(--table-card-w);height:calc(var(--table-card-w)*1.43)}
+.sh-pile-stack>.table-card{position:absolute;inset:0;transform:rotate(-7deg)}
+.sh-pile-stack>.table-card:nth-child(2){transform:rotate(6deg)}
+.sh-pile-stack>.table-card:last-child{transform:none}
+body.in-game .sh-game .piles-group{justify-content:center}
+body.in-game .game-page.sh-game .opponents{overflow:hidden;height:100%;padding-left:var(--pile-rail-width,120px);align-items:start}
+body.in-game .game-page.sh-game .opponent{position:relative;padding:0;gap:4px}
+.sh-opponent .sh-table-cards{--sh-card-w:24px;height:44px;margin:0}
+.sh-opponent .sh-down-row,.sh-opponent .sh-up-row{gap:3px}
+.sh-opponent .sh-table-cards{width:calc(var(--sh-card-w)*3 + 6px)}
+.sh-opponent .turn-timer{bottom:0}
+.sh-ready-badge{position:absolute;right:8%;top:16px;font-size:20px;z-index:2}
+.sh-game .sh-targets{position:absolute;top:40%;left:30%;right:100px;display:flex;gap:8px;justify-content:center;z-index:5}
+.sh-table-hand-section .sh-hand-table{display:none}
+body.in-game.hand-only .sh-table-hand-section{display:flex;justify-content:center;padding:0 100px}
+body.in-game.hand-only .sh-table-hand-section .sh-hand-table{display:block;--table-card-w:var(--hand-card-w)}
+body.in-game.hand-only .sh-table-hand-section .sh-table-cards{--sh-card-w:var(--hand-card-w)}
+body.in-game:not(.hand-only) .sh-table-hand-section{pointer-events:none}
+.confirm-lobby{background:#b89ac8;color:#34213f}
+.leave-confirm .dialog-actions{flex-wrap:wrap}
+@media(min-width:1000px) and (min-height:600px){
+ body.in-game:not(.phone-device):not(.hand-only):not(.tv-mode) .game-page.sh-game{grid-template-rows:190px minmax(0,1fr) 48px clamp(180px,28dvh,260px)}
+}
+@media(max-height:540px), (pointer:coarse){
+ body.in-game:not(.hand-only) .game-page.sh-game{grid-template-rows:90px minmax(0,1fr) 28px 100px;--table-card-w:clamp(32px,12dvh,52px)}
+ body.in-game .game-page.sh-game .opponents{padding:2px 6px;gap:4px;--opponent-avatar-size:22px;--opponent-back-w:12px;--opponent-back-h:16px}
+ body.in-game .game-page.sh-game .opponent-identity{flex-direction:row-reverse;justify-content:center;gap:4px;height:24px}
+ body.in-game .game-page.sh-game .opponent strong{font-size:10px;line-height:12px;max-width:60px;min-width:0;flex:0 1 auto}
+ body.in-game .game-page.sh-game .opponent{gap:3px}
+ body.in-game .game-page.sh-game .opponent-cards .opponent-count{font-size:11px}
+ .sh-opponent .sh-table-cards{--sh-card-w:18px;height:33px}
+ .sh-opponent .sh-table-cards .card-corner.bottom{display:none}
+ .sh-ready-badge{right:0;top:0;font-size:13px}
+ body.in-game .sh-game .battlefield{gap:12px}
+ body.in-game .sh-game .sh-own-table{--sh-card-w:var(--table-card-w)}
+ body.in-game.hand-only .sh-table-hand-section{padding:0 75px}
+}
+@media(orientation:portrait) and (max-width:1100px){
+ body.phone-device.in-game:not(.hand-only) .game-page.sh-game{grid-template-rows:90px minmax(0,1fr) 28px 100px;--table-card-w:clamp(32px,12dvw,52px)}
+}
+
+body.in-game .sh-game .battlefield>:not(:first-child){margin-left:0}
+@media(max-height:350px){body.in-game:not(.hand-only) .game-page.sh-game{grid-template-rows:82px minmax(0,1fr) 24px 82px;--table-card-w:34px}}
+
+body.in-game .sh-spectating .battlefield{grid-template-columns:minmax(0,1fr)}
+
+.sh-avatar{position:relative;display:inline-flex;flex-shrink:0}
+.sh-avatar .sh-ready-badge{right:-6px;top:-4px;font-size:17px}
+@media(max-height:540px), (pointer:coarse){.sh-avatar .sh-ready-badge{right:-4px;top:-3px;font-size:12px}}
+body.in-game .sh-game .opponent-identity .sh-avatar{display:inline-flex}

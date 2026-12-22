@@ -17,11 +17,11 @@ export function createGame(seats,random=randomInt,settings={}){
   if(!canDeal(seats,options))throw new Error('Not enough cards. Reduce the starting hand or choose Auto.');
   const deck=makeDeck(true);
   for(let i=deck.length-1;i>0;i--){const j=random(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}
-  const players=seats.map(({id,name})=>({id,name,hand:[],faceUp:[],faceDown:[],out:false}));
+  const players=seats.map(({id,name})=>({id,name,hand:[],faceUp:[],faceDown:[],out:false,ready:false}));
   const handSize=options.startingHand??maximumHand(seats.length);
   for(const [zone,count] of [['faceDown',3],['faceUp',3],['hand',handSize]])for(let n=0;n<count;n++)for(const p of players)p[zone].push(deck.shift());
-  const g={id:randomUUID(),players,options,handSize,unused:deck,pile:[],burned:[],actor:random(players.length),activity:0,finished:false,phase:'play',acePair:null,winners:[],winner:null,loser:null,log:[],lastPlay:null};
-  note(g,`${g.players[g.actor].name} starts. ${handSize} cards in hand each; ${deck.length} cards set aside.`);
+  const g={id:randomUUID(),players,options,handSize,unused:deck,pile:[],burned:[],actor:random(players.length),activity:0,finished:false,phase:'planning',acePair:null,winners:[],winner:null,loser:null,log:[],lastPlay:null};
+  note(g,'Planning: swap hand and face-up cards, then mark yourself ready.');
   return g;
 }
 function note(g,text){g.log=[text,...g.log].slice(0,8);}
@@ -49,7 +49,12 @@ function settle(g,index,again=false){
   if(checkFinished(g))return;
   g.actor=again&&!p.out?index:nextActive(g,index);
 }
+function finishPlanning(g){g.players.forEach(p=>{p.ready=true;});g.phase='play';g.activity++;note(g,`${g.players[g.actor].name} starts.`);return g;}
 export function legalActions(g,id){
+  if(g.phase==='planning'){
+    const player=g.players.find(p=>p.id===id);if(!player||player.ready)return [];
+    return [{type:'ready'},...player.hand.flatMap(c=>player.faceUp.map(up=>({type:'swap',handId:c.id,faceUpId:up.id})))];
+  }
   const p=g.players[g.actor];
   if(g.finished||!p||p.id!==id)return [];
   if(g.phase==='ace-target')return g.players.filter(other=>other.id!==id&&!other.out).map(other=>({type:'target',targetId:other.id}));
@@ -68,6 +73,15 @@ export function legalActions(g,id){
 }
 export function act(g,id,action){
   if(!action||typeof action!=='object')throw new Error('Choose a move.');
+  if(g.phase==='planning'){
+    const player=g.players.find(p=>p.id===id);
+    if(!player||player.ready)throw new Error('You are already ready or not seated.');
+    if(action.type==='ready'){player.ready=true;g.activity++;return g.players.every(p=>p.ready)?finishPlanning(g):g;}
+    if(action.type!=='swap')throw new Error('Swap cards or mark yourself ready first.');
+    const handIndex=player.hand.findIndex(c=>c.id===action.handId),upIndex=player.faceUp.findIndex(c=>c.id===action.faceUpId);
+    if(handIndex<0||upIndex<0)throw new Error('Choose one card from your hand and one of your face-up cards.');
+    [player.hand[handIndex],player.faceUp[upIndex]]=[player.faceUp[upIndex],player.hand[handIndex]];g.activity++;return g;
+  }
   const p=g.players[g.actor],index=g.actor;
   if(g.finished||!p||p.id!==id)throw new Error('Wait for your turn.');
   if(g.phase==='ace-target'){
@@ -115,6 +129,7 @@ export function act(g,id,action){
   settle(g,index,burn);return g;
 }
 export function botAction(g,id=g.players[g.actor]?.id){
+  if(g.phase==='planning')return legalActions(g,id).find(a=>a.type==='ready')||null;
   const actions=legalActions(g,id),p=g.players[g.actor];
   if(!actions.length)return null;
   // Alternate decisions on repeated public positions so practice bots avoid pickup loops.
@@ -131,14 +146,15 @@ export function botAction(g,id=g.players[g.actor]?.id){
   plays.sort((a,b)=>value(a)-value(b));
   return plays[0]||actions.find(a=>a.type==='take');
 }
-export const turnClock=g=>g.finished?null:{duration:20000,playerIds:[g.players[g.actor].id],kind:'play'};
+export const turnClock=g=>g.finished?null:g.phase==='planning'?{duration:45000,playerIds:g.players.filter(p=>!p.ready).map(p=>p.id),kind:'planning'}:{duration:20000,playerIds:[g.players[g.actor].id],kind:'play'};
 export function expireTurn(g){
   if(g.finished)return g;
+  if(g.phase==='planning')return finishPlanning(g);
   const id=g.players[g.actor].id;
   // A missed turn takes the pile; an empty pile must be opened to keep play moving.
   return act(g,id,g.phase!=='ace-target'&&g.pile.length?{type:'take'}:botAction(g,id));
 }
 export function gameView(g,id){
   const own=g.players.find(p=>p.id===id);
-  return {id:g.id,activity:g.activity,players:g.players.map(p=>({id:p.id,name:p.name,count:p.hand.length,faceUp:p.faceUp,faceDownCount:p.faceDown.length,out:p.out})),hand:own?[...own.hand].sort((a,b)=>a.rank-b.rank||a.suit.localeCompare(b.suit)):[],source:own?source(own):null,pile:g.pile,effective:effectiveCard(g),acePair:g.acePair?.map(i=>g.players[i].id)||null,burnedCount:g.burned.length,unusedCount:g.unused.length,handSize:g.handSize,actorId:g.players[g.actor]?.id||null,finished:g.finished,phase:g.phase,winCondition:g.options.winCondition,winner:g.winner,winners:g.winners,loser:g.loser,log:g.log,lastPlay:g.lastPlay,legal:legalActions(g,id)};
+  return {id:g.id,activity:g.activity,players:g.players.map(p=>({id:p.id,name:p.name,count:p.hand.length,faceUp:p.faceUp,faceDownCount:p.faceDown.length,out:p.out,ready:p.ready})),hand:own?[...own.hand].sort((a,b)=>a.rank-b.rank||a.suit.localeCompare(b.suit)):[],source:own?source(own):null,pile:g.pile,effective:effectiveCard(g),acePair:g.acePair?.map(i=>g.players[i].id)||null,burnedCount:g.burned.length,unusedCount:g.unused.length,handSize:g.handSize,actorId:g.players[g.actor]?.id||null,finished:g.finished,phase:g.phase,winCondition:g.options.winCondition,winner:g.winner,winners:g.winners,loser:g.loser,log:g.log,lastPlay:g.lastPlay,legal:legalActions(g,id)};
 }
