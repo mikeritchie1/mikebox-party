@@ -60,10 +60,27 @@ let audioContext;
 function unlockAudio() {
   try {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    if (audioContext.state === 'suspended') return audioContext.resume().catch(() => {});
   } catch { /* Audio is optional. */ }
 }
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
+document.addEventListener('click', async event => {
+  const control=event.target.closest('button, summary, [role="button"], .site-header a, dialog a');
+  if(!control||control.matches(':disabled,[aria-disabled="true"]')||event.defaultPrevented)return;
+  const menu=control.matches('.game-tile, summary, a, [data-action="back"], [data-action="close"], [data-action="rules"], [data-action="how"], [data-ll-reference]');
+  await unlockAudio();
+  if(audioContext?.state!=='running')return;
+  const start=audioContext.currentTime,duration=menu ? .10 : .045;
+  const tone=audioContext.createOscillator(),volume=audioContext.createGain();
+  tone.frequency.setValueAtTime(menu?440:720,start);
+  tone.frequency.exponentialRampToValueAtTime(menu?660:420,start+duration);
+  volume.gain.setValueAtTime(.001,start);
+  volume.gain.exponentialRampToValueAtTime(.055,start+.006);
+  volume.gain.exponentialRampToValueAtTime(.001,start+duration);
+  tone.connect(volume).connect(audioContext.destination);
+  tone.start(start);tone.stop(start+duration);
+  tone.onended=()=>{tone.disconnect();volume.disconnect();};
+},true);
 function cardSound(kind) {
   if (!audioContext || audioContext.state !== 'running') return;
   const duration = kind === 'page' ? .14 : kind === 'discard' ? .16 : kind === 'collect' ? .22 : kind==='deal' ? .055 : .09;

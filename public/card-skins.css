@@ -269,6 +269,14 @@ body.in-lobby .seat .icon-button{position:absolute;right:5px;top:50%;transform:t
 body.in-lobby .lobby-play:not(:disabled){background:#f1cd65;color:#203b2e;box-shadow:0 3px 0 #102d2455}
 body.in-lobby .lobby-play:not(:disabled):hover{background:#ffdf86}
 body.in-lobby .ready-button:disabled{opacity:1;background:#747e78;color:#bdc5be;cursor:default}
+body.in-lobby .ready-button:not(.is-ready):enabled{background:#477557;color:#fff5df;box-shadow:0 0 0 2px #82d69b80}
+@media(prefers-reduced-motion:no-preference){
+ body.in-lobby .ready-button:not(.is-ready):enabled{animation:lobby-ready-glow 3.4s ease-in-out infinite}
+ @keyframes lobby-ready-glow{
+  0%,100%{background-color:#747e78;box-shadow:0 0 0 2px #82d69b45}
+  50%{background-color:#3e8055;box-shadow:0 0 0 2px #82d69b99,0 0 14px 3px #82d69b80}
+ }
+}
 body.in-game .opponent.current-player:before{display:none}
 body.in-game .opponent .avatar{position:relative}
 body.in-game .opponent .avatar .passed-badge{position:absolute;right:-7px;top:-9px;display:grid;place-items:center;font-size:14px;width:21px;height:21px;border:1px solid #173f34;border-radius:50%;background:#fff0ce;z-index:3;line-height:1}
