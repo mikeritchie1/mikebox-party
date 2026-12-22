@@ -60,8 +60,18 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(guest.locator('.ll-choices [data-ll-target]')).toHaveAccessibleName('Guest (you)');
   await guest.getByRole('button',{name:'Guest (you)',exact:true}).click();
   await expect(tv.locator('.game-status')).toContainText('Target: Guest');
+  await expect(tv.locator('[data-flight-kind="effect-discard"]')).toHaveCount(1);
   await expect.poll(()=>g.pendingPlay).toBeNull();
   expect(g.players[1].discards.map(c=>c.value)).toContain(4);
+
+  g.actor=1;g.players[1].hand=[card(6),card(8)];g.players[0].hand=[card(2)];g.deck=[card(1),card(3)];await publish();
+  await host.emulateMedia({reducedMotion:'reduce'});
+  await guest.locator('.hand [aria-label="View King (6)"]').click();await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await guest.locator('[data-ll-target]').click();
+  await expect(tv.locator('[data-flight-kind="swap"].card-back')).toHaveCount(2);
+  await expect(host.locator('.flying-card')).toHaveCount(0);
+  await expect(guest.locator('.hand [aria-label="View Priest (2)"]')).toBeVisible();
+  await host.emulateMedia({reducedMotion:'no-preference'});
 
   g.actor=1;g.players[1].hand=[card(1),card(8)];g.players[0].hand=[card(6)];await publish();
   await guest.getByRole('button',{name:'Hand only',exact:true}).click();await guest.locator('.hand [aria-label="View Guard (1)"]').click();
@@ -76,8 +86,16 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    expect(host.locator('.game-status')).toContainText('Target: You'),
    expect(host.locator('.hand-section')).toHaveClass(/ll-targeted/),
    expect(tv.locator('.opponent.ll-targeted')).toHaveCount(1),
+   expect(tv.locator('[data-flight-kind="target"]')).toHaveCount(1),
+   expect(tv.locator('.ll-preview[data-phase="target"] .ll-card')).toHaveCSS('transform',/^matrix\(/),
+  ]);
+  await Promise.all([
+   expect(tv.locator('.game-status')).toContainText(/Guest eliminated .* with Guard/),
+   expect(tv.locator('[data-flight-kind="played-discard"]')).toHaveCount(1),
+   expect(tv.locator('[data-flight-kind="effect-discard"]')).toHaveCount(1),
   ]);
   await expect(host.locator('.game-result')).toContainText('won the round');await expect(host.getByRole('img',{name:'You have been eliminated'})).toBeVisible();await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
+  await expect(tv.locator('.ll-result-action')).toHaveText(/Guest eliminated .* with Guard/);
   await host.getByRole('button',{name:'Next round',exact:true}).click();await expect.poll(()=>g.round).toBe(2);expect(g.players[g.actor].id).toBe(room.players[1].id);
   await guest.setViewportSize({width:390,height:844});await expect(guest.locator('.hand')).toBeVisible();expect(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await guest.getByRole('button',{name:'Cards',exact:true}).click();await guest.locator('.ll-reference [data-ll-inspect]').first().click();await expect(cardPreview).toBeVisible();await expect(guest.getByRole('dialog')).toHaveCount(0);expect(await cardPreview.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})).toBe(true);await expect(cardPreview.getByRole('button')).toHaveCount(0);await guest.keyboard.press('Escape');

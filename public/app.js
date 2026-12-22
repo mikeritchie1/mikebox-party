@@ -305,6 +305,7 @@ socket.on('state', data => {
   const previousStatus=state?.status;
   clearCardFlights();
   const geometry=captureCardLayout();
+  if(data.gameId==='love-letter')geometry.loveLetter=window.LoveLetterGame.capture();
   if(data.serverNow)serverClockOffset=data.serverNow-Date.now();
   if(data.code) rememberRoom(data.code,data.gameId);
   if (session && data.selfMemberId) { session.spectator = data.spectating; sessionStorage.setItem('mikebox-session',JSON.stringify(session)); }
@@ -415,18 +416,18 @@ function clearCardFlights(){
   cardFlights=[];
 }
 function tableCards(game){return game?.pile||[...(game?.table||[]).flatMap(p=>[p.attack,p.defense].filter(Boolean)),...(game?.transfers||[]).map(t=>t.card),...(game?.leadJokers||[])];}
-function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card){
+function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duration=380){
   if(!from||!to)return;
   const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
-  const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');
+  const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
   Object.assign(node.style,{left:`${to.x}px`,top:`${to.y}px`,width:`${to.w}px`,height:`${to.h}px`});node.style.setProperty('--flight-width',`${to.w}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
-  const animation=node.animate([{transform:`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/to.w},${from.h/to.h})`,opacity:1},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:380,delay,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'});
+  const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/to.w},${from.h/to.h})`;
+  const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1)',opacity:1}],{duration,delay,easing:kind==='target'?'cubic-bezier(.55,.05,.75,.45)':'cubic-bezier(.2,.7,.3,1)',fill:'both'});
   const flight={node,animation,target};cardFlights.push(flight);
   const finish=()=>{node.remove();target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
 }
 function animateTableMoves(before,after,geometry){
-  if(state.gameId==='love-letter'){window.LoveLetterGame.animate(before,after);return;}
   if(!before||!after||before.id!==after.id||before.activity===after.activity||!['durak','shithead'].includes(state.gameId))return;
   const oldCards=tableCards(before),newCards=tableCards(after),oldIds=new Set(oldCards.map(c=>c.id)),newIds=new Set(newCards.map(c=>c.id));
   const sh=state.gameId==='shithead',last=sh&&after.lastPlay;
@@ -455,8 +456,11 @@ function animateTableMoves(before,after,geometry){
   });
 }
 function animateStateCards(before,after,geometry,previousStatus){
-  animateTableMoves(before,after,geometry);
-  if(!after||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const loveLetter=state.gameId==='love-letter';
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const drawDelay=loveLetter?window.LoveLetterGame.animate(before,after,geometry,previousStatus,reducedMotion):0;
+  if(!loveLetter)animateTableMoves(before,after,geometry);
+  if(!after||reducedMotion)return;
   for(const node of app.querySelectorAll('.hand .playing-card')){
     const from=geometry.hand.get(node.dataset.card),to=cardRect(node);if(!from||!to)continue;
     const dx=from.x-to.x,dy=from.y-to.y;if(Math.abs(dx)+Math.abs(dy)<1)continue;
@@ -468,25 +472,30 @@ function animateStateCards(before,after,geometry,previousStatus){
   if(!draws.length||(!freshGame&&before?.draw?.id===after.draw?.id)||(!before&&previousStatus!=='lobby'))return;
   const stagger=Math.min(40,480/draws.length);
   draws.forEach((draw,index)=>{
-    const soundGame=after.id;setTimeout(()=>{if(state?.game?.id===soundGame)cardSound('deal');},index*stagger);
-    const target=draw.playerId===state.selfId?app.querySelector(`.hand [data-card="${draw.cardId}"]`):app.querySelector(`[data-player-id="${draw.playerId}"] .opponent-cards i:last-of-type`);
-    const to=cardRect(target);if(!to)return;
-    const from=(draw.faceUp?geometry.trump:geometry.deck)||cardRect(app.querySelector('.draw-pile>.card-back')||app.querySelector('.draw-pile .trump-under')||app.querySelector('.draw-pile>.empty-pile'));
-    if(!from)return;
+    const delay=drawDelay+index*(loveLetter?100:stagger);
+    const soundGame=after.id;setTimeout(()=>{if(state?.game?.id===soundGame)cardSound('deal');},delay);
     const own=draw.playerId===state.selfId;
+    const seat=`[data-player-id="${draw.playerId}"]`;
+    const target=own?app.querySelector(`.hand [data-card="${draw.cardId}"]`)
+      :loveLetter?[...app.querySelectorAll(`${seat} .opponent-cards i,${seat} .ll-revealed .ll-card`)].at(-draws.slice(index).filter(d=>d.playerId===draw.playerId).length)
+      :app.querySelector(`${seat} .opponent-cards i:last-of-type`);
+    const to=cardRect(target);if(!to)return;
+    const from=(draw.faceUp?geometry.trump:geometry.deck)||cardRect(app.querySelector('.draw-pile>.card-back')||app.querySelector('.draw-pile .trump-under')||app.querySelector('.draw-pile>.empty-pile'))||(loveLetter?window.LoveLetterGame.drawOrigin():null);
+    if(!from)return;
     let node;
-    if(own){node=target.cloneNode(true);node.removeAttribute('data-action');node.disabled=true;target.classList.add('draw-arriving');}
+    if(own){node=target.cloneNode(true);node.removeAttribute('data-action');node.disabled=true;}
     else if(draw.faceUp){const template=document.createElement('template');template.innerHTML=card(after.trumpCard,{tabletop:true});node=template.content.firstElementChild;}
     else{node=document.createElement('div');node.className='card-back';}
     node.removeAttribute('data-card');if(draw.cardId)node.dataset.drawCard=draw.cardId;
     node.classList.add('flying-card');node.classList.remove('draw-arriving','playable','cover-card');node.setAttribute('aria-hidden','true');
+    if(own||loveLetter)target.classList.add('draw-arriving');
     const width=own?target.offsetWidth:to.w,height=own?target.offsetHeight:to.h;
     const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
     Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:height)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration:320,delay:index*stagger,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'});
-    const flight={node,animation,target:own?target:null};cardFlights.push(flight);
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:width)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration:320,delay,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'});
+    const flight={node,animation,target:own||loveLetter?target:null};cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
     animation.finished.then(finish,finish);
   });
@@ -787,7 +796,7 @@ function renderLoveLetterGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing,openModal,closeModal:()=>modal.close(),resultWindow});
+  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing,openModal,closeModal:()=>modal.close(),resultWindow,rect:cardRect,fly:flyTableCard});
   bindHandBrowsing();observeGameLayout();
 }
 function renderPandemicGame(){

@@ -33,8 +33,8 @@ test('Countess is compulsory with Prince or King, but optional with other charac
 test('Guard rejects Guard guesses, self targets, protected targets, wrong turns and forged cards',()=>{
  const g=fixture([1,8],6),valid=legalActions(g,'p0');assert.ok(valid.every(a=>a.guess!==1));
  const before=JSON.stringify(g);for(const move of [{...valid[0],guess:1},{...valid[0],targetId:'p0'},{...valid[0],cardId:'invented'}])assert.throws(()=>act(g,'p0',move));assert.throws(()=>act(g,'p1',valid[0]));assert.equal(JSON.stringify(g),before);
- play(g,1,'p1',6);assert.equal(g.players[1].out,true);assert.equal(g.players[1].discards[0].value,6);assert.equal(gameView(g,null).lastPlay.guess,6);assert.equal(gameView(g,null).lastPlay.targetId,'p1');
- const miss=fixture([1,8],6);play(miss,1,'p1',5);assert.equal(miss.players[1].out,false);
+ play(g,1,'p1',6);assert.equal(g.players[1].out,true);assert.equal(g.players[1].discards[0].value,6);assert.equal(gameView(g,null).lastPlay.guess,6);assert.equal(gameView(g,null).lastPlay.targetId,'p1');assert.equal(gameView(g,null).lastPlay.eliminatedId,'p1');
+ const miss=fixture([1,8],6);play(miss,1,'p1',5);assert.equal(miss.players[1].out,false);assert.equal(gameView(miss,null).lastPlay.eliminatedId,undefined);
 });
 test('Priest reveals only to its player; no hand, draw, reserve or legal-action leaks to spectators',()=>{
  const g=fixture([2,8],6);play(g,2,'p1');assert.equal(gameView(g,'p0').privateInfo.cards[0].value,6);

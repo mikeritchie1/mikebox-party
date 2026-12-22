@@ -29,7 +29,7 @@ export function createGame(seats,random=randomInt,options=DEFAULT_OPTIONS){
  const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore,log:[],drawSequence:0,drawEvents:[],privateInfo:{}};
  startRound(g,random(seats.length),random);return g;
 }
-function eliminate(g,p){p.discards.push(...p.hand);p.hand=[];p.out=true;p.protected=false;note(g,`${p.name} is out of this round.`);}
+function eliminate(g,p){p.discards.push(...p.hand);p.hand=[];p.out=true;p.protected=false;g.lastPlay.eliminatedId=p.id;note(g,`${p.name} is out of this round.`);}
 function endRound(g){
  const active=g.players.filter(p=>!p.out),highest=Math.max(...active.map(p=>p.hand[0]?.value??-1));
  const tied=active.filter(p=>p.hand[0]?.value===highest),total=p=>p.discards.reduce((sum,c)=>sum+c.value,0),best=Math.max(...tied.map(total));

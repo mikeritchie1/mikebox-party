@@ -70,8 +70,19 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
 .ll-game .ll-targeted .avatar,.ll-game .hand-section.ll-targeted .ll-card{outline:3px solid #ffd58a;outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){
  .ll-preview[data-phase=reveal]{animation:ll-play-arrive 220ms ease-out both}
+ .ll-resolving .game-result{animation:ll-result-arrive 220ms ease-out 480ms both}
+ .ll-impact{animation:ll-impact 440ms ease-out both}
  @keyframes ll-play-arrive{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+ @keyframes ll-result-arrive{from{opacity:0}to{opacity:1}}
+ @keyframes ll-impact{
+  0%{outline:3px solid #ffba75;outline-offset:0;translate:-3px 0}
+  20%{translate:3px 0}
+  40%{translate:-2px 0}
+  100%{outline:2px solid transparent;outline-offset:12px;translate:0 0}
+ }
 }
+.ll-avatar-wrap.ll-impact{border-radius:50%}
+.ll-result-action{color:#ead0a2;font-size:13px;text-align:center}
 .ll-reference{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.ll-reference>div{display:flex;align-items:center;gap:12px}.ll-reference .ll-card{width:95px;height:136px;flex-shrink:0;position:relative}.ll-reference p{font-size:12px!important}.ll-credit{font-size:11px!important;line-height:1.5}
 body.in-game.hand-only .ll-game{--ll-card-w:min(280px,calc((var(--ll-screen-h) - 110px)/1.43),calc((var(--ll-screen-w) - 180px)/2));grid-template-rows:minmax(0,1fr) 32px var(--ll-card-h) minmax(0,1fr)!important}
 body.in-game.hand-only .ll-game .ll-top-area,body.in-game.hand-only .ll-game .ll-self-strip{display:none}
