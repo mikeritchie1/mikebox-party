@@ -235,3 +235,18 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-preview-close { align-self:flex-end; }
 .pandemic-preview-actions { display:flex; flex-direction:column; gap:5px; }
 @media (orientation:landscape) and (max-height:540px) { .pandemic-page .pandemic-card-preview .pandemic-card { width:110px; height:155px; } .pandemic-card-preview { top:48%; } }
+
+.pandemic-deck-gallery { max-height:65dvh; overflow-y:auto; }
+.pandemic-deck-gallery section { margin-bottom:24px; }
+.pandemic-deck-gallery h3 { margin:12px 0; }
+.pandemic-gallery-examples, .pandemic-gallery-events, .pandemic-gallery-roles { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start; }
+.pandemic-deck-gallery figure { margin:0; text-align:center; }
+.pandemic-deck-gallery figcaption { margin-top:5px; font-size:12px; }
+.pandemic-deck-gallery .pandemic-card { position:relative; width:140px; height:196px; overflow:hidden; border-radius:7px; }
+.pandemic-deck-gallery .pandemic-atlas-card { container-type:inline-size; padding:0; border:1px solid var(--atlas-ink,#142e50); background:#f6f1e5; color:var(--atlas-ink,#142e50); }
+.pandemic-deck-gallery .pandemic-gallery-epidemic { width:140px; height:196px; object-fit:fill; border-radius:7px; }
+.pandemic-infection-example { display:flex; flex-direction:column; justify-content:space-between; width:196px; height:140px; padding:12px; border:3px solid var(--disease); border-radius:7px; background:linear-gradient(135deg,#102d39,#22545a); color:#f0f8f3; text-align:left; }
+.pandemic-infection-example span, .pandemic-infection-example small { text-transform:uppercase; font-size:11px; letter-spacing:.08em; }
+.pandemic-infection-example strong { font-size:22px; }
+.pandemic-gallery-roles .pandemic-character-card { flex:0 0 230px; width:230px; margin:0; }
+.pandemic-gallery-roles .pandemic-character-card img { height:145px; }

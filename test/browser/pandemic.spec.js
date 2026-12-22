@@ -113,6 +113,14 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
     await expect(host.locator('.pandemic-board .pandemic-hand')).toBeVisible();
     await expect(tv.locator('.pandemic-board-decks .pile-count')).toHaveCount(2);
+    await tv.getByRole('button',{name:'View decks and discards'}).click();
+    const decks=tv.getByRole('dialog',{name:'Decks'});
+    await expect(decks.locator('.pandemic-gallery-examples figure')).toHaveCount(3);
+    await expect(decks.locator('.pandemic-gallery-roles .pandemic-character-card')).toHaveCount(7);
+    await expect(decks.locator('.pandemic-gallery-events .pandemic-card')).toHaveCount(5);
+    await expect(decks.locator('.pandemic-gallery-examples .pandemic-atlas-card')).toHaveCount(1);
+    await tv.keyboard.press('Escape');
+
     await host.getByRole('button',{name:'Forecast card',exact:true}).click();
     await expect(host.locator('.pandemic-card-preview')).toBeVisible();
     await expect(host.locator('.pandemic-card-preview').getByRole('button',{name:'Play event'})).toBeVisible();
