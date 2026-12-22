@@ -17,11 +17,12 @@ window.PandemicGame=(()=>{
     const y=Math.round(445+600*(83-location.latitude)/145);
     const edge=17;
     const guides=`M 72 ${y+edge} H ${x-edge} V ${y-edge} H ${x+edge} M 1012 ${y-edge} H ${x+edge} V ${y+edge} H ${x-edge}`;
-    return `<span class="pandemic-atlas-heading${card.name.length>11?' atlas-heading-long':''}"><strong>${esc(card.name)}</strong><span>${esc(country.name)}</span></span>
+    return `<span class="pandemic-atlas-heading${card.name.length>14?' atlas-heading-wide':card.name.length>11?' atlas-heading-long':''}"><strong>${esc(card.name)}</strong><span>${esc(country.name)}</span></span>
       <img class="pandemic-atlas-flag" src="/games/pandemic/flags/${location.country}.png" alt="" draggable="false">
-      <svg class="pandemic-atlas-marker" viewBox="0 0 1060 1484" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="pandemic-atlas-symbol" viewBox="0 0 80 80" aria-hidden="true"><use href="/games/pandemic/diseases.svg#${card.color}"/></svg>
+      <span class="pandemic-atlas-map"><svg class="pandemic-atlas-marker" viewBox="72 445 940 600" preserveAspectRatio="none" aria-hidden="true">
         <path d="${guides}"/><circle cx="${x}" cy="${y}" r="6"/>
-      </svg>
+      </svg></span>
       <span class="pandemic-atlas-stats">
         <span><small>Population</small><b>${country.population.toLocaleString('en-US')}</b></span>
         <span><small>People / km²</small><b>${country.density.toLocaleString('en-US')}</b></span>

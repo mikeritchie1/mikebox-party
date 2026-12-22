@@ -133,6 +133,16 @@ test('Pandemic switches views and shows spectator card counts without city searc
     expect(await decks.locator('.pandemic-infection-card svg').getAttribute('viewBox')).not.toBe('0 0 1280 650');
     await expect.poll(()=>decks.locator('.pandemic-event-art').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
     await expect(decks.locator('.pandemic-gallery-examples .pandemic-atlas-card')).toHaveCount(1);
+    const atlasLayout=await decks.locator('.pandemic-gallery-examples .pandemic-atlas-card').evaluate(card=>{
+      const rect=selector=>card.querySelector(selector).getBoundingClientRect().toJSON();
+      return {card:card.getBoundingClientRect().toJSON(),name:rect('.pandemic-atlas-heading'),symbol:rect('.pandemic-atlas-symbol'),flag:rect('.pandemic-atlas-flag'),map:rect('.pandemic-atlas-map'),stats:rect('.pandemic-atlas-stats')};
+    });
+    expect(atlasLayout.name.right).toBeLessThanOrEqual(atlasLayout.symbol.left);
+    expect(atlasLayout.symbol.right).toBeLessThanOrEqual(atlasLayout.flag.left);
+    expect(atlasLayout.symbol.bottom).toBeLessThanOrEqual(atlasLayout.map.top);
+    expect(Math.abs(atlasLayout.map.left-atlasLayout.card.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(atlasLayout.map.right-atlasLayout.card.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(atlasLayout.map.bottom-atlasLayout.stats.top)).toBeLessThanOrEqual(1);
     const galleryLayout=await decks.locator('.pandemic-deck-gallery').evaluate(gallery=>{
       const selectors='.pandemic-gallery-examples .pandemic-card, .pandemic-gallery-examples .pandemic-infection-card, .pandemic-gallery-examples .pandemic-epidemic-card, .pandemic-gallery-roles .pandemic-character-card, .pandemic-gallery-events .pandemic-card';
       return [...gallery.querySelectorAll(selectors)].map(card=>({width:card.offsetWidth,height:card.offsetHeight}));
