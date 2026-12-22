@@ -143,3 +143,9 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
   aspect-ratio: 5 / 7;
 }
 .pandemic-card-detail .pandemic-atlas-source { font-size: 11px; text-align: center; }
+
+.pandemic-reference-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 14px; margin-bottom: 12px; border: 3px solid #5c8da4; border-radius: 12px; background: linear-gradient(145deg, #113b5b, #101d3b); }
+.pandemic-reference-card button { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px; color: #fff; background: #173652; border: 1px solid #57879a; border-radius: 6px; }
+.pandemic-reference-card button span { color: #f4d874; font-size: .85em; }
+.pandemic-reference-card button:disabled { opacity: .65; }
+@media (max-width: 520px) { .pandemic-reference-card { grid-template-columns: 1fr; } }
