@@ -46,6 +46,8 @@ body.in-game .ll-game .ll-revealed .ll-card{width:24px;height:34px;border-radius
 .ll-player-badge{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #bf9560;border-radius:50%;background:#ead0a2;color:#42202a;vertical-align:middle}
 .ll-player-badge.ll-shield{background:#ceeff2;border-color:#79b6c1;color:#204f59}
 .ll-avatar-wrap .ll-player-badge{position:absolute;top:-5px;right:-5px;z-index:2}
+.ll-hand-skull{display:block;flex:none;width:clamp(42px,calc(var(--ll-card-h)*.72),150px);color:#ead0a2}
+.ll-hand-skull svg{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 8px #280e16)}
 .ll-game .game-status{position:relative}
 .game-status .ll-player-badge{margin-inline-end:6px}
 .ll-shield-burst{position:absolute;top:50%;left:50%;translate:-50% -50%;z-index:6;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#204f59e6;color:#e4fbff;box-shadow:0 0 18px #a2eaff;pointer-events:none}
@@ -79,6 +81,8 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
  }
  .ll-resolving .game-result{animation:ll-result-arrive 220ms ease-out 480ms both}
  .ll-impact{animation:ll-impact 440ms ease-out both}
+ .ll-hand-skull.ll-knockout{animation:ll-hand-knockout 480ms cubic-bezier(.2,.7,.3,1) both}
+ .ll-impact>.ll-skull{animation:ll-skull-pop 520ms ease-out both}
  .ll-shield-burst{animation:ll-shield-burst 780ms ease-out both}
  @keyframes ll-play-arrive{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
  @keyframes ll-result-arrive{from{opacity:0}to{opacity:1}}
@@ -87,6 +91,17 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
   20%{translate:3px 0}
   40%{translate:-2px 0}
   100%{outline:2px solid transparent;outline-offset:12px;translate:0 0}
+ }
+ @keyframes ll-hand-knockout{
+  0%{scale:.03;opacity:0}
+  35%{opacity:1}
+  76%{scale:1.1}
+  100%{scale:1;opacity:1}
+ }
+ @keyframes ll-skull-pop{
+  0%{scale:2.1;opacity:.8}
+  65%{scale:.92;opacity:1}
+  100%{scale:1;opacity:1}
  }
  @keyframes ll-shield-burst{
   0%{opacity:0;scale:.45}

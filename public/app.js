@@ -83,8 +83,22 @@ document.addEventListener('click', async event => {
   tone.start(start);tone.stop(start+duration);
   tone.onended=()=>{tone.disconnect();volume.disconnect();};
 },true);
+function knockoutSound() {
+  const start=audioContext.currentTime,end=start+.22;
+  const tone=audioContext.createOscillator(),volume=audioContext.createGain();
+  tone.type='triangle';
+  tone.frequency.setValueAtTime(145,start);
+  tone.frequency.exponentialRampToValueAtTime(62,start+.15);
+  volume.gain.setValueAtTime(.001,start);
+  volume.gain.exponentialRampToValueAtTime(.24,start+.012);
+  volume.gain.exponentialRampToValueAtTime(.001,end);
+  tone.connect(volume).connect(audioContext.destination);
+  tone.start(start);tone.stop(end);
+  tone.onended=()=>{tone.disconnect();volume.disconnect();};
+}
 function cardSound(kind) {
   if (!audioContext || audioContext.state !== 'running') return;
+  if(kind==='knockout')return knockoutSound();
   const duration = kind === 'page' ? .14 : kind === 'discard' ? .16 : kind === 'collect' ? .22 : kind==='deal' ? .055 : .09;
   const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
   const samples = buffer.getChannelData(0);

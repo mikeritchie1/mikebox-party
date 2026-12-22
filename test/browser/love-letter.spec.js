@@ -91,6 +91,11 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await host.emulateMedia({reducedMotion:'no-preference'});
 
   g.actor=1;g.players[1].hand=[card(1),card(8)];g.players[0].hand=[card(6)];await publish();
+  await host.evaluate(()=>{
+   window.knockoutEffects=[];
+   const playSound=cardSound;
+   cardSound=kind=>{knockoutEffects.push(kind);playSound(kind);};
+  });
   await guest.getByRole('button',{name:'Hand only',exact:true}).click();await guest.locator('.hand [aria-label="View Guard (1)"]').click();
   await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
   await expect(host.locator('.ll-preview[data-phase=reveal] [aria-label="Guard (1)"]')).toHaveCount(1);
@@ -111,9 +116,16 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    expect(tv.locator('[data-flight-kind="played-discard"]')).toHaveCount(1),
    expect(tv.locator('[data-flight-kind="effect-discard"]')).toHaveCount(1),
   ]);
-  await expect(host.locator('.game-result')).toContainText('won the round');await expect(host.getByRole('img',{name:'You have been eliminated'})).toBeVisible();await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
+  const handSkull=host.locator('.hand').getByRole('img',{name:'You have been eliminated'});
+  await expect(handSkull).toBeVisible();
+  await expect(handSkull).toHaveCSS('animation-name','ll-hand-knockout');
+  await expect(host.locator('.game-status .ll-skull')).toHaveCount(0);
+  await expect(tv.locator('.opponent').getByRole('img',{name:'Eliminated',exact:true})).toHaveCSS('animation-name','ll-skull-pop');
+  expect(await host.evaluate(()=>knockoutEffects.filter(kind=>kind==='knockout'))).toEqual(['knockout']);
+  await expect(host.locator('.game-result')).toContainText('won the round');await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
   await expect(tv.locator('.ll-result-action')).toHaveText(/Guest eliminated .* with Guard/);
   await host.getByRole('button',{name:'Next round',exact:true}).click();await expect.poll(()=>g.round).toBe(2);expect(g.players[g.actor].id).toBe(room.players[1].id);
+  await expect(handSkull).toHaveCount(0);
   await guest.setViewportSize({width:390,height:844});await expect(guest.locator('.hand')).toBeVisible();expect(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await guest.getByRole('button',{name:'Cards',exact:true}).click();await guest.locator('.ll-reference [data-ll-inspect]').first().click();await expect(cardPreview).toBeVisible();await expect(guest.getByRole('dialog')).toHaveCount(0);expect(await cardPreview.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})).toBe(true);await expect(cardPreview.getByRole('button')).toHaveCount(0);await guest.keyboard.press('Escape');
   await guest.screenshot({path:'test-results/love-letter-portrait-hand.png'});
@@ -158,8 +170,11 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
    const layout=await page.evaluate(()=>{const page=document.querySelector('.ll-game').getBoundingClientRect(),hand=document.querySelector('.hand').getBoundingClientRect(),table=document.querySelector('.ll-table').getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>innerWidth,handBottom:hand.bottom,pageBottom:page.bottom,tableBottom:table.bottom,handTop:hand.top};});
    await expect.poll(()=>page.locator('.opponent').evaluateAll(es=>es.every(e=>{const avatar=e.querySelector('.avatar').getBoundingClientRect(),cards=e.querySelector('.ll-discards').getBoundingClientRect();return cards.top>=avatar.bottom&&cards.top-avatar.bottom<32&&Math.abs((avatar.left+avatar.width/2)-(cards.left+cards.width/2))<2;}))).toBe(true);
    const size=await page.locator('.hand .ll-card').first().evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight}));expect(await page.locator('.draw-pile>.card-back').evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight}))).toEqual(size);expect(await page.locator('.ll-discards .ll-card').evaluateAll(es=>es.every(e=>Math.abs(e.offsetWidth-es[0].offsetWidth)<=1&&Math.abs(e.offsetHeight-es[0].offsetHeight)<=1))).toBe(true);
-   const deck=await page.locator('.draw-pile').boundingBox(),status=await page.locator('.game-status').boundingBox(),opponentPile=await rightDiscards.last().boundingBox();
-   expect(Math.abs(deck.y+deck.height/2-viewport.height/2)).toBeLessThan(3);
+   await expect.poll(async()=>{
+    const deck=await page.locator('.draw-pile').boundingBox();
+    return Math.abs(deck.y+deck.height/2-viewport.height/2);
+   }).toBeLessThan(3);
+   const status=await page.locator('.game-status').boundingBox(),opponentPile=await rightDiscards.last().boundingBox();
    expect(status.y-opponentPile.y-opponentPile.height).toBeGreaterThan(3);
    expect(handCard.y-status.y-status.height).toBeGreaterThan(6);
    const pile=await rightDiscards.evaluateAll(slots=>{
