@@ -118,7 +118,7 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
     const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&engine(room).legalActions(room.game,id).length);
     if (!id) return;
     room.botTimer = setTimeout(() => {
-      try { engine(room).act(room.game, id, engine(room).botAction(room.game,id),context(room)); broadcast(room); }
+      try { const gameEngine=engine(room); (gameEngine.submitMove||gameEngine.act)(room.game,id,gameEngine.botAction(room.game,id),context(room)); broadcast(room); }
       catch (error) { console.error('Bot move failed:', error); }
     }, botDelay);
     room.botTimer.unref();
@@ -360,7 +360,8 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
       const { room, player } = current();
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
-      engine(room).act(room.game, player.id, data,context(room));
+      const gameEngine=engine(room);
+      (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
       broadcast(room);
       return {};
     });

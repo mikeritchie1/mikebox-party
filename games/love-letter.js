@@ -19,7 +19,7 @@ const draw=(g,p,c)=>{if(c){p.hand.push(c);g.drawEvents.push({playerId:p.id,cardI
 function beginTurn(g,index){g.actor=index;g.phase='play';const p=g.players[index];p.protected=false;draw(g,p,g.deck.shift());}
 function startRound(g,starter,random=randomInt){
  g.round++;g.activity++;g.deck=makeDeck();for(let i=g.deck.length-1;i>0;i--){const j=random(i+1);[g.deck[i],g.deck[j]]=[g.deck[j],g.deck[i]];}
- g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.privateInfo={};g.drawEvents=[];g.lastPlay=null;g.roundWinners=[];
+ g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.privateInfo={};g.drawEvents=[];g.lastPlay=null;g.pendingPlay=null;g.roundWinners=[];
  for(const p of g.players){p.hand=[];p.discards=[];p.out=false;p.protected=false;draw(g,p,g.deck.shift());}
  beginTurn(g,starter);note(g,`Round ${g.round}: ${g.players[starter].name} leads.`);
 }
@@ -43,9 +43,11 @@ function finishTurn(g,index){
 }
 export function legalActions(g,id){
  if(g.finished||g.phase==='round-over'||g.players[g.actor]?.id!==id)return [];
+ const pending=g.pendingPlay;
+ if(pending&&pending.stage!=='choose')return [];
  const p=g.players[g.actor];
  const forced=p.hand.some(c=>c.value===7)&&p.hand.some(c=>[5,6].includes(c.value));
- return p.hand.filter(c=>!forced||c.value===7).flatMap(c=>{
+ return p.hand.filter(c=>(!forced||c.value===7)&&(!pending||c.id===pending.card.id)).flatMap(c=>{
   const base={type:'play',cardId:c.id};if(![1,2,3,5,6].includes(c.value))return [base];
   const targets=g.players.filter(t=>!t.out&&(t.id===id?c.value===5:!t.protected));
   if(!targets.length)return [base];
@@ -85,9 +87,48 @@ export function botAction(g,id=g.players[g.actor]?.id){
   return value(a)-value(b)||(a.targetId===id?1:0)-(b.targetId===id?1:0)||(guesses.get(b.guess)||0)-(guesses.get(a.guess)||0);
  })[0];
 }
-export const turnClock=()=>null;
-export function expireTurn(g){const move=botAction(g);if(move)act(g,g.players[g.actor].id,move);return g;}
+export function submitMove(g,id,action,context){
+ if(!g.pendingPlay&&action?.type==='next-round')return act(g,id,action,context);
+ const pending=g.pendingPlay;
+ if(pending){
+  if(!action||!validAction(g,id,action))throw new Error('Choose a legal target and effect for this card.');
+  pending.move=action;
+  pending.stage='target';
+ } else {
+  const moves=legalActions(g,id).filter(move=>move.cardId===action?.cardId);
+  if(!moves.length||(action.type!=='reveal-card'&&!validAction(g,id,action)))throw new Error('Choose a legal card to play.');
+  const card=g.players[g.actor].hand.find(c=>c.id===action.cardId);
+  const move=action.type==='play'?action:moves.length===1?moves[0]:null;
+  g.pendingPlay={playerId:id,card,stage:'reveal',move};
+ }
+ g.activity++;
+ g.drawEvents=[];
+ return g;
+}
+export function turnClock(g){
+ const stage=g.pendingPlay?.stage;
+ if(stage==='reveal')return {kind:'reveal',duration:850,playerIds:[]};
+ if(stage==='target')return {kind:'target',duration:1100,playerIds:[]};
+ return null;
+}
+export function expireTurn(g){
+ const pending=g.pendingPlay;
+ if(!pending){
+  const move=botAction(g);if(move)act(g,g.players[g.actor].id,move);
+  return g;
+ }
+ if(pending.stage==='reveal'){
+  if(!pending.move){pending.stage='choose';g.activity++;return g;}
+  if(pending.move.targetId){pending.stage='target';g.activity++;return g;}
+ }
+ if(pending.move){
+  g.pendingPlay=null;
+  return act(g,pending.playerId,pending.move);
+ }
+ return g;
+}
 export function gameView(g,id){
- const own=g.players.find(p=>p.id===id),revealing=['round-over','finished'].includes(g.phase);
- return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?[...own.hand]:[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length,discards:p.discards,...revealing&&!p.out?{revealedHand:p.hand}:{} })),privateInfo:own?g.privateInfo[id]||null:null,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
+ const own=g.players.find(p=>p.id===id),revealing=['round-over','finished'].includes(g.phase),pending=g.pendingPlay;
+ const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(pending.stage==='target'?{targetId:pending.move.targetId,guess:pending.move.guess}:{} )}:null;
+ return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards,...revealing&&!p.out?{revealedHand:p.hand}:{} })),privateInfo:own&&pending?.playerId!==id?g.privateInfo[id]||null:null,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
 }

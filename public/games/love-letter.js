@@ -1,5 +1,5 @@
 window.LoveLetterGame=(()=>{
- let ctx=null,selected=null,target=null,activity=null;
+ let ctx=null,target=null,activity=null;
  const names=['','Guard','Priest','Baron','Handmaid','Prince','King','Countess','Princess'];
  const effects=['','Guess a character other than Guard.','Look at another player\'s card.','Compare cards; lower value is out.','Protected until your next turn.','Discard a hand and draw again.','Trade hands with another player.','Must play with King or Prince.','Discarding this knocks you out.'];
  const rules=['',
@@ -16,45 +16,62 @@ window.LoveLetterGame=(()=>{
  function card(c,{playable=false,tabletop=false,inspectable=true}={}){const tag=tabletop?'div':'button',[col,row]=locations[c.value];return `<${tag} class="playing-card ll-card ${playable?'playable':''} ${tabletop?'table-card':''}" ${tabletop?`data-visible-card="${c.id}" ${inspectable?`data-ll-inspect="${c.id}" data-character="${c.value}" role="button" tabindex="0"`:''}`:`data-action="play" data-card="${c.id}"`} aria-label="${tabletop?(inspectable?'View ':''):(playable?'Play ':'View ')}${names[c.value]} (${c.value})" title="${names[c.value]}: ${effects[c.value]}"><span class="ll-card-face" style="background-position:${col/9*100}% ${row/6*100}%" aria-hidden="true"></span></${tag}>`;}
  function lobbyOptions(state,host){const index=tokenTargets.indexOf(state.options.targetScore??5);return `<div class="starting-hand ll-token-options"><span>Tokens to win</span><button data-ll-tokens="-1" aria-label="Decrease tokens to win" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Tokens to win">${tokenTargets[index]}</output><button data-ll-tokens="1" aria-label="Increase tokens to win" ${!host||index===tokenTargets.length-1?'disabled':''}>&#8250;</button></div>`;}
  function tokens(p){const index=ctx.state.players.findIndex(s=>s.id===p.id);return `<span class="ll-tokens ll-token-color-${index%8}" role="img" aria-label="${p.score} ${p.score===1?'token':'tokens'}" title="${p.score} ${p.score===1?'token':'tokens'}">${Array.from({length:p.score},()=>'<i aria-hidden="true"></i>').join('')}</span>`;}
+ function playerAvatar(id){
+  const players=ctx.state.players,index=players.findIndex(p=>p.id===id);
+  return index<0?'':`<span class="ll-player-avatar" aria-hidden="true">${ctx.avatar(players[index],index)}</span>`;
+ }
  function discards(p){return `<div class="ll-discards" style="--count:${Math.max(1,p.discards.length)}">${p.discards.map((c,i)=>`<div class="ll-discard-slot" style="--i:${i}">${card(c,{tabletop:true})}</div>`).join('')}${p.revealedHand?.map(c=>`<div class="ll-revealed">${card(c,{tabletop:true})}</div>`).join('')||''}</div>`;}
- function opponent(p){const {state,esc}=ctx,seat=state.players.find(s=>s.id===p.id);return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${p.out?'player-out':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${tokens(p)}<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}${p.count?`<span class="opponent-count">${p.count}</span>`:''}</div></div></div><div class="ll-seat-cards">${discards(p)}</div>${p.protected||p.out?`<span class="ll-player-state">${p.protected?'Protected':'Out'}</span>`:''}${ctx.host&&!seat?.bot&&!seat?.connected?`<button class="icon-button" data-action="replace" data-id="${p.id}" aria-label="Replace ${esc(p.name)} with bot">${ctx.icon('bot',17)}</button>`:''}</article>`;}
+ function opponent(p){const {state,esc}=ctx,seat=state.players.find(s=>s.id===p.id);return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${p.id===state.game.pendingPlay?.targetId?'ll-targeted':''} ${p.out?'player-out':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${tokens(p)}<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}${p.count?`<span class="opponent-count">${p.count}</span>`:''}</div></div></div><div class="ll-seat-cards">${discards(p)}</div>${p.protected||p.out?`<span class="ll-player-state">${p.protected?'Protected':'Out'}</span>`:''}${ctx.host&&!seat?.bot&&!seat?.connected?`<button class="icon-button" data-action="replace" data-id="${p.id}" aria-label="Replace ${esc(p.name)} with bot">${ctx.icon('bot',17)}</button>`:''}</article>`;}
  function inspect(c){
   const g=ctx.state.game,own=g.hand.some(h=>h.id===c.id),canPlay=own&&g.legal.some(a=>a.cardId===c.id),forced=own&&g.actorId===ctx.state.selfId&&!canPlay;
   ctx.openModal(`<div class="ll-card-detail">${card(c,{tabletop:true,inspectable:false})}<article><h2 id="modal-title">${c.value} ${names[c.value]}</h2><p>${rules[c.value]}</p>${own?`<p class="ll-card-instruction">${canPlay?'Discard this card to use its effect. Keep your other character.':forced?'You must discard Countess while holding Prince or King.':'You can read your cards while waiting for your turn.'}</p>`:''}<div class="ll-detail-actions">${canPlay?`<button class="button dark" data-ll-discard="${c.id}">Discard ${names[c.value]}</button>`:''}<button class="button" data-action="close">Close</button></div></article></div>`);
  }
  function refresh(){render(ctx);ctx.bindHandBrowsing();ctx.fit();}
- function choices(){
-  const g=ctx.state.game;if(!selected)return '';
-  const moves=g.legal.filter(a=>a.cardId===selected),c=g.hand.find(c=>c.id===selected);if(!moves.length||!c)return '';
-  let content;
-  if(!target)content=`<strong>${names[c.value]}: choose a player</strong>${[...new Set(moves.map(a=>a.targetId))].map(id=>`<button data-ll-target="${id}">${ctx.esc(g.players.find(p=>p.id===id)?.name||'')}</button>`).join('')}`;
-  else content=`<strong>Guess ${ctx.esc(g.players.find(p=>p.id===target).name)}'s card</strong>${moves.filter(a=>a.targetId===target).map(a=>`<button data-ll-guess="${a.guess}">${a.guess} ${names[a.guess]}</button>`).join('')}`;
-  return `<div class="ll-choices" role="group" aria-label="Resolve card">${content}<button data-ll-cancel>Cancel</button></div>`;
+ function choices(g){
+  if(g.pendingPlay?.stage!=='choose'||!g.legal.length)return '';
+  const {esc,state}=ctx,playerName=id=>esc(g.players.find(p=>p.id===id).name);
+  const content=target
+   ? `<strong>Guess ${playerName(target)}’s card</strong>${g.legal.filter(a=>a.targetId===target).map(a=>`<button data-ll-guess="${a.guess}">${a.guess} ${names[a.guess]}</button>`).join('')}<button data-ll-back>Back</button>`
+   : `<strong>Choose a player</strong>${[...new Set(g.legal.map(a=>a.targetId))].map(id=>`<button data-ll-target="${id}">${playerAvatar(id)}${playerName(id)}${id===state.selfId?' (you)':''}</button>`).join('')}`;
+  return `<div class="ll-choices" role="group" aria-label="Resolve card">${content}</div>`;
+ }
+ function playReveal(g){
+  const move=g.pendingPlay;if(!move)return '';
+  const {esc,state}=ctx,playerName=id=>esc(g.players.find(p=>p.id===id).name);
+  const source=move.playerId===state.selfId?'You':playerName(move.playerId);
+  const destination=move.targetId===state.selfId?'You':move.targetId===move.playerId?'Themself':move.targetId?playerName(move.targetId):'';
+  return `<aside class="ll-play ll-play-${move.stage}" aria-label="Card being played">
+   ${card(move.card,{tabletop:true,inspectable:false})}
+   <div class="ll-play-body"><div class="ll-play-info" role="status">
+    <strong>${source} played ${names[move.card.value]}</strong>
+    ${destination?`<div class="ll-play-recipient"><span aria-hidden="true">&rarr;</span>${playerAvatar(move.targetId)}<span>Target: ${destination}${move.guess?`<small>Guess: ${names[move.guess]}</small>`:''}</span></div>`:move.stage==='choose'&&!g.legal.length?'<small>Choosing a target…</small>':''}
+   </div>${choices(g)}</div>
+  </aside>`;
  }
  function render(context){
   ctx=context;const {state,app,esc}=ctx,g=state.game,self=g.players.find(p=>p.id===state.selfId),watch=!self;
-  if(activity!==g.activity){selected=null;target=null;activity=g.activity;}
+  if(activity!==g.activity){target=null;activity=g.activity;}
   const actor=g.players.find(p=>p.id===g.actorId),roundOver=g.phase==='round-over',last=g.lastPlay;
   const lastText=last?`${g.players.find(p=>p.id===last.playerId)?.name} played ${names[last.card.value]}${last.targetId?` on ${g.players.find(p=>p.id===last.targetId)?.name}`:''}${last.guess!==null?`, guessing ${names[last.guess]}`:''}`:'';
-  const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(id=>g.players.find(p=>p.id===id).name).join(' & ')} won the round`:self?.out?'You are out this round':g.actorId===state.selfId?'You drew a card. Discard one to use its effect.':`${actor?.name||'Someone'}'s turn`;
-  const opponents=g.players.filter(p=>p.id!==state.selfId),columns=1+(g.setAside.length?3:0)+opponents.length*2,ownSeat=state.players.find(p=>p.id===state.selfId);
+  const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(id=>g.players.find(p=>p.id===id).name).join(' & ')} won the round`:self?.out?'You are out this round':g.actorId===state.selfId?(g.pendingPlay?'Your turn':'You drew a card. Discard one to use its effect.'):`${actor?.name||'Someone'}'s turn`;
+  const opponents=g.players.filter(p=>p.id!==state.selfId),columns=1+(g.setAside.length?3:0)+opponents.length*2;
   app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${g.setAside.length?3:2}"><i class="table-size-probe" aria-hidden="true"></i>
    <div class="ll-top-area" style="--ll-aside-width:${g.setAside.length?'calc(var(--ll-card-w)*3 + 12px)':'0px'}">
     <div class="game-table"><div class="table-center"><div class="piles-group"><div class="pile-area deck-pile"><span class="pile-caption">Draw pile</span><div class="draw-pile">${g.deckCount?`<div class="card-back"><span class="pile-count">${g.deckCount}</span></div>`:'<div class="empty-pile"><span class="pile-count">0</span></div>'}</div></div></div><div class="battlefield ll-table ${g.setAside.length?'has-aside':''}">${g.setAside.map(c=>card(c,{tabletop:true})).join('')}</div></div></div>
     <div class="opponents player-roster" style="--opponent-count:${Math.max(1,opponents.length)}">${opponents.map(opponent).join('')}</div>
    </div>
-   <div class="game-status" role="status">${esc(status)}${lastText?`<small class="ll-last-action" title="${esc(lastText)}">${esc(lastText)}</small>`:''}</div>
+   <div class="game-status" role="status">${esc(status)}${lastText&&!g.pendingPlay?`<small class="ll-last-action" title="${esc(lastText)}">${esc(lastText)}</small>`:''}</div>
    <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button></aside>
-   ${!watch?ctx.renderCardHand(g.hand,c=>g.legal.some(a=>a.cardId===c.id),'',card):''}
-   ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${ctx.avatar(ownSeat,state.players.indexOf(ownSeat))}${tokens(self)}</div>${discards(self)}</aside>`:''}${choices()}
-   ${g.privateInfo?`<aside class="ll-private" aria-label="Private card information"><strong>Only you: ${esc(g.players.find(p=>p.id===g.privateInfo.playerId)?.name||'')} showed ${names[g.privateInfo.cards[0].value]} (${g.privateInfo.cards[0].value})</strong><small>A snapshot from the card effect; their hand may change.</small></aside>`:''}
+   ${!watch?ctx.renderCardHand(g.hand,c=>g.legal.some(a=>a.cardId===c.id),g.pendingPlay?.targetId===state.selfId?'ll-targeted':'',card):''}
+   ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${playReveal(g)}
+   ${g.privateInfo&&!g.pendingPlay?`<aside class="ll-private" aria-label="Private card information"><strong>Only you: ${esc(g.players.find(p=>p.id===g.privateInfo.playerId)?.name||'')} showed ${names[g.privateInfo.cards[0].value]} (${g.privateInfo.cards[0].value})</strong><small>A snapshot from the card effect; their hand may change.</small></aside>`:''}
    ${g.finished?ctx.resultWindow(`<h1>${g.winners.map(id=>esc(g.players.find(p=>p.id===id).name)).join(' & ')}<span>win${g.winners.length===1?'s':''} Love Letter</span></h1>`):roundOver?ctx.resultWindow(`${g.roundWinners.length===1?ctx.avatar(state.players.find(p=>p.id===g.roundWinners[0]),state.players.findIndex(p=>p.id===g.roundWinners[0])):''}<h1>${g.roundWinners.map(id=>esc(g.players.find(p=>p.id===id).name)).join(' & ')}<span>won the round</span></h1>`,'<button class="button result-restart" data-ll-next>Next round</button>'):''}
   </section>`;
  }
- async function send(move){selected=null;target=null;try{await ctx.request('move',move);}catch(error){ctx.toast(error.message);refresh();} }
+ async function send(move){if(!move)return;try{await ctx.request('move',move);}catch(error){ctx?.toast(error.message);} }
  function resolveCard(id){
   if(!ctx)return;const g=ctx.state.game,moves=g.legal.filter(a=>a.cardId===id);if(!moves.length)return;
-  if(moves.length===1)return send(moves[0]);selected=id;target=null;refresh();
+  return send({type:'reveal-card',cardId:id});
  }
  function playCard(id){if(!ctx)return;const c=ctx.state.game.hand.find(c=>c.id===id);if(!c)return;if(ctx.state.game.legal.some(a=>a.cardId===id))return resolveCard(id);inspect(c);}
  document.addEventListener('keydown',event=>{const element=event.target.closest('[data-ll-inspect]');if(element&&['Enter',' '].includes(event.key)){event.preventDefault();element.click();}});
@@ -65,18 +82,15 @@ window.LoveLetterGame=(()=>{
   const front=event.target.closest('[data-ll-inspect]');if(front){const g=ctx.state.game,visible=[...g.setAside,...g.players.flatMap(p=>[...p.discards,...p.revealedHand||[]])],c=visible.find(c=>c.id===front.dataset.llInspect)||(front.dataset.llInspect.startsWith('reference-')?{id:front.dataset.llInspect,value:Number(front.dataset.character)}:null);if(c)inspect(c);return;}
   if(!button||button.disabled)return;
   if(button.dataset.llDiscard){ctx.closeModal();resolveCard(button.dataset.llDiscard);return;}
-  if(button.hasAttribute('data-ll-cancel')){selected=null;target=null;refresh();}
-  if(button.dataset.llTarget){target=button.dataset.llTarget;const moves=ctx.state.game.legal.filter(a=>a.cardId===selected&&a.targetId===target);if(moves.length===1)send(moves[0]);else {refresh();}}
-  if(button.dataset.llGuess!==undefined)send(ctx.state.game.legal.find(a=>a.cardId===selected&&a.targetId===target&&a.guess===Number(button.dataset.llGuess)));
+  if(button.hasAttribute('data-ll-back')){target=null;refresh();}
+  if(button.dataset.llTarget){target=button.dataset.llTarget;const moves=ctx.state.game.legal.filter(a=>a.targetId===target);if(moves.length===1)send(moves[0]);else refresh();}
+  if(button.dataset.llGuess!==undefined)send(ctx.state.game.legal.find(a=>a.targetId===target&&a.guess===Number(button.dataset.llGuess)));
   if(button.hasAttribute('data-ll-next'))send({type:'next-round'});
   if(button.hasAttribute('data-ll-reference'))ctx.openModal(help());
  });
- function animate(before,after,geometry){
-  const move=after?.lastPlay;if(!ctx||!before||before.id!==after.id||!move||move.id===before.lastPlay?.id)return;
-  ctx.sound('play');if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const destination=ctx.app.querySelector(`.ll-discards [data-visible-card="${move.card.id}"]`),to=ctx.cardRect(destination),from=geometry.hand.get(move.card.id)||geometry.players.get(move.playerId);
-  ctx.fly(move.card,from,to,'play',0,destination,(c,options)=>card(c,{...options,inspectable:false}));
+ function animate(before,after){
+  if(ctx&&before&&before.id===after?.id&&!before.pendingPlay&&after.pendingPlay)ctx.sound('play');
  }
  function help(){return `<h2 id="modal-title">Love Letter</h2><p>Classic Tempest edition &middot; 2&ndash;4 players &middot; 16 cards. Draw one, play one. Win a round by being the last player left or holding the highest card when the draw pile runs out. Tied ranks are decided by the total value of each player’s discarded cards. If both totals also tie, those players share the win.</p><div class="ll-reference">${names.slice(1).map((name,i)=>`<div>${card({id:`reference-${i}`,value:i+1},{tabletop:true})}<p><b>${i+1} ${name}:</b> ${effects[i+1]}</p></div>`).join('')}</div><p>Choose 1, 3, 5 or 10 affection tokens to win in the lobby; the default is 5. Each round win earns one token. The first player is chosen at random; round winners lead the next round. The host starts each new round. Drawing happens automatically at the start of your turn. Tap a highlighted hand card to play directly, or hold it and flick upward. Use Cards to read the character reference. One card stays face down as a reserve; with 2 players, three more are set aside face up. The Prince uses the reserve if the draw pile is empty. Handmaid protection ends at the start of your next turn.</p><p class="ll-credit">Love Letter by Seiji Kanai. Original card artwork &copy; 2012 Alderac Entertainment Group; Andrew Hepworth and Jeffrey Himmelman. <a href="https://world-of-board-games.com.sg/docs/Love-Letter.pdf" target="_blank" rel="noopener">This edition’s rulebook</a> &middot; <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=412185866" target="_blank" rel="noopener">Card scan source</a></p><button class="button dark full" data-action="close">Close</button>`;}
- return {render,playCard,animate,help,card,lobbyOptions,unmount(){ctx=null;selected=null;target=null;activity=null;}};
+ return {render,playCard,animate,help,card,lobbyOptions,unmount(){ctx=null;target=null;activity=null;}};
 })();
