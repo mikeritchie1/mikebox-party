@@ -223,3 +223,15 @@ body.pandemic-playing.header-hidden .site-header { flex-basis:0!important; }
  .pandemic-board .pandemic-city { top:78px; left:8px; }
 }
 body.pandemic-playing .header-toggle { z-index:100; }
+
+.pandemic-opponent-count { inset:0; top:0; left:0; transform:none; display:grid; place-items:center; min-width:0; padding:0; border-radius:0; background:none; color:#263d2a; font-size:16px; font-weight:800; line-height:1; text-shadow:0 0 4px #fff1b5,1px 0 #fff1b5,-1px 0 #fff1b5,0 1px #fff1b5,0 -1px #fff1b5; }
+.pandemic-board-decks { position:absolute; z-index:5; left:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; }
+.pandemic-page .pandemic-board-decks button { position:relative; padding:0; min-width:0; min-height:0; border:0; background:transparent; }
+.pandemic-board-decks img { display:block; width:clamp(42px,7vh,75px); height:auto; border-radius:5px; }
+.pandemic-board-decks .pile-count { position:absolute!important; inset:0; }
+.pandemic-hand-mode .pandemic-board-decks { display:none; }
+.pandemic-card-preview { position:absolute; z-index:20; left:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; padding:8px; border-radius:10px; background:#0b2636ef; }
+.pandemic-page .pandemic-card-preview .pandemic-card { width:180px; height:252px; flex:none; }
+.pandemic-preview-close { align-self:flex-end; }
+.pandemic-preview-actions { display:flex; flex-direction:column; gap:5px; }
+@media (orientation:landscape) and (max-height:540px) { .pandemic-page .pandemic-card-preview .pandemic-card { width:110px; height:155px; } .pandemic-card-preview { top:48%; } }

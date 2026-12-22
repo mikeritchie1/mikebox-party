@@ -112,6 +112,11 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
     await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
     await expect(host.locator('.pandemic-board .pandemic-hand')).toBeVisible();
+    await expect(tv.locator('.pandemic-board-decks .pile-count')).toHaveCount(2);
+    await host.getByRole('button',{name:'Forecast card',exact:true}).click();
+    await expect(host.locator('.pandemic-card-preview')).toBeVisible();
+    await expect(host.locator('.pandemic-card-preview').getByRole('button',{name:'Play event'})).toBeVisible();
+    await host.getByRole('button',{name:'Close card'}).click();
     await expect(host.locator('.pandemic-board .pandemic-opponents')).toBeVisible();
     await expect(host.locator('.pandemic-actions')).not.toContainText('Actions');
     await expect(tv.locator('.pandemic-opponent-count').first()).toHaveText('3');
