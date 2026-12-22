@@ -149,3 +149,19 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
 .pandemic-reference-card button span { color: #f4d874; font-size: .85em; }
 .pandemic-reference-card button:disabled { opacity: .65; }
 @media (max-width: 520px) { .pandemic-reference-card { grid-template-columns: 1fr; } }
+
+.pandemic-event-image { display:block; position:absolute; inset:0; border-radius:6px; background-image:url('/games/pandemic/event-cards.png'); background-size: 317.5% 203%; background-repeat:no-repeat; }
+.event-airlift { background-position:1% 0; }
+.event-government-grant { background-position:50% 0; }
+.event-one-quiet-night { background-position:99% 0; }
+.event-resilient-population { background-position:1% 100%; }
+.event-forecast { background-position:50% 100%; }
+.pandemic-role-image { width:min(230px, 75vw); aspect-ratio: 220 / 265; background-image:url('/games/pandemic/role-cards.png'); background-size: 329% 319%; background-repeat:no-repeat; margin:12px auto; }
+.role-medic { background-position:0 0; }
+.role-researcher { background-position:50% 0; }
+.role-quarantine-specialist { background-position:100% 0; }
+.role-operations-expert { background-position:0 50%; }
+.role-dispatcher { background-position:50% 50%; }
+.role-contingency-planner { background-position:100% 50%; }
+.role-scientist { background-position:50% 100%; }
+.pandemic-deck-back, .pandemic-epidemic-image { display:block; width:110px; height:auto; border-radius:6px; }
