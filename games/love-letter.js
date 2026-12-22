@@ -98,7 +98,7 @@ export function submitMove(g,id,action,context){
   const moves=legalActions(g,id).filter(move=>move.cardId===action?.cardId);
   if(!moves.length||(action.type!=='reveal-card'&&!validAction(g,id,action)))throw new Error('Choose a legal card to play.');
   const card=g.players[g.actor].hand.find(c=>c.id===action.cardId);
-  const needsTargetChoice=card.value===5&&moves.some(move=>move.targetId);
+  const needsTargetChoice=moves.some(move=>move.targetId);
   const move=action.type==='play'?action:moves.length===1&&!needsTargetChoice?moves[0]:null;
   g.pendingPlay={playerId:id,card,stage:'reveal',move};
  }

@@ -568,13 +568,14 @@ function bindHandBrowsing(){
   },true);
   hand.addEventListener('pointermove',event=>{
     if(event.pointerId!==pointer)return;
-    if(!held&&Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>8){clearTimeout(holdTimer);begin(event);}
+    if(!held&&Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>8){clearTimeout(holdTimer);begin(state?.gameId==='love-letter'?start:event);}
     if(held){
       event.preventDefault();if(swiped)return;preview(event);
       const p=point(event),up=anchor.y-p.y;
       if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&state?.game?.legal.some(a=>a.cardId===selected.dataset.card||a.cardIds?.includes(selected.dataset.card))){
         swiped=true;handSwipePointer=event.pointerId;handSwipeSuppressUntil=Date.now()+1500;
-        selected.click();
+        if(state.gameId==='love-letter')window.LoveLetterGame.flickCard(selected.dataset.card);
+        else selected.click();
       }
     }
   },{passive:false});
@@ -848,7 +849,7 @@ document.addEventListener('click', async event => {
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {
-      if(state.gameId==='love-letter'){window.LoveLetterGame.playCard(button.dataset.card);return;}
+      if(state.gameId==='love-letter'){window.LoveLetterGame.selectCard(button.dataset.card);return;}
       if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
       const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
       const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
