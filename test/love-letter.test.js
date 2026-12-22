@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CHARACTERS,makeDeck,createGame,legalActions,act,gameView,botAction} from '../games/love-letter.js';
+import {CHARACTERS,makeDeck,createGame,legalActions,act,gameView,botAction,validateOptions,TOKEN_TARGETS} from '../games/love-letter.js';
 const seats=n=>Array.from({length:n},(_,i)=>({id:`p${i}`,name:`Player ${i}`}));
 let serial=0;
 const card=value=>({id:`fixture-${serial++}`,value,name:CHARACTERS.find(c=>c.value===value).name});
@@ -10,8 +10,21 @@ const play=(g,value,targetId,guess)=>act(g,'p0',{type:'play',cardId:g.players[0]
 test('classic edition has exactly sixteen unique cards and correct 2–4 player setup and token targets',()=>{
  const deck=makeDeck();assert.equal(deck.length,16);assert.equal(new Set(deck.map(c=>c.id)).size,16);
  assert.deepEqual(CHARACTERS.map(c=>[c.value,c.count]),[[1,5],[2,2],[3,2],[4,2],[5,2],[6,1],[7,1],[8,1]]);
- for(const n of [2,3,4]){const g=createGame(seats(n));assert.equal(g.targetScore,({2:7,3:5,4:4})[n]);assert.equal(g.setAside.length,n===2?3:0);assert.ok(g.reserved);assert.equal(g.players[g.actor].hand.length,2);assert.equal(g.deck.length,16-1-g.setAside.length-n-1);}
+ for(const n of [2,3,4]){const g=createGame(seats(n));assert.equal(g.targetScore,5);assert.equal(g.setAside.length,n===2?3:0);assert.ok(g.reserved);assert.equal(g.players[g.actor].hand.length,2);assert.equal(g.deck.length,16-1-g.setAside.length-n-1);}
  for(const n of [0,1,5,6,8])assert.throws(()=>createGame(seats(n)),/2-4/);
+});
+test('token targets support 1, 3, 5 and 10 with five by default, and reject unsupported values',()=>{
+ assert.deepEqual(validateOptions(),{targetScore:5});
+ for(const targetScore of TOKEN_TARGETS)assert.equal(createGame(seats(2),undefined,{targetScore}).targetScore,targetScore);
+ for(const targetScore of [0,2,4,6,7,-1,10.5,'5',NaN])assert.throws(()=>validateOptions({targetScore}),/tokens/);
+});
+test('each turn draws one card, discards one and resolves only the discarded character',()=>{
+ const g=fixture([4,8]),previous=g.players[1].hand[0],next=g.deck[0];play(g,4);
+ assert.equal(g.players[0].out,false);assert.equal(g.players[0].protected,true);assert.deepEqual(g.players[0].hand.map(c=>c.value),[8]);assert.equal(g.actor,1);assert.deepEqual(g.players[1].hand,[previous,next]);assert.equal(g.players[2].hand.length,1);
+});
+test('drawing the last card still allows that turn and its effect before scoring the held characters',()=>{
+ const g=fixture([4,8],2);g.deck=[card(5)];g.players[2].hand=[card(8)];play(g,4);assert.equal(g.deck.length,0);assert.equal(g.phase,'play');assert.equal(g.players[1].hand.length,2);
+ act(g,'p1',{type:'play',cardId:g.players[1].hand.find(c=>c.value===5).id,targetId:'p2'});assert.equal(g.players[2].out,true);assert.equal(g.phase,'round-over');assert.deepEqual(g.roundWinners,['p0']);assert.equal(g.players[0].score,1);
 });
 test('Countess is compulsory with Prince or King, but optional with other characters',()=>{
  for(const value of [5,6]){const g=fixture([7,value]);assert.ok(legalActions(g,'p0').every(a=>a.cardId===g.players[0].hand[0].id));assert.throws(()=>play(g,value,'p1'));play(g,7);assert.equal(g.players[0].hand[0].value,value);}
@@ -29,7 +42,8 @@ test('Priest reveals only to its player; no hand, draw, reserve or legal-action 
  assert.deepEqual(gameView(g,null).hand,[]);assert.deepEqual(gameView(g,null).legal,[]);
 });
 test('Baron privately compares cards, eliminates the lower one and leaves ties alive',()=>{
- for(const [held,other,loser]of [[6,4,'p1'],[2,6,'p0'],[4,4,null]]){const g=fixture([3,held],other);play(g,3,'p1');assert.deepEqual(g.players.filter(p=>p.out).map(p=>p.id),loser?[loser]:[]);assert.equal(gameView(g,'p0').privateInfo.cards[0].value,other);assert.equal(gameView(g,'p2').privateInfo,null);}
+ for(const [held,other,loser]of [[6,4,'p1'],[2,6,'p0'],[4,4,null]]){const g=fixture([3,held],other);play(g,3,'p1');assert.deepEqual(g.players.filter(p=>p.out).map(p=>p.id),loser?[loser]:[]);assert.equal(gameView(g,'p0').privateInfo.cards[0].value,other);assert.equal(gameView(g,'p1').privateInfo.cards[0].value,held);assert.equal(gameView(g,'p2').privateInfo,null);}
+ const g=fixture([3,4],4);play(g,3,'p1');assert.equal(g.players[g.actor].id,'p1');assert.ok(gameView(g,'p1').privateInfo);act(g,'p1',botAction(g,'p1'));assert.equal(gameView(g,'p1').privateInfo,null);
 });
 test('Handmaid blocks others until its next turn; blocked non-Prince cards have no effect',()=>{
  const g=fixture([4,8]);play(g,4);assert.equal(g.players[0].protected,true);
@@ -54,7 +68,7 @@ test('rounds resolve the final effect, break equal ranks by discard total, award
 });
 test('complete bot games conserve all sixteen cards across rounds and terminate at the correct target',()=>{
  for(const n of [2,3,4])for(let repeat=0;repeat<20;repeat++){
-  const g=createGame(seats(n));let turns=0;
+  const g=createGame(seats(n),undefined,{targetScore:TOKEN_TARGETS[repeat%4]});let turns=0;
   while(!g.finished){assert.ok(turns++<1000);const cards=[...g.deck,...g.setAside,...g.reserved?[g.reserved]:[],...g.players.flatMap(p=>[...p.hand,...p.discards])];assert.equal(cards.length,16);assert.equal(new Set(cards.map(c=>c.id)).size,16);
    if(g.phase==='round-over')act(g,'p0',{type:'next-round'},{hostId:'p0'});else {const id=g.players[g.actor].id;act(g,id,botAction(g,id));}
   }

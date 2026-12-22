@@ -1,5 +1,6 @@
 import {randomInt,randomUUID} from 'node:crypto';
-export const DEFAULT_OPTIONS=Object.freeze({});
+export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
+export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},
@@ -11,20 +12,21 @@ export const CHARACTERS=Object.freeze([
  {value:8,name:'Princess',count:1,effect:'Playing or discarding the Princess eliminates you.'},
 ]);
 export const deckSizeFor=()=>16;
-export const validateOptions=()=>({});
+export function validateOptions(data={}){const targetScore=data.targetScore??DEFAULT_OPTIONS.targetScore;if(!TOKEN_TARGETS.includes(targetScore))throw new Error('Choose 1, 3, 5 or 10 tokens to win.');return {targetScore};}
 export const makeDeck=()=>CHARACTERS.flatMap(c=>Array.from({length:c.count},(_,i)=>({id:`ll-${c.value}-${i}`,value:c.value,name:c.name})));
 const note=(g,text)=>{g.log=[text,...g.log].slice(0,10);};
 const draw=(g,p,c)=>{if(c){p.hand.push(c);g.drawEvents.push({playerId:p.id,cardId:c.id});g.drawSequence++;}};
-function beginTurn(g,index){g.actor=index;g.phase='play';const p=g.players[index];p.protected=false;delete g.privateInfo[p.id];draw(g,p,g.deck.shift());}
+function beginTurn(g,index){g.actor=index;g.phase='play';const p=g.players[index];p.protected=false;draw(g,p,g.deck.shift());}
 function startRound(g,starter,random=randomInt){
  g.round++;g.activity++;g.deck=makeDeck();for(let i=g.deck.length-1;i>0;i--){const j=random(i+1);[g.deck[i],g.deck[j]]=[g.deck[j],g.deck[i]];}
  g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.privateInfo={};g.drawEvents=[];g.lastPlay=null;g.roundWinners=[];
  for(const p of g.players){p.hand=[];p.discards=[];p.out=false;p.protected=false;draw(g,p,g.deck.shift());}
  beginTurn(g,starter);note(g,`Round ${g.round}: ${g.players[starter].name} leads.`);
 }
-export function createGame(seats,random=randomInt){
+export function createGame(seats,random=randomInt,options=DEFAULT_OPTIONS){
  if(seats.length<2||seats.length>4)throw new Error('Love Letter needs 2-4 players.');
- const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore:({2:7,3:5,4:4})[seats.length],log:[],drawSequence:0,drawEvents:[],privateInfo:{}};
+ const {targetScore}=validateOptions(options);
+ const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore,log:[],drawSequence:0,drawEvents:[],privateInfo:{}};
  startRound(g,random(seats.length),random);return g;
 }
 function eliminate(g,p){p.discards.push(...p.hand);p.hand=[];p.out=true;p.protected=false;note(g,`${p.name} is out of this round.`);}
@@ -57,7 +59,7 @@ export function act(g,id,action,{hostId}={}){
   const starter=g.players.findIndex(p=>p.id===g.roundWinners[randomInt(g.roundWinners.length)]);startRound(g,starter);return g;
  }
  if(!action||!validAction(g,id,action))throw new Error('Choose a legal card, target and effect for your turn.');
- const index=g.actor,p=g.players[index];g.activity++;g.drawEvents=[];
+ const index=g.actor,p=g.players[index];g.activity++;g.drawEvents=[];delete g.privateInfo[id];
  const c=p.hand.find(c=>c.id===action.cardId);p.hand=p.hand.filter(h=>h.id!==c.id);p.discards.push(c);g.lastPlay={id:g.activity,round:g.round,playerId:id,card:c,targetId:action.targetId||null,guess:action.guess??null};note(g,`${p.name} plays ${c.name}.`);
  const target=g.players.find(t=>t.id===action.targetId);
  if(c.value===8)eliminate(g,p);
