@@ -12,7 +12,7 @@ const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
 const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
 
-export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
+export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, {
@@ -116,13 +116,14 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
     if (!room.game || room.game.finished || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
+    const gameEngine = engine(room);
     const actor = room.game.players[room.game.actor]?.id;
-    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&engine(room).legalActions(room.game,id).length);
+    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&gameEngine.legalActions(room.game,id).length);
     if (!id) return;
     room.botTimer = setTimeout(() => {
-      try { const gameEngine=engine(room); (gameEngine.submitMove||gameEngine.act)(room.game,id,gameEngine.botAction(room.game,id),context(room)); broadcast(room); }
+      try { (gameEngine.submitMove||gameEngine.act)(room.game,id,gameEngine.botAction(room.game,id),context(room)); broadcast(room); }
       catch (error) { console.error('Bot move failed:', error); }
-    }, botDelay);
+    }, botDelay ?? gameEngine.botDelay ?? 850);
     room.botTimer.unref();
   }
   const members = room => [...room.players, ...room.spectators];

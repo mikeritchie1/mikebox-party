@@ -1,6 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
+const TARGETED_CARDS=[1,2,3,5,6];
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},
@@ -48,7 +49,7 @@ export function legalActions(g,id){
  const p=g.players[g.actor];
  const forced=p.hand.some(c=>c.value===7)&&p.hand.some(c=>[5,6].includes(c.value));
  return p.hand.filter(c=>(!forced||c.value===7)&&(!pending||c.id===pending.card.id)).flatMap(c=>{
-  const base={type:'play',cardId:c.id};if(![1,2,3,5,6].includes(c.value))return [base];
+  const base={type:'play',cardId:c.id};if(!TARGETED_CARDS.includes(c.value))return [base];
   const targets=g.players.filter(t=>!t.out&&(t.id===id?c.value===5:!t.protected));
   if(!targets.length)return [base];
   return targets.flatMap(t=>c.value===1?CHARACTERS.filter(ch=>ch.value!==1).map(ch=>({...base,targetId:t.id,guess:ch.value})):[{...base,targetId:t.id}]);
@@ -75,6 +76,12 @@ export function act(g,id,action,{hostId}={}){
   }
   if(c.value===5){const discarded=target.hand.pop();target.discards.push(discarded);note(g,`${target.name} discards ${discarded.name}.`);if(discarded.value===8)eliminate(g,target);else {const replacement=g.deck.length?g.deck.shift():g.reserved;if(replacement===g.reserved)g.reserved=null;draw(g,target,replacement);}}
   if(c.value===6){[p.hand,target.hand]=[target.hand,p.hand];note(g,`${p.name} exchanges cards with ${target.name}.`);}
+ } else if(TARGETED_CARDS.includes(c.value)){
+  const shields=g.players.filter(t=>t.id!==id&&!t.out&&t.protected);
+  if(shields.length){
+   g.lastPlay.blockedBy=shields.map(t=>t.id);
+   note(g,`Handmaid protection blocks ${p.name}'s ${c.name}.`);
+  }
  }
  finishTurn(g,index);return g;
 }

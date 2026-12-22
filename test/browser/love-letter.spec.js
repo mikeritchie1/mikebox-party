@@ -54,6 +54,8 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(host.locator('.ll-discards [aria-label="View Priest (2)"]')).toBeVisible();await host.locator('.ll-discards [aria-label="View Priest (2)"]').press('Enter');await expect(host.locator('.ll-preview').getByRole('img',{name:'Priest (2)'})).toBeVisible();await expect(host.locator('[data-ll-discard]')).toHaveCount(0);await host.keyboard.press('Escape');
   await guest.getByRole('button',{name:'Show table',exact:true}).click();await expect(guest.locator('.game-table')).toBeVisible();
   g.actor=1;g.players[1].hand=[card(5),card(4)];g.players[0].protected=true;await publish();
+  await expect(host.getByRole('img',{name:'You are protected',exact:true})).toBeVisible();
+  await expect(tv.locator('.ll-avatar-wrap').getByRole('img',{name:'Protected',exact:true})).toBeVisible();
   await guest.locator('.hand [aria-label="View Prince (5)"]').click();
   await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
   await expect(guest.locator('.ll-choices [data-ll-target]')).toHaveCount(1);
@@ -63,6 +65,14 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(tv.locator('[data-flight-kind="effect-discard"]')).toHaveCount(1);
   await expect.poll(()=>g.pendingPlay).toBeNull();
   expect(g.players[1].discards.map(c=>c.value)).toContain(4);
+
+  g.actor=1;g.players[1].hand=[card(1),card(8)];g.players[0].protected=true;g.deck=[card(3),card(4)];await publish();
+  await guest.locator('.hand [aria-label="View Guard (1)"]').click();
+  await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await expect(tv.locator('.ll-avatar-wrap .ll-shield-burst')).toBeVisible();
+  await expect(tv.locator('.ll-last-action')).toContainText('played Guard · Blocked by');
+  await expect(host.getByRole('img',{name:'You are protected',exact:true})).toHaveCount(0);
+  expect(g.players[0].out).toBe(false);
 
   g.actor=1;g.players[1].hand=[card(6),card(8)];g.players[0].hand=[card(2)];g.deck=[card(1),card(3)];await publish();
   await host.emulateMedia({reducedMotion:'reduce'});

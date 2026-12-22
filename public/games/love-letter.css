@@ -41,12 +41,14 @@ body.in-game .ll-game .opponent-cards .opponent-count{font-size:clamp(14px,calc(
 .ll-discard-slot{position:absolute;left:0;top:0;transform:translateX(var(--offset))}
 .ll-revealed{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex}
 body.in-game .ll-game .ll-revealed .ll-card{width:24px;height:34px;border-radius:3px}
-.ll-player-state{position:absolute;right:0;top:0;border-radius:9px;background:#ead0a2;color:#42202a;padding:2px 5px;font-size:9px}
 .ll-eliminated .avatar,.ll-eliminated .opponent-identity>strong{opacity:.55}
 .ll-game .current-player .avatar{box-shadow:0 0 0 3px #edce89,0 0 15px #edce8955}
-.ll-skull{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #bf9560;border-radius:50%;background:#ead0a2;color:#42202a;vertical-align:middle}
-.ll-avatar-wrap .ll-skull{position:absolute;top:-5px;right:-5px;z-index:2}
-.game-status .ll-skull{margin-inline-end:6px}
+.ll-player-badge{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #bf9560;border-radius:50%;background:#ead0a2;color:#42202a;vertical-align:middle}
+.ll-player-badge.ll-shield{background:#ceeff2;border-color:#79b6c1;color:#204f59}
+.ll-avatar-wrap .ll-player-badge{position:absolute;top:-5px;right:-5px;z-index:2}
+.ll-game .game-status{position:relative}
+.game-status .ll-player-badge{margin-inline-end:6px}
+.ll-shield-burst{position:absolute;top:50%;left:50%;translate:-50% -50%;z-index:6;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#204f59e6;color:#e4fbff;box-shadow:0 0 18px #a2eaff;pointer-events:none}
 body.in-game .ll-game .game-status{grid-row:2;max-width:calc(100% - 80px);color:#fff1d2;font-size:14px;line-height:1.25}
 .ll-last-action{display:block;font-size:11px;color:#ead0a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.in-game .ll-game .hand-section{grid-row:3;height:var(--ll-card-h);min-height:0;padding:0}
@@ -72,6 +74,7 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
  .ll-preview[data-phase=reveal]{animation:ll-play-arrive 220ms ease-out both}
  .ll-resolving .game-result{animation:ll-result-arrive 220ms ease-out 480ms both}
  .ll-impact{animation:ll-impact 440ms ease-out both}
+ .ll-shield-burst{animation:ll-shield-burst 780ms ease-out both}
  @keyframes ll-play-arrive{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
  @keyframes ll-result-arrive{from{opacity:0}to{opacity:1}}
  @keyframes ll-impact{
@@ -79,6 +82,12 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
   20%{translate:3px 0}
   40%{translate:-2px 0}
   100%{outline:2px solid transparent;outline-offset:12px;translate:0 0}
+ }
+ @keyframes ll-shield-burst{
+  0%{opacity:0;scale:.45}
+  22%{opacity:1;scale:1.2}
+  52%{opacity:1;scale:1}
+  100%{opacity:0;scale:1.45}
  }
 }
 .ll-avatar-wrap.ll-impact{border-radius:50%}

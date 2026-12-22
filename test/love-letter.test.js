@@ -49,10 +49,20 @@ test('Handmaid blocks others until its next turn; blocked non-Prince cards have 
  const g=fixture([4,8]);play(g,4);assert.equal(g.players[0].protected,true);
  assert.ok(legalActions(g,'p1').every(a=>a.targetId!=='p0'));
  act(g,'p1',botAction(g,'p1'));act(g,'p2',botAction(g,'p2'));assert.equal(g.players[0].protected,false);
- for(const value of [1,2,3,6]){const blocked=fixture([value,8]);blocked.players[1].protected=blocked.players[2].protected=true;const moves=legalActions(blocked,'p0').filter(a=>a.cardId===blocked.players[0].hand[0].id);assert.equal(moves.length,1);assert.equal(moves[0].targetId,undefined);act(blocked,'p0',moves[0]);}
+ for(const value of [1,2,3,6]){
+  const blocked=fixture([value,8]);blocked.players[1].protected=blocked.players[2].protected=true;
+  const original=blocked.players[1].hand[0];
+  const moves=legalActions(blocked,'p0').filter(a=>a.cardId===blocked.players[0].hand[0].id);
+  assert.equal(moves.length,1);assert.equal(moves[0].targetId,undefined);
+  act(blocked,'p0',moves[0]);
+  assert.deepEqual(gameView(blocked,null).lastPlay.blockedBy,['p1','p2']);
+  assert.equal(blocked.players[1].hand[0],original);assert.equal(blocked.players[1].discards.length,0);
+  assert.equal(blocked.players[0].discards[0].value,value);assert.equal(blocked.actor,1);
+ }
 });
 test('Prince can target self, forces self when all others protected, and uses the reserve after the final draw',()=>{
  const g=fixture([5,6]);g.players[1].protected=g.players[2].protected=true;const moves=legalActions(g,'p0').filter(a=>a.cardId===g.players[0].hand[0].id);assert.deepEqual(moves.map(a=>a.targetId),['p0']);play(g,5,'p0');assert.equal(g.players[0].hand[0].value,1);assert.equal(g.players[0].out,false);
+ assert.equal(gameView(g,null).lastPlay.blockedBy,undefined);
  const last=fixture([5,6],7);last.deck=[];last.reserved=card(8);play(last,5,'p1');assert.equal(last.players[1].hand[0].value,8);assert.equal(last.reserved,null);assert.equal(last.phase,'round-over');assert.deepEqual(last.roundWinners,['p1']);
  const princess=fixture([5,6],8);play(princess,5,'p1');assert.equal(princess.players[1].out,true);assert.deepEqual(princess.players[1].discards.map(c=>c.value),[8]);
 });

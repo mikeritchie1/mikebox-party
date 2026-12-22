@@ -18,16 +18,15 @@ window.LoveLetterGame=(()=>{
   const intervals=p.discards.length-1,step=Math.min(40,80/Math.max(1,intervals));
   return `<div class="ll-discards">${p.discards.map((c,i)=>`<div class="ll-discard-slot" style="--offset:${(i-intervals/2)*step}%">${card(c,{tabletop:true})}</div>`).join('')}</div>`;
  }
- function skull(label){return `<span class="ll-skull" role="img" aria-label="${label}">${ctx.icon('skull',16)}</span>`;}
+ function badge(icon,label){return `<span class="ll-player-badge ll-${icon}" role="img" aria-label="${label}" title="${label}">${ctx.icon(icon,16)}</span>`;}
  function opponent(p){
   const {state,esc}=ctx,seat=state.players.find(s=>s.id===p.id);
   const held=p.revealedHand?.length
    ? `<div class="ll-revealed">${p.revealedHand.map(c=>card(c,{tabletop:true})).join('')}</div>`
    : p.count?`<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${p.count}</span></div>`:'';
   return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${p.id===state.game.pendingPlay?.targetId?'ll-targeted':''} ${p.out?'ll-eliminated':''}" data-player-id="${p.id}">
-   <div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${p.out?skull('Eliminated'):''}${tokens(p)}${held}</div></div>
+   <div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${p.out?badge('skull','Eliminated'):p.protected?badge('shield','Protected'):''}${tokens(p)}${held}</div></div>
    <div class="ll-seat-cards">${discards(p)}</div>
-   ${p.protected&&!p.out?'<span class="ll-player-state">Protected</span>':''}
    ${ctx.host&&!seat?.bot&&!seat?.connected?`<button class="icon-button" data-action="replace" data-id="${p.id}" aria-label="Replace ${esc(p.name)} with bot">${ctx.icon('bot',17)}</button>`:''}
   </article>`;
  }
@@ -92,7 +91,8 @@ window.LoveLetterGame=(()=>{
    else if(winner&&winner!==last.eliminatedId)lastText+=`. ${name(winner)} eliminated ${name(last.eliminatedId)}`;
    else lastText=`${name(last.eliminatedId)} was eliminated by ${names[last.card.value]}`;
   }
-  const outcome=last?.eliminatedId?`<small class="ll-result-action">${esc(lastText)}</small>`:'';
+  if(last?.blockedBy?.length)lastText+=` · Blocked by ${last.blockedBy.map(name).join(', ')}`;
+  const outcome=last?.eliminatedId||last?.blockedBy?.length?`<small class="ll-result-action">${esc(lastText)}</small>`:'';
   const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(id=>g.players.find(p=>p.id===id).name).join(' & ')} won the round`:g.actorId===state.selfId?(g.pendingPlay?'Your turn':'You drew a card. Discard one to use its effect.'):`${actor?.name||'Someone'}'s turn`;
   const move=g.pendingPlay;
   const recipient=move?.targetId?(move.targetId===state.selfId?'You':g.players.find(p=>p.id===move.targetId)?.name):null;
@@ -103,7 +103,7 @@ window.LoveLetterGame=(()=>{
     <div class="game-table"><div class="table-center"><div class="piles-group"><div class="pile-area deck-pile"><span class="pile-caption">Draw pile</span><div class="draw-pile">${g.deckCount?`<div class="card-back"><span class="pile-count">${g.deckCount}</span></div>`:'<div class="empty-pile"><span class="pile-count">0</span></div>'}</div></div></div><div class="battlefield ll-table ${g.setAside.length?'has-aside':''}">${g.setAside.map(c=>card(c,{tabletop:true})).join('')}</div></div></div>
     <div class="opponents player-roster">${opponents.map(opponent).join('')}</div>
    </div>
-   <div class="game-status" role="status">${self?.out?skull('You have been eliminated'):''}${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
+   <div class="game-status" role="status">${self?.out?badge('skull','You have been eliminated'):self?.protected?badge('shield','You are protected'):''}${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
    <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${seenCard?'<button class="rail-button" data-ll-seen>Seen card</button>':''}</aside>
    ${!watch?ctx.renderCardHand(g.hand,c=>g.legal.some(a=>a.cardId===c.id),g.pendingPlay?.targetId===state.selfId?'ll-targeted':'',card):''}
    ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${preview(g)}
@@ -224,6 +224,19 @@ window.LoveLetterGame=(()=>{
   }
   const struck=last.eliminatedId===state.selfId?app.querySelector('.game-status .ll-skull'):last.eliminatedId&&seat(last.eliminatedId)?.querySelector('.ll-avatar-wrap');
   struck?.classList.add('ll-impact');
+  const shieldAnchors=new Set();
+  for(const id of last.blockedBy||[]){
+   const avatar=id!==state.selfId&&seat(id)?.querySelector('.ll-avatar-wrap');
+   shieldAnchors.add(rect(avatar)?avatar:app.querySelector('.game-status'));
+  }
+  for(const anchor of shieldAnchors){
+   const shield=document.createElement('span');
+   shield.className='ll-shield-burst';
+   shield.setAttribute('aria-hidden','true');
+   shield.innerHTML=ctx.icon('shield',32);
+   anchor.append(shield);
+   shield.addEventListener('animationend',()=>shield.remove(),{once:true});
+  }
   return 490;
  }
  function help(){return `<h2 id="modal-title">Love Letter</h2><p>Classic Tempest edition &middot; 2&ndash;4 players &middot; 16 cards. Draw one, play one. Win a round by being the last player left or holding the highest card when the draw pile runs out. Tied ranks are decided by the total value of each player’s discarded cards. If both totals also tie, those players share the win.</p><div class="ll-reference">${names.slice(1).map((name,i)=>`<div>${card({id:`reference-${i}`,value:i+1},{tabletop:true})}<p><b>${i+1} ${name}:</b> ${effects[i+1]}</p></div>`).join('')}</div><p>Choose 1, 3, 5 or 10 affection tokens to win in the lobby; the default is 5. Each round win earns one token. The first player is chosen at random; round winners lead the next round. The host starts each new round. Drawing happens automatically at the start of your turn. Tap a card to enlarge it on the left. Tap away or press Escape to clear the selection. Use Seen card to revisit a card revealed to you. Choose Play to use a highlighted hand card, or swipe up on it to play directly. Use Cards to read the character reference. One card stays face down as a reserve; with 2 players, three more are set aside face up. The Prince uses the reserve if the draw pile is empty. Handmaid protection ends at the start of your next turn.</p><p class="ll-credit">Love Letter by Seiji Kanai. Original card artwork &copy; 2012 Alderac Entertainment Group; Andrew Hepworth and Jeffrey Himmelman. <a href="https://world-of-board-games.com.sg/docs/Love-Letter.pdf" target="_blank" rel="noopener">This edition’s rulebook</a> &middot; <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=412185866" target="_blank" rel="noopener">Card scan source</a></p><button class="button dark full" data-action="close">Close</button>`;}

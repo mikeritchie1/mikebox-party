@@ -12,7 +12,7 @@ export const games = {
     canDeal:(players,options)=>options.startingHand*players.length<=durak.deckSizeFor(players.length,options),
     validateOptions(data){const decks=data.decks??1;if(![1,2].includes(decks))throw new Error('Choose one or two decks.');if(typeof data.jokers!=='boolean'||!['neighbors','everyone'].includes(data.attackMode)||!Number.isInteger(data.startingHand)||data.startingHand<1||data.startingHand>54*decks)throw new Error('Choose valid game options.');return {jokers:data.jokers,attackMode:data.attackMode,startingHand:data.startingHand,decks};}},
   drawing: {id:'drawing',title:'Drawing Game',symbol:'✎',minimumPlayers:2,...drawing,defaults:drawing.DEFAULT_OPTIONS,canDeal:()=>true,deckSizeFor:()=>null},
-  'love-letter':{id:'love-letter',title:'Love Letter',symbol:'\u2665',minimumPlayers:2,maxPlayers:4,...loveLetter,defaults:loveLetter.DEFAULT_OPTIONS,canDeal:()=>true},
+  'love-letter':{id:'love-letter',title:'Love Letter',symbol:'\u2665',minimumPlayers:2,maxPlayers:4,botDelay:1900,...loveLetter,defaults:loveLetter.DEFAULT_OPTIONS,canDeal:()=>true},
   pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true},
   shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS},
   'card-table': {id:'card-table',title:'Card Table',symbol:'\u2666',minimumPlayers:2,...cardTable,defaults:cardTable.DEFAULT_OPTIONS}
