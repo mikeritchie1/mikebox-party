@@ -131,5 +131,6 @@ body.in-game .ll-game .ll-avatar-wrap .opponent-cards i+i{left:6px}
 body.in-game .ll-game .ll-avatar-wrap .opponent-count,body.in-game .ll-game .pile-count{color:#fff!important;text-shadow:0 1px 3px #170812,0 0 4px #170812;font-size:14px}
 body.in-game .ll-game .pile-count{font-size:clamp(18px,calc(var(--ll-card-w)*.2),32px)}
 .ll-token-options output{min-width:34px;text-align:center;font-weight:700}
-.ll-card:not(.playable){cursor:zoom-in}.ll-card[role=button]{cursor:zoom-in}.ll-card[role=button]:focus-visible{outline:3px solid #ead0a2;outline-offset:3px}
+.ll-card{cursor:default}
+.ll-card[role=button]:focus-visible{outline:3px solid #ead0a2;outline-offset:3px}
 body.phone-device.love-letter-theme.in-game.header-hidden .ll-game{--ll-header-h:0px}
