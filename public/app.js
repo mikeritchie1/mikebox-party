@@ -62,12 +62,12 @@ function unlockAudio() {
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
 function cardSound(kind) {
   if (!audioContext || audioContext.state !== 'running') return;
-  const duration = kind === 'collect' ? .22 : kind==='deal' ? .055 : .09;
+  const duration = kind === 'discard' ? .16 : kind === 'collect' ? .22 : kind==='deal' ? .055 : .09;
   const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / samples.length, 2);
   const source = audioContext.createBufferSource(); source.buffer = buffer;
-  const filter = audioContext.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = kind === 'collect' ? 1100 : kind==='deal' ? 1700 : 2200;
+  const filter = audioContext.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = kind === 'discard' ? 800 : kind === 'collect' ? 1100 : kind==='deal' ? 1700 : 2200;
   const gain = audioContext.createGain(); gain.gain.value = .15;
   source.connect(filter).connect(gain).connect(audioContext.destination); source.start();
   source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
@@ -282,12 +282,6 @@ socket.on('state', data => {
   if (session && data.selfMemberId) { session.spectator = data.spectating; sessionStorage.setItem('mikebox-session',JSON.stringify(session)); }
   const before = state?.code === data.code ? state.game : null;
   const after = data.game;
-  if (before?.table && after?.table) {
-    const ids = new Set(before.table.flatMap(p => [p.attack?.id, p.defense?.id].filter(Boolean)));
-    const played = after.table.some(p => [p.attack, p.defense].some(c => c && !ids.has(c.id)));
-    if (played) cardSound('play');
-    else if (after.deckCount < before.deckCount || after.discardCount > before.discardCount || after.hand.length > before.hand.length) cardSound('collect');
-  }
   state = data; render();
   if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
   if(data.gameId!=='drawing')animateStateCards(before,after,geometry,previousStatus);
@@ -384,13 +378,53 @@ function cardRect(element){
   return sideways?{x:r.top-stage.top,y:stage.right-r.right,w:r.height,h:r.width}:{x:r.left-stage.left,y:r.top-stage.top,w:r.width,h:r.height};
 }
 function captureCardLayout(){
-  return {hand:new Map([...app.querySelectorAll('.hand .playing-card')].map(c=>[c.dataset.card,cardRect(c)])),deck:cardRect(app.querySelector('.draw-pile>.card-back,.draw-pile>.empty-pile')),trump:cardRect(app.querySelector('.trump-under'))};
+  return {table:new Map([...app.querySelectorAll('.battlefield [data-visible-card]')].map(c=>[c.dataset.visibleCard,{rect:cardRect(c)}])),players:new Map([...app.querySelectorAll('[data-player-id]')].map(p=>[p.dataset.playerId,cardRect(p.querySelector('.opponent-cards i:last-of-type')||p.querySelector('.opponent-cards')||p)])),faceUp:new Map([...app.querySelectorAll('.sh-table-cards [data-visible-card]')].map(c=>[c.dataset.visibleCard,cardRect(c)])),pile:cardRect(app.querySelector('.sh-pile-stack,.battlefield')),discard:cardRect(app.querySelector('.discard-pile>.card-back,.discard-pile>.empty-pile')),hand:new Map([...app.querySelectorAll('.hand .playing-card')].map(c=>[c.dataset.card,cardRect(c)])),deck:cardRect(app.querySelector('.draw-pile>.card-back,.draw-pile>.empty-pile')),trump:cardRect(app.querySelector('.trump-under'))};
 }
 function clearCardFlights(){
   for(const flight of cardFlights){flight.animation.cancel();flight.node.remove();flight.target?.classList.remove('draw-arriving');}
   cardFlights=[];
 }
+function tableCards(game){return game?.pile||[...(game?.table||[]).flatMap(p=>[p.attack,p.defense].filter(Boolean)),...(game?.transfers||[]).map(t=>t.card),...(game?.leadJokers||[])];}
+function flyTableCard(c,from,to,kind,delay=0,target=null){
+  if(!from||!to)return;
+  const template=document.createElement('template');template.innerHTML=card(c,{tabletop:true});
+  const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');
+  Object.assign(node.style,{left:`${to.x}px`,top:`${to.y}px`,width:`${to.w}px`,height:`${to.h}px`});node.style.setProperty('--flight-width',`${to.w}px`);
+  target?.classList.add('draw-arriving');gameStage.append(node);
+  const animation=node.animate([{transform:`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/to.w},${from.h/to.h})`,opacity:1},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:380,delay,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'});
+  const flight={node,animation,target};cardFlights.push(flight);
+  const finish=()=>{node.remove();target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
+}
+function animateTableMoves(before,after,geometry){
+  if(!before||!after||before.id!==after.id||before.activity===after.activity||!['durak','shithead'].includes(state.gameId))return;
+  const oldCards=tableCards(before),newCards=tableCards(after),oldIds=new Set(oldCards.map(c=>c.id)),newIds=new Set(newCards.map(c=>c.id));
+  const sh=state.gameId==='shithead',last=sh&&after.lastPlay;
+  const played=sh&&last&&JSON.stringify(last)!==JSON.stringify(before.lastPlay)&&['play','flip'].includes(last.type)?last.cards||[]:newCards.filter(c=>!oldIds.has(c.id));
+  const discarded=sh?after.burnedCount>before.burnedCount:after.discardCount>before.discardCount;
+  const removed=oldCards.filter(c=>!newIds.has(c.id));
+  const collector=sh?last?.playerId:before.defenderId;
+  const collecting=(removed.length||played.length&&last?.failed)&&!discarded;
+  if(played.length)cardSound('play');
+  if(discarded)cardSound('discard');else if(collecting)cardSound('collect');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const playerHand=id=>id===state.selfId?cardRect(app.querySelector('.hand .playing-card,.hand')):cardRect(app.querySelector(`[data-player-id="${id}"] .opponent-cards i:last-of-type`));
+  const pile=cardRect(app.querySelector('.sh-pile-stack'))||geometry.pile;
+  played.forEach((c,i)=>{
+    const owner=sh?last.playerId:before.hand.some(h=>h.id===c.id)?state.selfId:before.players.find(p=>p.count>(after.players.find(q=>q.id===p.id)?.count??p.count))?.id||before.actorId;
+    const from=geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||geometry.players.get(owner)||(owner===state.selfId?cardRect(app.querySelector('.sh-own-table,.hand')):null);
+    const target=app.querySelector(`.battlefield [data-visible-card="${c.id}"]`),to=cardRect(target)||pile;
+    flyTableCard(c,from,to,'play',i*35,target);
+    if(!newIds.has(c.id)&&(discarded||last?.failed))flyTableCard(c,to,discarded?cardRect(app.querySelector('.discard-pile>.card-back')):playerHand(collector),discarded?'discard':'collect',400+i*35);
+  });
+  removed.forEach((c,i)=>{
+    const from=geometry.table.get(c.id)?.rect||geometry.pile;
+    const target=collecting&&collector===state.selfId?app.querySelector(`.hand [data-card="${c.id}"]`):null;
+    const to=discarded?cardRect(app.querySelector('.discard-pile>.card-back')):cardRect(target)||playerHand(collector);
+    flyTableCard(c,from,to,discarded?'discard':'collect',(played.length?400:0)+Math.min(i,10)*25,target);
+  });
+}
 function animateStateCards(before,after,geometry,previousStatus){
+  animateTableMoves(before,after,geometry);
   if(!after||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   for(const node of app.querySelectorAll('.hand .playing-card')){
     const from=geometry.hand.get(node.dataset.card),to=cardRect(node);if(!from||!to)continue;
@@ -438,7 +472,7 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
   const symbol = joker ? String.fromCodePoint(0x1f0cf) : symbols[c.suit];
   const classes = `playing-card ${red ? 'red' : 'black'} ${c.suit === state.game.trump ? 'trump-card' : ''} ${joker ? 'joker-card' : ''} ${playable ? 'playable' : ''} ${tabletop ? 'table-card' : ''} ${covered ? 'cover-card' : ''}`;
   const content = `<span class="card-corner">${rank}<small>${symbol}</small></span><span class="card-center">${symbol}</span><span class="card-corner bottom">${rank}<small>${symbol}</small></span>`;
-  return tabletop ? `<div class="${classes}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}${c.suit === state.game.trump ? '<span class="trump-dot" title="Trump"></span>' : ''}</button>`;
+  return tabletop ? `<div class="${classes}" data-visible-card="${c.id}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}${c.suit === state.game.trump ? '<span class="trump-dot" title="Trump"></span>' : ''}</button>`;
 }
 function renderCardHand(hand,playable,classes=''){
 return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>card(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;

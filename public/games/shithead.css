@@ -42,3 +42,15 @@ body.in-game .sh-game .sh-own-table-area{top:auto;bottom:24px;left:20px}
 body.in-game .sh-game .sh-own-table{margin:0}
 body.in-game.hand-only .sh-game .sh-own-table-area{display:none}
 body.in-game .game-page.sh-game .opponents{overflow:visible}
+
+/* Plum controls throughout the lobby and table. */
+body.shithead-theme .site-header .game-header-controls>.icon-button,
+body.shithead-theme .site-header .spectator-toggle,
+body.shithead-theme .game-actions .rail-button,
+body.shithead-theme .game-actions .emoji-picker,
+body.shithead-theme .game-actions .emoji-drawer{background:#493255!important;color:#fff0df!important;border-color:#b89ac8!important}
+body.shithead-theme .site-header .game-header-controls>[data-action=leave]{background:#a83d40!important}
+body.shithead-theme .game-actions .take-button{background:#e0c5ed!important;color:#34213f!important}
+body.shithead-theme.in-lobby .lobby-add-bot:hover,body.shithead-theme.in-lobby button.empty-seat-slot:hover{background:#815d9a;color:#fff0df}
+.sh-win-options{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+body.shithead-theme input[type=checkbox]{accent-color:#b89ac8}

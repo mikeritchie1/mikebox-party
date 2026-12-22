@@ -82,6 +82,10 @@ export function createPartyServer({ botDelay = 850, timerScale = 1 } = {}) {
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
   }
   function broadcast(room) {
+    if(room.gameId==='shithead'&&room.status==='lobby'){
+      if(room.optionPlayerCount!==undefined&&room.optionPlayerCount!==room.players.length){room.options={...room.options,startingHand:null};room.players.forEach(p=>{p.ready=p.bot;});}
+      room.optionPlayerCount=room.players.length;
+    }
     room.touched = Date.now();
     scheduleTurnClock(room);
     for (const socket of io.sockets.sockets.values()) {

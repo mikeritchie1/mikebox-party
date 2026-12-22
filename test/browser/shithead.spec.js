@@ -7,7 +7,7 @@ test('first out wins is the default and a final five immediately ends an ace exc
   const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   try{
     await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:'Shithead',exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();
-    await expect(page.locator('#shithead-win-condition')).toHaveValue('first-out');
+    await expect(page.locator('#shithead-first-out')).toBeChecked();
     for(let n=0;n<2;n++)await page.locator('[data-action=bot]').first().click();
     await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();
     const code=await page.evaluate(()=>state.code),room=party.rooms.get(code),g=room.game;
@@ -15,8 +15,8 @@ test('first out wins is the default and a final five immediately ends an ace exc
     await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await page.locator('.sh-own-table [data-card="clubs-5"]').click();
     await expect(page.locator('.sh-result h1')).toContainText('wins!');expect(g.winner).toBe(room.players[0].id);expect(g.players.filter(p=>!p.out)).toHaveLength(2);expect(g.loser).toBeNull();
-    await page.getByRole('button',{name:'Go to lobby',exact:true}).click();await expect(page.locator('#shithead-win-condition')).toHaveValue('first-out');
-    await page.locator('#shithead-win-condition').selectOption('last-out');await expect(page.locator('#shithead-win-condition')).toHaveValue('last-out');
+    await page.getByRole('button',{name:'Go to lobby',exact:true}).click();await expect(page.locator('#shithead-first-out')).toBeChecked();
+    await page.locator('#shithead-last-out').check();await expect(page.locator('#shithead-last-out')).toBeChecked();
   }finally{await page.goto('about:blank');await party.close();}
 });
 
@@ -28,19 +28,27 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
   for(const page of [host,guest,tv])page.on('pageerror',e=>errors.push(e.message));
   try{
     await host.goto(base);await host.getByRole('button',{name:'Shithead',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
-    await expect(host.locator('#shithead-starting-hand')).toHaveValue('auto');
+    await expect(host.locator('#shithead-starting-hand')).toHaveText('20');
+    await host.getByRole('button',{name:'Decrease starting hand'}).click();
+    await expect(host.locator('#shithead-starting-hand')).toHaveText('19');
+    await host.locator('[data-action=bot]').first().hover();
+    await expect(host.locator('[data-action=bot]').first()).toHaveCSS('background-color','rgb(129, 93, 154)');
     const code=await host.locator('.room-code').innerText();
     await guest.goto(`${base}/?room=${code}`);await guest.locator('#join-name').fill('Guest');await guest.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
-    await expect(guest.locator('#shithead-starting-hand')).toBeDisabled();
-    await expect(host.locator('#shithead-win-condition')).toHaveValue('first-out');await expect(guest.locator('#shithead-win-condition')).toBeDisabled();
-    await host.locator('#shithead-win-condition').selectOption('last-out');await expect(guest.locator('#shithead-win-condition')).toHaveValue('last-out');
-    await host.locator('#shithead-starting-hand').selectOption('3');await expect(guest.locator('#shithead-starting-hand')).toHaveValue('3');
+    await expect(guest.getByRole('button',{name:'Decrease starting hand'})).toBeDisabled();
+    await expect(host.locator('#shithead-starting-hand')).toHaveText('20');
+    await expect(host.locator('#shithead-first-out')).toBeChecked();await expect(guest.locator('#shithead-first-out')).toBeDisabled();
+    await host.locator('#shithead-last-out').check();await expect(guest.locator('#shithead-last-out')).toBeChecked();
+    await host.getByRole('button',{name:'Decrease starting hand'}).click();await expect(guest.locator('#shithead-starting-hand')).toHaveText('19');
+    await host.getByRole('button',{name:'Increase starting hand'}).click();await expect(guest.locator('#shithead-starting-hand')).toHaveText('20');
+    await host.evaluate(()=>request('set-options',{...state.options,startingHand:3}));await expect(guest.locator('#shithead-starting-hand')).toHaveText('3');
     await expect(host.getByRole('button',{name:'Leave game',exact:true})).toHaveCSS('background-color','rgb(168, 61, 64)');
     await tv.goto(`${base}/?watch=${code}`);
     for(const page of [host,guest])await page.getByRole('button',{name:'Ready',exact:true}).click();
     await host.getByRole('button',{name:'Play game',exact:true}).click();
     for(const page of [host,guest]){await expect(page.locator('.hand .playing-card')).toHaveCount(3);await expect(page.locator('.sh-own-table .sh-back')).toHaveCount(3);await expect(page.locator('.sh-own-table .sh-up-row .sh-card')).toHaveCount(3);}
-    await expect(host.locator('.sh-status,.sh-stats,.sh-hand-heading')).toHaveCount(0);
+    for(const control of ['[data-action=rules]','[data-action=fullscreen]','.emoji-toggle','.emoji-drawer'])await expect(host.locator(control)).toHaveCSS('background-color','rgb(73, 50, 85)');
+    await expect(host.locator('.sh-status,.sh-stats,.sh-hand-heading,.sh-deal-note')).toHaveCount(0);
     await expect(host.locator('.opponent-cards')).toHaveCount(1);
     expect(await host.evaluate(()=>state.game.timer.duration)).toBe(20000);
     const headerOrder=await host.locator('.game-header-controls').evaluate(el=>[...el.children].map(child=>child.classList.contains('customization-control')?'customization':child.classList.contains('spectator-control')?'spectators':child.dataset.action||'room'));
@@ -86,15 +94,15 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
   }finally{for(const context of contexts)await context.close();await party.close();}
 });
 
-test('Shithead Auto deal follows lobby size, impossible deals cannot start, bots play and reconnect restores private hands',async({browser})=>{
+test('Shithead maximum hand follows lobby size, hand controls stay within bounds, bots play and reconnect restores private hands',async({browser})=>{
   const party=createPartyServer({botDelay:80});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),page=await context.newPage();
   try{
     await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:'Shithead',exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();
     for(let n=0;n<7;n++)await page.locator('[data-action=bot]').first().click();
-    await expect(page.locator('#shithead-starting-hand option').first()).toHaveText('Auto · maximum equal deal (0 each)');
-    await page.locator('#shithead-starting-hand').selectOption('1');await page.getByRole('button',{name:'Ready',exact:true}).click();await expect(page.getByRole('button',{name:'Play game',exact:true})).toBeDisabled();
-    await page.locator('#shithead-starting-hand').selectOption('auto');await page.getByRole('button',{name:'Ready',exact:true}).click();await expect(page.getByRole('button',{name:'Play game',exact:true})).toBeEnabled();
+    await expect(page.locator('#shithead-starting-hand')).toHaveText('0');
+    await expect(page.getByRole('button',{name:'Increase starting hand'})).toBeDisabled();
+    await page.getByRole('button',{name:'Ready',exact:true}).click();
     await page.getByRole('button',{name:'Play game',exact:true}).click();await expect(page.locator('.sh-own-table .sh-back')).toHaveCount(3);await expect(page.locator('.hand .playing-card')).toHaveCount(0);
     const code=await page.evaluate(()=>state.code),room=party.rooms.get(code),g=room.game;
     g.actor=1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
