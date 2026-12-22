@@ -48,11 +48,13 @@ test('drawing keeps dashboard colors, shared header alignment, readable seats, r
   await expect(page.locator('.drawing-canvas')).toBeVisible();await expect(page.locator('.drawing-opponents .opponent')).toHaveCount(1);
   await expect(page.locator('.drawing-opponents .avatar')).toBeVisible();await expect(page.locator('.drawing-opponents .opponent')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const header=await page.evaluate(()=>{const a=document.querySelector('.game-header-controls').getBoundingClientRect(),b=document.querySelector('.dashboard-profile').getBoundingClientRect();return{sameRow:Math.abs(a.top-b.top)<10,right:b.right<=innerWidth&&b.right>innerWidth-40};});expect(header).toEqual({sameRow:true,right:true});
+  await page.getByRole('button',{name:'Draw mode',exact:true}).click();
   const canvas=await page.locator('canvas').boundingBox();await page.mouse.move(canvas.x+canvas.width*.45,canvas.y+canvas.height*.45);
   await expect(page.locator('.brush-cursor')).toBeVisible();const before=await page.locator('.brush-cursor').evaluate(e=>e.getBoundingClientRect().width);
   await page.getByRole('slider',{name:'Brush size'}).fill('80');await page.mouse.move(canvas.x+canvas.width*.45,canvas.y+canvas.height*.45);
   expect(await page.locator('.brush-cursor').evaluate(e=>e.getBoundingClientRect().width)).toBeGreaterThan(before);
   await page.getByRole('button',{name:'Move page',exact:true}).click();await expect(page.locator('canvas')).toHaveCSS('cursor','grab');
+  await page.getByRole('button',{name:'Back to page',exact:true}).click();
   await page.getByRole('button',{name:'Reactions',exact:true}).click();await page.getByRole('button',{name:'smile',exact:true}).click();await expect(page.locator('.floating-reaction')).toBeVisible();
   await page.getByRole('button',{name:'Customization',exact:true}).click();
   expect(await page.locator('.customization-games').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe(await page.locator('.customization-toggle').evaluate(e=>getComputedStyle(e).backgroundColor));

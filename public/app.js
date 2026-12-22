@@ -80,7 +80,7 @@ function drawingSound(kind){
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
   const reaction = reactions.find(r => r.id === emoji);
-  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-submit, .drawing-word-form, .pandemic-hand, .sh-hand')||document.querySelector('.drawing-round') : document.querySelector(`[data-player-id="${playerId}"]`);
+  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-page, .pandemic-hand, .sh-hand')||document.querySelector('.drawing-game .emoji-toggle') : document.querySelector(`[data-player-id="${playerId}"]`);
   if (!reaction || !anchor || !anchor.getClientRects().length) return;
   const rect = anchor.getBoundingClientRect();
   const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;

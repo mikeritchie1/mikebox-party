@@ -281,7 +281,7 @@ test('dashboard saves profiles, prefills names, rejects duplicates, and offers c
     await page.screenshot({path:'test-results/durak-lobby-felt.png',fullPage:true});
     await startGame(page,[guest]);
     await expect(page.locator('.hand')).toBeVisible();
-    expect(await page.locator('.game-header-controls').evaluate(e=>[...e.children].map(c=>c.dataset.action||'room'))).toEqual(['room','room','room','rules','hand-toggle','fullscreen','leave']);
+    expect(await page.locator('.game-header-controls').evaluate(e=>[...e.children].map(c=>c.classList.contains('customization-control')?'customization':c.classList.contains('spectator-control')?'spectators':c.dataset.action||'room'))).toEqual(['room','spectators','rules','hand-toggle','fullscreen','customization','leave']);
     await page.getByRole('button',{name:'How to play',exact:true}).click();
     await expect(page.locator('.quick-rules')).toContainText('25 seconds to defend; 15 to start or add an attack');
     await expect(page.locator('.help-profile')).toHaveCount(0);
@@ -592,10 +592,10 @@ test('fixed profile, empty slots, game options and six saved card skins',async({
   for(let n=0;n<7;n++){await page.locator('[data-action=bot]').first().click();await expect(page.locator('.seat')).toHaveCount(n+2);}
   await expect(page.locator('.minimum-players')).toHaveCount(0);await expect(page.locator('.seats-heading')).toHaveText('8 of 8 players');
   await page.getByRole('button',{name:'Increase starting hand'}).click();
-  await expect(page.locator('.starting-hand')).toHaveClass(/invalid-deal/);await expect(page.getByRole('button',{name:'Play game'})).toBeDisabled();
-  await expect(page.locator('.starting-hand')).toHaveCSS('color','rgb(255, 133, 116)');
+  await expect(page.locator('.starting-hand:not(.deck-options)')).toHaveClass(/invalid-deal/);await expect(page.getByRole('button',{name:'Play game'})).toBeDisabled();
+  await expect(page.locator('.starting-hand:not(.deck-options)')).toHaveCSS('color','rgb(255, 133, 116)');
   await page.getByRole('button',{name:'Decrease starting hand'}).click();
-  await expect(page.locator('.starting-hand')).not.toHaveClass(/invalid-deal/);
+  await expect(page.locator('.starting-hand:not(.deck-options)')).not.toHaveClass(/invalid-deal/);
   await page.locator('#option-everyone').check();await expect(page.locator('#option-neighbors')).not.toBeChecked();
   await page.locator('#option-neighbors').check();
   await page.screenshot({path:'test-results/lobby-options-slots.png',fullPage:true});

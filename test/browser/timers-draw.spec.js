@@ -19,7 +19,7 @@ test('aligned dashboards, fixed lobby controls, phase bars, Pass badges and fina
     await host.setViewportSize({width:1280,height:720});await host.emulateMedia({reducedMotion:'no-preference'});
     await host.getByRole('button',{name:'Durak',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
     await expect(host.locator('.seat-ready')).toHaveCount(0);
-    expect(await host.locator('.lobby-controls').evaluate(e=>[...e.children].map(c=>c.dataset.action))).toEqual(['leave','toggle-role','ready','start']);
+    expect(await host.locator('.lobby-controls').evaluate(e=>[...e.children].map(c=>c.dataset.action))).toEqual(['leave','rules','toggle-role','ready','start']);
     const buttons=await host.locator('.lobby-controls').evaluate(e=>[...e.children].map(c=>({x:c.offsetLeft,w:c.offsetWidth})));
     await host.locator('[data-action=toggle-role]').click();await expect(host.getByRole('button',{name:'Ready',exact:true})).toBeDisabled();
     expect(await host.locator('.lobby-controls').evaluate(e=>[...e.children].map(c=>({x:c.offsetLeft,w:c.offsetWidth})))).toEqual(buttons);
