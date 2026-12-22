@@ -105,8 +105,11 @@ document.body.dataset.cardSkin=cardSkin;
 let skinMenuOpen=false, gameSkinsOpen=false;
 let spectatorsOpen=false;
 function roomHeaderPrefix(extra='') {
+  return `<span class="header-room" title="Room code">${state.code}</span>${extra}${spectatorControl()}`;
+}
+function spectatorControl() {
   const spectators=state.spectators||[];
-  return `<span class="header-room" title="Room code">${state.code}</span>${extra}<div class="spectator-control ${spectatorsOpen?'expanded':''}" style="--spectator-count:${spectators.length}"><div class="spectator-roster" aria-label="Spectators" aria-hidden="${!spectatorsOpen}" ${!spectatorsOpen?'inert':''}>${spectators.map(p=>`<span class="spectator-avatar" data-spectator-id="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</span>`).join('')}</div><button class="icon-button spectator-toggle" data-action="spectators" aria-label="Spectators" aria-expanded="${spectatorsOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${spectators.length} spectators">${spectators.length}</span></button></div>`;
+  return `<div class="spectator-control ${spectatorsOpen?'expanded':''}" style="--spectator-count:${spectators.length}"><div class="spectator-roster" aria-label="Spectators" aria-hidden="${!spectatorsOpen}" ${!spectatorsOpen?'inert':''}>${spectators.map(p=>`<span class="spectator-avatar" data-spectator-id="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</span>`).join('')}</div><button class="icon-button spectator-toggle" data-action="spectators" aria-label="Spectators" aria-expanded="${spectatorsOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${spectators.length} spectators">${spectators.length}</span></button></div>`;
 }
 function setSpectatorsOpen(open) {
   spectatorsOpen=open;
@@ -658,7 +661,7 @@ const gameScreens={
 function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
-function gameHeaderActions(extra=''){return `${roomHeaderPrefix(skinPicker())}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${leaveGameButton()}`;}
+function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span><button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}${spectatorControl()}`;}
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');
   gameResizeObserver?.disconnect();document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;

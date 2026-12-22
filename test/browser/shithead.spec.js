@@ -43,6 +43,17 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     await expect(host.locator('.sh-status,.sh-stats,.sh-hand-heading')).toHaveCount(0);
     await expect(host.locator('.opponent-cards')).toHaveCount(1);
     expect(await host.evaluate(()=>state.game.timer.duration)).toBe(20000);
+    const headerOrder=await host.locator('.game-header-controls').evaluate(el=>[...el.children].map(child=>child.classList.contains('customization-control')?'customization':child.classList.contains('spectator-control')?'spectators':child.dataset.action||'room'));
+    expect(headerOrder.slice(-3)).toEqual(['customization','leave','spectators']);
+    await host.getByRole('button',{name:'Hand only',exact:true}).click();
+    await expect(host.locator('body')).toHaveClass(/hand-only/);
+    await expect(host.locator('.hand')).toBeVisible();
+    await expect(host.locator('.sh-own-table-area')).toBeHidden();
+    await expect(host.locator('.game-table')).toBeHidden();
+    await expect(host.locator('.opponents')).toBeHidden();
+    await host.getByRole('button',{name:'Show table',exact:true}).click();
+    await expect(host.locator('.sh-own-table-area')).toBeVisible();
+    await expect(host.locator('.game-table')).toBeVisible();
     await expect(tv.locator('.hand')).toHaveCount(0);expect(await tv.evaluate(()=>state.game.hand)).toEqual([]);
     expect(await guest.evaluate(()=>state.game.players.some(p=>'hand'in p||'faceDown'in p))).toBe(false);
     await host.getByRole('button',{name:'How to play',exact:true}).click();await expect(host.getByRole('dialog')).toContainText('Only A, 2, 5 or 10');await host.getByRole('button',{name:'Got it',exact:true}).click();
