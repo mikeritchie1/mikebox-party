@@ -131,7 +131,7 @@ export function botAction(g,id=g.players[g.actor]?.id){
   plays.sort((a,b)=>value(a)-value(b));
   return plays[0]||actions.find(a=>a.type==='take');
 }
-export const turnClock=g=>g.finished?null:{duration:30000,playerIds:[g.players[g.actor].id],kind:'play'};
+export const turnClock=g=>g.finished?null:{duration:20000,playerIds:[g.players[g.actor].id],kind:'play'};
 export function expireTurn(g){
   if(g.finished)return g;
   const id=g.players[g.actor].id;

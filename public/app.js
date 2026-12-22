@@ -437,6 +437,9 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
   const content = `<span class="card-corner">${rank}<small>${symbol}</small></span><span class="card-center">${symbol}</span><span class="card-corner bottom">${rank}<small>${symbol}</small></span>`;
   return tabletop ? `<div class="${classes}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}${c.suit === state.game.trump ? '<span class="trump-dot" title="Trump"></span>' : ''}</button>`;
 }
+function renderCardHand(hand,playable,classes=''){
+return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>card(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
+}
 function reactionPicker(){return `<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
 function renderGame() {
   const g = state.game;
@@ -484,7 +487,7 @@ function renderGame() {
       ${reactionPicker()}
       <div class="turn-actions">${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}</div>
     </aside>
-    ${!watch ? `<div class="hand-section ${!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':''}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length ? hand.map(c=>card(c,{playable:g.legal.some(a=>a.cardId===c.id)})).join('') : '<div class="empty-hand"></div>'}</div></div>` : ''}
+    ${!watch?renderCardHand(hand,c=>g.legal.some(a=>a.cardId===c.id),!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':''):''}
     ${gameResult(g)}
   </section>`;
   bindHandBrowsing();
@@ -515,7 +518,7 @@ function bindHandBrowsing(){
   };
   const begin=event=>{held=true;suppressUntil=Date.now()+700;try{hand.setPointerCapture(event.pointerId);}catch{}preview(event);};
   hand.addEventListener('pointerdown',event=>{
-    if(event.pointerType==='mouse'||pointer!==null||!event.target.closest('.playing-card'))return;
+    if(pointer!==null||!event.target.closest('.playing-card'))return;
     suppressUntil=0;pointer=event.pointerId;start=event;held=false;selected=null;anchor=null;swiped=false;holdTimer=setTimeout(()=>begin(start),240);
   },true);
   hand.addEventListener('pointermove',event=>{
@@ -524,7 +527,7 @@ function bindHandBrowsing(){
     if(held){
       event.preventDefault();if(swiped)return;preview(event);
       const p=point(event),up=anchor.y-p.y;
-      if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&state?.game?.legal.some(a=>a.cardId===selected.dataset.card)){
+      if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&state?.game?.legal.some(a=>a.cardId===selected.dataset.card||a.cardIds?.includes(selected.dataset.card))){
         swiped=true;handSwipePointer=event.pointerId;handSwipeSuppressUntil=Date.now()+1500;
         selected.click();
       }
@@ -544,9 +547,9 @@ function fitGameLayout() {
   const page=app.querySelector('.game-page');if(!page)return;
   const status=page.querySelector('.game-status'),piles=page.querySelector('.piles-group');
   const space=Math.max(100,status.offsetTop+status.offsetHeight-18);
-  const trumpLabel=page.querySelector('.trump-label'),suit=trumpLabel.offsetHeight;
+  const trumpLabel=page.querySelector('.trump-label'),suit=trumpLabel?.offsetHeight||0;
   const marginSum=e=>{const s=getComputedStyle(e);return parseFloat(s.marginTop)+parseFloat(s.marginBottom);};
-  const pileSpacing=(parseFloat(getComputedStyle(piles).rowGap)||0)+marginSum(trumpLabel)+[...page.querySelectorAll('.pile-caption')].reduce((sum,e)=>sum+marginSum(e),0);
+  const pileSpacing=(parseFloat(getComputedStyle(piles).rowGap)||0)+(trumpLabel?marginSum(trumpLabel):0)+[...page.querySelectorAll('.pile-caption')].reduce((sum,e)=>sum+marginSum(e),0);
   const captions=[...page.querySelectorAll('.pile-caption')].reduce((total,e)=>total+e.offsetHeight,0);
   const cardWidth=page.querySelector('.table-size-probe').offsetWidth;
   const pileWidth=Math.min(cardWidth*.8,Math.max(26,(space-suit-captions-pileSpacing)/2/1.43));
@@ -566,7 +569,7 @@ function fitGameLayout() {
     const step=cards.length>1?Math.max(0,Math.min(width+12,(available-width)/(cards.length-1))):width;
     hand.style.setProperty('--hand-step',`${step}px`);
   }
-  const table=page.querySelector('.battlefield');const groups=[...table.children].filter(e=>!e.classList.contains('empty-table'));
+  const table=page.querySelector('.battlefield');const groups=[...(table?.children||[])].filter(e=>e.matches('.card-pair,.joker-play'));
   if(groups.length){
     const card=groups[0].querySelector('.table-card'),height=card.offsetHeight;
     const bottomGap=Math.max(4,Math.min(10,table.clientHeight-height));
@@ -666,12 +669,16 @@ function renderDrawingGame() {
   window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
 }
 function renderShitheadGame(){
-  document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
-  document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;renderBrand(true);
+  document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
+  document.body.classList.toggle('hand-only',handOnly&&!!state.selfId&&!state.game.finished);
+  renderBrand(true);
+  if(!document.querySelector('.header-toggle')){const toggle=document.createElement('button');toggle.className='icon-button header-toggle';toggle.dataset.action='header-toggle';gameStage.append(toggle);}
+  setHeaderHidden(headerHidden);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
-  controls.innerHTML=gameHeaderActions();
-  window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast});
+  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode});
+  bindHandBrowsing();observeGameLayout();
 }
 function renderPandemicGame(){
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
@@ -776,6 +783,7 @@ document.addEventListener('click', async event => {
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {
+      if(state.gameId==='shithead'){await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
       const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
       const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
       if(defend&&passOn){
