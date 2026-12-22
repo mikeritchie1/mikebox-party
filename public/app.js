@@ -644,7 +644,7 @@ function observeGameLayout(){
   gameResizeObserver?.disconnect();const page=app.querySelector('.game-page');if(!page)return;
   fitGameLayout();gameResizeObserver??=new ResizeObserver(fitGameLayout);gameResizeObserver.observe(page);
 }
-function resultWindow(announcement){return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${announcement}</div>${host()?'<div class="result-actions"><button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button></div>':''}</div></div>`;}
+function resultWindow(announcement,actions='<button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'){return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${announcement}</div>${host()?`<div class="result-actions">${actions}</div>`:''}</div></div>`;}
 function gameResult(g) {
   if(!g.finished)return '';
   const loser=state.players.find(p=>p.id===g.loser);

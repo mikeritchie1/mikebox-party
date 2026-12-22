@@ -29,8 +29,9 @@ body.in-game .ll-game .opponents .opponent{padding:0;min-width:0;max-width:none;
 body.in-game .ll-game .opponent-identity{height:var(--ll-identity-h);width:var(--ll-card-w);align-self:flex-end;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px}
 .ll-avatar-wrap{position:relative;width:var(--roster-avatar-size);height:var(--roster-avatar-size)}
 .ll-tokens{--token-size:12px;display:inline-grid;grid-template-columns:repeat(5,var(--token-size));gap:3px;line-height:0;flex-shrink:0}
-.ll-tokens:empty{display:none}.ll-tokens i{display:grid;place-items:center;width:var(--token-size);height:var(--token-size);border:1px solid #ebbc7e;border-radius:50%;background:#9c294b;box-shadow:0 1px 2px #20091488}
-.ll-tokens svg{width:80%;height:80%;fill:#ffe8b5}.ll-avatar-wrap>.ll-tokens{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
+.ll-tokens:empty{display:none}.ll-tokens i{display:block;width:var(--token-size);height:var(--token-size);border-radius:50%;background:var(--token-color);box-shadow:0 0 0 1px #ffffff99}
+.ll-token-color-0{--token-color:#ed5454}.ll-token-color-1{--token-color:#4396f3}.ll-token-color-2{--token-color:#ffd54f}.ll-token-color-3{--token-color:#a677f3}.ll-token-color-4{--token-color:#25d0d5}.ll-token-color-5{--token-color:#ff9f43}.ll-token-color-6{--token-color:#ee68ad}.ll-token-color-7{--token-color:#8bce48}
+.ll-avatar-wrap>.ll-tokens{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
 .ll-seat-cards{display:flex;gap:8px;align-items:start;justify-content:flex-end;width:100%;margin-top:6px}
 body.in-game .ll-game .opponent-cards{position:relative;display:block;width:var(--ll-card-w);height:var(--ll-card-h);min-width:var(--ll-card-w);min-height:0;flex-shrink:0;padding:0;margin:0}
 body.in-game .ll-game .opponent-cards i{position:absolute;top:0;left:0;box-sizing:border-box;width:var(--ll-card-w);height:var(--ll-card-h);margin:0;border:1px solid #ac8045;border-radius:7px;transform:none}
