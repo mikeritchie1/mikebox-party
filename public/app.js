@@ -842,7 +842,7 @@ function renderPandemicGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}" title="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.PandemicGame.render({app,state,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly});
+  window.PandemicGame.render({app,state,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,sound:cardSound});
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();

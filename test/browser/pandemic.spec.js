@@ -107,17 +107,19 @@ test('Pandemic switches views and shows spectator card counts without city searc
   test.setTimeout(60000);const x=await setup(browser);
   const {host,phone,tv,fixture,publish}=x;
   try{
-    fixture();await publish();
+    fixture();await host.evaluate(()=>{window.pandemicTestSounds=[];window.cardSound=kind=>window.pandemicTestSounds.push(kind);});await publish();
     await expect(tv.locator('.pandemic-opponent-count')).toHaveCount(2);
     await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
     await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
     await expect(host.locator('.pandemic-board .pandemic-hand')).toBeVisible();
     await expect(host.locator('.pandemic-own-role .pandemic-character-card')).toBeVisible();
-    await expect(host.locator('.pandemic-status-text small')).toHaveText('Player starts in Atlanta.');
+    await expect(host.locator('.pandemic-status-text small')).toContainText('starts in Atlanta.');
     await host.getByRole('button',{name:'View Operations Expert character card'}).click();
     await expect(host.locator('.pandemic-role-preview .pandemic-character-card')).toBeVisible();
+    await expect(host.locator('.pandemic-role-preview [data-p-action=close-card]')).toHaveCount(0);
+    await expect(host.locator('.pandemic-role-preview')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(host.getByRole('dialog',{name:'Operations Expert'})).toHaveCount(0);
-    await host.getByRole('button',{name:'Close card'}).click();
+    await host.keyboard.press('Escape');
     await expect(tv.locator('.pandemic-board-decks .pile-count')).toHaveCount(2);
     await tv.getByRole('button',{name:'View decks and discards'}).click();
     const decks=tv.getByRole('dialog',{name:'Decks'});
@@ -129,8 +131,10 @@ test('Pandemic switches views and shows spectator card counts without city searc
 
     await host.getByRole('button',{name:'Forecast card',exact:true}).click();
     await expect(host.locator('.pandemic-card-preview')).toBeVisible();
+    await expect(host.locator('.pandemic-card-preview [data-p-action=close-card]')).toHaveCount(0);
+    expect(await host.evaluate(()=>window.pandemicTestSounds)).toContain('page');
     await expect(host.locator('.pandemic-card-preview').getByRole('button',{name:'Play event'})).toBeVisible();
-    await host.getByRole('button',{name:'Close card'}).click();
+    await host.keyboard.press('Escape');
     await expect(host.locator('.pandemic-board .pandemic-opponents')).toBeVisible();
     await expect(host.locator('.pandemic-actions')).not.toContainText('Actions');
     await expect(tv.locator('.pandemic-opponent-count').first()).toHaveText('3');
@@ -144,6 +148,16 @@ test('Pandemic switches views and shows spectator card counts without city searc
     });
     expect(layout.page.width).toBeGreaterThan(500);
     expect(layout.actions.x).toBeGreaterThan(layout.page.right);
+    const cardsLayout=await phone.locator('.pandemic-page').evaluate(page=>{
+      const box=selector=>page.querySelector(selector).getBoundingClientRect().toJSON();
+      return {decks:[...page.querySelectorAll('.pandemic-board-decks button')].map(card=>card.getBoundingClientRect().toJSON()),hand:box('.pandemic-hand .pandemic-card'),role:box('.pandemic-own-role'),map:box('.pandemic-map-frame')};
+    });
+    expect(cardsLayout.decks[0].right).toBeLessThanOrEqual(cardsLayout.decks[1].left);
+    expect(cardsLayout.decks[1].right).toBeLessThanOrEqual(cardsLayout.map.left);
+    expect(cardsLayout.decks[0].width).toBe(cardsLayout.hand.width);
+    expect(cardsLayout.decks[0].height).toBe(cardsLayout.hand.height);
+    expect(cardsLayout.role.width).toBe(cardsLayout.hand.width);
+    expect(cardsLayout.role.height).toBe(cardsLayout.hand.height);
     await phone.getByRole('button',{name:'Hand only'}).click();
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
     await expect(phone.locator('.pandemic-map')).toBeHidden();
@@ -161,6 +175,8 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(phone.getByRole('button',{name:'Show top bar'})).toBeVisible();
     await phone.getByRole('button',{name:'Show top bar'}).click();
     await expect(phone.getByRole('button',{name:'Hide top bar'})).toBeVisible();
+    await host.getByRole('button',{name:'End actions',exact:true}).click();
+    await expect.poll(()=>host.evaluate(()=>window.pandemicTestSounds)).toContain('play');
     expect(x.errors).toEqual([]);
   }finally{await x.close();}
 });

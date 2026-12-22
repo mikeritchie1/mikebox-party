@@ -58,7 +58,7 @@ window.PandemicGame=(()=>{
       <aside class="pandemic-actions"><button data-p-action="actions" aria-label="Game actions">✚</button><button data-p-action="decks" aria-label="View decks and discards">▤</button>${ctx.reactionPicker()}</aside>
       <div class="pandemic-turn ${g.actorId===ctx.state.selfId?'your-turn':''}" role="status"><span class="pandemic-status-text">${esc(phaseText())}<small>${esc(g.log[0]||'')}</small></span>${!g.finished&&!g.pendingConsent&&!g.forecast?canStep?`<button data-p-action="continue">${nextLabel()}</button>`:g.legal.some(a=>a.type==='end-turn')?'<button data-p-action="end-turn">End actions</button>':'':''}</div>
       ${self?`<footer class="pandemic-hand-area"><button class="pandemic-own-role" data-p-action="role" aria-label="View ${esc(role.name)} character card">${roleCard(role)}</button><div class="pandemic-hand" aria-label="Your Pandemic cards">${g.hand.map((card,index)=>cardMarkup(card,{index})).join('')}${self.storedEvent?cardMarkup(self.storedEvent,{index:g.hand.length,stored:true}):''}</div></footer>`:''}
-      ${rolePreview&&self?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card"><button data-p-action="close-card" class="pandemic-preview-close" aria-label="Close card">X</button>${roleCard(role)}</aside>`:selectedCard?cardPreview(selectedCard):''}${pendingMarkup(g)}${forecastMarkup(g)}${g.finished?`<div class="pandemic-result"><h1>${g.won?'Humanity wins!':'The outbreak won'}</h1><p>${esc(g.reason)}</p>${ctx.host?'<div><button data-action="restart">Restart</button><button data-action="rematch">Go to lobby</button></div>':''}</div>`:''}
+      ${rolePreview&&self?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card">${roleCard(role)}</aside>`:selectedCard?cardPreview(selectedCard):''}${pendingMarkup(g)}${forecastMarkup(g)}${g.finished?`<div class="pandemic-result"><h1>${g.won?'Humanity wins!':'The outbreak won'}</h1><p>${esc(g.reason)}</p>${ctx.host?'<div><button data-action="restart">Restart</button><button data-action="rematch">Go to lobby</button></div>':''}</div>`:''}
     </section>`;
     bindMap();resizeObserver?.disconnect();resizeObserver=new ResizeObserver(fitHand);resizeObserver.observe(ctx.app.querySelector('.pandemic-page'));fitHand();
   }
@@ -132,7 +132,7 @@ window.PandemicGame=(()=>{
   function cardPreview(id){
     const g=ctx.state.game,p=player(ctx.state.selfId),card=g.hand.find(c=>c.id===id)||(p?.storedEvent?.id===id?p.storedEvent:null);
     if(!card)return '';
-    return `<aside class="pandemic-card-preview" aria-label="Selected card"><button data-p-action="close-card" class="pandemic-preview-close" aria-label="Close card">X</button>${cardMarkup(card,{button:false})}<div class="pandemic-preview-actions">${card.kind==='event'?`<button data-p-action="event-options" data-card-id="${id}">Play event</button>`:''}${g.legal.some(a=>a.type==='direct-flight'&&a.cardId===id)?`<button data-p-action="card-moves" data-card-id="${id}">Use for travel</button>`:''}${g.legal.some(a=>a.type==='discard'&&a.cardId===id)?`<button data-p-action="discard" data-card-id="${id}">Discard</button>`:''}</div></aside>`;
+    return `<aside class="pandemic-card-preview" aria-label="Selected card">${cardMarkup(card,{button:false})}<div class="pandemic-preview-actions">${card.kind==='event'?`<button data-p-action="event-options" data-card-id="${id}">Play event</button>`:''}${g.legal.some(a=>a.type==='direct-flight'&&a.cardId===id)?`<button data-p-action="card-moves" data-card-id="${id}">Use for travel</button>`:''}${g.legal.some(a=>a.type==='discard'&&a.cardId===id)?`<button data-p-action="discard" data-card-id="${id}">Discard</button>`:''}</div></aside>`;
   }
   const roleRules={
     medic:['Remove all cubes of one color when doing Treat Disease.','Automatically remove cubes of cured diseases from the city you are in (and prevent them from being placed there).'],
@@ -156,7 +156,7 @@ window.PandemicGame=(()=>{
   }
   async function send(move){
     if(busy||!move)return;busy=true;
-    try{selectedCard=null;if(move.city&&move.pawnId===ctx.state.selfId)city=move.city;await ctx.request('move',move);ctx?.closeModal();}catch(error){ctx?.toast(error.message);}finally{busy=false;}
+    try{selectedCard=null;if(move.city&&move.pawnId===ctx.state.selfId)city=move.city;await ctx.request('move',move);ctx?.sound(move.type==='discard'?'discard':move.type==='continue'?'deal':'play');ctx?.closeModal();}catch(error){ctx?.toast(error.message);}finally{busy=false;}
   }
   document.addEventListener('click',event=>{
     if(!ctx||ctx.state.gameId!=='pandemic')return;
@@ -166,13 +166,13 @@ window.PandemicGame=(()=>{
     if(action==='zoom-in'||action==='zoom-out')return zoom(action==='zoom-in'?1.35:1/1.35);
     if(action==='fit'){view={x:0,y:0,w:1280,h:650};return updateView();}
     if(action==='actions')return actionMenu();if(action==='decks')return decks();
-    if(action==='role'){selectedCard=null;rolePreview=true;return render(ctx);}
+    if(action==='role'){selectedCard=null;rolePreview=!rolePreview;ctx.sound('page');return render(ctx);}
     if(action==='city-moves')return actionList(C(city).name,legal.filter(a=>a.city===city&&a.pawnId===ctx.state.selfId&&a.type!=='event'));
     if(action==='player'){
       const p=player(button.dataset.id),r=R(p.role);return ctx.openModal(`<h2 id="modal-title">${esc(p.name)} · ${r.name}</h2>${roleCard(r)}<p>${C(p.city).name}</p>${p.hand?`<div class="pandemic-public-hand">${p.hand.map(c=>cardMarkup(c,{button:false})).join('')}</div>`:'<p>Private hand</p>'}`);
     }
     if(action==='disease'){const color=button.dataset.color;return ctx.openModal(`<h2 id="modal-title">${color[0].toUpperCase()+color.slice(1)} disease</h2><p>${g.eradicated[color]?'Eradicated: no new cubes will be added.':g.cures[color]?'Cured: one treatment removes this color from a city.':'Not cured yet.'}</p><p>${g.supply[color]} cubes in supply · ${24-g.supply[color]} on the map</p>`);}
-    if(action==='card'){rolePreview=false;selectedCard=button.dataset.cardId;return render(ctx);}
+    if(action==='card'){rolePreview=false;selectedCard=selectedCard===button.dataset.cardId?null:button.dataset.cardId;ctx.sound('page');return render(ctx);}
     if(action==='close-card'){selectedCard=null;rolePreview=false;return render(ctx);}
     if(action==='action-group'){
       if(button.dataset.type==='cure')return ctx.openModal(`<h2 id="modal-title">Discover a cure</h2><div class="pandemic-action-list">${[...new Set(legal.filter(a=>a.type==='cure').map(a=>a.color))].map(color=>`<button data-p-action="cure-color" data-color="${color}">${color}</button>`).join('')}</div>`);
@@ -195,6 +195,7 @@ window.PandemicGame=(()=>{
     }
     if(action==='forecast-confirm')return send({type:'forecast-order',order:[...forecastOrder]});
   });
+  document.addEventListener('keydown',event=>{if(ctx&&event.key==='Escape'&&(selectedCard||rolePreview)){selectedCard=null;rolePreview=false;render(ctx);}});
   document.addEventListener('input',event=>{if(event.target.id==='pandemic-action-search'){const q=event.target.value.toLowerCase(),selector='.pandemic-action-list button';document.querySelectorAll(selector).forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q));}});
   function help(){return `<h2 id="modal-title">Pandemic</h2><ul class="quick-rules"><li>Work together to discover all four cures. Eight outbreaks, exhausted cubes or an empty player deck cause a team loss.</li><li>Use up to four actions: move, treat, build a station, share a city card or discover a cure.</li><li>Drive along routes. Direct flights spend the destination card; charter flights spend your current city card. Shuttle between stations.</li><li>At a station, spend five city cards of one color for its cure; Scientists need four. A cured color treats completely in one action.</li><li>Share a matching city card with someone in your city, with their agreement. Researchers may give any city card.</li><li>After actions, draw two player cards, resolve epidemics, discard to seven, then infect cities. Use Continue to resolve each step.</li><li>Events cost no action and can be used on other turns. Epidemic intensification and each infection have separate event windows.</li><li>Select a city to inspect it. Drag to move the map; pinch, wheel or use +/- to zoom. Actions lists every legal move, including role abilities.</li></ul><p class="pandemic-credits">Unofficial implementation with original graphics and wording. Pandemic was designed by Matt Leacock; Pandemic and Z-Man Games are trademarks of their respective owners. Not affiliated with or sponsored by the publisher. <a href="https://cdn.svc.asmodee.net/production-zman/uploads/2024/09/Pandemic_Rulebook.pdf" target="_blank" rel="noopener">Official base-game rulebook</a>. Geography: public-domain Natural Earth data.</p><button class="button dark full" data-action="close">Close</button>`;}
   return {render,unmount,tileArt,lobbyOptions,help};
