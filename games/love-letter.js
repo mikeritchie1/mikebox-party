@@ -2,7 +2,7 @@ import {randomInt,randomUUID} from 'node:crypto';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 const TARGETED_CARDS=[1,2,3,5,6];
-const PRIVATE_REVEAL_MS=2200;
+const EFFECT_DURATION={2:2800,3:2100};
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},
@@ -21,20 +21,17 @@ const draw=(g,p,c)=>{if(c){p.hand.push(c);g.drawEvents.push({playerId:p.id,cardI
 function beginTurn(g,index){g.actor=index;g.phase='play';const p=g.players[index];p.protected=false;draw(g,p,g.deck.shift());}
 function startRound(g,starter,random=randomInt){
  g.round++;g.activity++;g.deck=makeDeck();for(let i=g.deck.length-1;i>0;i--){const j=random(i+1);[g.deck[i],g.deck[j]]=[g.deck[j],g.deck[i]];}
- g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.privateInfo={};g.drawEvents=[];g.lastPlay=null;g.pendingPlay=null;g.roundWinners=[];
+ g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.drawEvents=[];g.lastPlay=null;g.pendingPlay=null;g.roundWinners=[];
  for(const p of g.players){p.hand=[];p.discards=[];p.out=false;p.protected=false;draw(g,p,g.deck.shift());}
  beginTurn(g,starter);note(g,`Round ${g.round}: ${g.players[starter].name} leads.`);
 }
 export function createGame(seats,random=randomInt,options=DEFAULT_OPTIONS){
  if(seats.length<2||seats.length>4)throw new Error('Love Letter needs 2-4 players.');
  const {targetScore}=validateOptions(options);
- const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore,log:[],drawSequence:0,drawEvents:[],privateInfo:{}};
+ const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore,log:[],drawSequence:0,drawEvents:[]};
  startRound(g,random(seats.length),random);return g;
 }
 function eliminate(g,p){p.discards.push(...p.hand);p.hand=[];p.out=true;p.protected=false;g.lastPlay.eliminatedId=p.id;note(g,`${p.name} is out of this round.`);}
-function revealPrivately(g,viewerId,target,kind){
- g.privateInfo[viewerId]={id:g.lastPlay.id,kind,playerId:target.id,cards:[{...target.hand[0]}],expiresAt:Date.now()+PRIVATE_REVEAL_MS};
-}
 function endRound(g){
  const active=g.players.filter(p=>!p.out),highest=Math.max(...active.map(p=>p.hand[0]?.value??-1));
  const tied=active.filter(p=>p.hand[0]?.value===highest),total=p=>p.discards.reduce((sum,c)=>sum+c.value,0),best=Math.max(...tied.map(total));
@@ -42,7 +39,6 @@ function endRound(g){
  g.winners=g.players.filter(p=>p.score>=g.targetScore).map(p=>p.id);g.finished=g.winners.length>0;g.phase=g.finished?'finished':'round-over';g.actor=-1;
  g.lastPlay.roundDiscards=active.flatMap(p=>p.hand.map(c=>c.id));
  for(const p of active){p.discards.push(...p.hand);p.hand=[];}
- g.privateInfo={};
  note(g,`${winners.map(p=>p.name).join(' and ')} ${winners.length===1?'wins':'win'} round ${g.round}.`);
 }
 function finishTurn(g,index){
@@ -69,16 +65,14 @@ export function act(g,id,action,{hostId}={}){
   const starter=g.players.findIndex(p=>p.id===g.roundWinners[randomInt(g.roundWinners.length)]);startRound(g,starter);return g;
  }
  if(!action||!validAction(g,id,action))throw new Error('Choose a legal card, target and effect for your turn.');
- const index=g.actor,p=g.players[index];g.activity++;g.drawEvents=[];delete g.privateInfo[id];
+ const index=g.actor,p=g.players[index];g.activity++;g.drawEvents=[];
  const c=p.hand.find(c=>c.id===action.cardId);p.hand=p.hand.filter(h=>h.id!==c.id);p.discards.push(c);g.lastPlay={id:g.activity,round:g.round,playerId:id,card:c,targetId:action.targetId||null,guess:action.guess??null};note(g,`${p.name} plays ${c.name}.`);
  const target=g.players.find(t=>t.id===action.targetId);
  if(c.value===8)eliminate(g,p);
  else if(c.value===4)p.protected=true;
  else if(target){
   if(c.value===1&&target.hand[0].value===action.guess)eliminate(g,target);
-  if(c.value===2)revealPrivately(g,id,target,'priest');
   if(c.value===3){
-   revealPrivately(g,id,target,'baron');revealPrivately(g,target.id,p,'baron');
    if(p.hand[0].value<target.hand[0].value)eliminate(g,p);else if(p.hand[0].value>target.hand[0].value)eliminate(g,target);
   }
   if(c.value===5){const discarded=target.hand.pop();target.discards.push(discarded);note(g,`${target.name} discards ${discarded.name}.`);if(discarded.value===8)eliminate(g,target);else {const replacement=g.deck.length?g.deck.shift():g.reserved;if(replacement===g.reserved)g.reserved=null;draw(g,target,replacement);}}
@@ -124,6 +118,7 @@ export function turnClock(g){
  const stage=g.pendingPlay?.stage;
  if(stage==='reveal')return {kind:'reveal',duration:850,playerIds:[]};
  if(stage==='target')return {kind:'target',duration:1100,playerIds:[]};
+ if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
  return null;
 }
 export function expireTurn(g){
@@ -136,6 +131,9 @@ export function expireTurn(g){
   if(!pending.move){pending.stage='choose';g.activity++;return g;}
   if(pending.move.targetId){pending.stage='target';g.activity++;return g;}
  }
+ if(pending.stage==='target'&&pending.move?.targetId&&EFFECT_DURATION[pending.card.value]){
+  pending.stage='effect';g.activity++;return g;
+ }
  if(pending.move){
   g.pendingPlay=null;
   return act(g,pending.playerId,pending.move);
@@ -144,7 +142,13 @@ export function expireTurn(g){
 }
 export function gameView(g,id){
  const own=g.players.find(p=>p.id===id),pending=g.pendingPlay;
- const info=own&&pending?.playerId!==id?g.privateInfo[id]:null;
- const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(pending.stage==='target'?{targetId:pending.move.targetId,guess:pending.move.guess}:{} )}:null;
- return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards})),privateInfo:info?.expiresAt>Date.now()?info:null,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
+ const targeted=pending?.stage==='target'||pending?.stage==='effect';
+ const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(targeted?{targetId:pending.move.targetId,guess:pending.move.guess}:{})}:null;
+ let privateInfo=null;
+ if(play?.stage==='effect'&&own){
+  const otherId=id===play.playerId?play.targetId:play.card.value===3&&id===play.targetId?play.playerId:null;
+  const shown=otherId&&g.players.find(p=>p.id===otherId)?.hand.find(c=>c.id!==play.card.id);
+  if(shown)privateInfo={kind:play.card.value===2?'priest':'baron',playerId:otherId,cards:[shown]};
+ }
+ return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards})),privateInfo,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
 }

@@ -66,6 +66,12 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
 .ll-preview button{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-width:0;min-height:var(--ll-controls-height);padding:5px 8px;background:#f4e3c6;color:#42202a;border:1px solid #bf9560;border-radius:7px;font-size:clamp(11px,1.7vw,14px);font-weight:700;white-space:nowrap}
 .ll-choice-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ll-preview [data-ll-discard]{background:#582736;color:#fff1d2}
+.ll-preview[data-phase=effect]{opacity:.6;pointer-events:none}
+.ll-effect-scene{position:absolute;inset:0;z-index:18;pointer-events:none}
+.ll-effect-card{position:absolute;color:#fff1d2}
+body.in-game .ll-game .ll-effect-card :is(.ll-card,.card-back){width:100%;height:100%;border-radius:8px;box-shadow:0 0 0 2px #e4c18a,0 8px 25px #200910b3}
+.ll-effect-card>span{position:absolute;top:calc(100% + 5px);left:50%;translate:-50% 0;max-width:100%;padding:3px 7px;border-radius:6px;background:#421e2c;font-size:12px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ll-clash-flash{position:absolute;z-index:1;top:50%;left:50%;translate:-50% -50%;width:38px;height:38px;border:3px solid #ffe0a8;border-radius:50%;box-shadow:0 0 18px #ffd58a;opacity:0}
 .ll-game .ll-card[aria-pressed=true]{outline:2px solid #ffd58a;outline-offset:2px}
 .ll-player-avatar{display:inline-flex;flex:none}
 .ll-player-avatar .avatar{width:22px;height:22px;min-width:22px;flex-basis:22px;font-size:15px}

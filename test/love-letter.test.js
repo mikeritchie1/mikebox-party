@@ -1,11 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CHARACTERS,makeDeck,createGame,legalActions,act,gameView,botAction,validateOptions,TOKEN_TARGETS} from '../games/love-letter.js';
+import {CHARACTERS,makeDeck,createGame,legalActions,act,gameView,botAction,validateOptions,TOKEN_TARGETS,submitMove,expireTurn,turnClock} from '../games/love-letter.js';
 const seats=n=>Array.from({length:n},(_,i)=>({id:`p${i}`,name:`Player ${i}`}));
 let serial=0;
 const card=value=>({id:`fixture-${serial++}`,value,name:CHARACTERS.find(c=>c.value===value).name});
 function fixture(a,b=4){const g=createGame(seats(3),()=>0);g.actor=0;g.players.forEach(p=>{p.out=false;p.protected=false;p.discards=[];p.hand=[card(4)];});g.players[0].hand=a.map(card);g.players[1].hand=[card(b)];g.deck=[card(1),card(2),card(3)];g.drawEvents=[];return g;}
 const play=(g,value,targetId,guess)=>act(g,'p0',{type:'play',cardId:g.players[0].hand.find(c=>c.value===value).id,...targetId?{targetId}:{},...guess!==undefined?{guess}:{}});
+function enterEffect(g){
+ submitMove(g,'p0',{type:'play',cardId:g.players[0].hand[0].id,targetId:'p1'});
+ expireTurn(g);
+ assert.equal(g.pendingPlay.stage,'target');
+ assert.equal(gameView(g,'p0').privateInfo,null);
+ expireTurn(g);
+ assert.equal(turnClock(g).kind,'effect');
+ assert.deepEqual(legalActions(g,'p0'),[]);
+}
 
 test('classic edition has exactly sixteen unique cards and correct 2–4 player setup and token targets',()=>{
  const deck=makeDeck();assert.equal(deck.length,16);assert.equal(new Set(deck.map(c=>c.id)).size,16);
@@ -37,15 +46,29 @@ test('Guard rejects Guard guesses, self targets, protected targets, wrong turns 
  const miss=fixture([1,8],6);play(miss,1,'p1',5);assert.equal(miss.players[1].out,false);assert.equal(gameView(miss,null).lastPlay.eliminatedId,undefined);
 });
 test('Priest reveals only to its player; no hand, draw, reserve or legal-action leaks to spectators',()=>{
- const g=fixture([2,8],6);play(g,2,'p1');assert.equal(gameView(g,'p0').privateInfo.cards[0].value,6);
+ const g=fixture([2,8],6),shown=g.players[1].hand[0];
+ enterEffect(g);assert.equal(gameView(g,'p0').privateInfo.cards[0].value,6);
  for(const id of ['p1','p2',null]){const view=gameView(g,id);assert.equal(view.privateInfo,null);assert.ok(view.players.every(p=>!('hand'in p)&&!('revealedHand'in p)));assert.ok(!('reserved'in view)&&!('deck'in view));assert.ok(view.draw.cards.every(c=>c.playerId===id||!('cardId'in c)));}
  assert.deepEqual(gameView(g,null).hand,[]);assert.deepEqual(gameView(g,null).legal,[]);
- g.privateInfo.p0.expiresAt=Date.now()-1;
+ assert.deepEqual(g.players[1].hand,[shown]);
+ assert.deepEqual(g.players[1].discards,[]);
+ expireTurn(g);
  assert.equal(gameView(g,'p0').privateInfo,null);
+ assert.ok(g.players[1].hand.includes(shown));
 });
 test('Baron privately compares cards, eliminates the lower one and leaves ties alive',()=>{
- for(const [held,other,loser]of [[6,4,'p1'],[2,6,'p0'],[4,4,null]]){const g=fixture([3,held],other);play(g,3,'p1');assert.deepEqual(g.players.filter(p=>p.out).map(p=>p.id),loser?[loser]:[]);assert.equal(gameView(g,'p0').privateInfo.cards[0].value,other);assert.equal(gameView(g,'p1').privateInfo.cards[0].value,held);assert.equal(gameView(g,'p2').privateInfo,null);}
- const g=fixture([3,4],4);play(g,3,'p1');assert.equal(g.players[g.actor].id,'p1');assert.ok(gameView(g,'p1').privateInfo);act(g,'p1',botAction(g,'p1'));assert.equal(gameView(g,'p1').privateInfo,null);
+ for(const [held,other,loser]of [[6,4,'p1'],[2,6,'p0'],[4,4,null]]){
+  const g=fixture([3,held],other);enterEffect(g);
+  assert.equal(gameView(g,'p0').privateInfo.cards[0].value,other);
+  assert.equal(gameView(g,'p1').privateInfo.cards[0].value,held);
+  assert.equal(gameView(g,'p2').privateInfo,null);
+  assert.equal(gameView(g,null).privateInfo,null);
+  assert.ok(g.players.every(p=>!p.out));
+  expireTurn(g);
+  assert.deepEqual(g.players.filter(p=>p.out).map(p=>p.id),loser?[loser]:[]);
+  assert.equal(gameView(g,'p0').privateInfo,null);
+  assert.equal(gameView(g,'p1').privateInfo,null);
+ }
 });
 test('Handmaid blocks others until its next turn; blocked non-Prince cards have no effect',()=>{
  const g=fixture([4,8]);play(g,4);assert.equal(g.players[0].protected,true);
