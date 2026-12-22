@@ -1,8 +1,8 @@
 /* Drawing Game owns its screen; the platform supplies rooms, profiles and navigation. */
 window.DrawingGame=(()=>{
-  let ctx, key='', surface=null, strokes=[],redo=[],text='', brush=12,eraser=40,color='#202124',tool='brush',camera={x:2048,y:2048,zoom:1},pointers=new Map(),active=null,gesture=null,saveTimer,clockTimer,observer,deadline=0,locked=false,pending=false,cursorPoint=null;
+  let ctx, key='', surface=null, strokes=[],redo=[],text='', brush=12,eraser=40,color='#202124',tool='brush',camera={x:2048,y:2048,zoom:1},pointers=new Map(),active=null,gesture=null,saveTimer,clockTimer,observer,deadline=0,locked=false,pending=false,cursorPoint=null,focused=false;
   const SIZE=4096, colors=['#202124','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#a855f7'];
-  function unmount(){clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';surface=null;cursorPoint=null;pointers.clear();}
+  function unmount(){focused=false;document.body.classList.remove('drawing-focus');const header=document.querySelector('.site-header');if(header)header.inert=false;clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';surface=null;cursorPoint=null;pointers.clear();}
   function local(e){const r=surface.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
   function world(p){return [Math.max(0,Math.min(SIZE,(p.x-surface.clientWidth/2)/camera.zoom+camera.x)),Math.max(0,Math.min(SIZE,(p.y-surface.clientHeight/2)/camera.zoom+camera.y))];}
   function paint(){
@@ -21,12 +21,12 @@ window.DrawingGame=(()=>{
   }
   function updateCursor(){
     if(!surface)return;
-    const painting=editable()&&tool!=='pan';surface.classList.toggle('is-brush',painting);surface.classList.toggle('is-pan',!painting);
+    const painting=focused&&editable()&&tool!=='pan';surface.classList.toggle('is-brush',painting);surface.classList.toggle('is-pan',focused&&!painting);surface.classList.toggle('is-preview',!focused&&editable());
     const ring=ctx.app.querySelector('.brush-cursor');if(!ring)return;
     ring.style.display=painting&&cursorPoint?'block':'none';
     if(!cursorPoint)return;
     const diameter=(tool==='eraser'?eraser:brush)*camera.zoom;
-    ring.style.width=ring.style.height=`${diameter}px`;ring.style.left=`${surface.offsetLeft+cursorPoint.x}px`;ring.style.top=`${surface.offsetTop+cursorPoint.y}px`;
+    ring.style.width=ring.style.height=`${diameter}px`;ring.style.left=`${surface.getBoundingClientRect().left-ctx.app.querySelector('.drawing-game').getBoundingClientRect().left+cursorPoint.x}px`;ring.style.top=`${surface.getBoundingClientRect().top-ctx.app.querySelector('.drawing-game').getBoundingClientRect().top+cursorPoint.y}px`;
   }
   function drawStroke(c,s){
     c.globalCompositeOperation=s.tool==='eraser'?'destination-out':'source-over';c.strokeStyle=s.color;c.fillStyle=s.color;c.lineWidth=s.size;c.lineCap='round';c.lineJoin='round';
@@ -43,6 +43,11 @@ window.DrawingGame=(()=>{
     return found?{x:x0*8,y:y0*8,w:Math.max(80,(x1-x0+1)*8),h:Math.max(80,(y1-y0+1)*8)}:null;
   }
   function fit(){if(!surface)return;const b=bounds()||{x:SIZE/2-600,y:SIZE/2-400,w:1200,h:800};camera={x:b.x+b.w/2,y:b.y+b.h/2,zoom:Math.min(3,(surface.clientWidth-48)/(b.w+80),(surface.clientHeight-48)/(b.h+80))};camera.zoom=Math.max(.04,camera.zoom);paint();}
+  function fitPhrase(){
+    const phrase=ctx.app.querySelector('.revealed-phrase');if(!phrase)return;phrase.style.fontSize='';
+    let size=parseFloat(getComputedStyle(phrase).fontSize);
+    while(size>14&&(phrase.scrollHeight>phrase.clientHeight||phrase.scrollWidth>phrase.clientWidth)){size--;phrase.style.fontSize=`${size}px`;}
+  }
   function zoomAt(factor,p={x:surface.clientWidth/2,y:surface.clientHeight/2}){
     const before=world(p),z=Math.min(5,Math.max(.04,camera.zoom*factor));camera.zoom=z;camera.x=before[0]-(p.x-surface.clientWidth/2)/z;camera.y=before[1]-(p.y-surface.clientHeight/2)/z;paint();
   }
@@ -53,9 +58,20 @@ window.DrawingGame=(()=>{
     ctx.request('game-draft',payload).catch(error=>{if(Date.now()+ctx.offset<deadline)ctx.toast(error.message);});
   }
   function scheduleSave(){if(!saveTimer)saveTimer=setTimeout(save,200);}
+  function setFocus(value){
+    if(value&&!editable())return;
+    active=null;gesture=null;pointers.clear();cursorPoint=null;focused=value;
+    document.body.classList.toggle('drawing-focus',focused);
+    ctx.app.querySelector('.drawing-game')?.classList.toggle('is-focused',focused);
+    const header=document.querySelector('.site-header');if(header)header.inert=focused;
+    const button=ctx.app.querySelector('[data-draw-focus]');if(button){button.textContent=focused?'Back to page':'Draw mode';button.setAttribute('aria-pressed',String(focused));}
+    if(!focused)save();
+    requestAnimationFrame(()=>{fit();updateCursor();});
+  }
   function bindCanvas(){
     surface.addEventListener('pointerleave',()=>{cursorPoint=null;updateCursor();});
     surface.addEventListener('pointerdown',e=>{
+      if(!focused){if(editable()){e.preventDefault();setFocus(true);}return;}
       e.preventDefault();surface.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));
       if(pointers.size===2){if(active){strokes.pop();active=null;}const p=[...pointers.values()];gesture={distance:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),middle:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}};paint();return;}
       if(pointers.size===1&&editable()&&tool!=='pan'){
@@ -73,10 +89,12 @@ window.DrawingGame=(()=>{
     });
     const end=e=>{pointers.delete(e.pointerId);if(pointers.size<2)gesture=null;if(active){active=null;save();}};
     surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',end);
-    surface.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,local(e));},{passive:false});
-    observer=new ResizeObserver(()=>paint());observer.observe(surface);
+    surface.addEventListener('wheel',e=>{e.preventDefault();if(!focused)return;zoomAt(e.deltaY<0?1.12:1/1.12,local(e));},{passive:false});
+    observer=new ResizeObserver(()=>{if(focused)paint();else fit();});observer.observe(surface);
   }
-  function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><button data-draw="brush" aria-label="Brush" aria-pressed="true">✎</button><button data-draw="eraser" aria-label="Eraser">▱</button><button data-draw="pan" aria-label="Move page">✋</button><input type="color" aria-label="Brush color" value="${color}"><label class="brush-size">Size <input type="range" aria-label="Brush size" min="1" max="120" value="${brush}"></label><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}"></button>`).join('')}</div><button data-draw="undo" aria-label="Undo">↶</button><button data-draw="redo" aria-label="Redo">↷</button></div>`;}
+  function toolIcon(name){const paths={brush:'M4 16 15 5l4 4L8 20H4v-4M14 6l4 4',eraser:'m4 14 9-10 7 7-9 10H7l-3-4v-3M10 8l7 7',pan:'M9 12V5a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v5l2-2 2 2-5 7H9l-6-8 2-2 4 4',undo:'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',redo:'m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"></path></svg>`;}
+  function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><input type="color" aria-label="Brush color" value="${color}"><label class="brush-size">Size <input type="range" aria-label="Brush size" min="1" max="120" value="${brush}"></label><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}"></button>`).join('')}</div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
+  function paper(content){return `<div class="drawing-workspace"><div class="drawing-page">${content}</div></div>`;}
   function tick(){
     const seconds=Math.max(0,Math.ceil((deadline-Date.now()-ctx.offset)/1000)),timer=ctx.app.querySelector('.drawing-timer');if(timer){timer.textContent=`${seconds}s`;timer.classList.toggle('urgent',seconds<=10);}
     if(seconds===0){const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=true;}
@@ -93,13 +111,17 @@ window.DrawingGame=(()=>{
     let body;
     if(g.finished){body=`<div class="drawing-finished"><h1>That's a wrap!</h1>${ctx.host?'<div><button class="button" data-action="restart">Restart</button><button class="button" data-action="rematch">Go to lobby</button></div>':''}</div>`;}
     else if(g.phase==='reveal'){
-      const owner=ctx.state.players.find(p=>p.id===reveal.ownerId),canControl=ctx.state.selfId===reveal.ownerId||(ctx.host&&!owner?.connected);
-      body=`<div class="drawing-prompt">${ctx.avatar(owner,ctx.state.players.indexOf(owner))}<strong>${ctx.esc(owner.name)}'s booklet</strong><span>${reveal.pageIndex+1}/${reveal.pageCount}</span></div>${source.kind==='drawing'?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>':`<div class="revealed-phrase">${ctx.esc(source.text)||'…'}</div>`}<div class="reveal-controls">${canControl?`<button data-book="back" ${reveal.pageIndex===0?'disabled':''}>Back</button><button data-book="${reveal.pageIndex===reveal.pageCount-1?'finish-book':'next'}">${reveal.pageIndex===reveal.pageCount-1?'Finish':'Next'}</button>`:`<span>${ctx.esc(owner.name)} is turning the pages</span>`}</div>`;
+      const owner=ctx.state.players.find(p=>p.id===reveal.ownerId),canControl=ctx.state.selfId===reveal.ownerId||(ctx.host&&(owner?.bot||!owner?.connected));
+      body=`<div class="drawing-prompt booklet-owner">${ctx.avatar(owner,ctx.state.players.indexOf(owner))}<strong>${ctx.esc(owner.name)}'s booklet</strong><span>Booklet ${reveal.bookIndex+1}/${g.totalRounds}</span></div>${paper(source.kind==='drawing'?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>':`<div class="revealed-phrase">${ctx.esc(source.text)||'&#8230;'}</div>`)}<div class="reveal-controls"><span class="booklet-page-number">Page ${reveal.pageIndex+1} of ${reveal.pageCount}</span>${canControl?`<button data-book="back" ${reveal.pageIndex===0?'disabled':''}>Back</button><button data-book="${reveal.pageIndex===reveal.pageCount-1?'finish-book':'next'}">${reveal.pageIndex===reveal.pageCount-1?'Next booklet':'Next'}</button>`:`<span>${ctx.esc(owner.name)} is turning the pages</span>`}</div>`;
     }else if(spectator){body='<div class="drawing-wait"><span class="drawing-wait-icon">✎</span><h2>Booklets in the making</h2><p class="drawing-progress"></p></div>';}
-    else if(g.phase==='drawing')body=`<div class="drawing-prompt"><span>Draw</span><strong>${ctx.esc(source?.text)||'Anything you like'}</strong></div><canvas class="drawing-canvas" aria-label="Drawing canvas"></canvas>${tools()}<div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">−</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div><div class="drawing-submit"><span class="drawing-progress"></span><button id="drawing-ready">Ready</button></div>`;
-    else body=`<div class="drawing-prompt"><strong>${source?'What does this drawing show?':'Type a word or phrase'}</strong></div>${source?'<canvas class="drawing-canvas" aria-label="Drawing to describe"></canvas><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">−</button><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div>':'<div class="word-splash" aria-hidden="true">✎</div>'}<form class="drawing-word-form"><input id="drawing-phrase" aria-label="Word or phrase" maxlength="160" placeholder="Word or phrase…" autocomplete="off" value="${ctx.esc(text)}" ${locked?'disabled':''}><button id="drawing-ready" type="submit">Ready</button><span class="drawing-progress"></span></form>`;
-    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase}"><div class="drawing-opponents" style="--opponent-count:${Math.max(1,ctx.state.players.length-(ctx.state.selfId?1:0))}"></div><div class="drawing-round">${g.phase==='reveal'||g.finished?'':`<span>Page ${g.round+1}/${g.totalRounds}</span><span class="drawing-timer"></span>`}</div>${body}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}</aside></section>`;
+    else if(g.phase==='drawing')body=`<div class="drawing-prompt"><span>Draw</span><strong>${ctx.esc(source?.text)||'Anything you like'}</strong></div>${paper('<canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>')}${tools()}<div class="drawing-submit"><span class="drawing-progress"></span><button data-draw-focus aria-pressed="false">Draw mode</button><button id="drawing-ready">Ready</button></div>`;
+    else body=`<div class="drawing-prompt"><strong>${source?'What does this drawing show?':'Type a word or phrase'}</strong></div>${source?paper('<canvas class="drawing-canvas" aria-label="Drawing to describe"></canvas>'):''}<form class="drawing-word-form ${source?'has-drawing':'phrase-entry'}"><label for="drawing-phrase">${source?'Your interpretation':'Start a story'}</label>${source?'':'<p>Give the next player something fun to draw.</p>'}<input id="drawing-phrase" aria-label="Word or phrase" maxlength="160" placeholder="A word, a phrase, a little imagination..." autocomplete="off" value="${ctx.esc(text)}" ${locked?'disabled':''}><button id="drawing-ready" type="submit">Ready</button><span class="drawing-progress"></span></form>`;
+    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${g.previous?'has-previous':''}"><div class="drawing-opponents" style="--opponent-count:${Math.max(1,ctx.state.players.length-(ctx.state.selfId?1:0))}"></div><div class="drawing-round">${g.phase==='reveal'||g.finished?'':`<span>Page ${g.round+1}/${g.totalRounds}</span><span class="drawing-timer"></span>`}</div>${body}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}</aside></section>`;
     surface=ctx.app.querySelector('canvas');if(surface){bindCanvas();fit();}
+    else if(ctx.app.querySelector('.revealed-phrase')){observer=new ResizeObserver(fitPhrase);observer.observe(ctx.app.querySelector('.drawing-page'));fitPhrase();}
+    ctx.app.querySelector('[data-draw-focus]')?.addEventListener('click',()=>setFocus(!focused));
+    surface?.addEventListener('keydown',event=>{if(event.key==='Enter'&&editable())setFocus(true);});
+    if(g.phase==='reveal'&&canRevealControl()){let start=null;const page=ctx.app.querySelector('.drawing-page');page?.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY};page.setPointerCapture(e.pointerId);});page?.addEventListener('pointerup',async e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.5)return;const type=dx>0?'back':reveal.pageIndex===reveal.pageCount-1?'finish-book':'next';if(type==='back'&&!reveal.pageIndex)return;try{await ctx.request('move',{type});}catch(error){ctx.toast(error.message);}});}
     const input=ctx.app.querySelector('#drawing-phrase');input?.addEventListener('input',()=>{text=input.value;scheduleSave();});
     ctx.app.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();submit();});
     if(g.phase==='drawing')ctx.app.querySelector('#drawing-ready')?.addEventListener('click',submit);
@@ -117,6 +139,8 @@ window.DrawingGame=(()=>{
     ctx.app.querySelector('[type=range]')?.addEventListener('input',e=>{if(tool==='eraser')eraser=+e.target.value;else brush=+e.target.value;updateCursor();});
     updateStatus();tick();clockTimer=setInterval(tick,200);
   }
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&focused){event.preventDefault();setFocus(false);}});
+  function canRevealControl(){const reveal=ctx.state.game.reveal;if(!reveal)return false;const owner=ctx.state.players.find(p=>p.id===reveal.ownerId);return ctx.state.selfId===reveal.ownerId||(ctx.host&&(owner?.bot||!owner?.connected));}
   async function submit(){
     if(locked||pending||Date.now()+ctx.offset>=deadline)return;
     if(ctx.state.game.phase==='text'&&!text.trim())return ctx.toast('Write a word or phrase first.');
@@ -125,14 +149,16 @@ window.DrawingGame=(()=>{
   }
   function updateStatus(){
     const g=ctx.state.game;
+    if(locked&&focused)setFocus(false);
     ctx.app.querySelectorAll('.drawing-progress').forEach(el=>el.textContent=`${g.readyIds.length}/${g.totalRounds} ready`);
     const roster=ctx.app.querySelector('.drawing-opponents');
     if(roster)roster.innerHTML=ctx.state.players.filter(p=>p.id!==ctx.state.selfId).map(p=>`<div class="opponent ${g.readyIds.includes(p.id)?'submitted':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${ctx.esc(p.name)}</strong>${ctx.avatar(p,ctx.state.players.indexOf(p))}</div><span class="drawing-seat-ready">${['text','drawing'].includes(g.phase)?g.readyIds.includes(p.id)?'Ready ✓':'':''}</span></div>`).join('');
     const b=ctx.app.querySelector('#drawing-ready');if(b){b.disabled=locked||pending;b.textContent=locked?'Ready ✓':'Ready';}
     const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=locked;
+    const focusButton=ctx.app.querySelector('[data-draw-focus]');if(focusButton)focusButton.disabled=locked;
     ctx.app.querySelector('.drawing-tools')?.classList.toggle('tools-locked',locked);
     updateCursor();
   }
-  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write a word or phrase in 30 seconds.</li><li>Booklets pass left. Draw the phrase you receive in 60 seconds.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready moves on when everyone is done. Timeouts save your current page.</li><li>Draw with one finger; use two fingers to move and zoom. The hand tool also moves the page.</li><li>When booklets return, each owner reveals their pages to everyone.</li></ul><button class="button dark full" data-action="close">Close</button>';}
+  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write a word or phrase in 30 seconds.</li><li>Booklets pass left. Draw the phrase you receive in 60 seconds.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready moves on when everyone is done. Timeouts save your current page.</li><li>Click the page or Draw mode for a distraction-free canvas. Back to page fits your drawing into the booklet. On phones, the tools sit on the left.</li><li>Draw with one finger; use two fingers to move and zoom. The hand tool also moves the page.</li><li>When booklets return, each owner reveals their pages to everyone.</li></ul><button class="button dark full" data-action="close">Close</button>';}
   return {render,unmount,help};
 })();
