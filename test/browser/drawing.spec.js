@@ -17,14 +17,14 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     }
     for(const p of pages)await p.getByRole('button',{name:'Ready',exact:true}).click();
     await page.getByRole('button',{name:'Play game',exact:true}).click();
-    await expect(pages[2].getByText('Turn your phone sideways')).toBeVisible();
-    await expect(pages[2].locator('#drawing-phrase')).toBeHidden();
-    await pages[2].setViewportSize({width:844,height:390});
+    await expect(pages[2].getByText('Turn your phone sideways')).toBeHidden();
+    await expect(pages[2].locator('#drawing-phrase')).toBeVisible();
+    await expect(pages[2].locator('.game-stage')).toHaveCSS('transform','matrix(0, 1, -1, 0, 0, 0)');
     const openingWidths=[];
     for(let i=0;i<3;i++){
       const input=pages[i].locator('#drawing-phrase');
       await expect(input).toBeVisible();
-      openingWidths.push((await input.boundingBox()).width);
+      openingWidths.push(await input.evaluate(element=>element.offsetWidth));
       await input.fill(`Secret ${i}`);
       await pages[i].locator('#drawing-ready').click();
     }
@@ -57,7 +57,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await expect(pages[i].locator('canvas')).toBeVisible();await expect(pages[i].locator('.drawing-prompt')).toHaveText('What does this drawing show?');
       const guess=pages[i].locator('.drawing-page-footer #drawing-phrase');
       await expect(guess).toBeVisible();
-      expect(Math.abs((await guess.boundingBox()).width-openingWidths[i])).toBeLessThan(1);
+      expect(Math.abs(await guess.evaluate(element=>element.offsetWidth)-openingWidths[i])).toBeLessThan(1);
       await expect(pages[i].locator('.drawing-page-footer form + .drawing-page-number')).toBeVisible();
       await pages[i].locator('#drawing-phrase').fill(`Guess ${i}`);await pages[i].locator('#drawing-ready').click();
     }

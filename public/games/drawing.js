@@ -6,7 +6,14 @@ window.DrawingGame=(()=>{
   const bindings=['#62507d','#9f5d43','#426b65','#806128','#5a7096','#8e505f','#62754c','#6a6278'];
   const motions=new Set();
   function unmount(){focused=false;document.body.classList.remove('drawing-focus');const header=document.querySelector('.site-header');if(header)header.inert=false;clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';frame=null;surface=null;cursorPoint=null;active=null;gesture=null;pointers.clear();motions.forEach(animation=>animation.cancel());}
-  function local(e){const r=surface.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  function local(e,element=surface){
+    const r=element.getBoundingClientRect();
+    return ctx.sideways()?{x:e.clientY-r.top,y:r.right-e.clientX}:{x:e.clientX-r.left,y:e.clientY-r.top};
+  }
+  function boardRect(element){
+    const r=ctx.rect(element);
+    return r&&{left:r.x,top:r.y,width:r.w,height:r.h,bottom:r.y+r.h};
+  }
   function world(p){return [Math.max(0,Math.min(SIZE,(p.x-surface.clientWidth/2)/camera.zoom+camera.x)),Math.max(0,Math.min(SIZE,(p.y-surface.clientHeight/2)/camera.zoom+camera.y))];}
   function paint(){
     if(!surface)return;
@@ -30,7 +37,8 @@ window.DrawingGame=(()=>{
     ring.style.display=painting&&cursorPoint?'block':'none';
     if(!cursorPoint)return;
     const diameter=(tool==='eraser'?eraser:brush)*camera.zoom;
-    ring.style.width=ring.style.height=`${diameter}px`;ring.style.left=`${surface.getBoundingClientRect().left-ctx.app.querySelector('.drawing-game').getBoundingClientRect().left+cursorPoint.x}px`;ring.style.top=`${surface.getBoundingClientRect().top-ctx.app.querySelector('.drawing-game').getBoundingClientRect().top+cursorPoint.y}px`;
+    const canvas=boardRect(surface),game=boardRect(ctx.app.querySelector('.drawing-game'));
+    ring.style.width=ring.style.height=`${diameter}px`;ring.style.left=`${canvas.left-game.left+cursorPoint.x}px`;ring.style.top=`${canvas.top-game.top+cursorPoint.y}px`;
   }
   function drawStroke(c,s){
     c.globalCompositeOperation=s.tool==='eraser'?'destination-out':'source-over';c.strokeStyle=s.color;c.fillStyle=s.color;c.lineWidth=s.size;c.lineCap='round';c.lineJoin='round';
@@ -157,12 +165,12 @@ window.DrawingGame=(()=>{
     return copy;
   }
   function handoff(before,g,game){
-    const area=game.getBoundingClientRect();
+    const area=boardRect(game);
     const stations=Object.fromEntries([...game.querySelectorAll('[data-booklet-station]')].map(station=>[station.dataset.bookletStation,station]));
     const received=Object.fromEntries(Object.entries(g.bookletOwners).map(([holder,owner])=>[owner,holder]));
     game.classList.add('booklets-in-transit');
     const flights=Object.entries(before.bookletOwners).flatMap(([holder,owner])=>{
-      const start=stations[holder]?.getBoundingClientRect(),end=stations[received[owner]]?.getBoundingClientRect();
+      const start=boardRect(stations[holder]),end=boardRect(stations[received[owner]]);
       if(!start?.width||!end?.width||holder===received[owner])return [];
       const traveling=document.createElement('span');
       traveling.className='drawing-booklet drawing-booklet-flight';
@@ -204,7 +212,7 @@ window.DrawingGame=(()=>{
     return copy;
   }
   function leaflet(game,front,rect,station,owner,incoming,finish){
-    const area=game.getBoundingClientRect();
+    const area=boardRect(game);
     const dx=station.left+station.width/2-(rect.left+rect.width/2);
     const dy=station.top+station.height/2-(rect.top+rect.height/2);
     const carrier=document.createElement('div');
@@ -234,13 +242,13 @@ window.DrawingGame=(()=>{
     const stations=[...game.querySelectorAll('[data-booklet-station]')];
     const sent=before.bookletOwners[self];
     const received=g.bookletOwners[self];
-    const destination=stations.find(node=>node.dataset.owner===sent)?.getBoundingClientRect();
-    const sender=stations.find(node=>before.bookletOwners[node.dataset.bookletStation]===received)?.getBoundingClientRect();
+    const destination=boardRect(stations.find(node=>node.dataset.owner===sent));
+    const sender=boardRect(stations.find(node=>before.bookletOwners[node.dataset.bookletStation]===received));
     const page=game.querySelector('.drawing-workspace > .drawing-page');
     if(!page||!destination?.width||!sender?.width)return;
 
     const incoming=copyExchangeFace(page);
-    const rect=page.getBoundingClientRect();
+    const rect=boardRect(page);
     game.classList.add('booklet-exchanging');
     let remaining=2;
     const finished=()=>{if(!--remaining)game.classList.remove('booklet-exchanging');};
@@ -250,9 +258,9 @@ window.DrawingGame=(()=>{
   function showBookMotion(game,owner,returning){
     const page=game.querySelector('.drawing-page');
     const station=[...game.querySelectorAll('[data-booklet-station]')].find(node=>node.dataset.bookletStation===owner);
-    const area=game.getBoundingClientRect();
-    const from=station?.getBoundingClientRect()||(owner===ctx.state.selfId?{left:area.left+area.width/2-12,top:area.bottom-35,width:24,height:30}:null);
-    const to=page?.getBoundingClientRect();
+    const area=boardRect(game);
+    const from=boardRect(station)||(owner===ctx.state.selfId?{left:area.left+area.width/2-12,top:area.bottom-35,width:24,height:30}:null);
+    const to=boardRect(page);
     if(!from?.width||!to?.width)return;
     const x=(from.left+from.width/2)-(to.left+to.width/2),y=(from.top+from.height/2)-(to.top+to.height/2);
     const small={opacity:.9,backgroundColor:bookColor(owner),transform:`translate(${x}px,${y}px) rotate(-12deg) scale(${from.width/to.width},${from.height/to.height})`};
@@ -291,7 +299,7 @@ window.DrawingGame=(()=>{
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const changingRound=before&&before.round!==g.round;
     const previousPage=changingRound&&ctx.state.selfId&&!reduced?ctx.app.querySelector('.drawing-workspace > .drawing-page'):null;
-    const outgoing=previousPage?{face:copyExchangeFace(previousPage),rect:previousPage.getBoundingClientRect()}:null;
+    const outgoing=previousPage?{face:copyExchangeFace(previousPage),rect:boardRect(previousPage)}:null;
     const leaf=direction&&!reduced?copyPageContent():null;
     const pageFocus=direction&&document.activeElement?.closest('.drawing-page')?document.activeElement.dataset.book||'page':null;
     unmount();key=nextKey;frame=g;redo=[];tool='brush';pending=false;bookPending=false;
@@ -380,13 +388,13 @@ window.DrawingGame=(()=>{
     });
     page.addEventListener('pointerdown',event=>{
       if(event.target.closest('button'))return;
-      swipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+      swipe={id:event.pointerId,...local(event,page)};
       page.setPointerCapture(event.pointerId);
     });
     page.addEventListener('pointercancel',()=>{swipe=null;});
     page.addEventListener('pointerup',event=>{
       if(event.pointerId!==swipe?.id)return;
-      const x=event.clientX-swipe.x,y=event.clientY-swipe.y;
+      const point=local(event,page),x=point.x-swipe.x,y=point.y-swipe.y;
       swipe=null;
       if(Math.abs(x)>=50&&Math.abs(x)>Math.abs(y)*1.5)turn(x<0?1:-1);
     });

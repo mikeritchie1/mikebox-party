@@ -109,7 +109,7 @@ function showReaction({ playerId, emoji, spectator = false }) {
   const rect = anchor.getBoundingClientRect();
   const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;
   bubble.setAttribute('role', 'status'); bubble.setAttribute('aria-label', `${[...state.players,...(state.spectators||[])].find(p => p.id === playerId)?.name || ''}: ${emoji}`);
-  const sideways = document.body.classList.contains('in-game') && document.body.classList.contains('phone-device') && innerHeight > innerWidth;
+  const sideways = sidewaysStage();
   const width = sideways ? innerHeight : innerWidth;
   const x = sideways ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
   const y = sideways ? innerWidth - (spectator ? rect.left : rect.right) : spectator ? rect.bottom : rect.top;
@@ -417,7 +417,7 @@ let cardFlights=[];
 function cardRect(element){
   if(!element||!element.getClientRects().length)return null;
   const r=element.getBoundingClientRect(),stage=gameStage.getBoundingClientRect();
-  const sideways=document.body.classList.contains('in-game')&&document.body.classList.contains('phone-device')&&innerHeight>innerWidth;
+  const sideways=sidewaysStage();
   return sideways?{x:r.top-stage.top,y:stage.right-r.right,w:r.height,h:r.width}:{x:r.left-stage.left,y:r.top-stage.top,w:r.width,h:r.height};
 }
 function captureCardLayout(){
@@ -741,9 +741,13 @@ document.addEventListener('fullscreenchange', () => { lockLandscape(); if (state
 document.addEventListener('webkitfullscreenchange', () => { if (state?.status === 'playing') render(); });
 document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches);
 const portrait=matchMedia('(orientation: portrait)');
+function sidewaysStage(){
+  const classes=document.body.classList;
+  return portrait.matches&&innerWidth<=1100&&classes.contains('phone-device')&&(classes.contains('in-game')||classes.contains('drawing-playing'));
+}
 orientationNotice.innerHTML=`${icon('rotate',48)}<strong>Turn your phone sideways</strong><button class="button" data-action="fullscreen">Fullscreen</button>`;
 function updateOrientation(){
-  const rotate=state?.status==='playing'&&portrait.matches&&document.body.classList.contains('phone-device')&&!document.body.classList.contains('in-game');
+  const rotate=state?.status==='playing'&&portrait.matches&&document.body.classList.contains('phone-device')&&!document.body.classList.contains('in-game')&&state.gameId!=='drawing';
   orientationNotice.hidden=!rotate;
   gameStage.inert=rotate;
 }
@@ -785,7 +789,7 @@ function renderDrawingGame() {
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow});
+  window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,rect:cardRect,sideways:sidewaysStage});
 }
 function renderShitheadGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
@@ -823,6 +827,7 @@ function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
+  document.body.classList.toggle('drawing-playing',state?.status==='playing'&&state.gameId==='drawing');
   document.body.classList.toggle('shithead-theme',!!state&&state.gameId==='shithead');
   document.body.classList.toggle('shithead-playing',state?.status==='playing'&&state.gameId==='shithead');
   document.body.classList.toggle('pandemic-theme',!!state&&state.gameId==='pandemic');

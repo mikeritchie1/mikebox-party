@@ -5,9 +5,16 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
  const portrait=initialViewport.width<initialViewport.height;
  const viewport=portrait?{width:initialViewport.height,height:initialViewport.width}:initialViewport;
  const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));const mobile=viewport.width<1000,context=await browser.newContext({viewport:initialViewport,isMobile:mobile,hasTouch:mobile}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const layoutBox=async locator=>{
+  const box=await locator.boundingBox();
+  return portrait?{x:box.y,y:initialViewport.width-box.x-box.width,width:box.height,height:box.width}:box;
+ };
  try{
   await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:'Drawing Game',exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();await page.locator('[data-action=bot]').first().click();await page.locator('[data-action=ready]').click();await page.locator('[data-action=start]').click();
-  if(portrait){await expect(page.getByText('Turn your phone sideways')).toBeVisible();await page.setViewportSize(viewport);}
+  if(portrait){
+   await expect(page.getByText('Turn your phone sideways')).toBeHidden();
+   await expect(page.locator('.game-stage')).toHaveCSS('transform','matrix(0, 1, -1, 0, 0, 0)');
+  }
   if(!mobile){
    await expect(page.locator('[data-booklet-station]')).toHaveCount(1);
    await page.evaluate(()=>{
@@ -21,11 +28,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await expect(page.locator('#drawing-phrase')).toBeVisible();await expect(page.locator('.word-splash')).toHaveCount(0);expect(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage)).not.toBe('none');await expect(page.locator('.drawing-page #drawing-phrase')).toBeVisible();await expect(page.locator('#drawing-phrase')).not.toHaveAttribute('placeholder',/.+/);await expect(page.locator('.drawing-progress,.drawing-round')).toHaveCount(0);await expect(page.locator('.drawing-actions #drawing-ready')).toBeVisible();await expect(page.locator('.drawing-page-number')).toHaveText('1 / 2');
   const order=await page.locator('.game-header-controls').evaluate(e=>[...e.children].slice(0,2).map(c=>c.className));expect(order[0]).toBe('header-room');expect(order[1]).toContain('spectator-control');
   await expect(page.locator('.drawing-page-timer')).toBeHidden();expect(await page.evaluate(()=>state.game.timer)).toBeNull();
-  const pageSize=await page.locator('.drawing-workspace > .drawing-page').boundingBox();await page.evaluate(()=>{window.pageSounds=[];const sound=drawingSound;drawingSound=kind=>{pageSounds.push(kind);sound(kind);};});
+  const pageSize=await layoutBox(page.locator('.drawing-workspace > .drawing-page'));await page.evaluate(()=>{window.pageSounds=[];const sound=drawingSound;drawingSound=kind=>{pageSounds.push(kind);sound(kind);};});
   await page.screenshot({path:`test-results/sketchbook-word-${initialViewport.width}.png`});
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game,self=g.players[0].id,bot=g.players[1].id;
   act(g,bot,{type:'submit',round:0,text:'A kite in the clouds'});const phrase=portrait?'Three cheerful ducks carry a red umbrella through the forest.':'A sleepy fox';await page.locator('#drawing-phrase').fill(phrase);await page.locator('#drawing-ready').click();await expect(page.locator('.booklet-exchange')).toHaveCount(2);await expect(page.locator('.booklet-exchange')).toHaveCount(0);await expect(page.locator('.drawing-prompt strong')).toHaveText('Draw: A kite in the clouds');const scale=()=>page.locator('.drawing-page-timer i').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);const initial=await scale();await expect.poll(scale).toBeLessThan(initial-.002);
-  const drawingPage=await page.locator('.drawing-workspace > .drawing-page').boundingBox();expect(drawingPage.width).toBe(pageSize.width);expect(drawingPage.height).toBe(pageSize.height);const preview=await page.locator('canvas').boundingBox();
+  const drawingPage=await layoutBox(page.locator('.drawing-workspace > .drawing-page'));expect(drawingPage.width).toBe(pageSize.width);expect(drawingPage.height).toBe(pageSize.height);const preview=await layoutBox(page.locator('canvas'));
   if(!mobile){
    const tray=await page.locator('.drawing-tools').boundingBox();
    expect(Math.abs(tray.x+tray.width/2-(drawingPage.x+drawingPage.width/2))).toBeLessThan(2);
@@ -36,9 +43,10 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await page.getByRole('button',{name:'Draw mode',exact:true}).click();
   await expect(page.locator('body')).toHaveClass(/drawing-focus/);
   await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeHidden();
-  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const canvas=await page.locator('canvas').boundingBox(),tools=await page.locator('.drawing-tools').boundingBox();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const canvas=await layoutBox(page.locator('canvas')),tools=await layoutBox(page.locator('.drawing-tools'));
   if(mobile){expect(await page.locator('.drawing-tools').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);expect(canvas.height).toBeGreaterThan(viewport.height-70);expect(canvas.width).toBeGreaterThan(viewport.width-250);expect(tools.x+tools.width).toBeLessThanOrEqual(canvas.x);const brushTarget=await page.getByRole('button',{name:'Brush',exact:true}).boundingBox();expect(brushTarget.width).toBeGreaterThanOrEqual(44);expect(brushTarget.height).toBeGreaterThanOrEqual(44);}else {expect(canvas.height).toBeGreaterThan(preview.height);expect(tools.y).toBeGreaterThanOrEqual(canvas.y+canvas.height);}
-  await page.mouse.move(canvas.x+canvas.width*.25,canvas.y+canvas.height*.3);await page.mouse.down();await page.mouse.move(canvas.x+canvas.width*.7,canvas.y+canvas.height*.65,{steps:12});await page.mouse.up();
+  const onscreen=await page.locator('canvas').boundingBox();
+  await page.mouse.move(onscreen.x+onscreen.width*.25,onscreen.y+onscreen.height*.3);await page.mouse.down();await page.mouse.move(onscreen.x+onscreen.width*.7,onscreen.y+onscreen.height*.65,{steps:12});await page.mouse.up();
   await expect.poll(()=>g.drafts[self]?.strokes.length||0).toBe(1);const saved=structuredClone(g.drafts[self].strokes);
   await page.screenshot({path:`test-results/sketchbook-focus-${initialViewport.width}.png`});await page.getByRole('button',{name:'Back',exact:true}).click();await expect(page.locator('.site-header')).toBeVisible();await expect(page.locator('.drawing-opponents')).toBeVisible();
   expect(g.drafts[self].strokes).toEqual(saved);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
@@ -61,7 +69,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   expect(await content.locator('.revealed-phrase').evaluate(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)).toBe(true);
   if(mobile){
    const book=await booklet.boundingBox();
-   await page.mouse.move(book.x+book.width*.8,book.y+book.height*.5);await page.mouse.down();await page.mouse.move(book.x+book.width*.2,book.y+book.height*.5,{steps:6});await page.mouse.up();
+   if(portrait){
+    await page.mouse.move(book.x+book.width*.5,book.y+book.height*.8);await page.mouse.down();await page.mouse.move(book.x+book.width*.5,book.y+book.height*.2,{steps:6});await page.mouse.up();
+   }else{
+    await page.mouse.move(book.x+book.width*.8,book.y+book.height*.5);await page.mouse.down();await page.mouse.move(book.x+book.width*.2,book.y+book.height*.5,{steps:6});await page.mouse.up();
+   }
   }else{
    await booklet.hover();
    await page.mouse.wheel(0,100);
