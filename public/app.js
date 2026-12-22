@@ -289,7 +289,7 @@ socket.on('state', data => {
   const after = data.game;
   state = data; render();
   if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
-  if(data.gameId!=='drawing')animateStateCards(before,after,geometry,previousStatus);
+  if(!['drawing','card-table'].includes(data.gameId))animateStateCards(before,after,geometry,previousStatus);
 });
 socket.on('removed', () => { clearSession(); home(); toast('The host removed your seat. You can join another room.'); });
 socket.on('session-replaced', () => { clearSession(); home(); toast('Your seat was opened in another tab.'); });
@@ -676,7 +676,7 @@ function setEmojiOpen(open) {
   picker.inert = !open;
 }
 async function lockLandscape() {
-  if(['drawing','pandemic','shithead'].includes(state?.gameId))return;
+  if(['drawing','pandemic','shithead','card-table'].includes(state?.gameId))return;
   try { if (document.fullscreenElement && screen.orientation?.lock) await screen.orientation.lock('landscape'); }
   catch { /* Unsupported browsers use the rotate prompt. */ }
 }
@@ -699,6 +699,11 @@ document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
 const gameScreens={
+  'card-table':{
+    lobbyOptions:()=>window.CardTableGame.lobbyOptions(state,host()),
+    render:()=>renderCardTableGame(),
+    rules:()=>openModal(window.CardTableGame.help())
+  },
   'love-letter':{tileArt:()=>'<div class="ll-tile-art" aria-hidden="true">&#9829;</div>',lobbyOptions:()=>window.LoveLetterGame.lobbyOptions(state,host()),render:()=>renderLoveLetterGame(),rules:()=>openModal(window.LoveLetterGame.help()),unmount:()=>window.LoveLetterGame.unmount()},
   durak:{tileArt:()=>artCards(false,true),lobbyOptions:()=>`${deckOptions()}<div class="starting-hand ${state.options.startingHand*state.players.length>state.deckSize?'invalid-deal':''}"><span>Starting hand</span><button data-action="starting-minus" aria-label="Decrease starting hand" ${!host()||state.options.startingHand<=1?'disabled':''}>-</button><output>${state.options.startingHand}</output><button data-action="starting-plus" aria-label="Increase starting hand" ${!host()||state.options.startingHand>=54*(state.options.decks??1)?'disabled':''}>+</button></div><label><input id="option-jokers" type="checkbox" ${state.options.jokers?'checked':''} ${!host()?'disabled':''}>Jokers included</label><div class="attack-options"><label><input id="option-neighbors" type="checkbox" ${state.options.attackMode==='neighbors'?'checked':''} ${!host()?'disabled':''}>Neighbors attack</label><label><input id="option-everyone" type="checkbox" ${state.options.attackMode==='everyone'?'checked':''} ${!host()?'disabled':''}>Everyone attacks</label></div>`,render:()=>renderGame(),rules:()=>durakRules(),unmount:()=>gameResizeObserver?.disconnect()},
   drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>window.DrawingGame.lobbyOptions(state,host()),render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
@@ -709,6 +714,18 @@ function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
+function renderCardTableGame() {
+  document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');
+  renderBrand(true);
+  let controls = document.querySelector('.game-header-controls');
+  if (!controls) {
+    controls = document.createElement('div');
+    controls.className = 'game-header-controls';
+    siteHeader.insertBefore(controls, document.querySelector('.dashboard-profile'));
+  }
+  controls.innerHTML = gameHeaderActions();
+  window.CardTableGame.render({ app, state, esc, avatar });
+}
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');
   gameResizeObserver?.disconnect();document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;
@@ -759,7 +776,7 @@ function render() {
   document.body.classList.toggle('pandemic-theme',!!state&&state.gameId==='pandemic');
   document.body.classList.toggle('pandemic-playing',state?.status==='playing'&&state.gameId==='pandemic');
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;
-  if(activeScreen!==nextScreen)activeScreen?.unmount();activeScreen=nextScreen;
+  if(activeScreen!==nextScreen)activeScreen?.unmount?.();activeScreen=nextScreen;
   clearCardFlights();
   document.body.classList.toggle('in-lobby', state?.status === 'lobby');
   if (state?.status !== 'playing') { gameResizeObserver?.disconnect(); document.body.classList.remove('hand-only', 'header-hidden'); document.querySelector('.site-header').inert = false; document.querySelector('.header-toggle')?.remove(); document.querySelector('.game-header-controls')?.remove(); renderBrand(false); }
@@ -803,6 +820,11 @@ document.addEventListener('click', async event => {
   if (action === 'choose-avatar') { try { await saveProfile(savedName,button.dataset.avatar); modal.close(); } catch(error) { const errorElement=document.querySelector('.form-error'); if(errorElement) errorElement.textContent=error.message; else toast(error.message); } return; }
   if (action === 'close') return modal.close();
   if (action === 'rules') return rules();
+  if (action === 'ct-preview') {
+    const preview = window.CardTableGame.preview(state, button, esc);
+    if (preview) openModal(preview);
+    return;
+  }
   if (action === 'how') return openModal(`<span class="eyebrow">LESS SETUP. MORE PLAY.</span><h2 id="modal-title">Game night,<br><span class="serif-word">unboxed.</span></h2><ol class="rules-list"><li><b>Host a room.</b> Pick Durak and enter your name. No accounts or downloads.</li><li><b>Gather your people.</b> Everyone uses the same Wi-Fi and opens the invite link on their phone. Join with the four-letter room code.</li><li><b>Fill the seats.</b> Mix friends and bots, up to eight players. Even one person and one bot is a party.</li><li><b>Make your move.</b> Your hand is private. The table is shared on every device. Turn your phone sideways for more card room.</li></ol><p>Want the big screen? Open the TV view from your lobby. It shows the table and keeps everyone’s hands on their phones.</p><button class="button dark full" data-action="close">Sounds like a plan ${icon('arrow')}</button>`);
   if (action === 'header-toggle') { setHeaderHidden(!headerHidden); sessionStorage.setItem('mikebox-header-hidden', String(headerHidden)); return; }
   if (action === 'fullscreen') { await toggleFullscreen(); return; }
@@ -846,6 +868,11 @@ document.addEventListener('click', async event => {
     if (action === 'ready') await request('set-ready',{ready:!state.players.find(p=>p.id===state.selfId)?.ready});
     if (action === 'start') await request('start-game');
     if (action === 'restart') await request('restart-game');
+    if (action === 'ct-draw') await request('move', { type: 'draw' });
+    if (action === 'ct-move') {
+      await request('move', { type: button.dataset.move, cardId: button.dataset.card });
+      modal.close();
+    }
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {

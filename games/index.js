@@ -3,6 +3,7 @@ import * as drawing from './drawing.js';
 import * as pandemic from './pandemic.js';
 import * as loveLetter from './love-letter.js';
 import * as shithead from './shithead.js';
+import * as cardTable from './card-table.js';
 
 // Each game owns its engine. Rooms, sessions, profiles and the lobby stay shared.
 export const games = {
@@ -13,7 +14,8 @@ export const games = {
   drawing: {id:'drawing',title:'Drawing Game',symbol:'✎',minimumPlayers:2,...drawing,defaults:drawing.DEFAULT_OPTIONS,canDeal:()=>true,deckSizeFor:()=>null},
   'love-letter':{id:'love-letter',title:'Love Letter',symbol:'\u2665',minimumPlayers:2,maxPlayers:4,...loveLetter,defaults:loveLetter.DEFAULT_OPTIONS,canDeal:()=>true},
   pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true},
-  shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS}
+  shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS},
+  'card-table': {id:'card-table',title:'Card Table',symbol:'\u2666',minimumPlayers:2,...cardTable,defaults:cardTable.DEFAULT_OPTIONS}
 };
 export function getGame(id='durak') { if(!Object.hasOwn(games,id))throw new Error('Unknown game.');return games[id]; }
 export const catalog=Object.values(games).map(({id,title,symbol,minimumPlayers,maxPlayers=8})=>({id,title,symbol,minimumPlayers,maxPlayers}));
