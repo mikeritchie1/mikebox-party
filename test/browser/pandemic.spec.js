@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
-import {createGame,COLORS,infectCity} from '../../games/pandemic.js';
+import {createGame,COLORS,DATA,infectCity} from '../../games/pandemic.js';
 
 async function setup(browser){
   const server=createPartyServer({botDelay:60000});await new Promise(r=>server.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.http.address().port}`;
@@ -23,6 +23,35 @@ async function setup(browser){
   }
   return {server,contexts,host,phone,tv,room,publish,fixture,errors,close:async()=>{for(const c of contexts)await c.close();await server.close();}};
 }
+
+test('blue city cards share the atlas template and locate each city on the map',async({browser})=>{
+  const x=await setup(browser);
+  const {host,fixture,publish}=x;
+  try{
+    const game=fixture();
+    const blue=DATA.cities.filter(city=>city.color==='blue');
+    game.players[0].hand=[...blue.map(city=>city.id),'tokyo','forecast'];
+    await publish();
+    const hand=host.locator('.pandemic-hand'),cards=hand.locator('.pandemic-atlas-card');
+    await expect(cards).toHaveCount(12);
+    await expect(hand.locator('.pandemic-card:not(.pandemic-atlas-card)')).toHaveCount(2);
+    await expect.poll(()=>cards.locator('img').evaluateAll(flags=>flags.every(flag=>flag.naturalWidth>0))).toBe(true);
+    const markers=await cards.locator('.pandemic-atlas-marker circle').evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('cx'),node.getAttribute('cy')].join(',')));
+    expect(new Set(markers).size).toBe(blue.length);
+    const london=hand.getByRole('button',{name:'London card',exact:true});
+    await expect(london.locator('.pandemic-atlas-flag')).toHaveAttribute('src','/games/pandemic/flags/gb.png');
+    await expect(london.locator('.pandemic-atlas-stats')).toContainText('68,526,000');
+    await expect(london.locator('.pandemic-atlas-stats')).toContainText('283.2');
+    game.players[0].hand=['london','madrid','tokyo'];
+    await publish();
+    await london.click();
+    await expect(host.getByRole('dialog',{name:'London'}).locator('.pandemic-atlas-card')).toBeVisible();
+    await expect(host.getByText('2023 national figures · World Bank')).toBeVisible();
+    await expect(host.getByRole('button',{name:'Use for travel'})).toBeVisible();
+    await host.screenshot({path:'test-results/pandemic-blue-atlas.png'});
+    expect(x.errors).toEqual([]);
+  }finally{await x.close();}
+});
 
 test('Pandemic shares its four-seat lobby, role actions, card consent, private hands, turn phases and reactions',async({browser})=>{
   test.setTimeout(60000);const x=await setup(browser);const {host,phone,tv,room,fixture,publish}=x;

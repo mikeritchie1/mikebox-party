@@ -23,7 +23,9 @@ window.DrawingGame=(()=>{
   }
   function updateCursor(){
     if(!surface)return;
-    const painting=focused&&editable()&&tool!=='pan';surface.classList.toggle('is-brush',painting);surface.classList.toggle('is-pan',focused&&!painting);surface.classList.toggle('is-preview',!focused&&editable());
+    const active=editable();
+    const painting=active&&tool!=='pan';
+    surface.classList.toggle('is-brush',painting);surface.classList.toggle('is-pan',active&&tool==='pan');
     const ring=ctx.app.querySelector('.brush-cursor');if(!ring)return;
     ring.style.display=painting&&cursorPoint?'block':'none';
     if(!cursorPoint)return;
@@ -61,7 +63,7 @@ window.DrawingGame=(()=>{
   }
   function scheduleSave(){if(!saveTimer)saveTimer=setTimeout(save,200);}
   function setFocus(value){
-    if(value&&!editable())return;
+    if(value&&(!editable()||ctx.app.querySelector('.booklet-exchanging')))return;
     active=null;gesture=null;pointers.clear();cursorPoint=null;focused=value;
     document.body.classList.toggle('drawing-focus',focused);
     ctx.app.querySelector('.drawing-game')?.classList.toggle('is-focused',focused);
@@ -73,7 +75,7 @@ window.DrawingGame=(()=>{
   function bindCanvas(){
     surface.addEventListener('pointerleave',()=>{cursorPoint=null;updateCursor();});
     surface.addEventListener('pointerdown',e=>{
-      if(!focused){if(editable()){e.preventDefault();setFocus(true);}return;}
+      if(!editable())return;
       e.preventDefault();surface.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));
       if(pointers.size===2){if(active){strokes.pop();active=null;}const p=[...pointers.values()];gesture={distance:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),middle:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}};paint();return;}
       if(pointers.size===1&&editable()&&tool!=='pan'){
@@ -91,16 +93,16 @@ window.DrawingGame=(()=>{
     });
     const end=e=>{pointers.delete(e.pointerId);if(pointers.size<2)gesture=null;if(active){active=null;save();}};
     surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',end);
-    surface.addEventListener('wheel',e=>{if(!focused)return;e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,local(e));},{passive:false});
+    surface.addEventListener('wheel',e=>{if(!editable())return;e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,local(e));},{passive:false});
     observer=new ResizeObserver(()=>{if(focused)paint();else fit();});observer.observe(surface);
   }
   function toolIcon(name){const paths={brush:'M4 16 15 5l4 4L8 20H4v-4M14 6l4 4',eraser:'m4 14 9-10 7 7-9 10H7l-3-4v-3M10 8l7 7',pan:'M9 12V5a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v5l2-2 2 2-5 7H9l-6-8 2-2 4 4',undo:'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',redo:'m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"></path></svg>`;}
   function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><div class="drawing-brush-settings"><input type="color" aria-label="Brush color" value="${color}"><label class="brush-size">Size <input type="range" aria-label="Brush size" min="1" max="120" value="${brush}"></label></div><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}"></button>`).join('')}</div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
   function paper(content,entry=''){
     const g=ctx.state.game,r=g.reveal,composing=['text','drawing'].includes(g.phase);
-    const number=r?`${r.pageIndex+1} / ${r.pageCount}`:composing?`${g.round+1} / ${g.totalRounds}`:'';
+    const number=r?(r.cover?'Cover':`${r.pageIndex+1} / ${r.pageCount}`):composing?`${g.round+1} / ${g.totalRounds}`:'';
     const last=r?.pageIndex===r?.pageCount-1;
-    const controls=canRevealControl()?`<nav class="reveal-controls" aria-label="Booklet pages"><button data-book="back" ${r.pageIndex===0?'disabled':''}>Back</button><button data-book="${last?'finish-book':'next'}">${last?'Finish showing':'Next'}</button></nav>`:'';
+    const controls=canRevealControl()?`<nav class="reveal-controls" aria-label="Booklet pages"><button data-book="back" ${r.pageIndex<=0?'disabled':''}>Back</button><button data-book="${last?'finish-book':'next'}">${last?'Finish showing':'Next'}</button></nav>`:'';
     return `<div class="drawing-workspace"><div class="drawing-page"><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer">${entry}${controls}<span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining"><i></i></div>':''}</div></div>`;
   }
   function bookColor(id){
@@ -110,7 +112,7 @@ window.DrawingGame=(()=>{
     const owner=ctx.state.players.find(player=>player.id===reveal.ownerId);
     const name=ctx.esc(owner.name);
     const opening=reveal.pageIndex===0;
-    const page=reveal.page.kind==='drawing'
+    const page=!reveal.page?'<div class="booklet-wait"><h2>Open booklet</h2></div>':reveal.page.kind==='drawing'
       ?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>'
       :`<div class="revealed-phrase">${opening?`<span>${name}'s starting word or phrase</span>`:''}<strong>${ctx.esc(reveal.page.text)||'No phrase submitted'}</strong></div>`;
     return paper(`<header class="booklet-heading"><h2>${name}'s booklet</h2><span>Booklet ${reveal.number} of ${g.totalRounds}</span></header><div class="booklet-page-body">${page}</div>`);
@@ -126,6 +128,14 @@ window.DrawingGame=(()=>{
   }
   function guestBooklets(g){
     return ctx.host?ctx.state.players.filter(p=>p.id!==ctx.state.selfId&&(p.bot||!p.connected)&&!g.shownIds.includes(p.id)):[];
+  }
+  function drawingView(game){
+    if(game.bookletOwners)return game;
+    // A server that is still running its previous build can publish a round without booklet metadata.
+    const seats=game.players;
+    const bookletOwners=Object.fromEntries(seats.map((seat,index)=>[seat.id,seats[(index-game.round+seats.length)%seats.length].id]));
+    const reveal=game.reveal?{...game.reveal,number:game.reveal.bookIndex+1}:null;
+    return {...game,bookletOwners,reveal,shownIds:seats.slice(0,game.reveal?.bookIndex??0).map(seat=>seat.id),phraseLimit:64};
   }
   function tick(){
     const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timer=ctx.app.querySelector('.drawing-page-timer');
@@ -164,28 +174,91 @@ window.DrawingGame=(()=>{
     });
     if(!flights.length){game.classList.remove('booklets-in-transit');return;}
     let remaining=flights.length;
-    flights.forEach(({traveling,x,y})=>{
-      const dip=x>0?54:26;
+    flights.forEach(({traveling,x,y},index)=>{
+      const dip=x>0?66:32;
       motion(traveling,[
         {transform:'translate(0,0) rotate(0) scale(1)'},
-        {transform:`translate(${x*.48}px,${y*.5+dip}px) rotate(${x>0?20:-18}deg) scale(1.28)`,offset:.5},
+        {transform:`translate(${x*.48}px,${y*.5+dip}px) rotate(${x>0?24:-20}deg) scale(1.42)`,offset:.5},
         {transform:`translate(${x}px,${y}px) rotate(0) scale(1)`}
-      ],{duration:680,easing:'ease-in-out'},()=>{
+      ],{duration:1000,delay:index*22,easing:'ease-in-out',fill:'both'},()=>{
         traveling.remove();
         if(!--remaining)game.classList.remove('booklets-in-transit');
       });
     });
   }
+  function copyExchangeFace(page){
+    const copy=page.cloneNode(true);
+    copy.inert=true;
+    copy.setAttribute('aria-hidden','true');
+    copy.removeAttribute('tabindex');
+    for(const element of copy.querySelectorAll('[id]'))element.removeAttribute('id');
+    copy.querySelector('.drawing-prompt')?.classList.remove('drawing-prompt');
+    const canvas=page.querySelector('canvas');
+    if(canvas?.width&&canvas.height){
+      const ink=document.createElement('img');
+      const style=getComputedStyle(canvas);
+      ink.src=canvas.toDataURL();
+      ink.style.cssText=`position:absolute;left:${style.left};top:${style.top};width:${style.width};height:${style.height}`;
+      copy.querySelector('canvas').replaceWith(ink);
+    }
+    return copy;
+  }
+  function leaflet(game,front,rect,station,owner,incoming,finish){
+    const area=game.getBoundingClientRect();
+    const dx=station.left+station.width/2-(rect.left+rect.width/2);
+    const dy=station.top+station.height/2-(rect.top+rect.height/2);
+    const carrier=document.createElement('div');
+    carrier.className='booklet-exchange';
+    carrier.dataset.exchange=incoming?'incoming':'outgoing';
+    carrier.setAttribute('aria-hidden','true');carrier.inert=true;
+    carrier.style.cssText=`left:${rect.left-area.left}px;top:${rect.top-area.top}px;width:${rect.width}px;height:${rect.height}px;--book-color:${bookColor(owner)}`;
+    front.classList.add('booklet-exchange-front');
+    const back=document.createElement('span');
+    back.className='drawing-booklet booklet-exchange-back';
+    carrier.append(front,back);
+    game.append(carrier);
+
+    const transform=(x,y,w,h,turn,tilt)=>`perspective(950px) translate(${x}px,${y}px) rotateZ(${tilt}deg) rotateY(${turn}deg) scale(${w},${h})`;
+    const open={transform:transform(0,0,1,1,0,0)};
+    const closed={transform:transform(dx,dy,station.width/rect.width,station.height/rect.height,incoming?180:-180,0)};
+    const curved=incoming
+      ?[{transform:transform(dx*.87+35,dy*.69,.19,.19,161,13),offset:.34},
+        {transform:transform(dx*.21+17,dy*.23,.7,.7,58,4),offset:.76}]
+      :[{transform:transform(dx*.22-42,dy*.13,.82,.82,-33,-5),offset:.25},
+        {transform:transform(dx*.76-27,dy*.67,.23,.23,-145,-13),offset:.69}];
+    motion(carrier,incoming?[closed,...curved,open]:[open,...curved,closed],{duration:1100,easing:'ease-in-out',fill:'both'},()=>{
+      carrier.remove();finish();
+    });
+  }
+  function exchangeBooklets(game,before,g,self,outgoing){
+    const stations=[...game.querySelectorAll('[data-booklet-station]')];
+    const sent=before.bookletOwners[self];
+    const received=g.bookletOwners[self];
+    const destination=stations.find(node=>node.dataset.owner===sent)?.getBoundingClientRect();
+    const sender=stations.find(node=>before.bookletOwners[node.dataset.bookletStation]===received)?.getBoundingClientRect();
+    const page=game.querySelector('.drawing-workspace > .drawing-page');
+    if(!page||!destination?.width||!sender?.width)return;
+
+    const incoming=copyExchangeFace(page);
+    const rect=page.getBoundingClientRect();
+    game.classList.add('booklet-exchanging');
+    let remaining=2;
+    const finished=()=>{if(!--remaining)game.classList.remove('booklet-exchanging');};
+    leaflet(game,outgoing.face,outgoing.rect,destination,sent,false,finished);
+    leaflet(game,incoming,rect,sender,received,true,finished);
+  }
   function showBookMotion(game,owner,returning){
     const page=game.querySelector('.drawing-page');
     const station=[...game.querySelectorAll('[data-booklet-station]')].find(node=>node.dataset.bookletStation===owner);
-    const from=station?.getBoundingClientRect(),to=page?.getBoundingClientRect();
+    const area=game.getBoundingClientRect();
+    const from=station?.getBoundingClientRect()||(owner===ctx.state.selfId?{left:area.left+area.width/2-12,top:area.bottom-35,width:24,height:30}:null);
+    const to=page?.getBoundingClientRect();
     if(!from?.width||!to?.width)return;
     const x=(from.left+from.width/2)-(to.left+to.width/2),y=(from.top+from.height/2)-(to.top+to.height/2);
-    const small={opacity:.45,transform:`translate(${x}px,${y}px) rotate(-12deg) scale(${from.width/to.width},${from.height/to.height})`};
-    const open={opacity:1,transform:'none'};
+    const small={opacity:.9,backgroundColor:bookColor(owner),transform:`translate(${x}px,${y}px) rotate(-12deg) scale(${from.width/to.width},${from.height/to.height})`};
+    const open={opacity:1,backgroundColor:'#fffefb',transform:'none'};
     game.classList.add(returning?'booklet-landing':'booklet-opening');
-    motion(page,returning?[open,{...small,opacity:0}]:[small,open],{duration:returning?610:630,easing:'cubic-bezier(.26,.74,.3,1)',fill:returning?'forwards':'none'},()=>{
+    motion(page,returning?[open,{...small,opacity:0}]:[small,open],{duration:returning?690:760,easing:'cubic-bezier(.26,.74,.3,1)',fill:returning?'forwards':'none'},()=>{
       game.classList.remove('booklet-opening','booklet-landing');
       if(returning)game.classList.add('booklet-returned');
     });
@@ -196,14 +269,19 @@ window.DrawingGame=(()=>{
     page.append(leaf);
     const hinge=direction>0?'left center':'right center';
     leaf.style.transformOrigin=hinge;
+    page.classList.add('booklet-turning');
     motion(leaf,[
       {transform:'perspective(1050px) rotateY(0deg)',opacity:1},
-      {transform:`perspective(1050px) rotateY(${direction*-88}deg)`,opacity:1,offset:.7},
-      {transform:`perspective(1050px) rotateY(${direction*-125}deg)`,opacity:0}
-    ],{duration:430,easing:'ease-in-out'},()=>leaf.remove());
+      {transform:`perspective(1050px) translateX(${direction*-12}%) rotateY(${direction*-66}deg)`,opacity:1,offset:.65},
+      {transform:`perspective(1050px) translateX(${direction*-24}%) rotateY(${direction*-101}deg)`,opacity:0}
+    ],{duration:560,easing:'ease-in-out'},()=>{
+      leaf.remove();
+      page.classList.remove('booklet-turning');
+    });
   }
   function render(context){
-    ctx=context;const g=ctx.state.game, reveal=g.reveal;
+    const g=drawingView(context.state.game),reveal=g.reveal;
+    ctx={...context,state:{...context.state,game:g}};
     const controls=g.phase==='reveal-ready'?guestBooklets(g).map(p=>p.id).join(','):canRevealControl();
     const nextKey=`${g.id}:${g.phase}:${g.round}:${reveal?.ownerId}:${reveal?.pageIndex}:${ctx.state.selfId}:${controls}`;
     locked=!!g.submitted||!ctx.state.selfId;deadline=g.timer?.endsAt??Infinity;
@@ -211,6 +289,9 @@ window.DrawingGame=(()=>{
     const before=frame?.id===g.id?frame:null;
     const direction=before?.phase==='reveal'&&g.phase==='reveal'&&before.reveal.ownerId===reveal.ownerId?Math.sign(reveal.pageIndex-before.reveal.pageIndex):0;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const changingRound=before&&before.round!==g.round;
+    const previousPage=changingRound&&ctx.state.selfId&&!reduced?ctx.app.querySelector('.drawing-workspace > .drawing-page'):null;
+    const outgoing=previousPage?{face:copyExchangeFace(previousPage),rect:previousPage.getBoundingClientRect()}:null;
     const leaf=direction&&!reduced?copyPageContent():null;
     const pageFocus=direction&&document.activeElement?.closest('.drawing-page')?document.activeElement.dataset.book||'page':null;
     unmount();key=nextKey;frame=g;redo=[];tool='brush';pending=false;bookPending=false;
@@ -230,11 +311,11 @@ window.DrawingGame=(()=>{
       body=source?paper('<div class="drawing-task drawing-prompt"><strong>What does this drawing show?</strong></div><canvas class="drawing-canvas" aria-label="Drawing to describe"></canvas>',entry):paper(entry);
       actions='<button class="rail-button" id="drawing-ready">Ready</button>';
     }
-    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${g.previous?'has-previous':''}${reveal?' has-open-book':''}"><div class="drawing-opponents player-roster" style="--opponent-count:${ctx.state.players.length}"></div>${body}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}${actions}</aside></section>`;
+    const opponentCount=ctx.state.players.length-Number(Boolean(ctx.state.selfId));
+    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${g.previous?'has-previous':''}${reveal?' has-open-book':''}"><div class="drawing-opponents player-roster" style="--opponent-count:${opponentCount}"></div>${body}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}${actions}</aside></section>`;
     surface=ctx.app.querySelector('canvas');if(surface){bindCanvas();fit();}
     else if(ctx.app.querySelector('.revealed-phrase')){observer=new ResizeObserver(fitPhrase);observer.observe(ctx.app.querySelector('.drawing-page'));fitPhrase();}
     ctx.app.querySelector('[data-draw-focus]')?.addEventListener('click',()=>setFocus(!focused));
-    surface?.addEventListener('keydown',event=>{if(event.key==='Enter'&&editable())setFocus(true);});
     const input=ctx.app.querySelector('#drawing-phrase');input?.addEventListener('input',()=>{text=input.value;scheduleSave();});
     ctx.app.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();submit();});
     ctx.app.querySelector('#drawing-ready')?.addEventListener('click',submit);
@@ -257,9 +338,12 @@ window.DrawingGame=(()=>{
     ctx.app.querySelector('[type=range]')?.addEventListener('input',e=>{if(tool==='eraser')eraser=+e.target.value;else brush=+e.target.value;updateCursor();});
     updateStatus();tick();clockTimer=setInterval(tick,200);
     const game=ctx.app.querySelector('.drawing-game');
-    if(before&&before.round!==g.round){
+    if(changingRound){
       ctx.sound?.('handoff');
-      if(!reduced)handoff(before,g,game);
+      if(!reduced){
+        handoff(before,g,game);
+        if(outgoing)exchangeBooklets(game,before,g,ctx.state.selfId,outgoing);
+      }
     }else if(before&&((before.phase==='reveal-ready'&&g.phase==='reveal')||(before.phase==='reveal'&&g.phase==='closing'))){
       ctx.sound?.('handoff');
       if(!reduced)showBookMotion(game,reveal.ownerId,g.phase==='closing');
@@ -270,7 +354,7 @@ window.DrawingGame=(()=>{
   }
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&focused){event.preventDefault();setFocus(false);}});
   async function moveBook(type,ownerId){
-    if(bookPending)return;
+    if(bookPending||ctx.app.querySelector('.booklet-turning'))return;
     const snapshot=key;
     bookPending=true;
     try{await ctx.request('move',{type,ownerId});}
@@ -321,7 +405,7 @@ window.DrawingGame=(()=>{
   }
   function canRevealControl(){const reveal=ctx.state.game.reveal;if(!reveal||ctx.state.game.phase!=='reveal')return false;const owner=ctx.state.players.find(p=>p.id===reveal.ownerId);return ctx.state.selfId===reveal.ownerId||(ctx.host&&(owner?.bot||!owner?.connected));}
   async function submit(){
-    if(locked||pending||Date.now()+ctx.offset>=deadline)return;
+    if(locked||pending||Date.now()+ctx.offset>=deadline||ctx.app.querySelector('.booklet-exchanging'))return;
     if(ctx.state.game.phase==='text'&&!text.trim())return ctx.toast('Write a word or phrase first.');
     pending=true;clearTimeout(saveTimer);saveTimer=null;const b=ctx.app.querySelector('#drawing-ready');if(b)b.disabled=true;
     try{await ctx.request('move',{type:'submit',round:ctx.state.game.round,...ctx.state.game.phase==='text'?{text}:{strokes}});ctx.sound?.('ready');}catch(e){ctx.toast(e.message);pending=false;if(b)b.disabled=false;}
@@ -333,13 +417,14 @@ window.DrawingGame=(()=>{
     const roster=ctx.app.querySelector('.drawing-opponents');
     if(roster){
       const players=ctx.state.players;
+      const self=players.findIndex(p=>p.id===ctx.state.selfId);
+      const opponents=self<0?[...players].reverse():[...players.slice(self+1),...players.slice(0,self)];
       const names=Object.fromEntries(players.map(p=>[p.id,p.name]));
-      roster.innerHTML=[...players].reverse().map(p=>{
+      roster.innerHTML=opponents.map(p=>{
         const owner=g.bookletOwners[p.id],ready=g.readyIds.includes(p.id),shown=g.shownIds.includes(p.id);
         const station=p.id===g.reveal?.ownerId&&['reveal','closing'].includes(g.phase);
         return `<div class="opponent ${ready?'submitted':''} ${station?'is-presenting':''}" data-player-id="${ctx.esc(p.id)}">
-          <div class="opponent-identity"><span class="drawing-seat-items">${ctx.avatar(p,players.indexOf(p))}<span class="drawing-booklet" data-booklet-station="${ctx.esc(p.id)}" data-owner="${ctx.esc(owner)}" role="img" aria-label="${ctx.esc(names[owner])}'s booklet${shown?', shown':''}" style="--book-color:${bookColor(owner)}"></span></span><strong>${ctx.esc(p.name)}${p.id===ctx.state.selfId?' (you)':''}</strong></div>
-          <span class="drawing-seat-ready">${ready?'<span role="img" aria-label="Ready">✓</span>':''}</span></div>`;
+          <div class="opponent-identity"><span class="drawing-seat-items"><span class="drawing-seat-avatar">${ctx.avatar(p,players.indexOf(p))}${ready?'<span class="drawing-ready-badge" role="img" aria-label="Ready">✓</span>':''}</span><span class="drawing-booklet" data-booklet-station="${ctx.esc(p.id)}" data-owner="${ctx.esc(owner)}" role="img" aria-label="${ctx.esc(names[owner])}'s booklet${shown?', shown':''}" style="--book-color:${bookColor(owner)}"></span></span><strong>${ctx.esc(p.name)}</strong></div></div>`;
       }).join('');
     }
     const b=ctx.app.querySelector('#drawing-ready');if(b){b.disabled=locked||pending;b.textContent=locked?'✓':'Ready';b.setAttribute('aria-label','Ready');}
@@ -351,6 +436,6 @@ window.DrawingGame=(()=>{
   const turnChoices=[30,60,90,120,null],turnLabels=['30 seconds','1 minute','1.5 minutes','2 minutes','No time limit'];
   function lobbyOptions(state,host){const index=turnChoices.indexOf(state.options.turnSeconds);return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-drawing-time="-1" aria-label="Previous turn duration" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${turnLabels[index<0?1:index]}</output><button data-drawing-time="1" aria-label="Next turn duration" ${!host||index===turnChoices.length-1?'disabled':''}>&#8250;</button></div>`;}
   document.addEventListener('click',async event=>{const button=event.target.closest('[data-drawing-time]');if(!button||button.disabled)return;const index=turnChoices.indexOf(state.options.turnSeconds),next=Math.max(0,Math.min(turnChoices.length-1,index+Number(button.dataset.drawingTime)));try{await request('set-options',{turnSeconds:turnChoices[next]});}catch(error){toast(error.message);}});
-  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready moves on when everyone is done. Timeouts save your current page.</li><li>Click the page or Draw mode for a distraction-free canvas. Back fits your drawing into the booklet. On phones, the tools sit on the left.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>When booklets return, press Show my booklet whenever the table is free. Use Back and Next or swipe to turn pages.</li></ul><button class="button dark full" data-action="close">Close</button>';}
+  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready moves on when everyone is done. Timeouts save your current page.</li><li>Draw right on the booklet or select Draw mode for a larger canvas. Back fits your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>When booklets return, press Show my booklet whenever the table is free. Use Back and Next or swipe to turn pages.</li></ul><button class="button dark full" data-action="close">Close</button>';}
   return {render,unmount,help,lobbyOptions};
 })();

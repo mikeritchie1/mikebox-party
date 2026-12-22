@@ -2,6 +2,14 @@
 
 Generated with the built-in image generation tool. The square illustrations contain no game titles; the application renders titles as HTML. Optimized WebP assets retain the original generated dimensions and are shared by desktop and phone layouts.
 
+## Pandemic blue city cards
+
+The reusable [blue card template](../public/games/pandemic/blue-card-template.png) combines an original frame made with the built-in image generation tool and a map drawn from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/). The card faces render city names, national flags, red city markers, and 2023 national figures over that single template. National flags are saved locally from [Flagpedia](https://flagpedia.net/download/api). The national figures come from the World Bank's [total population](https://data.worldbank.org/indicator/SP.POP.TOTL) and [population density](https://data.worldbank.org/indicator/EN.POP.DNST) indicators.
+
+Image generation prompt
+
+> Create one ORIGINAL blank portrait tabletop game card background (5:7 portrait), shown completely flat, front-on and cropped to the full rectangular card art, no outside background. Contemporary municipal atlas style for a fictional blue travel deck. Distinct visual layout: indigo ink outer border, slender sky-blue vertical registration band hugging the left edge only, uncluttered matte pale ivory paper with very subtle fine-grain texture across the rest, elegant thin desaturated blue framing, and understated dotted plotting grid only around the outer margins. From top to bottom, reserve the top 22% as nearly clear pale sky blue space for a bold city name, a country subtitle, and a flag to be added later. Leave the middle 56% a completely empty pale ivory matte plotting panel, with no landforms or symbols, for a geographically precise map to be added later. Reserve lower 22% for two empty pale sky-blue statistic positions. No text, characters, numbers, logos, flags, icons, pins, lines crossing the plotting panel or maps. Quiet archival graphic design, straight edge editorial layout, excellent legibility when composited on. Do not mimic any published board game card. Fill the frame with the card edge to edge, no shadows, no perspectives, no rounded clipped corners.
+
 ## durak
 
 Asset: `public/images/games/durak.webp`

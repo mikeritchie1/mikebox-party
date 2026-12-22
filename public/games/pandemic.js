@@ -5,13 +5,34 @@ window.PandemicGame=(()=>{
   const names={drive:'Drive / ferry','direct-flight':'Direct flight','charter-flight':'Charter flight','shuttle-flight':'Shuttle flight',dispatch:'Meet another pawn','operations-flight':'Operations flight',treat:'Treat disease',build:'Build station',cure:'Discover cure','share-give':'Give a city card','share-take':'Request a city card','recover-event':'Recover an event'};
   const load=()=>loading||=(fetch('/games/pandemic/data.json').then(r=>{if(!r.ok)throw new Error('Could not load the map.');return r.json();}).then(value=>{data=value;return value;}));
   const C=id=>data.cities.find(c=>c.id===id),R=id=>data.roles.find(r=>r.id===id),E=id=>data.events.find(e=>e.id===id);
+  const atlasLocation=card=>card.kind==='city'&&card.color==='blue'?data.blueAtlas?.locations[card.id]:null;
   const player=id=>ctx.state.game.players.find(p=>p.id===id),seat=id=>ctx.state.players.find(p=>p.id===id),esc=value=>ctx.esc(value);
   function unmount(){resizeObserver?.disconnect();ctx=null;gameId=null;}
   function tileArt(){return '<div class="pandemic-art" aria-hidden="true"><img src="/games/pandemic/world.svg" alt=""><span class="pandemic-art-orbit"></span><span class="pandemic-art-mark">✚</span><i></i><i></i><i></i></div>';}
   function lobbyOptions(state,host){return `<label class="pandemic-difficulty">Difficulty<select id="pandemic-difficulty" ${!host?'disabled':''}><option value="4" ${state.options.difficulty===4?'selected':''}>Introductory · 4 epidemics</option><option value="5" ${state.options.difficulty===5?'selected':''}>Standard · 5 epidemics</option><option value="6" ${state.options.difficulty===6?'selected':''}>Heroic · 6 epidemics</option></select></label><label><input id="pandemic-open-hands" type="checkbox" ${state.options.openHands?'checked':''} ${!host?'disabled':''}>Open hands</label>`;}
+  function atlasFace(card,location){
+    const country=data.blueAtlas.countries[location.country];
+    // Use the same equirectangular plot as the template, in its native 1060 × 1484 coordinates.
+    const x=Math.round(72+940*(location.longitude+180)/360);
+    const y=Math.round(445+600*(83-location.latitude)/145);
+    const edge=17;
+    const guides=`M 72 ${y+edge} H ${x-edge} V ${y-edge} H ${x+edge} M 1012 ${y-edge} H ${x+edge} V ${y+edge} H ${x-edge}`;
+    return `<span class="pandemic-atlas-heading${card.name.length>11?' atlas-heading-long':''}"><strong>${esc(card.name)}</strong><span>${esc(country.name)}</span></span>
+      <img class="pandemic-atlas-flag" src="/games/pandemic/flags/${location.country}.png" alt="" draggable="false">
+      <svg class="pandemic-atlas-marker" viewBox="0 0 1060 1484" preserveAspectRatio="none" aria-hidden="true">
+        <path d="${guides}"/><circle cx="${x}" cy="${y}" r="6"/>
+      </svg>
+      <span class="pandemic-atlas-stats">
+        <span><small>Population</small><b>${country.population.toLocaleString('en-US')}</b></span>
+        <span><small>People / km²</small><b>${country.density.toLocaleString('en-US')}</b></span>
+      </span>`;
+  }
   function cardMarkup(card,{button=true,index=0,stored=false}={}){
+    const location=atlasLocation(card);
     const body=`<span class="pandemic-card-kind">${stored?'Stored event':card.kind==='event'?'Event':card.kind==='epidemic'?'Epidemic':card.color}</span><strong>${esc(card.name)}</strong><span class="pandemic-card-art" aria-hidden="true">${card.kind==='event'?'✦':card.kind==='epidemic'?'☣':'◎'}</span>${card.kind==='city'?`<small>${card.population.toLocaleString()}</small>`:''}`;
-    return button?`<button class="pandemic-card ${card.kind}" data-p-action="card" data-card-id="${card.id}" style="--disease:${colors[card.color]||'#89e4d4'};--card-index:${index}" aria-label="${esc(card.name)} card">${body}</button>`:`<div class="pandemic-card ${card.kind}" style="--disease:${colors[card.color]||'#89e4d4'}">${body}</div>`;
+    const face=location?atlasFace(card,location):body;
+    const classes=`pandemic-card ${card.kind}${location?' pandemic-atlas-card':''}`;
+    return button?`<button class="${classes}" data-p-action="card" data-card-id="${card.id}" style="--disease:${colors[card.color]||'#89e4d4'};--card-index:${index}" aria-label="${esc(card.name)} card">${face}</button>`:`<div class="${classes}" style="--disease:${colors[card.color]||'#89e4d4'}">${face}</div>`;
   }
   function phaseText(){
     const g=ctx.state.game,actor=player(g.actorId),name=g.actorId===ctx.state.selfId?'You':actor.name;
@@ -109,7 +130,9 @@ window.PandemicGame=(()=>{
   }
   function showCard(id){
     const g=ctx.state.game,p=player(ctx.state.selfId),card=g.hand.find(c=>c.id===id)||p?.storedEvent;if(!card||card.id!==id)return;
-    ctx.openModal(`<h2 id="modal-title">${esc(card.name)}</h2><div class="pandemic-card-detail">${cardMarkup(card,{button:false})}<p>${esc(card.description||`City card · ${card.color}`)}</p></div><div class="pandemic-action-list">${card.kind==='event'?`<button data-p-action="event-options" data-card-id="${id}">Play event</button>`:''}${g.legal.some(a=>a.type==='direct-flight'&&a.cardId===id)?`<button data-p-action="card-moves" data-card-id="${id}">Use for travel</button>`:''}${g.legal.some(a=>a.type==='discard'&&a.cardId===id)?`<button data-p-action="discard" data-card-id="${id}">Discard</button>`:''}</div>`);
+    const atlas=atlasLocation(card);
+    const details=atlas?`<p class="pandemic-atlas-source">${data.blueAtlas.year} national figures · World Bank</p>`:`<p>${esc(card.description||`City card · ${card.color}`)}</p>`;
+    ctx.openModal(`<h2 id="modal-title"${atlas?' class="pandemic-atlas-dialog-title"':''}>${esc(card.name)}</h2><div class="pandemic-card-detail${atlas?' pandemic-atlas-detail':''}">${cardMarkup(card,{button:false})}${details}</div><div class="pandemic-action-list">${card.kind==='event'?`<button data-p-action="event-options" data-card-id="${id}">Play event</button>`:''}${g.legal.some(a=>a.type==='direct-flight'&&a.cardId===id)?`<button data-p-action="card-moves" data-card-id="${id}">Use for travel</button>`:''}${g.legal.some(a=>a.type==='discard'&&a.cardId===id)?`<button data-p-action="discard" data-card-id="${id}">Discard</button>`:''}</div>`);
   }
   function decks(){
     const g=ctx.state.game;

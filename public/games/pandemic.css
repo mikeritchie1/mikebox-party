@@ -58,3 +58,88 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
  body.pandemic-playing .site-header{padding:0 6px;gap:3px}body.pandemic-playing .site-header>.brand{font-size:14px;gap:3px;letter-spacing:-.6px}body.pandemic-playing .site-header .game-header-controls{gap:2px}.pandemic-playing .header-room{font-size:9px;letter-spacing:1px}.pandemic-playing .customization-control{flex-basis:28px;width:28px;height:28px}.pandemic-playing .customization-toggle{width:28px!important;height:28px!important;min-height:28px!important;padding:4px}.pandemic-playing .dashboard-avatar-control,.pandemic-playing .dashboard-avatar-drawer,.pandemic-playing .profile-avatar{--avatar-button-size:28px;width:28px;height:28px;min-height:28px;font-size:22px}.pandemic-playing .profile-name{font-size:10px;max-width:45px;padding:3px}
  .pandemic-opponents{left:20px;right:20px}.pandemic-metrics{right:8px;gap:5px;flex-wrap:wrap}.pandemic-metrics .infection-count{display:none}.pandemic-map-frame{top:125px;right:0;bottom:155px}.pandemic-city{top:133px}.pandemic-actions{top:auto;bottom:165px;transform:none}.pandemic-hand-area{right:0;height:110px;padding:0 8px 6px;gap:5px;flex-direction:column}.pandemic-own-role{flex:0 0 auto;min-height:26px!important;flex-direction:row;gap:8px;padding:3px 7px!important}.pandemic-hand{width:100%;flex:1;padding-top:0}.pandemic-turn{left:8px;right:8px;bottom:116px}.pandemic-spectating .pandemic-map-frame{bottom:65px}.pandemic-spectating .pandemic-actions{bottom:75px}.pandemic-spectating .pandemic-turn{bottom:12px}.pandemic-pending{max-width:calc(100% - 30px);width:85%}.pandemic-result{max-width:calc(100% - 30px)}
 }
+
+/* The blue cards share one atlas print. Text and the location marker stay live. */
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/games/pandemic/barlow-condensed-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+.pandemic-page .pandemic-card.pandemic-atlas-card,
+.pandemic-page .pandemic-card.pandemic-atlas-card:hover,
+.pandemic-card-detail .pandemic-card.pandemic-atlas-card,
+.pandemic-public-hand .pandemic-card.pandemic-atlas-card {
+  container-type: inline-size;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #244863;
+  background: #d0e7f0 url('/games/pandemic/blue-card-template.png') center / 100% 100% no-repeat;
+  color: #142e50;
+}
+.pandemic-atlas-heading {
+  position: absolute;
+  inset: 4% 27% auto 8%;
+  display: flex;
+  flex-direction: column;
+  gap: .8cqw;
+}
+.pandemic-card.pandemic-atlas-card .pandemic-atlas-heading strong {
+  font: 700 13cqw/.92 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pandemic-card.pandemic-atlas-card .atlas-heading-long strong { font-size: 10cqw; }
+.pandemic-atlas-heading > span {
+  font: 700 5.5cqw/1.1 Consolas, 'Courier New', monospace;
+  text-transform: uppercase;
+}
+.pandemic-atlas-flag {
+  position: absolute;
+  top: 6%;
+  right: 7%;
+  width: 18%;
+  height: auto;
+  box-shadow: 0 0 0 1px #1b45654d;
+}
+.pandemic-atlas-marker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pandemic-atlas-marker path {
+  fill: none;
+  stroke: #9b292a;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.pandemic-atlas-marker circle { fill: #9b292a; }
+.pandemic-atlas-stats {
+  position: absolute;
+  inset: 80% 5% 8% 7%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  font-family: Consolas, 'Courier New', monospace;
+  text-align: center;
+}
+.pandemic-atlas-stats > span { display: grid; gap: .5cqw; }
+.pandemic-card .pandemic-atlas-stats small {
+  font-size: 4.9cqw;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pandemic-atlas-stats b { font-size: 7.4cqw; line-height: 1.05; white-space: nowrap; }
+.pandemic-atlas-dialog-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pandemic-card-detail.pandemic-atlas-detail { flex-direction: column; gap: 8px; margin: 3px 0 0; }
+.pandemic-card-detail .pandemic-card.pandemic-atlas-card {
+  width: min(285px, 72vw, 53dvh);
+  height: auto;
+  flex: none;
+  aspect-ratio: 5 / 7;
+}
+.pandemic-card-detail .pandemic-atlas-source { font-size: 11px; text-align: center; }

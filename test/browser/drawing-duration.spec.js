@@ -10,7 +10,7 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   for(const label of ['1 minute','1.5 minutes','2 minutes','No time limit']){await host.getByRole('button',{name:'Next turn duration'}).click();await expect(guest.getByLabel('Turn duration',{exact:true})).toHaveText(label);}
   await expect(host.getByRole('button',{name:'Next turn duration'})).toBeDisabled();
   await host.locator('[data-action=ready]').click();await guest.locator('[data-action=ready]').click();await host.locator('[data-action=start]').click();await host.locator('#drawing-phrase').fill('A cozy cottage');await host.locator('#drawing-ready').click();
-  await expect(guest.locator('.drawing-seat-ready').getByRole('img',{name:'Ready'})).toHaveText('✓');
+  await expect(guest.locator('.drawing-seat-avatar').getByRole('img',{name:'Ready'})).toHaveText('✓');
   await expect(guest.locator('.drawing-seat-items .avatar i').first()).toBeHidden();
   await guest.waitForTimeout(400);expect(party.rooms.get(code).game.round).toBe(0);await expect(guest.locator('#drawing-phrase')).toBeEnabled();await expect(guest.locator('.drawing-page-timer')).toBeHidden();
   await guest.locator('#drawing-phrase').fill('A little boat');await guest.locator('#drawing-ready').click();await expect(host.locator('canvas')).toBeVisible();await host.waitForTimeout(400);expect(party.rooms.get(code).game.round).toBe(1);expect(await host.evaluate(()=>state.game.timer)).toBeNull();await host.getByRole('button',{name:'Draw mode',exact:true}).click();await expect(host.locator('body')).toHaveClass(/drawing-focus/);

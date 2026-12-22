@@ -1,4 +1,111 @@
 {
+  "blueAtlas": {
+    "year": 2023,
+    "countries": {
+      "us": {
+        "name": "United States",
+        "population": 336755052,
+        "density": 36.8
+      },
+      "ca": {
+        "name": "Canada",
+        "population": 40049088,
+        "density": 4.6
+      },
+      "gb": {
+        "name": "United Kingdom",
+        "population": 68526000,
+        "density": 283.2
+      },
+      "es": {
+        "name": "Spain",
+        "population": 48352528,
+        "density": 96.8
+      },
+      "fr": {
+        "name": "France",
+        "population": 68552653,
+        "density": 127.2
+      },
+      "de": {
+        "name": "Germany",
+        "population": 83287273,
+        "density": 238.4
+      },
+      "it": {
+        "name": "Italy",
+        "population": 58984216,
+        "density": 199.5
+      },
+      "ru": {
+        "name": "Russia",
+        "population": 143826130,
+        "density": 8.8
+      }
+    },
+    "locations": {
+      "san-francisco": {
+        "country": "us",
+        "longitude": -122.3996,
+        "latitude": 37.784263
+      },
+      "chicago": {
+        "country": "us",
+        "longitude": -87.635237,
+        "latitude": 41.847961
+      },
+      "montreal": {
+        "country": "ca",
+        "longitude": -73.585243,
+        "latitude": 45.501945
+      },
+      "new-york": {
+        "country": "us",
+        "longitude": -73.995718,
+        "latitude": 40.721562
+      },
+      "washington": {
+        "country": "us",
+        "longitude": -77.011364,
+        "latitude": 38.901495
+      },
+      "atlanta": {
+        "country": "us",
+        "longitude": -84.367642,
+        "latitude": 33.739457
+      },
+      "london": {
+        "country": "gb",
+        "longitude": -0.118668,
+        "latitude": 51.501941
+      },
+      "madrid": {
+        "country": "es",
+        "longitude": -3.685297,
+        "latitude": 40.401972
+      },
+      "paris": {
+        "country": "fr",
+        "longitude": 2.352992,
+        "latitude": 48.858092
+      },
+      "essen": {
+        "country": "de",
+        "longitude": 7.016615,
+        "latitude": 51.449998
+      },
+      "milan": {
+        "country": "it",
+        "longitude": 9.203063,
+        "latitude": 45.471921
+      },
+      "st-petersburg": {
+        "country": "ru",
+        "longitude": 30.314074,
+        "latitude": 59.94096
+      }
+    }
+  },
   "cities": [
     {
       "id": "san-francisco",
