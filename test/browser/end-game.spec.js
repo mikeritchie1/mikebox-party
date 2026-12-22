@@ -64,7 +64,7 @@ test('dashboard tiles animate between library screens and respect reduced motion
   const tileAnimations=()=>page.evaluate(()=>document.getAnimations().filter(a=>a.animationName?.startsWith('tile-grid')||a.effect?.target?.matches?.('.simple-home>button')).length);
   await expect.poll(tileAnimations).toBeGreaterThan(0);
   await expect.poll(tileAnimations).toBe(0);
-  await page.getByRole('button',{name:'Back to games',exact:true}).click();await expect(page.locator('.game-tile:not(:disabled)')).toHaveCount(3);
+  await page.getByRole('button',{name:'Back to games',exact:true}).click();await expect(page.locator('.game-tile:not(:disabled)')).toHaveCount(5);
   await expect.poll(tileAnimations).toBeGreaterThan(0);await expect.poll(tileAnimations).toBe(0);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.getByRole('button',{name:'Durak',exact:true}).click();await expect(page.locator('.host-tile')).toBeVisible();

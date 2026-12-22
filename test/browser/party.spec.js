@@ -50,7 +50,7 @@ test('minimal library, spectator host, phone player, private board and hand togg
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('#connection')).toContainText('LIVE');
-  await expect(page.locator('.game-tile:not(:disabled)')).toHaveCount(4);
+  await expect(page.locator('.game-tile:not(:disabled)')).toHaveCount(5);
   await page.screenshot({path:'test-results/minimal-library.png'});
   await hostDurak(page);
   await setSpectating(page,true);
@@ -415,7 +415,7 @@ test('green game tile and outlined host tile lead to a four-by-two lobby that fi
   const page=await context.newPage();
   try {
     await page.goto('/');await expect(page.locator('#connection')).toContainText('LIVE');
-    await expect(page.locator('.durak-tile')).toHaveCSS('background-color','rgb(33, 77, 64)');
+    await expect(page.locator('.durak-tile .game-cover')).toHaveAttribute('src','/images/games/durak.webp');
     await page.getByRole('button',{name:'Durak',exact:true}).click();
     await expect(page.getByRole('button',{name:'Host game',exact:true})).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(page.getByRole('button',{name:'Host game',exact:true})).toHaveCSS('border-top-color','rgb(17, 17, 17)');
@@ -461,7 +461,7 @@ test('leaving an invited room stays on the dashboard and Join shows two plain fi
     await guest.getByRole('button',{name:'Close dialog'}).click();
     const back=guest.getByRole('button',{name:'Back to games'});
     await expect(back).toHaveCSS('border-top-width','2px');await expect(back).toHaveText('Back');
-    await back.click();await expect(guest.locator('.game-tile:not(:disabled)')).toHaveCount(4);await expect(guest.locator('.host-tile')).toHaveCount(0);
+    await back.click();await expect(guest.locator('.game-tile:not(:disabled)')).toHaveCount(5);await expect(guest.locator('.host-tile')).toHaveCount(0);
   } finally {await context.close();}
 });
 
@@ -500,7 +500,7 @@ test('felt room rosters and last-room priority survive leaving, reloading, and g
     await visitor.reload();await expect(visitor.locator('.room-browser>button').nth(1)).toHaveAttribute('data-code',codeA);
     await leave(hostA);await expect(visitor.locator(`.room-tile[data-code="${codeA}"]`)).toHaveCount(0);
     await expect(visitor.locator(`.room-tile[data-code="${codeB}"]`)).toBeVisible();
-    await visitor.reload();await expect(visitor.locator('.game-tile:not(:disabled)')).toHaveCount(4);
+    await visitor.reload();await expect(visitor.locator('.game-tile:not(:disabled)')).toHaveCount(5);
     for(let n=0;n<7;n++){await page.locator('[data-action=bot]').first().click();await expect(page.locator('.seat')).toHaveCount(n+2);}
     await visitor.getByRole('button',{name:'Durak',exact:true}).click();
     await expect(visitor.locator(`.room-tile[data-code="${codeB}"] .room-player`)).toHaveCount(8);
@@ -508,7 +508,7 @@ test('felt room rosters and last-room priority survive leaving, reloading, and g
     expect(desktopTiles.every(r=>Math.abs(r.w-r.h)<1&&Math.abs(r.w-desktopTiles[0].w)<1)).toBe(true);
     await visitor.setViewportSize({width:390,height:844});
     expect(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    expect(await visitor.locator('.room-browser>button').evaluateAll(tiles=>tiles.every(t=>Math.abs(t.offsetWidth-t.offsetHeight)<1))).toBe(true);
+    expect(await visitor.locator('.room-browser').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(2);expect(await visitor.locator('.room-browser>button').evaluateAll(tiles=>tiles.every(t=>t.getBoundingClientRect().bottom<=innerHeight+1))).toBe(true);
     expect(await visitor.locator(`.room-tile[data-code="${codeB}"]`).evaluate(tile=>{const r=tile.getBoundingClientRect();return [...tile.querySelectorAll('.room-player,.room-tile-footer')].every(e=>{const c=e.getBoundingClientRect();return c.top>=r.top&&c.bottom<=r.bottom})})).toBe(true);
     await visitor.screenshot({path:'test-results/full-roster-room-phone.png',fullPage:true});
     await visitor.locator(`.room-tile[data-code="${codeB}"]`).click();

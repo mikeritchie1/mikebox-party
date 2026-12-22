@@ -18,7 +18,7 @@ test('eight dashboard tiles fit two rows, generated covers remain consistent, an
     await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base);await expect(page.locator('#connection')).toContainText('LIVE');
     await page.getByRole('button',{name:'Customization',exact:true}).click();await page.getByRole('button',{name:'Durak skins',exact:true}).click();await page.getByRole('button',{name:'Classic blue',exact:true}).click();
     await expect(page.locator('.durak-tile .game-cover')).toHaveAttribute('src','/images/games/durak.webp');
-    expect(await page.locator('.game-cover').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
+    await expect.poll(()=>page.locator('.game-cover').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
     await expect(page.getByRole('button',{name:'Shithead',exact:true})).toBeEnabled();
     expect(await page.locator('.durak-tile h2').evaluate(e=>getComputedStyle(e).textAlign)).toBe('center');
     await page.getByRole('button',{name:'Close customization',exact:true}).click();
@@ -28,7 +28,7 @@ test('eight dashboard tiles fit two rows, generated covers remain consistent, an
       await page.setViewportSize(size);
       const layout=await page.locator('.room-browser>button').evaluateAll(tiles=>tiles.map(e=>({x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth,h:e.offsetHeight,bottom:e.getBoundingClientRect().bottom})));
       expect(new Set(layout.map(r=>r.x)).size).toBe(4);expect(new Set(layout.map(r=>r.y)).size).toBe(2);
-      expect(layout.every(r=>r.w===r.h&&r.bottom<=size.height+1)).toBe(true);
+      expect(layout.every(r=>(size.width<=900||r.w===r.h)&&r.bottom<=size.height+1)).toBe(true);
       const full=page.locator('.room-tile').filter({hasText:'8/8 players'});
       expect(await full.evaluate(e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll('.room-player-avatar,.room-player-name,.room-tile-footer')].filter(p=>p.getClientRects().length).every(p=>{const a=p.getBoundingClientRect();return a.top>=r.top&&a.bottom<=r.bottom+1})})).toBe(true);
     }

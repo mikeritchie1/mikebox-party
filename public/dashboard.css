@@ -42,3 +42,13 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 .simple-home.room-browser>.drawing-room:hover{background-color:#e6ddcd!important}
 .simple-home.room-browser>.drawing-room .room-host,.simple-home.room-browser>.drawing-room .room-host strong,.simple-home.room-browser>.drawing-room .room-player-name,.simple-home.room-browser>.drawing-room .room-tile-footer,.simple-home.room-browser>.drawing-room .room-join-label{color:#302d3b}
 .simple-home.room-browser>.drawing-room .room-status{background:#e5ddeb;color:#4b3b63;border-color:#bfb2a1}
+
+/* Phone tiles use the available width, with room for eight on one page. */
+@media(max-width:900px){
+ body:not(.in-game):not(.in-lobby):has(.simple-home) #app{--dashboard-gutter:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));--dashboard-width:100%;--dashboard-columns:4;--dashboard-rows:2;width:calc(100% - var(--dashboard-gutter)*2)}
+ body:not(.in-game):not(.in-lobby) #app>.simple-home{grid-template-columns:repeat(var(--dashboard-columns),minmax(0,1fr))}
+ body:not(.in-game):not(.in-lobby) #app>.simple-home>button{aspect-ratio:auto;height:min(calc((100dvw - var(--dashboard-gutter)*2 - var(--dashboard-gap)*(var(--dashboard-columns) - 1))/var(--dashboard-columns)),calc((100dvh - var(--dashboard-overhead) - var(--dashboard-gap)*(var(--dashboard-rows) - 1))/var(--dashboard-rows)))}
+}
+@media(max-width:900px) and (orientation:portrait){
+ body:not(.in-game):not(.in-lobby):has(.simple-home) #app{--dashboard-columns:2;--dashboard-rows:4}
+}

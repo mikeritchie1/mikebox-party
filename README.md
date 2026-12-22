@@ -109,6 +109,18 @@ Shithead uses the shared lobby, bots, invites, spectators, reconnects, reactions
 
 Engine: `games/shithead.js`; renderer and theme: `public/games/shithead.js` and `public/games/shithead.css`. Private hands, unplayed face-down cards and set-aside card identities stay server-side. Rules and complete bot games are covered by `test/shithead.test.js`; browser coverage is in `test/browser/shithead.spec.js`.
 
+## Love Letter
+
+Love Letter uses the original 2012 Tempest edition in the [requested rulebook](https://world-of-board-games.com.sg/docs/Love-Letter.pdf): 2–4 players, 16 cards, ranks 1–8, five Guards, and 7/5/4 affection tokens to win. It implements all eight character effects, forced Countess plays, protection, the Prince's reserved-card replacement, private Priest/Baron information, and the discard-total tie-break. If both rank and discard total remain equal, those players share the round. The first player is randomized; subsequent round winners lead. The host advances rounds and can restart or return everyone to the lobby during play.
+
+The burgundy table shares Durak/Shithead's hand renderer, card dimensions, tap/hold/flick gestures, selected card backs, reactions, animations, sounds and phone hand-only switch. Opponent cards stay hidden until a round ends; spectators never receive private hands. Public played cards and affection scores remain on the board. Bots use legal moves and public card counts. There is no turn deadline in this edition.
+
+Original card scans are bundled as a CSS sprite at `public/games/love-letter/cards.png`, from [Vinícius Garcia's original-card scan sheet](https://vgarciasc.github.io/blog/images/posts/cardgames/cardgames_4.png), documented in [his article](https://vgarciasc.github.io/blog/posts/2020/01/05/loveletter.html). The dashboard cover is extracted from the supplied rulebook's cover illustration, with the title rendered separately by the app. Love Letter was designed by Seiji Kanai; original artwork is by Andrew Hepworth and Jeffrey Himmelman, © 2012 Alderac Entertainment Group. These are third-party game assets, not project-created or openly licensed illustrations. The scan sheet is low resolution; card names and effect explanations are also available as accessible labels and in the Cards reference.
+
+Engine, socket integration and complete bot games: `test/love-letter.test.js` and `test/love-letter-server.test.js`. Desktop, phone, private views, round controls, restart and lobby coverage: `test/browser/love-letter.spec.js`.
+
+The dashboard shows up to eight games per page: four columns in landscape/desktop and two columns in phone portrait. Phone tiles use the available width with a small safe-area-aware inset, and their height adapts to fit two landscape or four portrait rows. See [dashboard asset notes](docs/dashboard-assets.md) for the Drawing Game cover's generation prompt.
+
 ## Verification
 
 ```powershell

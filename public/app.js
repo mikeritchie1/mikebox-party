@@ -315,7 +315,7 @@ async function createLobby() {
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {
-  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing');
+  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme');
   // Room-list updates must not replace the library and interrupt its entrance.
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
@@ -393,9 +393,9 @@ function clearCardFlights(){
   cardFlights=[];
 }
 function tableCards(game){return game?.pile||[...(game?.table||[]).flatMap(p=>[p.attack,p.defense].filter(Boolean)),...(game?.transfers||[]).map(t=>t.card),...(game?.leadJokers||[])];}
-function flyTableCard(c,from,to,kind,delay=0,target=null){
+function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card){
   if(!from||!to)return;
-  const template=document.createElement('template');template.innerHTML=card(c,{tabletop:true});
+  const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
   const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');
   Object.assign(node.style,{left:`${to.x}px`,top:`${to.y}px`,width:`${to.w}px`,height:`${to.h}px`});node.style.setProperty('--flight-width',`${to.w}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
@@ -404,6 +404,7 @@ function flyTableCard(c,from,to,kind,delay=0,target=null){
   const finish=()=>{node.remove();target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
 }
 function animateTableMoves(before,after,geometry){
+  if(state.gameId==='love-letter'){window.LoveLetterGame.animate(before,after,geometry);return;}
   if(!before||!after||before.id!==after.id||before.activity===after.activity||!['durak','shithead'].includes(state.gameId))return;
   const oldCards=tableCards(before),newCards=tableCards(after),oldIds=new Set(oldCards.map(c=>c.id)),newIds=new Set(newCards.map(c=>c.id));
   const sh=state.gameId==='shithead',last=sh&&after.lastPlay;
@@ -482,8 +483,8 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
   const content = `<span class="card-corner">${rank}<small>${symbol}</small></span><span class="card-center">${symbol}</span><span class="card-corner bottom">${rank}<small>${symbol}</small></span>`;
   return tabletop ? `<div class="${classes}" data-visible-card="${c.id}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}${c.suit === state.game.trump ? '<span class="trump-dot" title="Trump"></span>' : ''}</button>`;
 }
-function renderCardHand(hand,playable,classes=''){
-return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>card(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
+function renderCardHand(hand,playable,classes='',renderCard=card){
+return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>renderCard(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
 }
 function reactionPicker(){return `<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
 function renderGame() {
@@ -697,6 +698,7 @@ document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
 const gameScreens={
+  'love-letter':{tileArt:()=>'<div class="ll-tile-art" aria-hidden="true">&#9829;</div>',lobbyOptions:()=>'<p class="ll-lobby-note">Classic edition &middot; 16 cards &middot; 2&ndash;4 players</p>',render:()=>renderLoveLetterGame(),rules:()=>openModal(window.LoveLetterGame.help()),unmount:()=>window.LoveLetterGame.unmount()},
   durak:{tileArt:()=>artCards(false,true),lobbyOptions:()=>`${deckOptions()}<div class="starting-hand ${state.options.startingHand*state.players.length>state.deckSize?'invalid-deal':''}"><span>Starting hand</span><button data-action="starting-minus" aria-label="Decrease starting hand" ${!host()||state.options.startingHand<=1?'disabled':''}>-</button><output>${state.options.startingHand}</output><button data-action="starting-plus" aria-label="Increase starting hand" ${!host()||state.options.startingHand>=54*(state.options.decks??1)?'disabled':''}>+</button></div><label><input id="option-jokers" type="checkbox" ${state.options.jokers?'checked':''} ${!host()?'disabled':''}>Jokers included</label><div class="attack-options"><label><input id="option-neighbors" type="checkbox" ${state.options.attackMode==='neighbors'?'checked':''} ${!host()?'disabled':''}>Neighbors attack</label><label><input id="option-everyone" type="checkbox" ${state.options.attackMode==='everyone'?'checked':''} ${!host()?'disabled':''}>Everyone attacks</label></div>`,render:()=>renderGame(),rules:()=>durakRules(),unmount:()=>gameResizeObserver?.disconnect()},
   drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>window.DrawingGame.lobbyOptions(state,host()),render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
   shithead:{tileArt:()=>window.ShitheadGame.tileArt(),lobbyOptions:()=>deckOptions()+window.ShitheadGame.lobbyOptions(state,host()),render:()=>renderShitheadGame(),rules:()=>openModal(window.ShitheadGame.help()),unmount:()=>window.ShitheadGame.unmount()},
@@ -727,6 +729,18 @@ function renderShitheadGame(){
   window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,fit:fitGameLayout});
   bindHandBrowsing();observeGameLayout();
 }
+function renderLoveLetterGame(){
+  document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
+  document.body.classList.toggle('hand-only',handOnly&&!!state.selfId&&!state.game.finished);
+  renderBrand(true);
+  if(!document.querySelector('.header-toggle')){const toggle=document.createElement('button');toggle.className='icon-button header-toggle';toggle.dataset.action='header-toggle';gameStage.append(toggle);}
+  setHeaderHidden(headerHidden);
+  let controls=document.querySelector('.game-header-controls');
+  if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
+  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,host:host(),toast,renderCardHand,cardRect,fly:flyTableCard,sound:cardSound,fit:fitGameLayout,bindHandBrowsing,openModal,resultWindow});
+  bindHandBrowsing();observeGameLayout();
+}
 function renderPandemicGame(){
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
   document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;renderBrand(true);
@@ -737,6 +751,7 @@ function renderPandemicGame(){
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
+  document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
   document.body.classList.toggle('shithead-theme',!!state&&state.gameId==='shithead');
   document.body.classList.toggle('shithead-playing',state?.status==='playing'&&state.gameId==='shithead');
@@ -833,6 +848,7 @@ document.addEventListener('click', async event => {
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {
+      if(state.gameId==='love-letter'){window.LoveLetterGame.playCard(button.dataset.card);return;}
       if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
       const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
       const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
