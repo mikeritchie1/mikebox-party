@@ -56,7 +56,15 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   expect(await cardPreview.locator('.ll-choices').evaluate(el=>el.offsetTop)).toBeGreaterThan(await cardPreview.getByRole('img').evaluate(el=>el.offsetTop));
   await guest.locator('.ll-choices [data-ll-target]').click();
   await expect(tv.locator('.game-status')).toContainText('Target:');
-  await expect(host.getByRole('button',{name:'Seen card'})).toHaveCount(0);await expect(tv.getByRole('button',{name:'Seen card'})).toHaveCount(0);await guest.getByRole('button',{name:'Seen card'}).click();await expect(cardPreview.getByRole('img',{name:'King (6)'})).toBeVisible();await expect(cardPreview.getByRole('button')).toHaveCount(0);await guest.keyboard.press('Escape');
+  const privatePreview=guest.locator('.ll-preview[data-phase="private"]');
+  await expect(privatePreview.getByRole('img',{name:'King (6)'})).toBeVisible();
+  await expect(host.locator('.ll-preview[data-phase="private"]')).toHaveCount(0);
+  await expect(tv.locator('.ll-preview[data-phase="private"]')).toHaveCount(0);
+  await expect(guest.getByRole('button',{name:'Seen card',exact:true})).toHaveCount(0);
+  await expect(privatePreview).toHaveCount(0);
+  await publish();
+  await expect(privatePreview).toHaveCount(0);
+  expect(await guest.evaluate(()=>state.game.privateInfo)).toBeNull();
   expect(g.players[1].hand.map(c=>c.value)).toEqual([8]);expect(g.players[g.actor].hand).toHaveLength(2);
   await expect(host.locator('.ll-discards [aria-label="View Priest (2)"]')).toBeVisible();await host.locator('.ll-discards [aria-label="View Priest (2)"]').press('Enter');await expect(host.locator('.ll-preview').getByRole('img',{name:'Priest (2)'})).toBeVisible();await expect(host.locator('[data-ll-discard]')).toHaveCount(0);await host.keyboard.press('Escape');
   await guest.getByRole('button',{name:'Show table',exact:true}).click();await expect(guest.locator('.game-table')).toBeVisible();
@@ -115,6 +123,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    expect(tv.locator('.game-status')).toContainText(/Guest eliminated .* with Guard/),
    expect(tv.locator('[data-flight-kind="played-discard"]')).toHaveCount(1),
    expect(tv.locator('[data-flight-kind="effect-discard"]')).toHaveCount(1),
+   expect(tv.locator('[data-flight-kind="round-discard"].card-back')).toHaveCount(1),
   ]);
   const handSkull=host.locator('.hand').getByRole('img',{name:'You have been eliminated'});
   await expect(handSkull).toBeVisible();
@@ -124,6 +133,8 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   expect(await host.evaluate(()=>knockoutEffects.filter(kind=>kind==='knockout'))).toEqual(['knockout']);
   await expect(host.locator('.game-result')).toContainText('won the round');await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
   await expect(tv.locator('.ll-result-action')).toHaveText(/Guest eliminated .* with Guard/);
+  await expect(tv.locator('.opponent .ll-avatar-wrap .ll-card')).toHaveCount(0);
+  await expect(tv.locator('.opponent').filter({hasText:'Guest'}).locator('.ll-discards [aria-label="View Princess (8)"]')).toBeVisible();
   await host.getByRole('button',{name:'Next round',exact:true}).click();await expect.poll(()=>g.round).toBe(2);expect(g.players[g.actor].id).toBe(room.players[1].id);
   await expect(handSkull).toHaveCount(0);
   await guest.setViewportSize({width:390,height:844});await expect(guest.locator('.hand')).toBeVisible();expect(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

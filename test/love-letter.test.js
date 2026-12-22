@@ -40,6 +40,8 @@ test('Priest reveals only to its player; no hand, draw, reserve or legal-action 
  const g=fixture([2,8],6);play(g,2,'p1');assert.equal(gameView(g,'p0').privateInfo.cards[0].value,6);
  for(const id of ['p1','p2',null]){const view=gameView(g,id);assert.equal(view.privateInfo,null);assert.ok(view.players.every(p=>!('hand'in p)&&!('revealedHand'in p)));assert.ok(!('reserved'in view)&&!('deck'in view));assert.ok(view.draw.cards.every(c=>c.playerId===id||!('cardId'in c)));}
  assert.deepEqual(gameView(g,null).hand,[]);assert.deepEqual(gameView(g,null).legal,[]);
+ g.privateInfo.p0.expiresAt=Date.now()-1;
+ assert.equal(gameView(g,'p0').privateInfo,null);
 });
 test('Baron privately compares cards, eliminates the lower one and leaves ties alive',()=>{
  for(const [held,other,loser]of [[6,4,'p1'],[2,6,'p0'],[4,4,null]]){const g=fixture([3,held],other);play(g,3,'p1');assert.deepEqual(g.players.filter(p=>p.out).map(p=>p.id),loser?[loser]:[]);assert.equal(gameView(g,'p0').privateInfo.cards[0].value,other);assert.equal(gameView(g,'p1').privateInfo.cards[0].value,held);assert.equal(gameView(g,'p2').privateInfo,null);}
@@ -63,7 +65,7 @@ test('Handmaid blocks others until its next turn; blocked non-Prince cards have 
 test('Prince can target self, forces self when all others protected, and uses the reserve after the final draw',()=>{
  const g=fixture([5,6]);g.players[1].protected=g.players[2].protected=true;const moves=legalActions(g,'p0').filter(a=>a.cardId===g.players[0].hand[0].id);assert.deepEqual(moves.map(a=>a.targetId),['p0']);play(g,5,'p0');assert.equal(g.players[0].hand[0].value,1);assert.equal(g.players[0].out,false);
  assert.equal(gameView(g,null).lastPlay.blockedBy,undefined);
- const last=fixture([5,6],7);last.deck=[];last.reserved=card(8);play(last,5,'p1');assert.equal(last.players[1].hand[0].value,8);assert.equal(last.reserved,null);assert.equal(last.phase,'round-over');assert.deepEqual(last.roundWinners,['p1']);
+ const last=fixture([5,6],7);last.deck=[];last.reserved=card(8);play(last,5,'p1');assert.deepEqual(last.players[1].discards.map(c=>c.value),[7,8]);assert.equal(last.reserved,null);assert.equal(last.phase,'round-over');assert.deepEqual(last.roundWinners,['p1']);
  const princess=fixture([5,6],8);play(princess,5,'p1');assert.equal(princess.players[1].out,true);assert.deepEqual(princess.players[1].discards.map(c=>c.value),[8]);
 });
 test('King swaps hands and playing Princess eliminates the player without applying their other card',()=>{
@@ -72,7 +74,11 @@ test('King swaps hands and playing Princess eliminates the player without applyi
 });
 test('rounds resolve the final effect, break equal ranks by discard total, award affection and enforce host next-round control',()=>{
  const g=fixture([4,6],6);g.deck=[];g.players[1].discards=[card(5)];g.players[2].hand=[card(2)];play(g,4);
- assert.equal(g.phase,'round-over');assert.deepEqual(g.roundWinners,['p1']);assert.equal(g.players[1].score,1);assert.ok(gameView(g,null).players.every(p=>p.revealedHand));
+ assert.equal(g.phase,'round-over');assert.deepEqual(g.roundWinners,['p1']);assert.equal(g.players[1].score,1);
+ const view=gameView(g,null);
+ assert.ok(view.players.every(p=>p.count===0&&!('revealedHand' in p)));
+ assert.deepEqual(view.players.map(p=>p.discards.map(c=>c.value)),[[4,6],[5,6],[2]]);
+ assert.deepEqual(view.lastPlay.roundDiscards,view.players.map(p=>p.discards.at(-1).id));
  assert.throws(()=>act(g,'p1',{type:'next-round'},{hostId:'p0'}));act(g,'p0',{type:'next-round'},{hostId:'p0'});assert.equal(g.round,2);assert.equal(g.players[g.actor].id,'p1');assert.equal(g.players[1].score,1);
  const final=fixture([1,8],6);final.players[2].out=true;final.players[2].hand=[];final.players[0].score=final.targetScore-1;play(final,1,'p1',6);assert.equal(final.finished,true);assert.deepEqual(final.winners,['p0']);assert.equal(final.players[0].score,final.targetScore);assert.deepEqual(legalActions(final,'p0'),[]);
 });

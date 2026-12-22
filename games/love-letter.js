@@ -2,6 +2,7 @@ import {randomInt,randomUUID} from 'node:crypto';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 const TARGETED_CARDS=[1,2,3,5,6];
+const PRIVATE_REVEAL_MS=2200;
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},
@@ -31,11 +32,17 @@ export function createGame(seats,random=randomInt,options=DEFAULT_OPTIONS){
  startRound(g,random(seats.length),random);return g;
 }
 function eliminate(g,p){p.discards.push(...p.hand);p.hand=[];p.out=true;p.protected=false;g.lastPlay.eliminatedId=p.id;note(g,`${p.name} is out of this round.`);}
+function revealPrivately(g,viewerId,target,kind){
+ g.privateInfo[viewerId]={id:g.lastPlay.id,kind,playerId:target.id,cards:[{...target.hand[0]}],expiresAt:Date.now()+PRIVATE_REVEAL_MS};
+}
 function endRound(g){
  const active=g.players.filter(p=>!p.out),highest=Math.max(...active.map(p=>p.hand[0]?.value??-1));
  const tied=active.filter(p=>p.hand[0]?.value===highest),total=p=>p.discards.reduce((sum,c)=>sum+c.value,0),best=Math.max(...tied.map(total));
  const winners=tied.filter(p=>total(p)===best);g.roundWinners=winners.map(p=>p.id);for(const p of winners)p.score++;
  g.winners=g.players.filter(p=>p.score>=g.targetScore).map(p=>p.id);g.finished=g.winners.length>0;g.phase=g.finished?'finished':'round-over';g.actor=-1;
+ g.lastPlay.roundDiscards=active.flatMap(p=>p.hand.map(c=>c.id));
+ for(const p of active){p.discards.push(...p.hand);p.hand=[];}
+ g.privateInfo={};
  note(g,`${winners.map(p=>p.name).join(' and ')} ${winners.length===1?'wins':'win'} round ${g.round}.`);
 }
 function finishTurn(g,index){
@@ -69,9 +76,9 @@ export function act(g,id,action,{hostId}={}){
  else if(c.value===4)p.protected=true;
  else if(target){
   if(c.value===1&&target.hand[0].value===action.guess)eliminate(g,target);
-  if(c.value===2)g.privateInfo[id]={kind:'priest',playerId:target.id,cards:[{...target.hand[0]}]};
+  if(c.value===2)revealPrivately(g,id,target,'priest');
   if(c.value===3){
-   g.privateInfo[id]={kind:'baron',playerId:target.id,cards:[{...target.hand[0]}]};g.privateInfo[target.id]={kind:'baron',playerId:id,cards:[{...p.hand[0]}]};
+   revealPrivately(g,id,target,'baron');revealPrivately(g,target.id,p,'baron');
    if(p.hand[0].value<target.hand[0].value)eliminate(g,p);else if(p.hand[0].value>target.hand[0].value)eliminate(g,target);
   }
   if(c.value===5){const discarded=target.hand.pop();target.discards.push(discarded);note(g,`${target.name} discards ${discarded.name}.`);if(discarded.value===8)eliminate(g,target);else {const replacement=g.deck.length?g.deck.shift():g.reserved;if(replacement===g.reserved)g.reserved=null;draw(g,target,replacement);}}
@@ -136,7 +143,8 @@ export function expireTurn(g){
  return g;
 }
 export function gameView(g,id){
- const own=g.players.find(p=>p.id===id),revealing=['round-over','finished'].includes(g.phase),pending=g.pendingPlay;
+ const own=g.players.find(p=>p.id===id),pending=g.pendingPlay;
+ const info=own&&pending?.playerId!==id?g.privateInfo[id]:null;
  const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(pending.stage==='target'?{targetId:pending.move.targetId,guess:pending.move.guess}:{} )}:null;
- return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards,...revealing&&!p.out?{revealedHand:p.hand}:{} })),privateInfo:own&&pending?.playerId!==id?g.privateInfo[id]||null:null,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
+ return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards})),privateInfo:info?.expiresAt>Date.now()?info:null,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
 }

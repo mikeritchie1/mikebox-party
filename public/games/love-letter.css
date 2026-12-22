@@ -39,8 +39,6 @@ body.in-game .ll-game .opponent-cards i+i{left:6px;margin:0}
 body.in-game .ll-game .opponent-cards .opponent-count{font-size:clamp(14px,calc(var(--ll-card-w)*.18),25px)}
 .ll-discards{position:relative;width:var(--ll-card-w);height:var(--ll-card-h);flex-shrink:0;isolation:isolate}
 .ll-discard-slot{position:absolute;left:0;top:0;transform:translateX(var(--offset))}
-.ll-revealed{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex}
-body.in-game .ll-game .ll-revealed .ll-card{width:24px;height:34px;border-radius:3px}
 .ll-eliminated .avatar,.ll-eliminated .opponent-identity>strong{opacity:.55}
 .ll-game .current-player .avatar{box-shadow:0 0 0 3px #edce89,0 0 15px #edce8955}
 .ll-player-badge{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #bf9560;border-radius:50%;background:#ead0a2;color:#42202a;vertical-align:middle}
@@ -80,6 +78,7 @@ body.in-game .ll-game .ll-preview .ll-card{position:relative;z-index:auto;width:
   to{box-shadow:0 0 0 2px #ffe0a8b3,0 0 16px #f6ba7199,0 6px 18px #20091099}
  }
  .ll-resolving .game-result{animation:ll-result-arrive 220ms ease-out 480ms both}
+ .ll-closing-round .game-result{animation-delay:620ms}
  .ll-impact{animation:ll-impact 440ms ease-out both}
  .ll-hand-skull.ll-knockout{animation:ll-hand-knockout 480ms cubic-bezier(.2,.7,.3,1) both}
  .ll-impact>.ll-skull{animation:ll-skull-pop 520ms ease-out both}

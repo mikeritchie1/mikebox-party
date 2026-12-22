@@ -1,5 +1,6 @@
 window.LoveLetterGame=(()=>{
  let ctx=null,target=null,legacyCard=null,selected=null,activity=null,roundKey=null;
+ let peekTimer,shownPeek=null,dismissedPeek=null;
  const names=['','Guard','Priest','Baron','Handmaid','Prince','King','Countess','Princess'];
  const effects=['','Guess a character other than Guard.','Look at another player\'s card.','Compare cards; lower value is out.','Protected until your next turn.','Discard a hand and draw again.','Trade hands with another player.','Must play with King or Prince.','Discarding this knocks you out.'];
  const locations=[null,[0,0],[5,0],[7,0],[0,1],[2,1],[4,1],[5,1],[6,1]],tokenTargets=[1,3,5,10];
@@ -21,9 +22,7 @@ window.LoveLetterGame=(()=>{
  function badge(icon,label){return `<span class="ll-player-badge ll-${icon}" role="img" aria-label="${label}" title="${label}">${ctx.icon(icon,16)}</span>`;}
  function opponent(p){
   const {state,esc}=ctx,seat=state.players.find(s=>s.id===p.id);
-  const held=p.revealedHand?.length
-   ? `<div class="ll-revealed">${p.revealedHand.map(c=>card(c,{tabletop:true})).join('')}</div>`
-   : p.count?`<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${p.count}</span></div>`:'';
+  const held=p.count?`<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${p.count}</span></div>`:'';
   return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${p.id===state.game.pendingPlay?.targetId?'ll-targeted':''} ${p.out?'ll-eliminated':''}" data-player-id="${p.id}">
    <div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${p.out?badge('skull','Eliminated'):p.protected?badge('shield','Protected'):''}${tokens(p)}${held}</div></div>
    <div class="ll-seat-cards">${discards(p)}</div>
@@ -31,12 +30,20 @@ window.LoveLetterGame=(()=>{
   </article>`;
  }
  function visibleCard(g,id){
-  return [...g.hand,...g.setAside,...g.players.flatMap(p=>[...p.discards,...p.revealedHand||[]])].find(c=>c.id===id);
+  return [...g.hand,...g.setAside,...g.players.flatMap(p=>p.discards)].find(c=>c.id===id);
+ }
+ function dismissPeek(){
+  const node=ctx.app.querySelector('.ll-preview[data-phase="private"]');
+  if(!node)return false;
+  dismissedPeek=shownPeek;
+  clearTimeout(peekTimer);
+  node.remove();
+  return true;
  }
  function inspect(c){
   const pending=ctx.state.game.pendingPlay;
   if(pending&&(pending.stage!=='choose'||pending.playerId===ctx.state.selfId))return;
-  legacyCard=null;target=null;selected=c;refresh();
+  dismissPeek();legacyCard=null;target=null;selected=c;refresh();
   const preview=ctx.app.querySelector('.ll-preview');
   (preview?.querySelector('button')||preview)?.focus({preventScroll:true});
  }
@@ -46,7 +53,7 @@ window.LoveLetterGame=(()=>{
   selected=null;legacyCard=null;target=null;refresh();
   if(restoreFocus&&id){
    const selector=CSS.escape(id);
-   const trigger=id.startsWith('seen-')?'[data-ll-seen]':id.startsWith('reference-')?'[data-ll-reference]':`[data-card="${selector}"],[data-ll-inspect="${selector}"]`;
+   const trigger=id.startsWith('reference-')?'[data-ll-reference]':`[data-card="${selector}"],[data-ll-inspect="${selector}"]`;
    ctx.app.querySelector(trigger)?.focus({preventScroll:true});
   }
  }
@@ -65,14 +72,14 @@ window.LoveLetterGame=(()=>{
    }).join('');
   return `<div class="ll-choices" role="group" aria-label="${target?`Guess ${playerName(target)}’s card`:'Choose a player'}">${content}</div>`;
  }
- function preview(g){
+ function preview(g,privateCard){
   const moves=choiceMoves(g),pending=g.pendingPlay;
   const localCard=legacyCard?g.hand.find(c=>c.id===legacyCard):null;
   const inspecting=selected&&!localCard&&(!pending||pending.stage==='choose'&&pending.playerId!==ctx.state.selfId);
-  const c=inspecting?selected:localCard||pending?.card;
+  const c=privateCard||(inspecting?selected:localCard||pending?.card);
   if(!c)return '';
-  const canPlay=inspecting&&g.legal.some(a=>a.cardId===c.id);
-  return `<aside class="ll-preview" tabindex="-1" aria-label="${inspecting?'Selected card':'Card being played'}" data-phase="${inspecting?'inspect':localCard?'choose':pending.stage}">
+  const canPlay=inspecting&&!privateCard&&g.legal.some(a=>a.cardId===c.id);
+  return `<aside class="ll-preview" tabindex="-1" aria-label="${privateCard?'Privately revealed card':inspecting?'Selected card':'Card being played'}" data-phase="${privateCard?'private':inspecting?'inspect':localCard?'choose':pending.stage}" ${privateCard?'aria-live="polite"':''}>
    ${card(c,{tabletop:true,inspectable:false})}
    ${canPlay?`<div class="ll-preview-actions"><button data-ll-discard="${c.id}">Play</button></div>`:choices(moves)}
   </aside>`;
@@ -80,10 +87,12 @@ window.LoveLetterGame=(()=>{
  function render(context){
   ctx=context;const {state,app,esc}=ctx,g=state.game,self=g.players.find(p=>p.id===state.selfId),watch=!self;
   const round=`${g.id}:${g.round}`;
-  if(round!==roundKey){selected=null;target=null;legacyCard=null;roundKey=round;}
-  const seenCard=!g.pendingPlay&&g.privateInfo?.cards[0];
-  if(selected&&!selected.id.startsWith('reference-')&&
-   selected.id!==`seen-${seenCard?.id}`&&!visibleCard(g,selected.id))selected=null;
+  if(round!==roundKey){selected=null;target=null;legacyCard=null;shownPeek=null;dismissedPeek=null;roundKey=round;}
+  clearTimeout(peekTimer);
+  const info=g.privateInfo,remaining=info?.expiresAt-Date.now()-ctx.offset;
+  const peek=!watch&&!g.pendingPlay&&remaining>0&&info.id!==dismissedPeek?info:null;
+  if(peek&&peek.id!==shownPeek){selected=null;legacyCard=null;shownPeek=peek.id;}
+  if(selected&&!selected.id.startsWith('reference-')&&!visibleCard(g,selected.id))selected=null;
   if(activity!==g.activity){target=null;legacyCard=null;activity=g.activity;}
   const actor=g.players.find(p=>p.id===g.actorId),roundOver=g.phase==='round-over',last=g.lastPlay;
   const name=id=>g.players.find(p=>p.id===id)?.name;
@@ -110,11 +119,15 @@ window.LoveLetterGame=(()=>{
     <div class="opponents player-roster">${opponents.map(opponent).join('')}</div>
    </div>
    <div class="game-status" role="status">${self?.protected?badge('shield','You are protected'):''}${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
-   <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${seenCard?'<button class="rail-button" data-ll-seen>Seen card</button>':''}</aside>
+   <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button></aside>
    ${hand}
-   ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${preview(g)}
+   ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${preview(g,peek?.cards[0])}
    ${g.finished?ctx.resultWindow(`<h1>${g.winners.map(id=>esc(g.players.find(p=>p.id===id).name)).join(' & ')}<span>win${g.winners.length===1?'s':''} Love Letter</span></h1>${outcome}`):roundOver?ctx.resultWindow(`${g.roundWinners.length===1?ctx.avatar(state.players.find(p=>p.id===g.roundWinners[0]),state.players.findIndex(p=>p.id===g.roundWinners[0])):''}<h1>${g.roundWinners.map(id=>esc(g.players.find(p=>p.id===id).name)).join(' & ')}<span>won the round</span></h1>${outcome}`,'<button class="button result-restart" data-ll-next>Next round</button>'):''}
   </section>`;
+  if(peek){
+   const node=app.querySelector('.ll-preview[data-phase="private"]');
+   peekTimer=setTimeout(()=>{dismissedPeek=peek.id;node?.remove();},remaining);
+  }
   if(move?.stage==='target'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)positionTargetCard(move.targetId);
  }
  async function send(move){if(!move)return;try{await ctx.request('move',move);}catch(error){ctx?.toast(error.message);} }
@@ -128,6 +141,7 @@ window.LoveLetterGame=(()=>{
  }
  function selectCard(id){const c=ctx?.state.game.hand.find(c=>c.id===id);if(c)inspect(c);}
  document.addEventListener('keydown',event=>{
+  if(ctx&&event.key==='Escape'&&dismissPeek()){event.preventDefault();return;}
   if(ctx&&event.key==='Escape'&&(selected||legacyCard)){event.preventDefault();cancelPreview(true);return;}
   const element=event.target.closest('[data-ll-inspect]');if(element&&['Enter',' '].includes(event.key)){event.preventDefault();element.click();}
  });
@@ -135,6 +149,7 @@ window.LoveLetterGame=(()=>{
   const button=event.target.closest('button');
   if(button?.dataset.llTokens){const index=tokenTargets.indexOf(state.options.targetScore??5),next=tokenTargets[Math.max(0,Math.min(tokenTargets.length-1,index+Number(button.dataset.llTokens)))];if(!button.disabled)request('set-options',{targetScore:next}).catch(error=>toast(error.message));return;}
   if(!ctx)return;
+  if(!event.target.closest('.ll-preview'))dismissPeek();
   const front=event.target.closest('[data-ll-inspect]');
   if(front){
    const id=front.dataset.llInspect;
@@ -145,11 +160,6 @@ window.LoveLetterGame=(()=>{
   if((selected||legacyCard)&&!event.target.closest('.ll-preview,.ll-game .hand [data-card]'))cancelPreview();
   if(!button||button.disabled)return;
   if(button.dataset.llDiscard){resolveCard(button.dataset.llDiscard);return;}
-  if(button.hasAttribute('data-ll-seen')){
-   const seen=ctx.state.game.privateInfo?.cards[0];
-   if(seen)inspect({...seen,id:`seen-${seen.id}`});
-   return;
-  }
   if(button.hasAttribute('data-ll-back')){target=null;refresh();}
   if(button.dataset.llTarget){target=button.dataset.llTarget;const moves=choiceMoves(ctx.state.game).filter(a=>a.targetId===target);if(moves.length===1)send(moves[0]);else refresh();}
   if(button.dataset.llGuess!==undefined)send(choiceMoves(ctx.state.game).find(a=>a.targetId===target&&a.guess===Number(button.dataset.llGuess)));
@@ -158,7 +168,7 @@ window.LoveLetterGame=(()=>{
  });
  function seat(id){return ctx.app.querySelector(`[data-player-id="${CSS.escape(id)}"]`);}
  function opponentHand(id){
-  return seat(id)?.querySelector('.opponent-cards i,.ll-revealed .ll-card');
+  return seat(id)?.querySelector('.opponent-cards i');
  }
  function drawOrigin(){
   const board=ctx?.rect(ctx.app.querySelector('.ll-game'));
@@ -181,7 +191,7 @@ window.LoveLetterGame=(()=>{
   const hands=new Map(state.game.players.map(p=>[
    p.id,rect(p.id===state.selfId?app.querySelector('.hand .ll-card'):opponentHand(p.id))
   ]));
-  return {hands,preview:rect(app.querySelector('.ll-preview:not([data-phase="inspect"]) .ll-card'))};
+  return {hands,preview:rect(app.querySelector('.ll-preview:is([data-phase="reveal"],[data-phase="choose"],[data-phase="target"]) .ll-card'))};
  }
  function animate(before,after,geometry,previousStatus,reducedMotion){
   if(!ctx||!after)return 0;
@@ -209,12 +219,21 @@ window.LoveLetterGame=(()=>{
   if(!before.pendingPlay)sound('play');
   if(last.eliminatedId)sound('knockout');
   if(reducedMotion)return 0;
-  app.querySelector('.ll-game').classList.add('ll-resolving');
+  const roundDiscards=new Set(last.roundDiscards);
+  const back=()=>'<div class="card-back"></div>';
+  const board=app.querySelector('.ll-game');
+  board.classList.add('ll-resolving');
+  if(roundDiscards.size)board.classList.add('ll-closing-round');
   flyFace(last.card,prior?.preview||handFrom(last.playerId,last.card.id),tableCard(last.card.id),'played-discard');
   for(const p of after.players){
    const old=before.players.find(old=>old.id===p.id);
    const newDiscards=p.discards.filter(c=>c.id!==last.card.id&&!old?.discards.some(d=>d.id===c.id));
-   newDiscards.forEach((c,i)=>flyFace(c,handFrom(p.id,c.id),tableCard(c.id),'effect-discard',80+i*90));
+   newDiscards.forEach((c,i)=>{
+    const from=handFrom(p.id,c.id),to=tableCard(c.id);
+    if(roundDiscards.has(c.id)){
+     fly(c,from||rect(seat(p.id)?.querySelector('.avatar')),rect(to),'round-discard',120+i*90,to,p.id===state.selfId?card:back);
+    }else flyFace(c,from,to,'effect-discard',80+i*90);
+   });
   }
   if(last.targetId&&last.card.value===6){
    const incoming=id=>{
@@ -225,7 +244,7 @@ window.LoveLetterGame=(()=>{
    for(const [fromId,toId,delay] of [[last.playerId,last.targetId,60],[last.targetId,last.playerId,150]]){
     const to=incoming(toId);
     const previousCard=fromId===state.selfId&&before.hand.find(c=>c.id!==last.card.id);
-    fly(null,handFrom(fromId,previousCard?.id)||drawOrigin(),rect(to),'swap',delay,to,()=>'<div class="card-back"></div>');
+    fly(null,handFrom(fromId,previousCard?.id)||drawOrigin(),rect(to),'swap',delay,to,back);
    }
   }
   if(last.eliminatedId===state.selfId)app.querySelector('.ll-hand-skull')?.classList.add('ll-knockout');
@@ -245,6 +264,6 @@ window.LoveLetterGame=(()=>{
   }
   return 490;
  }
- function help(){return `<h2 id="modal-title">Love Letter</h2><p>Classic Tempest edition &middot; 2&ndash;4 players &middot; 16 cards. Draw one, play one. Win a round by being the last player left or holding the highest card when the draw pile runs out. Tied ranks are decided by the total value of each player’s discarded cards. If both totals also tie, those players share the win.</p><div class="ll-reference">${names.slice(1).map((name,i)=>`<div>${card({id:`reference-${i}`,value:i+1},{tabletop:true})}<p><b>${i+1} ${name}:</b> ${effects[i+1]}</p></div>`).join('')}</div><p>Choose 1, 3, 5 or 10 affection tokens to win in the lobby; the default is 5. Each round win earns one token. The first player is chosen at random; round winners lead the next round. The host starts each new round. Drawing happens automatically at the start of your turn. Tap a card to enlarge it on the left. Tap away or press Escape to clear the selection. Use Seen card to revisit a card revealed to you. Choose Play to use a highlighted hand card, or swipe up on it to play directly. Use Cards to read the character reference. One card stays face down as a reserve; with 2 players, three more are set aside face up. The Prince uses the reserve if the draw pile is empty. Handmaid protection ends at the start of your next turn.</p><p class="ll-credit">Love Letter by Seiji Kanai. Original card artwork &copy; 2012 Alderac Entertainment Group; Andrew Hepworth and Jeffrey Himmelman. <a href="https://world-of-board-games.com.sg/docs/Love-Letter.pdf" target="_blank" rel="noopener">This edition’s rulebook</a> &middot; <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=412185866" target="_blank" rel="noopener">Card scan source</a></p><button class="button dark full" data-action="close">Close</button>`;}
- return {render,selectCard,flickCard:resolveCard,animate,capture,drawOrigin,help,card,lobbyOptions,unmount(){ctx=null;target=null;legacyCard=null;selected=null;activity=null;roundKey=null;}};
+ function help(){return `<h2 id="modal-title">Love Letter</h2><p>Classic Tempest edition &middot; 2&ndash;4 players &middot; 16 cards. Draw one, play one. Win a round by being the last player left or holding the highest card when the draw pile runs out. Tied ranks are decided by the total value of each player’s discarded cards. If both totals also tie, those players share the win.</p><div class="ll-reference">${names.slice(1).map((name,i)=>`<div>${card({id:`reference-${i}`,value:i+1},{tabletop:true})}<p><b>${i+1} ${name}:</b> ${effects[i+1]}</p></div>`).join('')}</div><p>Choose 1, 3, 5 or 10 affection tokens to win in the lobby; the default is 5. Each round win earns one token. The first player is chosen at random; round winners lead the next round. The host starts each new round. Drawing happens automatically at the start of your turn. Tap a card to enlarge it on the left. Tap away or press Escape to clear the selection. Privately revealed cards appear briefly and then disappear. Choose Play to use a highlighted hand card, or swipe up on it to play directly. Use Cards to read the character reference. One card stays face down as a reserve; with 2 players, three more are set aside face up. The Prince uses the reserve if the draw pile is empty. Handmaid protection ends at the start of your next turn.</p><p class="ll-credit">Love Letter by Seiji Kanai. Original card artwork &copy; 2012 Alderac Entertainment Group; Andrew Hepworth and Jeffrey Himmelman. <a href="https://world-of-board-games.com.sg/docs/Love-Letter.pdf" target="_blank" rel="noopener">This edition’s rulebook</a> &middot; <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=412185866" target="_blank" rel="noopener">Card scan source</a></p><button class="button dark full" data-action="close">Close</button>`;}
+ return {render,selectCard,flickCard:resolveCard,animate,capture,drawOrigin,help,card,lobbyOptions,unmount(){clearTimeout(peekTimer);shownPeek=null;dismissedPeek=null;ctx=null;target=null;legacyCard=null;selected=null;activity=null;roundKey=null;}};
 })();
