@@ -834,12 +834,15 @@ function renderLoveLetterGame(){
   bindHandBrowsing();observeGameLayout();
 }
 function renderPandemicGame(){
-  document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');gameResizeObserver?.disconnect();
-  document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;renderBrand(true);
+  document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
+  document.body.classList.toggle('hand-only',handOnly&&!!state.selfId&&!state.game.finished);
+  gameResizeObserver?.disconnect();renderBrand(true);
+  if(!document.querySelector('.header-toggle')){const toggle=document.createElement('button');toggle.className='icon-button header-toggle';toggle.dataset.action='header-toggle';gameStage.append(toggle);}
+  setHeaderHidden(headerHidden);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
-  controls.innerHTML=gameHeaderActions();
-  window.PandemicGame.render({app,state,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast});
+  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}" title="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  window.PandemicGame.render({app,state,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly});
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();

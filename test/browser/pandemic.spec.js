@@ -102,3 +102,31 @@ test('Pandemic exposes epidemic event windows, cure-card selection, shared victo
     await expect(host.locator('.empty-seat-slot')).toHaveCount(2);expect(x.errors).toEqual([]);
   }finally{await x.close();}
 });
+
+test('Pandemic switches views and shows spectator card counts without city search',async({browser})=>{
+  test.setTimeout(60000);const x=await setup(browser);
+  const {host,phone,tv,fixture,publish}=x;
+  try{
+    fixture();await publish();
+    await expect(tv.locator('.pandemic-opponent-count')).toHaveCount(2);
+    await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
+    await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
+    await expect(host.locator('.pandemic-board .pandemic-hand')).toBeVisible();
+    await expect(host.locator('.pandemic-board .pandemic-opponents')).toBeVisible();
+    await expect(host.locator('.pandemic-actions')).not.toContainText('Actions');
+    await expect(tv.locator('.pandemic-opponent-count').first()).toHaveText('3');
+    const right=tv.locator('.pandemic-opponent').nth(1);
+    expect(await right.evaluate(el=>el.querySelector('.pandemic-opponent-hand').getBoundingClientRect().right<=el.querySelector('.pandemic-player-info').getBoundingClientRect().left)).toBe(true);
+    await expect(tv.getByRole('button',{name:'Find city'})).toHaveCount(0);
+    await phone.getByRole('button',{name:'Hand only'}).click();
+    await expect(phone.locator('.pandemic-hand')).toBeVisible();
+    await expect(phone.locator('.pandemic-map')).toBeHidden();
+    await phone.getByRole('button',{name:'Show table'}).click();
+    await expect(phone.locator('.pandemic-map')).toBeVisible();
+    await phone.getByRole('button',{name:'Hide top bar'}).click();
+    await expect(phone.getByRole('button',{name:'Show top bar'})).toBeVisible();
+    await phone.getByRole('button',{name:'Show top bar'}).click();
+    await expect(phone.getByRole('button',{name:'Hide top bar'})).toBeVisible();
+    expect(x.errors).toEqual([]);
+  }finally{await x.close();}
+});

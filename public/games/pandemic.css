@@ -201,3 +201,25 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
 .pandemic-hand-mode .pandemic-hand .pandemic-card { height:175px; }
 .pandemic-hand-mode .pandemic-actions { top:auto; bottom:12px; left:8px; right:8px; transform:none; flex-direction:row; justify-content:center; }
 .pandemic-hand-mode .pandemic-turn { top:10px; bottom:auto; left:8px; right:8px; }
+
+.pandemic-opponent-hand { position:relative; }
+.pandemic-opponent-count { position:absolute; top:-10px; left:50%; transform:translateX(-50%); z-index:1; min-width:17px; padding:1px 3px; border-radius:9px; background:#edf7f5; color:#123448; font-size:11px; font-weight:800; line-height:15px; text-align:center; }
+@media (min-width:701px) {
+ .pandemic-spectating .pandemic-opponent:nth-child(even) { flex-direction:row-reverse; }
+ .pandemic-spectating .pandemic-opponent:nth-child(even) .pandemic-opponent-hand { margin-left:0; margin-right:6px; }
+}
+body.pandemic-playing .site-header { padding-left:65px; }
+body.pandemic-playing.header-hidden .site-header { flex-basis:0!important; }
+@media (max-width:700px), (orientation:landscape) and (max-height:540px) { body.pandemic-playing .site-header { padding-left:50px; } }
+@media (min-width:701px) {
+ .pandemic-board .pandemic-opponents { inset:85px 0 170px; height:auto; display:block; pointer-events:none; }
+ .pandemic-board .pandemic-opponent { position:absolute; width:115px; pointer-events:auto; }
+ .pandemic-board .pandemic-opponent:nth-child(1) { left:0; top:12%; }
+ .pandemic-board .pandemic-opponent:nth-child(2) { right:0; top:12%; flex-direction:row-reverse; }
+ .pandemic-board .pandemic-opponent:nth-child(2) .pandemic-opponent-hand { margin-left:0; margin-right:6px; }
+ .pandemic-board .pandemic-opponent:nth-child(3) { left:0; bottom:12%; }
+ .pandemic-board .pandemic-map-frame { inset:70px 115px 178px; }
+ .pandemic-board .pandemic-metrics { top:5px; left:8px; }
+ .pandemic-board .pandemic-city { top:78px; left:8px; }
+}
+body.pandemic-playing .header-toggle { z-index:100; }
