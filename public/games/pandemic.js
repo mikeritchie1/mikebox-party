@@ -168,7 +168,7 @@ window.PandemicGame=(()=>{
       <section><h3>Location cards</h3><div class="pandemic-gallery-examples"><figure>${cardMarkup(cityCard,{button:false})}<figcaption>Player city card</figcaption></figure><figure>${infectionCard(C(g.infectionDiscard.at(-1)?.id)||cityExample)}<figcaption>Infection city card</figcaption></figure><figure>${epidemicCard()}<figcaption>Epidemic card</figcaption></figure></div></section>
       <section><h3>Character cards</h3><div class="pandemic-gallery-roles">${data.roles.map(role=>roleCard(role)).join('')}</div></section>
       <section><h3>Event cards</h3><div class="pandemic-gallery-events">${data.events.map(event=>`<figure>${cardMarkup(event,{button:false})}<figcaption>${esc(event.name)}</figcaption></figure>`).join('')}</div></section>
-      <section class="pandemic-deck-summary"><h3>Decks and discards</h3><p>Player deck: ${g.playerDeckCount} cards. Discarded: ${g.playerDiscard.map(c=>esc(c.name)).join(', ')||'None'}.</p><p>Infection deck: ${g.infectionDeckCount} cards. Discarded: ${g.infectionDiscard.map(c=>esc(c.name)).join(', ')||'None'}.</p><p>Infection rate: ${g.infectionRate}. Epidemics: ${g.infectionRateIndex}/${g.options.difficulty}.</p><p>Research stations: ${g.stations.map(id=>C(id).name).join(', ')} (${g.stations.length}/6).</p><p>Removed infection cards: ${g.removedInfections.map(id=>C(id).name).join(', ')||'None'}.</p><h3>Recent turns</h3><p>${g.log.map(esc).join('<br>')}</p></section>
+
     </div>`);
   }
   async function send(move){

@@ -400,3 +400,25 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-epidemic-display .pandemic-epidemic-card { width:175px; height:245px; }
 .pandemic-epidemic-display .pandemic-epidemic-card li strong { font-size:13px; }
 .pandemic-epidemic-display .pandemic-epidemic-card li span { font-size:9px; }
+
+/* Two consistently sized cards per row in the deck gallery. */
+dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-width:none; }
+.pandemic-deck-gallery { max-height:72dvh; }
+.pandemic-gallery-examples, .pandemic-gallery-events, .pandemic-gallery-roles { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:18px; align-items:start; }
+.pandemic-deck-gallery figure { min-width:0; }
+.pandemic-deck-gallery .pandemic-card, .pandemic-deck-gallery .pandemic-infection-card, .pandemic-deck-gallery .pandemic-epidemic-card, .pandemic-gallery-roles .pandemic-character-card { box-sizing:border-box; display:block; width:100%; height:auto; aspect-ratio:1060 / 1484; margin:0; container-type:inline-size; }
+.pandemic-deck-gallery .pandemic-infection-card svg { height:100%; }
+.pandemic-gallery-roles .pandemic-character-card { overflow:hidden; }
+.pandemic-gallery-roles .pandemic-character-card header { font-size:7cqw; padding:3cqw; }
+.pandemic-gallery-roles .pandemic-character-card img { height:43%; margin:2% 0; }
+.pandemic-gallery-roles .pandemic-character-card ul { font-size:4.5cqw; line-height:1.25; padding:4cqw 3cqw 4cqw 9cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card { padding:5cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card header { font-size:8cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card li { gap:1cqw; margin:4cqw 0; }
+.pandemic-deck-gallery .pandemic-epidemic-card li strong { font-size:6cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card li span { font-size:4.5cqw; line-height:1.2; }
+.pandemic-deck-gallery .pandemic-infection-card header { font-size:5cqw; }
+.pandemic-deck-gallery .pandemic-infection-card strong { font-size:8cqw; }
+@media (orientation:portrait) and (max-width:1100px) {
+ body.phone-device.in-game dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100dvh - 30px)); }
+}

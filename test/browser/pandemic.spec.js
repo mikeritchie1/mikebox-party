@@ -133,6 +133,14 @@ test('Pandemic switches views and shows spectator card counts without city searc
     expect(await decks.locator('.pandemic-infection-card svg').getAttribute('viewBox')).not.toBe('0 0 1280 650');
     await expect.poll(()=>decks.locator('.pandemic-event-art').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
     await expect(decks.locator('.pandemic-gallery-examples .pandemic-atlas-card')).toHaveCount(1);
+    const galleryLayout=await decks.locator('.pandemic-deck-gallery').evaluate(gallery=>{
+      const selectors='.pandemic-gallery-examples .pandemic-card, .pandemic-gallery-examples .pandemic-infection-card, .pandemic-gallery-examples .pandemic-epidemic-card, .pandemic-gallery-roles .pandemic-character-card, .pandemic-gallery-events .pandemic-card';
+      return [...gallery.querySelectorAll(selectors)].map(card=>({width:card.offsetWidth,height:card.offsetHeight}));
+    });
+    expect(galleryLayout).toHaveLength(15);
+    for(const card of galleryLayout){expect(Math.abs(card.width-galleryLayout[0].width)).toBeLessThanOrEqual(1);expect(Math.abs(card.height-galleryLayout[0].height)).toBeLessThanOrEqual(1);}
+    await expect(decks.locator('.pandemic-deck-summary')).toHaveCount(0);
+    await expect(decks.locator('.pandemic-gallery-events')).toHaveCSS('grid-template-columns', /\S+px \S+px/);
     await tv.keyboard.press('Escape');
 
     await host.getByRole('button',{name:'Forecast card',exact:true}).click();
@@ -164,6 +172,12 @@ test('Pandemic switches views and shows spectator card counts without city searc
     expect(cardsLayout.decks[0].height).toBe(cardsLayout.hand.height);
     expect(cardsLayout.role.width).toBe(cardsLayout.hand.width);
     expect(cardsLayout.role.height).toBe(cardsLayout.hand.height);
+    await phone.getByRole('button',{name:'View decks and discards'}).click();
+    const phoneDecks=phone.getByRole('dialog',{name:'Decks'});
+    await expect(phoneDecks.locator('.pandemic-gallery-events')).toHaveCSS('grid-template-columns', /\S+px \S+px/);
+    const phoneCards=await phoneDecks.locator('.pandemic-gallery-examples figure').evaluateAll(figures=>figures.map(figure=>{const card=figure.firstElementChild;return [card.offsetWidth,card.offsetHeight];}));
+    expect(phoneCards[0]).toEqual(phoneCards[1]);expect(phoneCards[1]).toEqual(phoneCards[2]);
+    await phone.keyboard.press('Escape');
     await phone.getByRole('button',{name:'Hand only'}).click();
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
     await expect(phone.locator('.pandemic-map')).toBeHidden();
