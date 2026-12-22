@@ -1,0 +1,32 @@
+/* Keep the heading and both dashboard grids on one centered canvas. */
+body:not(.in-game):not(.in-lobby):has(.simple-home) #app{--dashboard-gutter:clamp(24px,6vw,80px);--dashboard-width:min(100%,1200px,calc((100dvh - var(--dashboard-overhead))*2 + var(--dashboard-gap)));width:calc(100% - var(--dashboard-gutter)*2);max-width:1400px;padding:0;margin-inline:auto}
+body:not(.in-game):not(.in-lobby) #app>.game-picker-top,body:not(.in-game):not(.in-lobby) #app>.simple-home{width:var(--dashboard-width);margin-inline:auto}
+body:not(.in-game):not(.in-lobby) #app>.simple-home{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--dashboard-gap)}
+/* Titles remain real text; the same generated artwork is used on every device. */
+body .simple-home.game-library>.game-tile{position:relative;isolation:isolate;container-type:inline-size;width:100%;max-width:none;min-width:0;min-height:44px;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid #ffffff45!important;border-radius:clamp(8px,1.2vw,16px);background:#172b29!important;box-shadow:0 5px 18px #28231920}
+.game-library .game-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none;transition:transform .25s ease}
+.game-library>.game-tile::after{content:'';position:absolute;inset:48% 0 0;background:linear-gradient(transparent,#070b1580 66%,#070b15aa);pointer-events:none;z-index:1}
+body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:auto 5% clamp(6px,6cqw,20px);margin:0;color:#fff8e9!important;text-shadow:0 2px 7px #0009!important;font-family:'Manrope','Segoe UI',sans-serif;font-size:clamp(10px,9cqw,30px);font-weight:800;font-style:normal;line-height:1.1;letter-spacing:-.025em;text-align:center;overflow-wrap:normal;pointer-events:none}
+.game-library>.game-tile:focus-visible{outline:3px solid #224a3c;outline-offset:5px}
+@media(hover:hover){.game-library>.game-tile:hover .game-cover{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.game-library .game-cover{transition:none}}
+@media(orientation:portrait) and (max-width:650px){
+ body:not(.in-game):not(.in-lobby){--dashboard-gap:8px}
+ body:not(.in-game):not(.in-lobby) #app>.game-picker-top{height:auto;min-height:44px;gap:8px;flex-wrap:wrap}
+ body:not(.in-game):not(.in-lobby) .game-picker-top h1{font-size:clamp(24px,7vw,34px)}
+ body:not(.in-game):not(.in-lobby) .room-browser>.host-tile{padding:5px;font-size:clamp(9px,2.6vw,13px);gap:3px}
+ .room-browser>.host-tile svg{width:20px;height:20px}
+ .room-browser>.room-tile{padding:4px;gap:3px}
+ .room-browser .room-tile-top{gap:2px;flex-wrap:wrap}.room-browser .room-tile-code{font-size:11px;letter-spacing:1px}
+ .room-browser .room-status{font-size:5px;padding:1px 2px}
+ .room-browser .room-pagination{gap:4px}
+}
+/* Small square room tiles keep the useful identity/count rather than cramming a roster. */
+@container (max-width:105px){
+ .room-players{display:none}
+ .room-host{font-size:0!important;line-height:1.15}
+ .room-host strong{display:block;font-size:8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .room-tile-top{flex-wrap:wrap;gap:2px}.room-status{display:none}
+ .room-tile-footer{margin-top:auto!important;font-size:7px!important}
+ .room-join-label,.last-room-label{display:none}
+}

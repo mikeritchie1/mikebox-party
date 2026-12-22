@@ -222,7 +222,7 @@ let lastRoom = null;
 try { lastRoom = JSON.parse(localStorage.getItem('mikebox-last-room')); } catch {}
 let userChoseLibrary = false;
 let selectedGame = gameDefinition(params.get('game'))&&params.get('game') ? params.get('game') : null;
-let roomPage=0;
+let roomPage=0,gamePage=0;
 let dashboardViewKey=null, dashboardTransition=null,dashboardChanging=false;
 function animateDashboardTiles() {
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -315,7 +315,10 @@ function renderHome() {
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
   if (!selectedGame) {
-    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div><section class="simple-home">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${g.title}">${gameScreen(g.id).tileArt()}<h2>${g.title}</h2></button>`).join('')}</section>`;
+    const pages=Math.max(1,Math.ceil(gameCatalog.length/8));gamePage=Math.max(0,Math.min(gamePage,pages-1));
+    const games=gameCatalog.slice(gamePage*8,gamePage*8+8);
+    const pager=pages>1?`<div class="room-pagination"><button data-action="games-previous" aria-label="Previous games" ${gamePage===0?'disabled':''}>${icon('arrow',17)}</button><span>${gamePage+1}/${pages}</span><button data-action="games-next" aria-label="Next games" ${gamePage===pages-1?'disabled':''}>${icon('arrow',17)}</button></div>`:'';
+    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1>${pager}</div><section class="simple-home game-library" aria-label="Choose a game">${games.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}"><img class="game-cover" src="/images/games/${g.id}.webp" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}</h2></button>`).join('')}</section>`;
     if(entering)animateDashboardTiles();
     return;
   }
@@ -791,6 +794,7 @@ document.addEventListener('click', async event => {
   if (action === 'join') return openJoin();
   if (action === 'select-game') { history.replaceState(null,'',`/?game=${button.dataset.game}`); switchDashboard(button.dataset.game); return; }
   if (action === 'game-library') { userChoseLibrary=true; history.replaceState(null,'','/'); switchDashboard(null); return; }
+  if(action==='games-previous'||action==='games-next'){gamePage+=action==='games-next'?1:-1;dashboardViewKey=null;renderHome();return;}
   if(action==='rooms-previous'||action==='rooms-next'){roomPage+=action==='rooms-next'?1:-1;dashboardViewKey=null;renderHome();return;}
   if (action === 'join-listed') return joinListed(button.dataset.code,button.dataset.spectator==='true');
   if (action === 'host') return createLobby();

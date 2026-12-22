@@ -4,7 +4,7 @@ import {createPartyServer} from '../../server.js';
 
 const ask=(socket,event,data={})=>new Promise((resolve,reject)=>socket.timeout(3000).emit(event,data,(error,result)=>error?reject(error):result.ok?resolve(result):reject(new Error(result.error))));
 
-test('eight dashboard tiles fit two rows, previews retain classic backs, and avatar choices scroll only vertically',async({browser})=>{
+test('eight dashboard tiles fit two rows, generated covers remain consistent, and avatar choices scroll only vertically',async({browser})=>{
   const party=createPartyServer();await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   const base=`http://127.0.0.1:${party.http.address().port}`,sockets=[];
   const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await context.newPage();
@@ -17,7 +17,8 @@ test('eight dashboard tiles fit two rows, previews retain classic backs, and ava
     }
     await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base);await expect(page.locator('#connection')).toContainText('LIVE');
     await page.getByRole('button',{name:'Customization',exact:true}).click();await page.getByRole('button',{name:'Durak skins',exact:true}).click();await page.getByRole('button',{name:'Classic blue',exact:true}).click();
-    await expect(page.locator('.durak-tile .back-card')).toHaveCSS('background-color','rgb(171, 36, 56)');
+    await expect(page.locator('.durak-tile .game-cover')).toHaveAttribute('src','/images/games/durak.webp');
+    expect(await page.locator('.game-cover').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
     await expect(page.getByRole('button',{name:'Shithead',exact:true})).toBeEnabled();
     expect(await page.locator('.durak-tile h2').evaluate(e=>getComputedStyle(e).textAlign)).toBe('center');
     await page.getByRole('button',{name:'Close customization',exact:true}).click();
@@ -29,7 +30,7 @@ test('eight dashboard tiles fit two rows, previews retain classic backs, and ava
       expect(new Set(layout.map(r=>r.x)).size).toBe(4);expect(new Set(layout.map(r=>r.y)).size).toBe(2);
       expect(layout.every(r=>r.w===r.h&&r.bottom<=size.height+1)).toBe(true);
       const full=page.locator('.room-tile').filter({hasText:'8/8 players'});
-      expect(await full.evaluate(e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll('.room-player-avatar,.room-player-name,.room-tile-footer')].every(p=>{const a=p.getBoundingClientRect();return a.top>=r.top&&a.bottom<=r.bottom+1})})).toBe(true);
+      expect(await full.evaluate(e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll('.room-player-avatar,.room-player-name,.room-tile-footer')].filter(p=>p.getClientRects().length).every(p=>{const a=p.getBoundingClientRect();return a.top>=r.top&&a.bottom<=r.bottom+1})})).toBe(true);
     }
     await page.setViewportSize({width:844,height:390});await page.screenshot({path:'test-results/dashboard-eight-landscape.png'});
     await page.getByRole('button',{name:'Next rooms',exact:true}).click();await expect(page.locator('.room-browser>button')).toHaveCount(2);
