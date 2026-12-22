@@ -72,6 +72,11 @@ function cardSound(kind) {
   source.connect(filter).connect(gain).connect(audioContext.destination); source.start();
   source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
 }
+function drawingSound(kind){
+  if(!audioContext||audioContext.state!=='running')return;
+  const now=audioContext.currentTime,notes=kind==='page'?[523.25,659.25]:kind==='ready'?[659.25,880]:[440];
+  notes.forEach((frequency,index)=>{const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+index*.075;oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.19);oscillator.connect(gain).connect(audioContext.destination);oscillator.start(start);oscillator.stop(start+.2);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};});
+}
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
   const reaction = reactions.find(r => r.id === emoji);
@@ -510,7 +515,7 @@ function renderGame() {
   if (!controls) { controls = document.createElement('div'); controls.className = 'game-header-controls'; document.querySelector('.site-header').insertBefore(controls,document.querySelector('.dashboard-profile')); }
   controls.innerHTML=gameHeaderActions(`${!watch ? `<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly ? 'Show table' : 'Hand only'}" title="${handOnly ? 'Show table' : 'Hand only'}">${icon(handOnly ? 'tv' : 'phone',21)}</button>` : ''}`);
   app.innerHTML = `<section class="game-page ${g.finished?'game-finished':''}"><i class="table-size-probe" aria-hidden="true"></i>
-    <div class="opponents" style="--opponent-count:${Math.max(1,state.players.length-(watch?0:1))}">${state.players.filter(p => p.id !== state.selfId).map((p, i) => {
+    <div class="opponents player-roster" style="--opponent-count:${Math.max(1,state.players.length-(watch?0:1))}">${state.players.filter(p => p.id !== state.selfId).map((p, i) => {
       const gp = g.players.find(gp => gp.id === p.id);
       return `<div data-player-id="${p.id}" class="opponent ${p.id === g.actorId ? 'current-player' : ''} ${!g.finished&&p.id===g.defenderId?'is-defending':!g.finished&&(g.attackerIds||[g.attackerId]).includes(p.id)?'is-attacking':''} ${gp.out ? 'player-out' : ''}">
         <div class="opponent-identity"><strong>${esc(p.name)}</strong>${avatar(p, state.players.findIndex(seat => seat.id === p.id),g.passedIds?.includes(p.id))}</div><div class="opponent-cards" aria-label="${gp.count} cards">${Array.from({length:Math.min(gp.count,12)},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${gp.count}</span></div>${timerBar(p.id)}
@@ -638,10 +643,11 @@ function observeGameLayout(){
   gameResizeObserver?.disconnect();const page=app.querySelector('.game-page');if(!page)return;
   fitGameLayout();gameResizeObserver??=new ResizeObserver(fitGameLayout);gameResizeObserver.observe(page);
 }
+function resultWindow(announcement){return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${announcement}</div>${host()?'<div class="result-actions"><button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button></div>':''}</div></div>`;}
 function gameResult(g) {
   if(!g.finished)return '';
   const loser=state.players.find(p=>p.id===g.loser);
-  return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${loser?avatar(loser,state.players.indexOf(loser)):''}<h1>${loser?`${esc(loser.name)}<span>is the <em class="game-script">Durak</em></span>`:'Draw'}</h1></div>${host()?'<div class="result-actions"><button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button></div>':''}</div></div>`;
+  return resultWindow(`${loser?avatar(loser,state.players.indexOf(loser)):''}<h1>${loser?`${esc(loser.name)}<span>is the <em class="game-script">Durak</em></span>`:'Draw'}</h1>`);
 }
 function setHeaderHidden(hidden) {
   headerHidden = hidden;
@@ -692,14 +698,14 @@ document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
 const gameScreens={
   durak:{tileArt:()=>artCards(false,true),lobbyOptions:()=>`${deckOptions()}<div class="starting-hand ${state.options.startingHand*state.players.length>state.deckSize?'invalid-deal':''}"><span>Starting hand</span><button data-action="starting-minus" aria-label="Decrease starting hand" ${!host()||state.options.startingHand<=1?'disabled':''}>-</button><output>${state.options.startingHand}</output><button data-action="starting-plus" aria-label="Increase starting hand" ${!host()||state.options.startingHand>=54*(state.options.decks??1)?'disabled':''}>+</button></div><label><input id="option-jokers" type="checkbox" ${state.options.jokers?'checked':''} ${!host()?'disabled':''}>Jokers included</label><div class="attack-options"><label><input id="option-neighbors" type="checkbox" ${state.options.attackMode==='neighbors'?'checked':''} ${!host()?'disabled':''}>Neighbors attack</label><label><input id="option-everyone" type="checkbox" ${state.options.attackMode==='everyone'?'checked':''} ${!host()?'disabled':''}>Everyone attacks</label></div>`,render:()=>renderGame(),rules:()=>durakRules(),unmount:()=>gameResizeObserver?.disconnect()},
-  drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>'<span class="drawing-round-length">30s words &middot; 60s drawings</span>',render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
+  drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>window.DrawingGame.lobbyOptions(state,host()),render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
   shithead:{tileArt:()=>window.ShitheadGame.tileArt(),lobbyOptions:()=>deckOptions()+window.ShitheadGame.lobbyOptions(state,host()),render:()=>renderShitheadGame(),rules:()=>openModal(window.ShitheadGame.help()),unmount:()=>window.ShitheadGame.unmount()},
   pandemic:{tileArt:()=>window.PandemicGame.tileArt(),lobbyOptions:()=>window.PandemicGame.lobbyOptions(state,host()),render:()=>renderPandemicGame(),rules:()=>openModal(window.PandemicGame.help()),unmount:()=>window.PandemicGame.unmount()}
 };
 function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
-function gameHeaderActions(extra=''){return `${spectatorControl()}<span class="header-room" title="Room code">${state.code}</span><button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
+function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');
   gameResizeObserver?.disconnect();document.querySelector('.header-toggle')?.remove();siteHeader.inert=false;
@@ -707,7 +713,7 @@ function renderDrawingGame() {
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:cardSound});
+  window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow});
 }
 function renderShitheadGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);

@@ -222,3 +222,53 @@ body.drawing-theme .drawing-game.phase-text:not(.has-previous)>.drawing-actions{
 body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{min-width:0;width:76px}
 body.drawing-theme .drawing-game .drawing-page .phrase-entry label{font-size:clamp(14px,1.7vw,21px)}
 @media(pointer:coarse), (max-width:700px), (max-height:540px){body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{width:52px}.drawing-page-number{font-size:11px}body.drawing-theme .drawing-game .drawing-page .phrase-entry label{font-size:14px}}
+
+/* Shared seat sizing across card and drawing games. */
+body{--roster-avatar-size:56px;--roster-name-size:15px}
+body .player-roster .opponent .avatar{width:var(--roster-avatar-size)!important;height:var(--roster-avatar-size)!important;min-width:var(--roster-avatar-size)!important;font-size:calc(var(--roster-avatar-size)*.67)!important}
+body .player-roster .opponent strong{font-size:var(--roster-name-size)!important;line-height:1.2}
+body.drawing-theme .drawing-game .drawing-opponents{height:clamp(136px,21dvh,190px);padding:3px 10px 8px 150px;gap:clamp(0px,1vw,18px)}
+body.drawing-theme .drawing-game .drawing-opponents .opponent-identity{flex-direction:column;gap:6px}
+body.drawing-theme .drawing-game>.drawing-workspace{top:clamp(136px,21dvh,190px)}
+body.drawing-theme .drawing-game.phase-finished>.drawing-opponents{display:grid}
+body.drawing-theme .drawing-game.phase-finished>.drawing-actions{display:flex}
+body.drawing-theme .drawing-game.phase-reveal>.drawing-workspace{top:54px}
+body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
+/* Keep the final page and seats in place beneath the shared result window. */
+body.drawing-theme .drawing-game>.game-result{inset:clamp(136px,21dvh,190px) 110px 16px 24px;background:none;backdrop-filter:none;padding:0;pointer-events:none;z-index:30}
+body.drawing-theme .drawing-game .game-result-content{width:min(100%,430px);padding:14px 18px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;pointer-events:auto;background:linear-gradient(145deg,#fcf7ef,#e9dcec);border:2px solid #a28bb3;box-shadow:0 8px 24px #30203c40;color:#302d3b}
+body.drawing-theme .drawing-game .result-announcement h1{font-size:28px;line-height:1.15}
+body.drawing-theme .drawing-game .result-actions{margin:0;gap:10px;flex-wrap:nowrap}
+body.drawing-theme .drawing-game .result-actions button{min-height:36px;padding:8px 12px;font-size:13px}
+body.drawing-theme .drawing-game .result-restart{background:#65537d;color:white}
+body.drawing-theme .drawing-game .result-lobby{background:#e5ddeb;color:#302d3b}
+body.drawing-theme .drawing-game .drawing-page-number{font-size:16px;font-weight:800}
+body.drawing-theme .drawing-page .reveal-controls{position:absolute;left:50%;right:auto;bottom:0;transform:translateX(-50%);margin:0;justify-content:center;gap:10px}
+body.drawing-theme .drawing-page .reveal-controls button{width:92px;height:40px;min-width:92px;min-height:40px;padding:6px 10px;font-size:15px}
+body.drawing-theme .phase-reveal .drawing-page-footer{height:42px}
+body.drawing-theme .phase-reveal .drawing-page-content{bottom:58px}
+body.drawing-theme .booklet-owner .avatar{display:flex;width:40px;height:40px;font-size:27px;flex-shrink:0}
+body.drawing-theme .drawing-game.phase-reveal>.booklet-owner{top:4px;height:44px;flex-wrap:nowrap}
+body.drawing-theme.in-lobby .seats-heading,body.drawing-theme.in-lobby .seats-heading>span{color:#51445f!important;opacity:1}
+body.drawing-theme.in-lobby .lobby-toolbar h1{color:#65537d!important;text-shadow:none!important}
+body.drawing-theme .drawing-turn-options{color:#302d3b;font-size:14px}
+.drawing-turn-options output{min-width:110px;text-align:center;font-weight:700}
+@media(pointer:coarse), (max-width:700px), (max-height:540px){
+ body{--roster-avatar-size:34px;--roster-name-size:10px}
+ body.drawing-theme .drawing-game .drawing-opponents{height:90px;padding:2px 4px 8px 100px;gap:3px}
+ body.drawing-theme .drawing-game .drawing-opponents .opponent-identity{gap:3px}
+ body.drawing-theme .drawing-game>.drawing-workspace{top:90px}
+ body.drawing-theme .drawing-game.phase-reveal>.drawing-workspace{top:46px}
+ body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
+ body.drawing-theme .drawing-game>.game-result{inset:90px 76px 12px 12px}
+ body.drawing-theme .drawing-game .result-announcement h1{font-size:23px}
+ body.drawing-theme .drawing-game .drawing-page-number{font-size:14px}
+ body.drawing-theme .drawing-page .reveal-controls{gap:6px}
+ body.drawing-theme .drawing-page .reveal-controls button{width:65px;height:34px;min-width:65px;min-height:34px;font-size:13px}
+ body.drawing-theme .phase-reveal .drawing-page-content{bottom:50px}
+ body.drawing-theme .phase-reveal .drawing-page-footer{height:36px}
+ body.drawing-theme .booklet-owner .avatar{width:30px;height:30px;font-size:21px}
+ body.drawing-theme .drawing-game.phase-reveal>.booklet-owner{height:36px;font-size:16px;gap:7px}
+ body.in-game .sh-game .player-roster .opponent-identity{height:auto;min-height:34px}
+}
+body.drawing-theme .drawing-game .result-announcement h1{color:#302d3b}

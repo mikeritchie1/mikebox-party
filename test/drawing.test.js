@@ -10,7 +10,7 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
   for(let n=2;n<=8;n++){
     const seats=players(n),g=drawing.createGame(seats);
     for(let round=0;round<n;round++){
-      assert.equal(drawing.turnClock(g).duration,round%2?60000:30000);
+      if(round===0)assert.equal(drawing.turnClock(g),null);else assert.equal(drawing.turnClock(g).duration,60000);
       for(let i=0;i<n;i++){
         const v=drawing.gameView(g,seats[i].id),bookIndex=(i-round+n)%n;
         assert.equal(v.previous?.authorId,round?seats[(i-1+n)%n].id:undefined);
@@ -44,7 +44,7 @@ test('autosaved drafts survive deadlines, readiness keeps a fixed clock, and sta
   assert.equal(g.activity,0);assert.equal(drawing.gameView(g,'p2').draft,null);
   assert.throws(()=>drawing.saveDraft(g,'p1',{round:0,text:'changed'}),/closed/);
   assert.throws(()=>drawing.saveDraft(g,'stranger',{round:0,text:'bad'}),/Players/);
-  drawing.expireTurn(g);assert.equal(g.books[0].pages[0].text,'unfinished thought');assert.equal(g.books[2].pages[0].text,'');
+  drawing.expireTurn(g);assert.equal(g.round,0);drawing.act(g,'p0',{type:'submit',round:0,text:'unfinished thought'});drawing.act(g,'p2',{type:'submit',round:0,text:'last phrase'});assert.equal(g.books[0].pages[0].text,'unfinished thought');assert.equal(g.books[2].pages[0].text,'last phrase');
   assert.throws(()=>drawing.saveDraft(g,'p0',{round:0,text:'late'}),/closed/);
   assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],points:[[NaN,2]]}]}),/inside/);
   assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],color:'url(bad)'}]}),/brush/);
@@ -71,7 +71,8 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   await ask(guest,'move',{type:'submit',round:0,text:'guest phrase'});
   assert.equal(room.turnEndsAt,initialDeadline);assert.equal(watch.state.game.draft,undefined);assert.equal(guest.state.game.draft.text,'guest phrase');
   const until=async pred=>{const end=Date.now()+4000;while(!pred()){assert.ok(Date.now()<end);await new Promise(r=>setTimeout(r,10));}};
-  await until(()=>host.state.game.phase==='drawing');assert.equal(guest.state.game.previous.text,'saved before timeout');
+  assert.equal(initialDeadline,null);assert.equal(room.game.round,0);await ask(host,'move',{type:'submit',round:0,text:'saved before timeout'});
+  await until(()=>host.state.game.phase==='drawing'&&guest.state.game.phase==='drawing');assert.equal(guest.state.game.previous.text,'saved before timeout');
   await ask(host,'game-draft',{round:1,strokes:ink});
   await until(()=>host.state.game.phase==='reveal');
   assert.equal((await ask(watch,'move',{type:'next'})).ok,false);
@@ -79,4 +80,17 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   await ask(guest,'move',{type:'next'});await ask(guest,'move',{type:'next'});await ask(guest,'move',{type:'finish-book'});
   assert.equal(room.game.finished,true);assert.equal((await ask(guest,'back-to-lobby')).ok,false);
   await ask(host,'back-to-lobby');assert.equal(room.status,'lobby');assert.equal(room.players.length,2);assert.equal(room.spectators.length,1);
+});
+
+test('drawing turn duration options leave the opening untimed and apply equally to drawing and guessing',()=>{
+ for(const turnSeconds of [30,60,90,120,null]){
+  const g=drawing.createGame(players(3),undefined,{turnSeconds});assert.equal(drawing.turnClock(g),null);drawing.expireTurn(g);assert.equal(g.round,0);
+  for(const p of g.players)drawing.act(g,p.id,{type:'submit',round:0,text:'Opening'});
+  assert.equal(drawing.turnClock(g)?.duration??null,turnSeconds===null?null:turnSeconds*1000);
+  if(turnSeconds===null){drawing.expireTurn(g);assert.equal(g.round,1);for(const p of g.players)drawing.act(g,p.id,{type:'submit',round:1,strokes:ink});}
+  else {drawing.saveDraft(g,'p0',{round:1,strokes:ink});drawing.expireTurn(g);assert.deepEqual(g.books[2].pages[1].strokes,ink);}
+  assert.equal(g.phase,'text');assert.equal(drawing.turnClock(g)?.duration??null,turnSeconds===null?null:turnSeconds*1000);
+ }
+ for(const turnSeconds of [0,15,45,'60',-1])assert.throws(()=>drawing.validateOptions({turnSeconds}));
+ assert.equal(drawing.createGame(players(2)).options.turnSeconds,60);
 });

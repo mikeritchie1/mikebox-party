@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
 export const PAGE_SIZE = 4096;
-export function createGame(players) {
+export const DEFAULT_OPTIONS=Object.freeze({turnSeconds:60});
+export function validateOptions(data={}){const turnSeconds=data.turnSeconds===undefined?60:data.turnSeconds;if(![30,60,90,120,null].includes(turnSeconds))throw new Error('Choose 30 seconds, 1 minute, 1.5 minutes, 2 minutes or no time limit.');return {turnSeconds};}
+export function createGame(players,_random,settings={}) {
+  const options=validateOptions(settings);
   if (players.length < 2 || players.length > 8) throw new Error('Drawing Game needs 2–8 players.');
-  return { id: randomUUID(), players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:0, revealPage:-1, finished:false };
+  return { id: randomUUID(), options, players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:0, revealPage:-1, finished:false };
 }
 function seat(g,id) { const i=g.players.findIndex(p=>p.id===id); if(i<0) throw new Error('Players only.'); return i; }
 function bookFor(g,id) { return g.books[(seat(g,id)-g.round+g.players.length)%g.players.length]; }
@@ -53,8 +56,8 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   }else throw new Error('That page is unavailable.');
   g.activity++;
 }
-export function expireTurn(g) { if(['text','drawing'].includes(g.phase))advance(g); }
-export function turnClock(g) { return ['text','drawing'].includes(g.phase)?{kind:`${g.phase}-${g.round}`,duration:g.phase==='text'?30000:60000,playerIds:g.players.filter(p=>!g.ready.includes(p.id)).map(p=>p.id)}:null; }
+export function expireTurn(g) { if(g.round>0&&g.options?.turnSeconds!==null&&['text','drawing'].includes(g.phase))advance(g); }
+export function turnClock(g) {const duration=g.options?.turnSeconds===undefined?60:g.options.turnSeconds;return g.round>0&&duration!==null&&['text','drawing'].includes(g.phase)?{kind:`${g.phase}-${g.round}`,duration:duration*1000,playerIds:g.players.filter(p=>!g.ready.includes(p.id)).map(p=>p.id)}:null; }
 export function gameView(g,id) {
   const player=g.players.some(p=>p.id===id);
   const view={id:g.id,phase:g.phase,round:g.round,totalRounds:g.players.length,players:g.players,readyIds:[...g.ready],finished:g.finished,pageSize:PAGE_SIZE};
@@ -62,7 +65,7 @@ export function gameView(g,id) {
     const book=bookFor(g,id);view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);
   }
-  if(g.phase==='reveal')view.reveal={ownerId:g.books[g.revealBook].ownerId,bookIndex:g.revealBook,pageIndex:g.revealPage,pageCount:g.books[g.revealBook].pages.length,cover:g.revealPage<0,page:g.books[g.revealBook].pages[g.revealPage]||null};
+  if(g.phase==='reveal'||g.finished){const bookIndex=Math.min(g.revealBook,g.books.length-1),book=g.books[bookIndex],pageIndex=g.finished?book.pages.length-1:g.revealPage;view.reveal={ownerId:book.ownerId,bookIndex,pageIndex,pageCount:book.pages.length,cover:pageIndex<0,page:book.pages[pageIndex]||null};}
   return view;
 }
 export function botAction(g,id) {

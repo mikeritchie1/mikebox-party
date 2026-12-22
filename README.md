@@ -47,11 +47,11 @@ The same tab can reconnect and recover its seat or spectator-host controls. Offl
 
 ## Drawing Game
 
-Everyone starts a booklet with a word or phrase (30 seconds). Booklets pass one seat left each round: draw the previous phrase (60 seconds), then describe the previous drawing (30 seconds), alternating until every player has contributed once to each booklet. Only the previous page is visible during play. Click **Ready** to submit; everyone ready advances early. At timeout the server uses each player's latest autosaved draft, including unfinished drawings.
+Everyone starts a booklet with an untimed word or phrase. Once everyone clicks **Ready**, booklets pass one seat left each round: draw the previous phrase, then describe the previous drawing, alternating until every player has contributed once to each booklet. The host chooses one limit for all later turns: 30 seconds, 1 minute (default), 1.5 minutes, 2 minutes, or no time limit. Everyone ready advances early; otherwise a timed turn advances automatically and saves unfinished drafts.
 
-The white drawing page is 4096 x 4096. Draw with one finger or a mouse; use two fingers to pan and pinch to zoom. The hand tool pans with one pointer, and mouse-wheel and +/- controls zoom. Brush and eraser have independent sizes. Color, undo, redo and Fit are available. Received drawings fit their actual ink bounds automatically, and viewers can pan and zoom them.
+The drawing canvas uses a 4096 x 4096 ink layer. Click the page or **Draw mode** for a distraction-free workspace. Draw with one finger or a mouse; use two fingers or the hand tool to pan, and pinch, wheel or use +/- to zoom. Brush and eraser have independent sizes. **Back to page** fits the remaining ink into the same booklet page used for writing, drawing and guessing. Phone drawing tools sit in a left sidebar. Page numbers and the countdown bar stay on the page.
 
-At reveal, everyone sees the same page. The booklet's original owner controls **Back**, **Next** and **Finish**; Finish at the last page moves to the next player?s booklet. If the owner disconnects, the host can present it. Spectators watch the shared reveal without seeing private pages earlier. After all booklets, only the host can restart or return everyone to the lobby. Drawing Game supports 2-8 players. Optional practice bots make simple sketches and guesses; they are not an AI image-recognition service.
+At reveal, everyone sees a shared cover and pages. The booklet owner controls **Back** and **Next**; Next on the last page opens the next booklet. The host can present bot-owned or disconnected owners' books. Dedicated drawing-game chimes accompany page turns and submissions. After all books, the player row and final page remain visible behind the shared result window. Only the host can restart or return the room to the lobby. Drawing Game supports 2-8 players, including practice bots with simple sketch and guessing heuristics.
 
 ## Durak rules used here
 

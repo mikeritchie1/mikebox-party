@@ -6,7 +6,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
   await page.goto('/');await page.getByRole('button',{name:'Drawing Game',exact:true}).click();
   await page.getByRole('button',{name:'Host game',exact:true}).click();
   await expect(page.locator('.simple-lobby h1')).toHaveText('Drawing Game');
-  await expect(page.locator('.starting-hand')).toHaveCount(0);
+  await expect(page.locator('.starting-hand:not(.drawing-turn-options)')).toHaveCount(0);
   const code=await page.locator('.room-code').innerText();
   const contexts=[];const pages=[page];
   try{
@@ -55,7 +55,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
       await owner.getByRole('button',{name:'Next',exact:true}).click();
     }
-    for(const p of pages)await expect(p.locator('.drawing-finished')).toBeVisible();
+    for(const p of pages)await expect(p.locator('.game-result')).toBeVisible();
     await page.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of pages)await expect(p.locator('.seat')).toHaveCount(3);
     expect(errors).toEqual([]);await page.screenshot({path:'test-results/drawing-lobby.png'});
   }finally{for(const c of contexts)await c.close();}
