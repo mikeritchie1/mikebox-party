@@ -77,7 +77,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    expect(host.locator('.hand-section')).toHaveClass(/ll-targeted/),
    expect(tv.locator('.opponent.ll-targeted')).toHaveCount(1),
   ]);
-  await expect(host.locator('.game-result')).toContainText('won the round');await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
+  await expect(host.locator('.game-result')).toContainText('won the round');await expect(host.getByRole('img',{name:'You have been eliminated'})).toBeVisible();await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
   await host.getByRole('button',{name:'Next round',exact:true}).click();await expect.poll(()=>g.round).toBe(2);expect(g.players[g.actor].id).toBe(room.players[1].id);
   await guest.setViewportSize({width:390,height:844});await expect(guest.locator('.hand')).toBeVisible();expect(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await guest.getByRole('button',{name:'Cards',exact:true}).click();await guest.locator('.ll-reference [data-ll-inspect]').first().click();await expect(cardPreview).toBeVisible();await expect(guest.getByRole('dialog')).toHaveCount(0);expect(await cardPreview.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})).toBe(true);await expect(cardPreview.getByRole('button')).toHaveCount(0);await guest.keyboard.press('Escape');
@@ -98,6 +98,15 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
   await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();await expect(page.locator('.opponent')).toHaveCount(3);
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game;g.players[0].score=10;g.players[1].score=7;g.players[2].score=5;g.players[1].discards=[card(1),card(4),card(2)];g.players[2].discards=[card(3)];g.players[0].discards=[card(5)];g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await expect(page.locator('.ll-self-identity .ll-tokens i')).toHaveCount(10);await expect(page.locator('.opponent').first().locator('.ll-tokens i')).toHaveCount(7);expect(await page.locator('.ll-self-identity .ll-tokens i').evaluateAll(es=>new Set(es.map(e=>e.offsetTop)).size)).toBe(2);
+  const rightSeat=page.locator('.opponent').last(),rightDiscards=rightSeat.locator('.ll-discard-slot');
+  g.actor=1;g.players[3].out=true;g.players[3].hand=[];
+  g.players[3].discards=Array.from({length:8},(_,i)=>card(i+1));g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await expect(rightDiscards).toHaveCount(8);
+  await expect(rightSeat.getByRole('img',{name:'Eliminated',exact:true})).toBeVisible();
+  await expect(rightSeat).not.toContainText('Out');
+  await expect(rightSeat.locator('.avatar')).toHaveCSS('opacity','0.55');
+  await expect(rightSeat.locator('.ll-discards')).toHaveCSS('opacity','1');
+  await expect(rightSeat).toHaveCSS('opacity','1');
   await expect(page.locator('.ll-self-strip .avatar')).toHaveCount(0);
   await expect(page.locator('.ll-self-identity .ll-tokens i').first()).toHaveCSS('background-color','rgb(237, 84, 84)');
   const matchingOpponentTokens=await page.locator('.opponent').evaluateAll(es=>es.filter(e=>e.querySelector('.ll-tokens i')).every(e=>getComputedStyle(e.querySelector('.ll-tokens i')).backgroundColor===getComputedStyle(e.querySelector('.avatar')).backgroundColor&&!e.querySelector('.ll-tokens svg')));expect(matchingOpponentTokens).toBe(true);
@@ -110,6 +119,22 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
    const layout=await page.evaluate(()=>{const page=document.querySelector('.ll-game').getBoundingClientRect(),hand=document.querySelector('.hand').getBoundingClientRect(),table=document.querySelector('.ll-table').getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>innerWidth,handBottom:hand.bottom,pageBottom:page.bottom,tableBottom:table.bottom,handTop:hand.top};});
    await expect.poll(()=>page.locator('.opponent').evaluateAll(es=>es.every(e=>{const avatar=e.querySelector('.avatar').getBoundingClientRect(),cards=e.querySelector('.ll-discards').getBoundingClientRect();return cards.top>=avatar.bottom&&cards.top-avatar.bottom<32&&Math.abs((avatar.left+avatar.width/2)-(cards.left+cards.width/2))<2;}))).toBe(true);
    const size=await page.locator('.hand .ll-card').first().evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight}));expect(await page.locator('.draw-pile>.card-back').evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight}))).toEqual(size);expect(await page.locator('.ll-discards .ll-card').evaluateAll(es=>es.every(e=>Math.abs(e.offsetWidth-es[0].offsetWidth)<=1&&Math.abs(e.offsetHeight-es[0].offsetHeight)<=1))).toBe(true);
+   const pile=await rightDiscards.evaluateAll(slots=>{
+    const cards=slots.map(slot=>slot.querySelector('.ll-card')),bounds=cards.map(card=>card.getBoundingClientRect());
+    const last=bounds.at(-1);
+    return {
+     ordered:bounds.every((rect,i)=>i===0||rect.left>bounds[i-1].left),
+     visible:bounds.every((rect,i)=>{
+      const end=i===bounds.length-1?rect.right:bounds[i+1].left;
+      return document.elementFromPoint((rect.left+end)/2,rect.top+rect.height/2)?.closest('.ll-card')===cards[i];
+     }),
+     newestOnTop:document.elementFromPoint(last.left+2,last.top+last.height/2)?.closest('.ll-card')===cards.at(-1),
+     right:last.right,
+     reactions:document.querySelector('.emoji-toggle').getBoundingClientRect().left
+    };
+   });
+   expect(pile.ordered&&pile.visible&&pile.newestOnTop).toBe(true);
+   expect(pile.reactions-pile.right).toBeGreaterThan(8);
    await page.screenshot({path:`test-results/love-letter-${viewport.width}.png`});expect(layout.overflow,JSON.stringify({viewport,layout})).toBe(false);expect(layout.handBottom).toBeLessThanOrEqual(layout.pageBottom+1);
   }
   await page.setViewportSize({width:390,height:844});await expect(page.locator('.opponent')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.ll-game')).toBeVisible();await page.screenshot({path:'test-results/love-letter-four-player-portrait.png'});

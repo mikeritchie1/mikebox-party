@@ -14,8 +14,23 @@ window.LoveLetterGame=(()=>{
   const players=ctx.state.players,index=players.findIndex(p=>p.id===id);
   return index<0?'':`<span class="ll-player-avatar" aria-hidden="true">${ctx.avatar(players[index],index)}</span>`;
  }
- function discards(p){return `<div class="ll-discards" style="--count:${Math.max(1,p.discards.length)}">${p.discards.map((c,i)=>`<div class="ll-discard-slot" style="--i:${i}">${card(c,{tabletop:true})}</div>`).join('')}${p.revealedHand?.map(c=>`<div class="ll-revealed">${card(c,{tabletop:true})}</div>`).join('')||''}</div>`;}
- function opponent(p){const {state,esc}=ctx,seat=state.players.find(s=>s.id===p.id);return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${p.id===state.game.pendingPlay?.targetId?'ll-targeted':''} ${p.out?'player-out':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${tokens(p)}<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}${p.count?`<span class="opponent-count">${p.count}</span>`:''}</div></div></div><div class="ll-seat-cards">${discards(p)}</div>${p.protected||p.out?`<span class="ll-player-state">${p.protected?'Protected':'Out'}</span>`:''}${ctx.host&&!seat?.bot&&!seat?.connected?`<button class="icon-button" data-action="replace" data-id="${p.id}" aria-label="Replace ${esc(p.name)} with bot">${ctx.icon('bot',17)}</button>`:''}</article>`;}
+ function discards(p){
+  const intervals=p.discards.length-1,step=Math.min(40,80/Math.max(1,intervals));
+  return `<div class="ll-discards">${p.discards.map((c,i)=>`<div class="ll-discard-slot" style="--offset:${(i-intervals/2)*step}%">${card(c,{tabletop:true})}</div>`).join('')}</div>`;
+ }
+ function skull(label){return `<span class="ll-skull" role="img" aria-label="${label}">${ctx.icon('skull',16)}</span>`;}
+ function opponent(p){
+  const {state,esc}=ctx,seat=state.players.find(s=>s.id===p.id);
+  const held=p.revealedHand?.length
+   ? `<div class="ll-revealed">${p.revealedHand.map(c=>card(c,{tabletop:true})).join('')}</div>`
+   : p.count?`<div class="opponent-cards" aria-label="${p.count} hidden character cards">${Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${p.count}</span></div>`:'';
+  return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${p.id===state.game.pendingPlay?.targetId?'ll-targeted':''} ${p.out?'ll-eliminated':''}" data-player-id="${p.id}">
+   <div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${p.out?skull('Eliminated'):''}${tokens(p)}${held}</div></div>
+   <div class="ll-seat-cards">${discards(p)}</div>
+   ${p.protected&&!p.out?'<span class="ll-player-state">Protected</span>':''}
+   ${ctx.host&&!seat?.bot&&!seat?.connected?`<button class="icon-button" data-action="replace" data-id="${p.id}" aria-label="Replace ${esc(p.name)} with bot">${ctx.icon('bot',17)}</button>`:''}
+  </article>`;
+ }
  function visibleCard(g,id){
   return [...g.hand,...g.setAside,...g.players.flatMap(p=>[...p.discards,...p.revealedHand||[]])].find(c=>c.id===id);
  }
@@ -70,17 +85,17 @@ window.LoveLetterGame=(()=>{
   if(activity!==g.activity){target=null;legacyCard=null;activity=g.activity;}
   const actor=g.players.find(p=>p.id===g.actorId),roundOver=g.phase==='round-over',last=g.lastPlay;
   const lastText=last?`${g.players.find(p=>p.id===last.playerId)?.name} played ${names[last.card.value]}${last.targetId?` on ${g.players.find(p=>p.id===last.targetId)?.name}`:''}${last.guess!==null?`, guessing ${names[last.guess]}`:''}`:'';
-  const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(id=>g.players.find(p=>p.id===id).name).join(' & ')} won the round`:self?.out?'You are out this round':g.actorId===state.selfId?(g.pendingPlay?'Your turn':'You drew a card. Discard one to use its effect.'):`${actor?.name||'Someone'}'s turn`;
+  const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(id=>g.players.find(p=>p.id===id).name).join(' & ')} won the round`:g.actorId===state.selfId?(g.pendingPlay?'Your turn':'You drew a card. Discard one to use its effect.'):`${actor?.name||'Someone'}'s turn`;
   const move=g.pendingPlay;
   const recipient=move?.targetId?(move.targetId===state.selfId?'You':g.players.find(p=>p.id===move.targetId)?.name):null;
   const subStatus=recipient?`Target: ${recipient}${move.guess?` · Guess: ${names[move.guess]}`:''}`:move?.stage==='choose'&&move.playerId!==state.selfId?'Choosing a target':move?'':lastText;
-  const opponents=g.players.filter(p=>p.id!==state.selfId),columns=1+(g.setAside.length?3:0)+opponents.length*2;
-  app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${g.setAside.length?3:2}"><i class="table-size-probe" aria-hidden="true"></i>
+  const opponents=g.players.filter(p=>p.id!==state.selfId),columns=1+g.setAside.length+opponents.length*1.8;
+  app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${g.setAside.length?3:2};--opponent-count:${Math.max(1,opponents.length)}"><i class="table-size-probe" aria-hidden="true"></i>
    <div class="ll-top-area" style="--ll-aside-width:${g.setAside.length?'calc(var(--ll-card-w)*3 + 12px)':'0px'}">
     <div class="game-table"><div class="table-center"><div class="piles-group"><div class="pile-area deck-pile"><span class="pile-caption">Draw pile</span><div class="draw-pile">${g.deckCount?`<div class="card-back"><span class="pile-count">${g.deckCount}</span></div>`:'<div class="empty-pile"><span class="pile-count">0</span></div>'}</div></div></div><div class="battlefield ll-table ${g.setAside.length?'has-aside':''}">${g.setAside.map(c=>card(c,{tabletop:true})).join('')}</div></div></div>
-    <div class="opponents player-roster" style="--opponent-count:${Math.max(1,opponents.length)}">${opponents.map(opponent).join('')}</div>
+    <div class="opponents player-roster">${opponents.map(opponent).join('')}</div>
    </div>
-   <div class="game-status" role="status">${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
+   <div class="game-status" role="status">${self?.out?skull('You have been eliminated'):''}${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
    <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${seenCard?'<button class="rail-button" data-ll-seen>Seen card</button>':''}</aside>
    ${!watch?ctx.renderCardHand(g.hand,c=>g.legal.some(a=>a.cardId===c.id),g.pendingPlay?.targetId===state.selfId?'ll-targeted':'',card):''}
    ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${preview(g)}

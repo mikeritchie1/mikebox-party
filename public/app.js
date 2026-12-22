@@ -41,6 +41,7 @@ const icon = (name, size = 20) => {
     close: '<path d="m6 6 12 12M6 18 18 6"/>',
     book: '<path d="M12 5c-4-3-7-2-10-1v15c3-1 6-2 10 1 4-3 7-2 10-1V4c-3-1-6-2-10 1v15"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
+    skull: '<path d="M8 20v-3a8 8 0 1 1 8 0v3zM12 17v3"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/>',
     rotate: '<rect x="6" y="3" width="12" height="18" rx="2" transform="rotate(30 12 12)"/><path d="M2 6V2h4m16 16v4h-4"/>',
     wifi: '<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-10 4a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r=".5"/>',
   };
