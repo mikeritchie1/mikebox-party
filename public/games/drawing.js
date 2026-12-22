@@ -15,7 +15,6 @@ window.DrawingGame=(()=>{
     c.save();c.beginPath();c.rect(0,0,SIZE,SIZE);c.clip();
     for(const s of strokes)drawStroke(c,s);
     c.restore();c.globalCompositeOperation='source-over';
-    c.strokeStyle='#cbd5e1';c.lineWidth=1/camera.zoom;c.strokeRect(0,0,SIZE,SIZE);
     const zoom=ctx.app.querySelector('.drawing-zoom');if(zoom)zoom.textContent=Math.round(camera.zoom*100)+'%';
     updateCursor();
   }
@@ -42,7 +41,7 @@ window.DrawingGame=(()=>{
     for(let y=0;y<512;y++)for(let x=0;x<512;x++)if(pixels[(y*512+x)*4+3]){found=true;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
     return found?{x:x0*8,y:y0*8,w:Math.max(80,(x1-x0+1)*8),h:Math.max(80,(y1-y0+1)*8)}:null;
   }
-  function fit(){if(!surface)return;const b=bounds()||{x:SIZE/2-600,y:SIZE/2-400,w:1200,h:800};camera={x:b.x+b.w/2,y:b.y+b.h/2,zoom:Math.min(3,(surface.clientWidth-48)/(b.w+80),(surface.clientHeight-48)/(b.h+80))};camera.zoom=Math.max(.04,camera.zoom);paint();}
+  function fit(){if(!surface)return;const b=bounds()||{x:SIZE/2-600,y:SIZE/2-400,w:1200,h:800};camera={x:b.x+b.w/2,y:b.y+b.h/2,zoom:Math.min(3,(surface.clientWidth-48)/(b.w+80),(surface.clientHeight-48)/(b.h+80))};camera.zoom=Math.max(.005,camera.zoom);paint();}
   function fitPhrase(){
     const phrase=ctx.app.querySelector('.revealed-phrase');if(!phrase)return;phrase.style.fontSize='';
     let size=parseFloat(getComputedStyle(phrase).fontSize);
@@ -94,9 +93,14 @@ window.DrawingGame=(()=>{
   }
   function toolIcon(name){const paths={brush:'M4 16 15 5l4 4L8 20H4v-4M14 6l4 4',eraser:'m4 14 9-10 7 7-9 10H7l-3-4v-3M10 8l7 7',pan:'M9 12V5a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v5l2-2 2 2-5 7H9l-6-8 2-2 4 4',undo:'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',redo:'m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"></path></svg>`;}
   function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><input type="color" aria-label="Brush color" value="${color}"><label class="brush-size">Size <input type="range" aria-label="Brush size" min="1" max="120" value="${brush}"></label><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}"></button>`).join('')}</div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
-  function paper(content){return `<div class="drawing-workspace"><div class="drawing-page">${content}</div></div>`;}
+  function paper(content){
+    const g=ctx.state.game,r=g.reveal,revealing=g.phase==='reveal',number=revealing?r.cover?'Cover':`Page ${r.pageIndex+1} / ${r.pageCount}`:`Page ${g.round+1} / ${g.totalRounds}`;
+    const controls=revealing&&canRevealControl()?`<nav class="reveal-controls" aria-label="Booklet pages"><button data-book="back" ${r.cover?'disabled':''}>Back</button><button data-book="${r.pageIndex===r.pageCount-1?'finish-book':'next'}">Next</button></nav>`:'';
+    return `<div class="drawing-workspace"><div class="drawing-page"><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer"><span class="drawing-page-number">${number}</span>${controls}</footer>${!revealing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining"><i></i></div>':''}</div></div>`;
+  }
   function tick(){
-    const seconds=Math.max(0,Math.ceil((deadline-Date.now()-ctx.offset)/1000)),timer=ctx.app.querySelector('.drawing-timer');if(timer){timer.textContent=`${seconds}s`;timer.classList.toggle('urgent',seconds<=10);}
+    const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timer=ctx.app.querySelector('.drawing-page-timer');
+    if(timer){timer.hidden=locked;timer.setAttribute('aria-label',`${seconds} seconds remaining`);timer.classList.toggle('urgent',seconds<=10);timer.querySelector('i').style.transform=`scaleX(${Math.min(1,remaining/(ctx.state.game.timer?.duration||1))})`;}
     if(seconds===0){const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=true;}
   }
   function render(context){
@@ -104,27 +108,36 @@ window.DrawingGame=(()=>{
     const nextKey=`${g.id}:${g.phase}:${g.round}:${reveal?.bookIndex}:${reveal?.pageIndex}:${ctx.state.selfId}`;
     locked=!!g.submitted||!ctx.state.selfId;deadline=g.timer?.endsAt||0;
     if(key===nextKey&&ctx.app.querySelector('.drawing-game')){updateStatus();tick();return;}
+    const turning=!!key&&['reveal','finished'].includes(g.phase);
+    if(turning)ctx.sound?.('page');
     unmount();key=nextKey;redo=[];tool='brush';pending=false;
     const source=reveal?.page||g.previous;
     text=g.draft?.text||'';strokes=structuredClone((g.phase==='drawing'&&!locked?g.draft?.strokes:g.phase==='drawing'&&g.submitted?g.draft?.strokes:source?.strokes)||[]);
     const spectator=!ctx.state.selfId;
-    let body;
+    let body,actions='';
     if(g.finished){body=`<div class="drawing-finished"><h1>That's a wrap!</h1>${ctx.host?'<div><button class="button" data-action="restart">Restart</button><button class="button" data-action="rematch">Go to lobby</button></div>':''}</div>`;}
     else if(g.phase==='reveal'){
-      const owner=ctx.state.players.find(p=>p.id===reveal.ownerId),canControl=ctx.state.selfId===reveal.ownerId||(ctx.host&&(owner?.bot||!owner?.connected));
-      body=`<div class="drawing-prompt booklet-owner">${ctx.avatar(owner,ctx.state.players.indexOf(owner))}<strong>${ctx.esc(owner.name)}'s booklet</strong><span>Booklet ${reveal.bookIndex+1}/${g.totalRounds}</span></div>${paper(source.kind==='drawing'?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>':`<div class="revealed-phrase">${ctx.esc(source.text)||'&#8230;'}</div>`)}<div class="reveal-controls"><span class="booklet-page-number">Page ${reveal.pageIndex+1} of ${reveal.pageCount}</span>${canControl?`<button data-book="back" ${reveal.pageIndex===0?'disabled':''}>Back</button><button data-book="${reveal.pageIndex===reveal.pageCount-1?'finish-book':'next'}">${reveal.pageIndex===reveal.pageCount-1?'Next booklet':'Next'}</button>`:`<span>${ctx.esc(owner.name)} is turning the pages</span>`}</div>`;
-    }else if(spectator){body='<div class="drawing-wait"><span class="drawing-wait-icon">✎</span><h2>Booklets in the making</h2><p class="drawing-progress"></p></div>';}
-    else if(g.phase==='drawing')body=`<div class="drawing-prompt"><span>Draw</span><strong>${ctx.esc(source?.text)||'Anything you like'}</strong></div>${paper('<canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>')}${tools()}<div class="drawing-submit"><span class="drawing-progress"></span><button data-draw-focus aria-pressed="false">Draw mode</button><button id="drawing-ready">Ready</button></div>`;
-    else body=`<div class="drawing-prompt"><strong>${source?'What does this drawing show?':'Type a word or phrase'}</strong></div>${source?paper('<canvas class="drawing-canvas" aria-label="Drawing to describe"></canvas>'):''}<form class="drawing-word-form ${source?'has-drawing':'phrase-entry'}"><label for="drawing-phrase">${source?'Your interpretation':'Start a story'}</label>${source?'':'<p>Give the next player something fun to draw.</p>'}<input id="drawing-phrase" aria-label="Word or phrase" maxlength="160" placeholder="A word, a phrase, a little imagination..." autocomplete="off" value="${ctx.esc(text)}" ${locked?'disabled':''}><button id="drawing-ready" type="submit">Ready</button><span class="drawing-progress"></span></form>`;
-    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${g.previous?'has-previous':''}"><div class="drawing-opponents" style="--opponent-count:${Math.max(1,ctx.state.players.length-(ctx.state.selfId?1:0))}"></div><div class="drawing-round">${g.phase==='reveal'||g.finished?'':`<span>Page ${g.round+1}/${g.totalRounds}</span><span class="drawing-timer"></span>`}</div>${body}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}</aside></section>`;
+      const owner=ctx.state.players.find(p=>p.id===reveal.ownerId),title=`${ctx.esc(owner.name)}'s booklet (${reveal.bookIndex+1}/${g.totalRounds})`;
+      const cover=`<div class="booklet-cover">${ctx.avatar(owner,ctx.state.players.indexOf(owner))}<h2>${title}</h2></div>`;
+      body=`<div class="drawing-prompt booklet-owner"><strong>${title}</strong></div>${paper(reveal.cover?cover:source?.kind==='drawing'?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>':`<div class="revealed-phrase">${ctx.esc(source?.text||'')}</div>`)}`;
+    }else if(spectator){body='<div class="drawing-wait"><h2>Booklets in the making</h2></div>';}
+    else if(g.phase==='drawing'){
+      body=paper(`<div class="drawing-task drawing-prompt"><strong>Draw: ${ctx.esc(source?.text)||'Anything you like'}</strong></div><canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>`)+tools();
+      actions='<button class="rail-button" data-draw-focus aria-pressed="false">Draw mode</button><button class="rail-button" id="drawing-ready">Ready</button>';
+    }else{
+      body=paper(`${source?'<div class="drawing-task drawing-prompt"><strong>What does this drawing show?</strong></div><canvas class="drawing-canvas" aria-label="Drawing to describe"></canvas>':''}<form class="drawing-word-form ${source?'has-drawing':'phrase-entry'}"><label for="drawing-phrase">${source?'Your word or phrase':'Type a word or phrase'}</label><input id="drawing-phrase" aria-label="Word or phrase" maxlength="160" autocomplete="off" value="${ctx.esc(text)}" ${locked?'disabled':''}></form>`);
+      actions='<button class="rail-button" id="drawing-ready">Ready</button>';
+    }
+    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${g.previous?'has-previous':''} ${reveal?.cover?'is-cover':''}"><div class="drawing-opponents" style="--opponent-count:${Math.max(1,ctx.state.players.length-(ctx.state.selfId?1:0))}"></div>${body}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}${actions}</aside></section>`;
+    if(turning&&!matchMedia('(prefers-reduced-motion: reduce)').matches)ctx.app.querySelector('.drawing-page')?.animate([{opacity:.6,transform:'perspective(1000px) rotateY(-7deg)'},{opacity:1,transform:'none'}],{duration:230,easing:'ease-out'});
     surface=ctx.app.querySelector('canvas');if(surface){bindCanvas();fit();}
     else if(ctx.app.querySelector('.revealed-phrase')){observer=new ResizeObserver(fitPhrase);observer.observe(ctx.app.querySelector('.drawing-page'));fitPhrase();}
     ctx.app.querySelector('[data-draw-focus]')?.addEventListener('click',()=>setFocus(!focused));
     surface?.addEventListener('keydown',event=>{if(event.key==='Enter'&&editable())setFocus(true);});
-    if(g.phase==='reveal'&&canRevealControl()){let start=null;const page=ctx.app.querySelector('.drawing-page');page?.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY};page.setPointerCapture(e.pointerId);});page?.addEventListener('pointerup',async e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.5)return;const type=dx>0?'back':reveal.pageIndex===reveal.pageCount-1?'finish-book':'next';if(type==='back'&&!reveal.pageIndex)return;try{await ctx.request('move',{type});}catch(error){ctx.toast(error.message);}});}
+    if(g.phase==='reveal'&&canRevealControl()){let start=null;const page=ctx.app.querySelector('.drawing-page');page?.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;start={x:e.clientX,y:e.clientY};page.setPointerCapture(e.pointerId);});page?.addEventListener('pointerup',async e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.5)return;const type=dx>0?'back':reveal.pageIndex===reveal.pageCount-1?'finish-book':'next';if(type==='back'&&reveal.cover)return;try{await ctx.request('move',{type});}catch(error){ctx.toast(error.message);}});}
     const input=ctx.app.querySelector('#drawing-phrase');input?.addEventListener('input',()=>{text=input.value;scheduleSave();});
     ctx.app.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();submit();});
-    if(g.phase==='drawing')ctx.app.querySelector('#drawing-ready')?.addEventListener('click',submit);
+    ctx.app.querySelector('#drawing-ready')?.addEventListener('click',submit);
     ctx.app.querySelectorAll('[data-book]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await ctx.request('move',{type:b.dataset.book});}catch(e){ctx.toast(e.message);b.disabled=false;}});
     ctx.app.querySelectorAll('[data-draw]').forEach(b=>b.onclick=()=>{
       const a=b.dataset.draw;
@@ -150,7 +163,7 @@ window.DrawingGame=(()=>{
   function updateStatus(){
     const g=ctx.state.game;
     if(locked&&focused)setFocus(false);
-    ctx.app.querySelectorAll('.drawing-progress').forEach(el=>el.textContent=`${g.readyIds.length}/${g.totalRounds} ready`);
+
     const roster=ctx.app.querySelector('.drawing-opponents');
     if(roster)roster.innerHTML=ctx.state.players.filter(p=>p.id!==ctx.state.selfId).map(p=>`<div class="opponent ${g.readyIds.includes(p.id)?'submitted':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${ctx.esc(p.name)}</strong>${ctx.avatar(p,ctx.state.players.indexOf(p))}</div><span class="drawing-seat-ready">${['text','drawing'].includes(g.phase)?g.readyIds.includes(p.id)?'Ready ✓':'':''}</span></div>`).join('');
     const b=ctx.app.querySelector('#drawing-ready');if(b){b.disabled=locked||pending;b.textContent=locked?'Ready ✓':'Ready';}

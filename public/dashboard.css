@@ -37,3 +37,8 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 .simple-home.room-browser>.shithead-room .room-host,.simple-home.room-browser>.shithead-room .room-player-name,.simple-home.room-browser>.shithead-room .room-tile-footer{color:#e6d4ee}
 .simple-home.room-browser>.shithead-room .room-host strong,.simple-home.room-browser>.shithead-room .room-join-label{color:#fff0df}
 .simple-home.room-browser>.shithead-room .room-status{background:#e0c5ed;color:#35233f;border-color:#b89ac8}
+
+.simple-home.room-browser>.drawing-room{background-color:#f1ebde!important;background-image:var(--drawing-paper-texture)!important;border-color:#bfb2a1;color:#302d3b}
+.simple-home.room-browser>.drawing-room:hover{background-color:#e6ddcd!important}
+.simple-home.room-browser>.drawing-room .room-host,.simple-home.room-browser>.drawing-room .room-host strong,.simple-home.room-browser>.drawing-room .room-player-name,.simple-home.room-browser>.drawing-room .room-tile-footer,.simple-home.room-browser>.drawing-room .room-join-label{color:#302d3b}
+.simple-home.room-browser>.drawing-room .room-status{background:#e5ddeb;color:#4b3b63;border-color:#bfb2a1}

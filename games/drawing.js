@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 export const PAGE_SIZE = 4096;
 export function createGame(players) {
   if (players.length < 2 || players.length > 8) throw new Error('Drawing Game needs 2–8 players.');
-  return { id: randomUUID(), players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:0, revealPage:0, finished:false };
+  return { id: randomUUID(), players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:0, revealPage:-1, finished:false };
 }
 function seat(g,id) { const i=g.players.findIndex(p=>p.id===id); if(i<0) throw new Error('Players only.'); return i; }
 function bookFor(g,id) { return g.books[(seat(g,id)-g.round+g.players.length)%g.players.length]; }
@@ -46,9 +46,9 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   if(id!==owner&&!(id===hostId&&!connectedIds.includes(owner)))throw new Error('The booklet owner turns the pages.');
   const last=g.books[g.revealBook].pages.length-1;
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
-  else if(data.type==='back'&&g.revealPage>0)g.revealPage--;
+  else if(data.type==='back'&&g.revealPage>=0)g.revealPage--;
   else if(data.type==='finish-book'&&g.revealPage===last){
-    g.revealBook++;g.revealPage=0;
+    g.revealBook++;g.revealPage=-1;
     if(g.revealBook===g.books.length){g.phase='finished';g.finished=true;}
   }else throw new Error('That page is unavailable.');
   g.activity++;
@@ -62,7 +62,7 @@ export function gameView(g,id) {
     const book=bookFor(g,id);view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);
   }
-  if(g.phase==='reveal')view.reveal={ownerId:g.books[g.revealBook].ownerId,bookIndex:g.revealBook,pageIndex:g.revealPage,pageCount:g.books[g.revealBook].pages.length,page:g.books[g.revealBook].pages[g.revealPage]};
+  if(g.phase==='reveal')view.reveal={ownerId:g.books[g.revealBook].ownerId,bookIndex:g.revealBook,pageIndex:g.revealPage,pageCount:g.books[g.revealBook].pages.length,cover:g.revealPage<0,page:g.books[g.revealBook].pages[g.revealPage]||null};
   return view;
 }
 export function botAction(g,id) {
