@@ -60,10 +60,6 @@ window.PandemicGame=(()=>{
       ${self?`<footer class="pandemic-hand-area"><button class="pandemic-own-role" data-p-action="role" aria-label="View ${esc(role.name)} character card">${roleCard(role)}</button><div class="pandemic-hand" aria-label="Your Pandemic cards">${g.hand.map((card,index)=>cardMarkup(card,{index})).join('')}${self.storedEvent?cardMarkup(self.storedEvent,{index:g.hand.length,stored:true}):''}</div></footer>`:''}
       ${rolePreview&&self?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card"><button data-p-action="close-card" class="pandemic-preview-close" aria-label="Close card">X</button>${roleCard(role)}</aside>`:selectedCard?cardPreview(selectedCard):''}${pendingMarkup(g)}${forecastMarkup(g)}${g.finished?`<div class="pandemic-result"><h1>${g.won?'Humanity wins!':'The outbreak won'}</h1><p>${esc(g.reason)}</p>${ctx.host?'<div><button data-action="restart">Restart</button><button data-action="rematch">Go to lobby</button></div>':''}</div>`:''}
     </section>`;
-    if(newGame&&(innerWidth<700||innerHeight<540)){
-      const frame=ctx.app.querySelector('.pandemic-map-frame'),w=640,h=w*frame.clientHeight/Math.max(1,frame.clientWidth),c=C(city);
-      view={x:c.x-w/2,y:c.y-h/2,w,h};updateView();
-    }
     bindMap();resizeObserver?.disconnect();resizeObserver=new ResizeObserver(fitHand);resizeObserver.observe(ctx.app.querySelector('.pandemic-page'));fitHand();
   }
   function fitHand(){

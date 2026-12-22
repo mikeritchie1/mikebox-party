@@ -272,3 +272,49 @@ body.pandemic-playing .header-toggle { z-index:100; }
  .pandemic-own-role .pandemic-character-card ul { font-size:3px; }
  .pandemic-status-text small { font-size:8px; }
 }
+
+/* Compact landscape layout, including the rotated portrait-phone stage. */
+@media (orientation:landscape) and (max-height:540px), (orientation:portrait) and (max-width:700px) {
+ body.phone-device.pandemic-playing .landscape-prompt { display:none!important; }
+ body.phone-device.pandemic-playing .pandemic-opponents { inset:40px 2px 78px; height:auto; display:block; pointer-events:none; }
+ body.phone-device.pandemic-playing .pandemic-spectating .pandemic-opponents { bottom:28px; }
+ body.phone-device.pandemic-playing .pandemic-opponent { position:absolute; width:66px; padding:0; pointer-events:auto; }
+ body.phone-device.pandemic-playing .pandemic-opponent:nth-child(1) { left:0; top:0; }
+ body.phone-device.pandemic-playing .pandemic-opponent:nth-child(2) { right:0; top:0; flex-direction:row-reverse; }
+ body.phone-device.pandemic-playing .pandemic-opponent:nth-child(3) { left:0; bottom:0; }
+ body.phone-device.pandemic-playing .pandemic-opponent:nth-child(4) { right:0; bottom:0; flex-direction:row-reverse; }
+ body.phone-device.pandemic-playing .pandemic-opponent:nth-child(even) .pandemic-opponent-hand { margin-left:0; margin-right:2px; }
+ body.phone-device.pandemic-playing .pandemic-player-info .avatar { width:22px; height:22px; font-size:15px; }
+ body.phone-device.pandemic-playing .pandemic-player-info > strong { font-size:9px; line-height:10px; }
+ body.phone-device.pandemic-playing .pandemic-role-tag, body.phone-device.pandemic-playing .pandemic-player-info small { font-size:7px; line-height:9px; }
+ body.phone-device.pandemic-playing .pandemic-opponent-card { width:14px; height:20px; }
+ body.phone-device.pandemic-playing .pandemic-opponent-card + .pandemic-opponent-card { margin-left:-9px; }
+ body.phone-device.pandemic-playing .pandemic-opponent-count { font-size:10px; }
+ body.phone-device.pandemic-playing .pandemic-board .pandemic-map-frame { inset:38px 67px 83px; }
+ body.phone-device.pandemic-playing .pandemic-spectating .pandemic-map-frame { inset:38px 67px 30px; }
+ body.phone-device.pandemic-playing .pandemic-metrics { top:2px; left:5px; right:48px; }
+ body.phone-device.pandemic-playing .pandemic-city { top:40px; left:4px; width:62px; padding:3px; }
+ body.phone-device.pandemic-playing .pandemic-city button { font-size:8px; min-height:20px; }
+ body.phone-device.pandemic-playing .pandemic-board-decks { left:5px; top:calc(50% - 19px); gap:3px; }
+ body.phone-device.pandemic-playing .pandemic-spectating .pandemic-board-decks { top:calc(50% + 6px); }
+ body.phone-device.pandemic-playing .pandemic-board-decks img { width:25px; }
+ body.phone-device.pandemic-playing .pandemic-actions { right:5px; left:auto; top:calc(50% - 19px); bottom:auto; transform:translateY(-50%); flex-direction:column; gap:3px; }
+ body.phone-device.pandemic-playing .pandemic-spectating .pandemic-actions { top:calc(50% + 6px); }
+ body.phone-device.pandemic-playing .pandemic-actions > button, body.phone-device.pandemic-playing .pandemic-actions .emoji-control, body.phone-device.pandemic-playing .pandemic-actions .emoji-drawer { width:32px; height:30px; min-height:30px; font-size:16px; }
+ body.phone-device.pandemic-playing .pandemic-actions .emoji-toggle { width:30px; min-width:30px; flex-basis:30px; height:28px; min-height:28px; font-size:18px; }
+ body.phone-device.pandemic-playing .pandemic-actions .emoji-picker { height:28px; }
+ body.phone-device.pandemic-playing .pandemic-board .pandemic-hand-area { left:3px; right:42px; bottom:0; height:64px; padding:0; gap:5px; flex-direction:row; }
+ body.phone-device.pandemic-playing .pandemic-board .pandemic-turn { bottom:65px; left:70px; right:45px; }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand-area { inset:40px 44px 8px 5px; height:auto; flex-direction:row; align-items:center; justify-content:flex-start; }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand { flex:1 1 auto; width:auto; min-height:0; justify-content:flex-start; }
+ body.phone-device.pandemic-playing .pandemic-hand-mode { --pandemic-card-width:clamp(70px,18vh,110px); }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand .pandemic-card, body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role { width:var(--pandemic-card-width); height:clamp(100px,26vh,154px); }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role .pandemic-character-card { width:100%; height:100%; }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role .pandemic-character-card img { height:45%; }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-turn { top:3px; left:5px; right:42px; bottom:auto; }
+}
+@media (orientation:portrait) and (max-width:700px) {
+ body.phone-device.pandemic-playing .game-stage { width:100dvh; height:100dvw; }
+ body.phone-device.pandemic-playing .pandemic-hand-mode { --pandemic-card-width:clamp(70px,18vw,110px); }
+ body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand .pandemic-card, body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role { height:clamp(100px,26vw,154px); }
+}

@@ -762,7 +762,7 @@ function sidewaysStage(){
 }
 orientationNotice.innerHTML=`${icon('rotate',48)}<strong>Turn your phone sideways</strong><button class="button" data-action="fullscreen">Fullscreen</button>`;
 function updateOrientation(){
-  const rotate=state?.status==='playing'&&portrait.matches&&document.body.classList.contains('phone-device')&&!document.body.classList.contains('in-game')&&state.gameId!=='drawing';
+  const rotate=state?.status==='playing'&&portrait.matches&&document.body.classList.contains('phone-device')&&!document.body.classList.contains('in-game')&&state.gameId!=='drawing'&&state.gameId!=='pandemic';
   orientationNotice.hidden=!rotate;
   gameStage.inert=rotate;
 }

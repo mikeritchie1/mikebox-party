@@ -137,9 +137,24 @@ test('Pandemic switches views and shows spectator card counts without city searc
     const right=tv.locator('.pandemic-opponent').nth(1);
     expect(await right.evaluate(el=>el.querySelector('.pandemic-opponent-hand').getBoundingClientRect().right<=el.querySelector('.pandemic-player-info').getBoundingClientRect().left)).toBe(true);
     await expect(tv.getByRole('button',{name:'Find city'})).toHaveCount(0);
+    await expect(phone.locator('.pandemic-map')).toHaveAttribute('viewBox','0 0 1280 650');
+    const layout=await phone.locator('.pandemic-page').evaluate(page=>{
+      const rect=selector=>page.querySelector(selector).getBoundingClientRect();
+      return {page:rect('.pandemic-map-frame').toJSON(),actions:rect('.pandemic-actions').toJSON(),opponents:rect('.pandemic-opponents').toJSON()};
+    });
+    expect(layout.page.width).toBeGreaterThan(500);
+    expect(layout.actions.x).toBeGreaterThan(layout.page.right);
     await phone.getByRole('button',{name:'Hand only'}).click();
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
     await expect(phone.locator('.pandemic-map')).toBeHidden();
+    const handLayout=await phone.locator('.pandemic-hand-area').evaluate(area=>({role:area.querySelector('.pandemic-own-role').getBoundingClientRect().toJSON(),hand:area.querySelector('.pandemic-hand').getBoundingClientRect().toJSON()}));
+    expect(handLayout.role.right).toBeLessThanOrEqual(handLayout.hand.left);
+    await phone.setViewportSize({width:390,height:844});
+    await expect(phone.locator('.game-orientation')).toBeHidden();
+    await expect(phone.locator('.pandemic-hand')).toBeVisible();
+    expect(await phone.locator('.game-stage').evaluate(stage=>stage.offsetWidth>stage.offsetHeight)).toBe(true);
+    await phone.setViewportSize({width:844,height:390});
+
     await phone.getByRole('button',{name:'Show table'}).click();
     await expect(phone.locator('.pandemic-map')).toBeVisible();
     await phone.getByRole('button',{name:'Hide top bar'}).click();
