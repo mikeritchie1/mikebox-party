@@ -7,7 +7,7 @@ async function setup(browser){
   const contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),await browser.newContext()];
   const [host,phone,tv]=await Promise.all(contexts.map(c=>c.newPage())),errors=[];for(const p of [host,phone,tv])p.on('pageerror',e=>errors.push(e.message));
   await host.goto(base);await host.getByRole('button',{name:'Pandemic',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
-  await expect(host.locator('.empty-seat-slot')).toHaveCount(3);await expect(host.locator('.seats-heading')).toContainText('1 of 4 players');
+  await expect(host.locator('.empty-seat-slot')).toHaveCount(3);await expect(host.locator('.lobby-player-range')).toHaveText('2–4 players');
   const code=await host.locator('.room-code').innerText();await phone.goto(`${base}/?room=${code}`);await phone.locator('#join-name').fill('Pixel');await phone.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
   await host.locator('#pandemic-difficulty').selectOption('5');await expect(host.locator('#pandemic-open-hands')).not.toBeChecked();
   await expect(phone.locator('#pandemic-difficulty')).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);

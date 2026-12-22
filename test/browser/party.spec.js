@@ -584,13 +584,13 @@ test('fixed profile, empty slots, game options and six saved card skins',async({
   await hostDurak(page);
   const lobbyAvatar=await page.locator('.profile-avatar').boundingBox();expect(lobbyAvatar.x).toBe(original.x);expect(lobbyAvatar.y).toBe(original.y);
   await expect(page.locator('.seats>*')).toHaveCount(8);await expect(page.locator('.empty-seat-slot')).toHaveCount(7);
-  await expect(page.locator('.minimum-players')).toHaveText('You need a minimum of 2 players');
+  await expect(page.locator('.lobby-player-range')).toHaveText('2–8 players');await expect(page.locator('.minimum-players,.seats-heading')).toHaveCount(0);
   await expect(page.locator('.game-options>:first-child')).toHaveClass(/starting-hand/);
   expect(await page.locator('.attack-options').evaluate(e=>e.children[0].getBoundingClientRect().bottom<=e.children[1].getBoundingClientRect().top)).toBe(true);
   await expect(page.locator('#option-jokers')).toBeChecked();await expect(page.locator('#option-neighbors')).toBeChecked();
   expect(await page.locator('.room-invite').evaluate(e=>[...e.children].map(c=>c.classList.contains('room-code')?'code':c.tagName==='IMG'?'qr':'copy'))).toEqual(['code','copy','qr']);
   for(let n=0;n<7;n++){await page.locator('[data-action=bot]').first().click();await expect(page.locator('.seat')).toHaveCount(n+2);}
-  await expect(page.locator('.minimum-players')).toHaveCount(0);await expect(page.locator('.seats-heading')).toHaveText('8 of 8 players');
+  await expect(page.locator('.minimum-players,.seats-heading')).toHaveCount(0);await expect(page.locator('.lobby-player-range')).toHaveText('2–8 players');
   await page.getByRole('button',{name:'Increase starting hand'}).click();
   await expect(page.locator('.starting-hand:not(.deck-options)')).toHaveClass(/invalid-deal/);await expect(page.getByRole('button',{name:'Play game'})).toBeDisabled();
   await expect(page.locator('.starting-hand:not(.deck-options)')).toHaveCSS('color','rgb(255, 133, 116)');

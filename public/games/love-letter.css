@@ -10,24 +10,55 @@ body.love-letter-theme input{accent-color:#d4b27e}
 .ll-card{padding:0!important;overflow:hidden;background:#ead6b1!important;border-color:#ac8045!important;isolation:isolate}
 .ll-card-face{position:absolute;inset:0;background-image:url('/games/love-letter/cards.jpg');background-size:1000% 700%;background-repeat:no-repeat;pointer-events:none}
 .ll-card:disabled{opacity:1;filter:brightness(.88)}.ll-card.playable{box-shadow:0 0 0 2px #e4c18a,0 5px 15px #1a090d66}
-body.in-game .battlefield.ll-table{display:grid;grid-template-columns:repeat(var(--ll-columns),minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-items:center;align-content:center;gap:8px 20px;padding:4px 6px 4px var(--pile-rail-width,150px);overflow:hidden}
-.ll-public-cards{min-width:0;min-height:0;align-self:center}.ll-public-cards h3{font:600 13px Georgia,serif;margin:0 0 6px;color:#fff1d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ll-public-cards h3 span{font:11px system-ui,sans-serif;color:#e2c4a4;margin-left:8px}
-.ll-discards{position:relative;display:flex;align-items:center;min-height:calc(var(--table-card-w)*1.43);padding:0 2px}
-.ll-discard-slot{position:absolute;left:calc(var(--i)*min(20px,(100% - var(--table-card-w))/max(1,var(--count) - 1)));top:0}
-.ll-discard-slot:last-of-type{z-index:1}.ll-revealed{margin-left:auto;position:relative;z-index:2;box-shadow:0 0 0 2px #ecd59b;border-radius:7px}.ll-revealed small{position:absolute;bottom:0;left:0;right:0;text-align:center;background:#351921e8;color:#fff1d2;font:10px system-ui,sans-serif}
-.ll-no-cards{color:#d9b69b;font:italic 12px Georgia,serif}.ll-player-score{font:11px system-ui,sans-serif;color:#ead0a2}.ll-game .player-out{opacity:.6}.ll-round-count{color:#ead0a2;text-align:center;line-height:1.6}.ll-game .game-status{color:#fff1d2!important}
-.ll-choices{position:absolute;z-index:15;top:38%;left:50%;transform:translate(-50%,-50%);width:min(86%,520px);padding:18px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;border:1px solid #d4b27e;border-radius:16px;background:#42202af5;box-shadow:0 10px 40px #16091099;color:#fff1d2}.ll-choices strong{width:100%;text-align:center;font-size:15px}.ll-choices button{min-height:42px;padding:9px 15px;background:#f4e3c6;color:#42202a;border:1px solid #bf9560;border-radius:8px;font-weight:600}
-.ll-private{position:absolute;z-index:5;left:50%;top:24%;transform:translateX(-50%);width:min(85%,540px);background:#f4e3c6;color:#42202a;border:1px solid #bf9560;border-radius:12px;padding:9px 16px;text-align:center;pointer-events:none;font-size:13px}.ll-private small{display:block;font-size:10px;margin-top:4px}
+
+/* One card scale covers hands, played cards, held backs and the deck. */
+body.love-letter-theme.in-game .ll-game{--ll-screen-w:100dvw;--ll-screen-h:100dvh;--ll-header-h:64px;--ll-overhead:235px;--ll-identity-h:98px;--ll-card-w:min(190px,calc((var(--ll-screen-h) - var(--ll-overhead))/2.86),calc((var(--ll-screen-w) - 140px)/var(--ll-card-columns)));--ll-card-h:calc(var(--ll-card-w)*1.43);--table-card-w:var(--ll-card-w);--hand-card-w:var(--ll-card-w);display:grid;height:calc(var(--ll-screen-h) - var(--ll-header-h))!important;grid-template-rows:minmax(0,1fr) 42px var(--ll-card-h)!important;gap:6px;padding:6px 20px 10px;transition:none}
+body.in-game .ll-game .ll-card,body.in-game .ll-game .card-back,body.in-game .ll-game .empty-pile{box-sizing:border-box;width:var(--ll-card-w);height:var(--ll-card-h)}
+.ll-top-area{grid-row:1;min-width:0;min-height:0;width:calc(100% - 80px);display:grid;grid-template-columns:var(--ll-card-w) minmax(0,1fr);column-gap:12px;align-items:start}
+.ll-top-area:has(.has-aside){grid-template-columns:var(--ll-card-w) var(--ll-aside-width) minmax(0,1fr)}
+body.in-game .ll-game .game-table,body.in-game .ll-game .table-center{display:contents}
+body.in-game .ll-game .piles-group{position:static;grid-column:1;grid-row:1;width:var(--ll-card-w);height:auto;gap:0;margin-top:calc(var(--ll-identity-h) - 18px)}
+body.in-game .ll-game .pile-area{width:var(--ll-card-w);align-self:auto}
+body.in-game .ll-game .draw-pile{height:var(--ll-card-h);width:var(--ll-card-w);position:relative;display:block}
+body.in-game .ll-game .piles-group .pile-caption{position:static;display:block;width:var(--ll-card-w);margin:0 0 8px;text-align:center;color:#ead0a2;font-size:13px;line-height:16px}
+body.in-game .ll-game .battlefield.ll-table{grid-column:2;grid-row:1;display:none;padding:0;margin:calc(var(--ll-identity-h) + 6px) 0 0;gap:6px;height:var(--ll-card-h);overflow:visible}
+body.in-game .ll-game .battlefield.ll-table.has-aside{display:flex;flex-wrap:nowrap}
+body.in-game .ll-game .battlefield.ll-table>*{margin:0;flex-shrink:0}
+body.in-game .ll-game .opponents{grid-column:var(--ll-opponent-column);grid-row:1;display:grid;grid-template-columns:repeat(var(--opponent-count),minmax(0,1fr));padding:0;gap:10px;height:100%;align-items:start;overflow:visible}
+body.in-game .ll-game .opponents .opponent{padding:0;min-width:0;max-width:none;width:100%;gap:0;overflow:visible}
+body.in-game .ll-game .opponent-identity{height:var(--ll-identity-h);width:var(--ll-card-w);align-self:flex-end;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px}
+.ll-avatar-wrap{position:relative;width:var(--roster-avatar-size);height:var(--roster-avatar-size)}
+.ll-tokens{--token-size:12px;display:inline-grid;grid-template-columns:repeat(5,var(--token-size));gap:3px;line-height:0;flex-shrink:0}
+.ll-tokens:empty{display:none}.ll-tokens i{display:grid;place-items:center;width:var(--token-size);height:var(--token-size);border:1px solid #ebbc7e;border-radius:50%;background:#9c294b;box-shadow:0 1px 2px #20091488}
+.ll-tokens svg{width:80%;height:80%;fill:#ffe8b5}.ll-avatar-wrap>.ll-tokens{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
+.ll-seat-cards{display:flex;gap:8px;align-items:start;justify-content:flex-end;width:100%;margin-top:6px}
+body.in-game .ll-game .opponent-cards{position:relative;display:block;width:var(--ll-card-w);height:var(--ll-card-h);min-width:var(--ll-card-w);min-height:0;flex-shrink:0;padding:0;margin:0}
+body.in-game .ll-game .opponent-cards i{position:absolute;top:0;left:0;box-sizing:border-box;width:var(--ll-card-w);height:var(--ll-card-h);margin:0;border:1px solid #ac8045;border-radius:7px;transform:none}
+body.in-game .ll-game .opponent-cards i+i{left:6px;margin:0}
+body.in-game .ll-game .opponent-cards .opponent-count{font-size:clamp(14px,calc(var(--ll-card-w)*.18),25px)}
+.ll-discards{position:relative;width:var(--ll-card-w);height:var(--ll-card-h);flex-shrink:0;z-index:1}
+.ll-discard-slot{position:absolute;left:0;top:0;z-index:var(--i);transform:translateX(calc((var(--i) - var(--count) + 1)*min(12px,var(--ll-card-w)*.45/max(1,var(--count) - 1))))}
+.ll-revealed{position:absolute;inset:0;z-index:20;box-shadow:0 0 0 2px #ecd59b;border-radius:7px}
+.ll-player-state{position:absolute;right:0;top:0;border-radius:9px;background:#ead0a2;color:#42202a;padding:2px 5px;font-size:9px}
+.ll-game .player-out{opacity:.55}.ll-game .current-player .avatar{box-shadow:0 0 0 3px #edce89,0 0 15px #edce8955}
+body.in-game .ll-game .game-status{grid-row:2;max-width:calc(100% - 80px);color:#fff1d2;font-size:14px;line-height:1.25}
+.ll-last-action{display:block;font-size:11px;color:#ead0a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.in-game .ll-game .hand-section{grid-row:3;height:var(--ll-card-h);min-height:0;padding:0}
+body.in-game .ll-game .hand{height:100%;min-height:0;padding:0;align-items:center}
+.ll-self-strip{position:absolute;left:20px;bottom:10px;display:flex;align-items:center;gap:12px;z-index:2}
+.ll-self-identity{display:flex;align-items:center;gap:6px}.ll-self-identity>.avatar{width:var(--roster-avatar-size);height:var(--roster-avatar-size);min-width:var(--roster-avatar-size);font-size:calc(var(--roster-avatar-size)*.67)}
+body.in-game .ll-game.ll-spectating{grid-template-rows:minmax(0,1fr) 42px!important}
+.ll-choices{position:absolute;z-index:15;top:44%;left:50%;transform:translate(-50%,-50%);width:min(86%,520px);padding:18px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;border:1px solid #d4b27e;border-radius:16px;background:#42202af5;box-shadow:0 10px 40px #16091099;color:#fff1d2}
+.ll-choices strong{width:100%;text-align:center;font-size:15px}.ll-choices button{min-height:42px;padding:9px 15px;background:#f4e3c6;color:#42202a;border:1px solid #bf9560;border-radius:8px;font-weight:600}
+.ll-private{position:absolute;z-index:5;left:50%;bottom:calc(var(--ll-card-h) + 48px);transform:translateX(-50%);width:min(85%,540px);background:#f4e3c6;color:#42202a;border:1px solid #bf9560;border-radius:12px;padding:9px 16px;text-align:center;pointer-events:none;font-size:13px}.ll-private small{display:block;font-size:10px;margin-top:4px}
 .ll-reference{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.ll-reference>div{display:flex;align-items:center;gap:12px}.ll-reference .ll-card{width:95px;height:136px;flex-shrink:0;position:relative}.ll-reference p{font-size:12px!important}.ll-credit{font-size:11px!important;line-height:1.5}
-@media(max-height:540px),(max-width:650px){body.in-game .battlefield.ll-table{gap:5px 12px}.ll-public-cards h3{font-size:10px;margin-bottom:3px}.ll-public-cards h3 span{font-size:8px;margin-left:3px}.ll-player-score{font-size:9px}.ll-round-count{font-size:9px}.ll-private{font-size:11px;top:23%;padding:6px 12px}.ll-choices{padding:12px}.ll-choices strong{font-size:12px}.ll-choices button{min-height:36px;padding:6px 11px}}
+body.in-game.hand-only .ll-game{--ll-card-w:min(280px,calc((var(--ll-screen-h) - 110px)/1.43),calc((var(--ll-screen-w) - 180px)/2));grid-template-rows:minmax(0,1fr) 32px var(--ll-card-h) minmax(0,1fr)!important}
+body.in-game.hand-only .ll-game .ll-top-area,body.in-game.hand-only .ll-game .ll-self-strip{display:none}
+body.in-game.hand-only .ll-game .hand-section{grid-row:3}
+body.love-letter-theme.in-game.header-hidden .ll-game{--ll-header-h:0px}
+@media(max-height:540px){body.love-letter-theme.in-game .ll-game{--ll-header-h:44px;--ll-overhead:152px;--ll-identity-h:50px;grid-template-rows:minmax(0,1fr) 28px var(--ll-card-h)!important;padding:4px 14px 6px;gap:4px}.ll-tokens{--token-size:9px;gap:2px}.ll-self-strip{left:14px;bottom:6px;gap:10px}body.in-game .ll-game .game-status{font-size:11px}.ll-last-action{font-size:9px}.ll-private{font-size:11px;padding:6px 12px}.ll-choices{padding:12px}.ll-choices strong{font-size:12px}.ll-choices button{min-height:36px;padding:6px 11px}body.in-game.hand-only .ll-game{grid-template-rows:minmax(0,1fr) 28px var(--ll-card-h) minmax(0,1fr)!important}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.love-letter-theme.in-game .ll-game{--ll-screen-w:100dvh;--ll-screen-h:100dvw;--ll-header-h:44px;--ll-overhead:152px;--ll-identity-h:50px;grid-template-rows:minmax(0,1fr) 28px var(--ll-card-h)!important;padding:4px 14px 6px;gap:4px}.ll-tokens{--token-size:9px;gap:2px}.ll-self-strip{left:14px;bottom:6px;gap:10px}body.phone-device.in-game .ll-game .game-status{font-size:11px}.ll-last-action{font-size:9px}.ll-private{font-size:11px;padding:6px 12px}body.phone-device.in-game.hand-only .ll-game{grid-template-rows:minmax(0,1fr) 28px var(--ll-card-h) minmax(0,1fr)!important}}
 @media(max-width:500px){.ll-reference{grid-template-columns:1fr}}
-
-body.in-game .ll-game .battlefield>.ll-public-cards{margin-left:0}
-.ll-player-state{position:absolute;top:0;right:0;background:#ead0a2;color:#42202a;border-radius:9px;padding:2px 5px;font-size:9px}.ll-game .current-player .avatar{box-shadow:0 0 0 3px #edce89,0 0 15px #edce8955}
-body.in-game .ll-game .opponent-cards{position:absolute;left:calc(100% + 6px);bottom:0;width:38px;margin:0}
-.ll-last-action{display:block;font-size:11px;color:#ead0a2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-.ll-avatar-hand{position:relative;width:var(--roster-avatar-size);height:var(--roster-avatar-size);flex-shrink:0}.ll-avatar-hand>.avatar{display:flex}
 body.love-letter-theme .card-back,body.love-letter-theme .card-back.discarded{background:#701e2e url('/games/love-letter/back.jpg') center/100% 100% no-repeat;border:1px solid #ac8045}
 body.love-letter-theme .card-back:before{display:none}
 body.love-letter-theme.in-game .opponent-cards i{background:#701e2e url('/games/love-letter/back.jpg') center/100% 100% no-repeat;border-color:#ac8045}
@@ -40,3 +71,4 @@ body.love-letter-theme dialog:has(.ll-card-detail){width:min(640px,calc(100dvw -
 .ll-card:not(.playable){cursor:zoom-in}.ll-card[role=button]{cursor:zoom-in}.ll-card[role=button]:focus-visible{outline:3px solid #ead0a2;outline-offset:3px}
 @media(max-height:540px){.ll-card-detail{gap:14px}.ll-card-detail h2{font-size:23px}.ll-card-detail p{font-size:13px;line-height:1.4}}
 @media(orientation:portrait) and (max-width:1100px){body.phone-device.love-letter-theme.in-game dialog:has(.ll-card-detail){width:min(640px,calc(100dvh - 32px));max-height:calc(100dvw - 32px);position:fixed;left:50%;top:50%;right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%) rotate(90deg);animation:none}body.phone-device .ll-card-detail{grid-template-columns:minmax(90px,min(42%,calc((100dvw - 110px)/1.43))) minmax(140px,1fr);gap:14px}body.phone-device .ll-card-detail h2{font-size:23px}body.phone-device .ll-card-detail p{font-size:13px;line-height:1.4}}
+body.phone-device.love-letter-theme.in-game.header-hidden .ll-game{--ll-header-h:0px}

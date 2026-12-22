@@ -364,7 +364,7 @@ function renderLobby() {
   siteHeader.insertBefore(controls,profile);
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
   app.innerHTML=`${state.gameId!=='durak'?'':`<div class="lobby-decor lobby-decor-left" aria-hidden="true">${artCards()}</div><div class="lobby-decor lobby-decor-right" aria-hidden="true">${artCards()}</div>`}<section class="simple-lobby">
-    <div class="lobby-toolbar"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><div class="room-invite"><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
+    <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players</p></div><div class="room-invite"><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
     <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}<div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div></div>
     <div class="lobby-controls">
       <button class="button lobby-leave" data-action="leave">Leave</button>
@@ -373,7 +373,6 @@ function renderLobby() {
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
       ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
     </div>
-    <div class="seats-heading"><span>${state.players.length} of ${state.maxPlayers} players</span>${state.players.length<state.minimumPlayers?`<span class="minimum-players">You need a minimum of ${state.minimumPlayers} players</span>`:''}</div>
     <div class="seats">${state.players.map((p,i)=>`<div class="seat ${host()&&p.id!==state.hostId?'has-kick':''}">${avatar(p,i)}<strong>${esc(p.name)}</strong>${p.ready?`<span class="seat-ready is-ready" aria-label="Ready">${icon('check',17)}</span>`:''}${host()&&p.id!==state.hostId?`<button class="icon-button" data-action="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${icon('close',16)}</button>`:''}</div>`).join('')}${Array.from({length:state.maxPlayers-state.players.length},(_,i)=>host()?`<button class="empty-seat-slot" data-action="bot" aria-label="Add bot to empty slot ${state.players.length+i+1}">${icon('plus',18)}<span>Add bot</span></button>`:'<div class="empty-seat-slot" aria-label="Empty player slot"></div>').join('')}</div>
     </section>`;
 }
@@ -633,7 +632,8 @@ function fitGameLayout() {
   const result=page.querySelector('.game-result');
   if(result){
     const opponents=page.querySelector('.opponents'),hand=page.querySelector('.hand-section');
-    const top=opponents.offsetTop+opponents.offsetHeight+8,bottom=hand?hand.offsetTop-18:page.clientHeight-12;
+    const identity=state.gameId==='love-letter'?opponents.querySelector('.opponent-identity'):null;
+    const top=opponents.offsetTop+(identity?.offsetHeight||opponents.offsetHeight)+8,bottom=hand?hand.offsetTop-18:page.clientHeight-12;
     const height=Math.max(36,bottom-top);
     result.style.top=`${top}px`;result.style.height=`${height}px`;
     const content=result.querySelector('.game-result-content');

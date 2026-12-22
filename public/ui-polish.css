@@ -1,5 +1,7 @@
 /* Shared chrome uses the current screen's palette, including open option bars. */
 body{--chrome-bg:#fff6db;--chrome-ink:#254534;--chrome-edge:#405b4745}
+.lobby-title{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}.lobby-player-range{margin:0;font:600 13px 'DM Sans',sans-serif;color:var(--felt-muted,#65715e)}
+body.drawing-theme .lobby-player-range{color:#51445f}body.love-letter-theme .lobby-player-range{color:#ead0a2}body.shithead-theme .lobby-player-range{color:#e2cce9}body.pandemic-theme .lobby-player-range{color:#b8e0df}
 body.in-game,body.in-lobby{--chrome-bg:#173f34;--chrome-ink:#f2dfad;--chrome-edge:#8eab8970}
 body.drawing-theme{--chrome-bg:#f5f3ff;--chrome-ink:#312e81;--chrome-edge:#c4b5fd;--header-circle-size:40px}
 body .site-header .customization-toggle,body .site-header .customization-games,body .site-header .custom-skin-row,body .site-header .game-skins-toggle,body .site-header .skin-option,body .site-header .header-join-room{background:var(--chrome-bg)!important;color:var(--chrome-ink)!important;border-color:var(--chrome-edge)!important}
