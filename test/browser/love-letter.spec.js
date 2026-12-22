@@ -36,6 +36,15 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   expect(g.players[1].hand.map(c=>c.value)).toEqual([8]);expect(g.players[g.actor].hand).toHaveLength(2);
   await expect(host.locator('.ll-discards [aria-label="View Priest (2)"]')).toBeVisible();await host.locator('.ll-discards [aria-label="View Priest (2)"]').press('Enter');await expect(host.locator('.ll-card-detail')).toContainText('Privately look');await expect(host.locator('[data-ll-discard]')).toHaveCount(0);await host.getByRole('button',{name:'Close',exact:true}).click();
   await guest.getByRole('button',{name:'Show table',exact:true}).click();await expect(guest.locator('.game-table')).toBeVisible();
+  g.actor=1;g.players[1].hand=[card(5),card(4)];g.players[0].protected=true;await publish();
+  await guest.locator('.hand [aria-label="Play Prince (5)"]').click();
+  await expect(guest.locator('.ll-choices [data-ll-target]')).toHaveCount(1);
+  await expect(guest.locator('.ll-choices [data-ll-target]')).toHaveAccessibleName('Guest (you)');
+  await guest.getByRole('button',{name:'Guest (you)',exact:true}).click();
+  await expect(tv.locator('.ll-play-target .ll-play-recipient')).toContainText('Target: Themself');
+  await expect.poll(()=>g.pendingPlay).toBeNull();
+  expect(g.players[1].discards.map(c=>c.value)).toContain(4);
+
   g.actor=1;g.players[1].hand=[card(1),card(8)];g.players[0].hand=[card(6)];await publish();
   await guest.getByRole('button',{name:'Hand only',exact:true}).click();await guest.locator('.hand [aria-label="Play Guard (1)"]').click();
   await expect(host.locator('.ll-play-reveal [aria-label="Guard (1)"]')).toBeVisible();
