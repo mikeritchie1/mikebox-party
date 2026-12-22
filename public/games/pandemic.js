@@ -163,12 +163,12 @@ window.PandemicGame=(()=>{
   };
   function roleCard(role){return `<article class="pandemic-character-card" style="--role-color:${role.color}"><header>${esc(role.name)}</header><img src="/games/pandemic/role-${role.id}.png" alt=""><ul>${roleRules[role.id].map(rule=>`<li>${esc(rule)}</li>`).join('')}</ul></article>`;}
   function decks(){
-    const g=ctx.state.game,cityExample=C('atlanta');
+    const g=ctx.state.game,cityExample=C('atlanta'),infectionExample=C(g.infectionDiscard.at(-1)?.id)||cityExample;
     const cityCard={...cityExample,kind:'city'};
     ctx.openModal(`<h2 id="modal-title">Decks</h2><div class="pandemic-deck-details pandemic-deck-gallery">
-      <section><h3>Location cards</h3><div class="pandemic-gallery-examples"><figure>${cardMarkup(cityCard,{button:false})}<figcaption>Player city card</figcaption></figure><figure>${infectionCard(C(g.infectionDiscard.at(-1)?.id)||cityExample)}<figcaption>Infection city card</figcaption></figure><figure>${epidemicCard()}<figcaption>Epidemic card</figcaption></figure></div></section>
+      <section><h3>Location cards</h3><div class="pandemic-gallery-examples"><figure>${cardMarkup(cityCard,{button:false})}<figcaption>${esc(cityExample.name)}</figcaption></figure><figure>${infectionCard(infectionExample)}<figcaption>${esc(infectionExample.name)}</figcaption></figure><figure>${epidemicCard()}</figure></div></section>
       <section><h3>Character cards</h3><div class="pandemic-gallery-roles">${data.roles.map(role=>roleCard(role)).join('')}</div></section>
-      <section><h3>Event cards</h3><div class="pandemic-gallery-events">${data.events.map(event=>`<figure>${cardMarkup(event,{button:false})}<figcaption>${esc(event.name)}</figcaption></figure>`).join('')}</div></section>
+      <section><h3>Event cards</h3><div class="pandemic-gallery-events">${data.events.map(event=>`<figure>${cardMarkup(event,{button:false})}</figure>`).join('')}</div></section>
 
     </div>`);
   }

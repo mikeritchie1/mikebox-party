@@ -436,3 +436,13 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-atlas-map { position:absolute; top:24%; bottom:19%; left:0; right:0; overflow:hidden; background:url('/games/pandemic/blue-card-template.png') 60% 50.34% / 112.77% 247.33% no-repeat; }
 .pandemic-atlas-marker { position:absolute; inset:0; width:100%; height:100%; }
 .pandemic-atlas-stats { inset:81% 0 0; padding:0 4%; background:#d0e7f0; }
+
+.pandemic-card-back { container-type:inline-size; }
+.pandemic-card-back::after { font-size:85cqw; }
+.pandemic-card-back.infection::after { content:'\2623'; font-size:70cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card { display:flex; flex-direction:column; text-align:left; }
+.pandemic-deck-gallery .pandemic-epidemic-card header { font-size:9cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card ol { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; margin:3cqw 0 0; }
+.pandemic-deck-gallery .pandemic-epidemic-card li { margin:0; gap:1.5cqw; }
+.pandemic-deck-gallery .pandemic-epidemic-card li strong { font-size:8cqw; line-height:1; }
+.pandemic-deck-gallery .pandemic-epidemic-card li span { font-size:5.5cqw; line-height:1.18; }

@@ -126,6 +126,12 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(decks.locator('.pandemic-gallery-examples figure')).toHaveCount(3);
     await expect(decks.locator('.pandemic-gallery-roles .pandemic-character-card')).toHaveCount(7);
     await expect(decks.locator('.pandemic-gallery-events .pandemic-card')).toHaveCount(5);
+    await expect(decks.locator('figcaption')).toHaveCount(2);
+    await expect(decks.locator('.pandemic-gallery-events figcaption')).toHaveCount(0);
+    const epidemicFits=await decks.locator('.pandemic-epidemic-card').evaluate(card=>card.scrollHeight<=card.clientHeight+1);
+    expect(epidemicFits).toBe(true);
+    const deckSymbols=await tv.locator('.pandemic-card-back').evaluateAll(cards=>cards.map(card=>getComputedStyle(card,'::after').content));
+    expect(deckSymbols[0]).toContain('+');expect(deckSymbols[1]).toContain('\u2623');
     await expect(decks.locator('.pandemic-gallery-events .pandemic-event-rules')).toHaveCount(5);
     await expect(decks.locator('.pandemic-gallery-events')).toContainText('Skip the next Infect Cities step.');
     await expect(decks.locator('.pandemic-epidemic-card')).toContainText('Shuffle the cards in the Infection Discard Pile');
