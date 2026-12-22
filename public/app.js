@@ -5,6 +5,10 @@ const app = document.querySelector('#app');
 const modal = document.querySelector('#modal');
 const gameStage = document.createElement('div'); gameStage.className = 'game-stage';
 const siteHeader = document.querySelector('.site-header'); siteHeader.before(gameStage); gameStage.append(siteHeader, app);
+const orientationNotice = document.createElement('aside');
+orientationNotice.className='game-orientation';
+orientationNotice.hidden=true;
+gameStage.after(orientationNotice);
 // Existing tabs must reload updated code as well as fetch fresh files on navigation.
 const loadedClientVersion = document.body.dataset.clientVersion;
 let checkingUpdate = false;
@@ -73,8 +77,9 @@ function cardSound(kind) {
   source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
 }
 function drawingSound(kind){
+  if(kind==='page'||kind==='handoff')return cardSound(kind==='page'?'page':'collect');
   if(!audioContext||audioContext.state!=='running')return;
-  const now=audioContext.currentTime,notes=kind==='page'?[523.25,659.25]:kind==='ready'?[659.25,880]:[440];
+  const now=audioContext.currentTime,notes=[659.25,880];
   notes.forEach((frequency,index)=>{const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+index*.075;oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.19);oscillator.connect(gain).connect(audioContext.destination);oscillator.start(start);oscillator.stop(start+.2);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};});
 }
 function showReaction({ playerId, emoji, spectator = false }) {
@@ -676,7 +681,7 @@ function setEmojiOpen(open) {
   picker.inert = !open;
 }
 async function lockLandscape() {
-  if(['drawing','pandemic','shithead','card-table'].includes(state?.gameId))return;
+  if(state?.status!=='playing')return;
   try { if (document.fullscreenElement && screen.orientation?.lock) await screen.orientation.lock('landscape'); }
   catch { /* Unsupported browsers use the rotate prompt. */ }
 }
@@ -696,6 +701,14 @@ async function toggleFullscreen() {
 document.addEventListener('fullscreenchange', () => { lockLandscape(); if (state?.status === 'playing') render(); });
 document.addEventListener('webkitfullscreenchange', () => { if (state?.status === 'playing') render(); });
 document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches);
+const portrait=matchMedia('(orientation: portrait)');
+orientationNotice.innerHTML=`${icon('rotate',48)}<strong>Turn your phone sideways</strong><button class="button" data-action="fullscreen">Fullscreen</button>`;
+function updateOrientation(){
+  const rotate=state?.status==='playing'&&portrait.matches&&document.body.classList.contains('phone-device')&&!document.body.classList.contains('in-game');
+  orientationNotice.hidden=!rotate;
+  gameStage.inert=rotate;
+}
+portrait.addEventListener('change',updateOrientation);
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
 const gameScreens={
@@ -776,6 +789,7 @@ function render() {
   document.body.classList.toggle('pandemic-theme',!!state&&state.gameId==='pandemic');
   document.body.classList.toggle('pandemic-playing',state?.status==='playing'&&state.gameId==='pandemic');
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;
+  if(activeScreen&&!nextScreen)screen.orientation?.unlock?.();
   if(activeScreen!==nextScreen)activeScreen?.unmount?.();activeScreen=nextScreen;
   clearCardFlights();
   document.body.classList.toggle('in-lobby', state?.status === 'lobby');
@@ -785,6 +799,7 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else activeScreen.render();
+  updateOrientation();
   const hand = document.querySelector('.hand');
   if (hand) hand.scrollLeft = scroll;
   if (pendingInviteCode && !session && !state && !modal.open) { const code=pendingInviteCode; pendingInviteCode=''; openJoin(code); }

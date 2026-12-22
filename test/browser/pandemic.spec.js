@@ -47,9 +47,9 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await phone.getByRole('button',{name:'Reactions',exact:true}).click();await phone.getByRole('button',{name:'smile',exact:true}).click();await expect(tv.locator('.floating-reaction')).toBeVisible();
     await phone.getByRole('button',{name:'Close reactions',exact:true}).click();
     await host.screenshot({path:'test-results/pandemic-desktop.png'});await phone.screenshot({path:'test-results/pandemic-phone.png'});
-    await phone.setViewportSize({width:390,height:844});await expect(phone.locator('.pandemic-map')).toBeVisible();
+    await phone.setViewportSize({width:390,height:844});await expect(phone.getByText('Turn your phone sideways')).toBeVisible();await expect(phone.locator('.pandemic-map')).toBeHidden();
     expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1)).toBe(true);
-    await phone.screenshot({path:'test-results/pandemic-portrait.png'});expect(x.errors).toEqual([]);expect(room.game.turn).toBe(2);
+    await phone.screenshot({path:'test-results/pandemic-portrait.png'});await phone.setViewportSize({width:844,height:390});await expect(phone.locator('.pandemic-map')).toBeVisible();expect(x.errors).toEqual([]);expect(room.game.turn).toBe(2);
   }finally{await x.close();}
 });
 

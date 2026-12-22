@@ -1,18 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
 export const PAGE_SIZE = 4096;
+export const PHRASE_LIMIT = 64;
+const BOOKLET_PAUSES = { returning: 1400, closing: 850 };
 export const DEFAULT_OPTIONS=Object.freeze({turnSeconds:60});
 export function validateOptions(data={}){const turnSeconds=data.turnSeconds===undefined?60:data.turnSeconds;if(![30,60,90,120,null].includes(turnSeconds))throw new Error('Choose 30 seconds, 1 minute, 1.5 minutes, 2 minutes or no time limit.');return {turnSeconds};}
 export function createGame(players,_random,settings={}) {
   const options=validateOptions(settings);
   if (players.length < 2 || players.length > 8) throw new Error('Drawing Game needs 2–8 players.');
-  return { id: randomUUID(), options, players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:0, revealPage:-1, finished:false };
+  return { id: randomUUID(), options, players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:null, revealPage:0, shownIds:[], finished:false };
 }
 function seat(g,id) { const i=g.players.findIndex(p=>p.id===id); if(i<0) throw new Error('Players only.'); return i; }
-function bookFor(g,id) { return g.books[(seat(g,id)-g.round+g.players.length)%g.players.length]; }
+function bookAtSeat(g,index) { return g.books[(index-g.round+g.players.length)%g.players.length]; }
+function composing(g) { return g.phase==='text'||g.phase==='drawing'; }
 function page(g,data) {
   if(g.phase==='text') {
-    if(typeof data.text!=='string'||data.text.length>160) throw new Error('Use up to 160 characters.');
+    if(typeof data.text!=='string'||data.text.length>PHRASE_LIMIT) throw new Error(`Use up to ${PHRASE_LIMIT} characters.`);
     return {kind:'text',text:data.text.trim()};
   }
   if(!Array.isArray(data.strokes)||data.strokes.length>1000) throw new Error('Invalid drawing.');
@@ -29,13 +32,13 @@ function page(g,data) {
 }
 export function saveDraft(g,id,data) {
   seat(g,id);
-  if(!['text','drawing'].includes(g.phase)||data.round!==g.round||g.ready.includes(id))throw new Error('This page is closed.');
+  if(!composing(g)||data.round!==g.round||g.ready.includes(id))throw new Error('This page is closed.');
   g.drafts[id]=page(g,data);
 }
 function advance(g) {
-  for(const p of g.players) bookFor(g,p.id).pages.push({...g.drafts[p.id]||{kind:g.phase, ...(g.phase==='text'?{text:''}:{strokes:[]})},authorId:p.id});
+  g.players.forEach((p,index)=>bookAtSeat(g,index).pages.push({...g.drafts[p.id]||{kind:g.phase, ...(g.phase==='text'?{text:''}:{strokes:[]})},authorId:p.id}));
   g.round++;g.activity++;g.drafts={};g.ready=[];
-  if(g.round===g.players.length)g.phase='reveal';
+  if(g.round===g.players.length)g.phase='returning';
   else g.phase=g.round%2?'drawing':'text';
 }
 export function act(g,id,data,{hostId,connectedIds=[]}={}) {
@@ -44,37 +47,59 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
     if(g.phase==='text'&&!g.drafts[id].text)throw new Error('Write a word or phrase first.');
     g.ready.push(id);if(g.ready.length===g.players.length)advance(g);return;
   }
-  if(g.phase!=='reveal')throw new Error('Wait for the reveal.');
+  if(data.type==='start-book') {
+    if(g.phase!=='reveal-ready') throw new Error('Wait until the table is free.');
+    const ownerId=data.ownerId??id;
+    if(id!==ownerId&&!(id===hostId&&!connectedIds.includes(ownerId)))throw new Error('Choose your own booklet.');
+    const index=seat(g,ownerId);
+    if(g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
+    g.revealBook=index;g.revealPage=0;g.phase='reveal';g.activity++;
+    return;
+  }
+  if(g.phase!=='reveal')throw new Error('Wait for someone to show a booklet.');
   const owner=g.books[g.revealBook].ownerId;
   if(id!==owner&&!(id===hostId&&!connectedIds.includes(owner)))throw new Error('The booklet owner turns the pages.');
   const last=g.books[g.revealBook].pages.length-1;
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
-  else if(data.type==='back'&&g.revealPage>=0)g.revealPage--;
+  else if(data.type==='back'&&g.revealPage>0)g.revealPage--;
   else if(data.type==='finish-book'&&g.revealPage===last){
-    g.revealBook++;g.revealPage=-1;
-    if(g.revealBook===g.books.length){g.phase='finished';g.finished=true;}
+    g.phase='closing';
   }else throw new Error('That page is unavailable.');
   g.activity++;
 }
-export function expireTurn(g) { if(g.round>0&&g.options?.turnSeconds!==null&&['text','drawing'].includes(g.phase))advance(g); }
-export function turnClock(g) {const duration=g.options?.turnSeconds===undefined?60:g.options.turnSeconds;return g.round>0&&duration!==null&&['text','drawing'].includes(g.phase)?{kind:`${g.phase}-${g.round}`,duration:duration*1000,playerIds:g.players.filter(p=>!g.ready.includes(p.id)).map(p=>p.id)}:null; }
+export function expireTurn(g) {
+  if(g.phase==='returning'){
+    g.phase='reveal-ready';g.activity++;
+  }else if(g.phase==='closing'){
+    g.shownIds.push(g.books[g.revealBook].ownerId);
+    g.finished=g.shownIds.length===g.books.length;
+    g.phase=g.finished?'finished':'reveal-ready';g.activity++;
+  }else if(g.round>0&&g.options?.turnSeconds!==null&&composing(g))advance(g);
+}
+export function turnClock(g) {
+  if(BOOKLET_PAUSES[g.phase])return {kind:g.phase,duration:BOOKLET_PAUSES[g.phase],playerIds:[]};
+  const duration=g.options?.turnSeconds===undefined?60:g.options.turnSeconds;
+  return g.round>0&&duration!==null&&composing(g)?{kind:`${g.phase}-${g.round}`,duration:duration*1000,playerIds:g.players.filter(p=>!g.ready.includes(p.id)).map(p=>p.id)}:null;
+}
 export function gameView(g,id) {
   const player=g.players.some(p=>p.id===id);
-  const view={id:g.id,phase:g.phase,round:g.round,totalRounds:g.players.length,players:g.players,readyIds:[...g.ready],finished:g.finished,pageSize:PAGE_SIZE};
-  if(['text','drawing'].includes(g.phase)&&player){
-    const book=bookFor(g,id);view.previous=book.pages.at(-1)||null;
+  const view={id:g.id,phase:g.phase,round:g.round,totalRounds:g.players.length,players:g.players,readyIds:[...g.ready],finished:g.finished,pageSize:PAGE_SIZE,phraseLimit:PHRASE_LIMIT,
+    bookletOwners:Object.fromEntries(g.players.map((p,index)=>[p.id,bookAtSeat(g,index).ownerId])),shownIds:[...g.shownIds]};
+  if(composing(g)&&player){
+    const book=bookAtSeat(g,seat(g,id));view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);
   }
-  if(g.phase==='reveal'||g.finished){const bookIndex=Math.min(g.revealBook,g.books.length-1),book=g.books[bookIndex],pageIndex=g.finished?book.pages.length-1:g.revealPage;view.reveal={ownerId:book.ownerId,bookIndex,pageIndex,pageCount:book.pages.length,cover:pageIndex<0,page:book.pages[pageIndex]||null};}
+  if(g.phase==='reveal'||g.phase==='closing'||g.finished){
+    const book=g.books[g.revealBook];
+    view.reveal={ownerId:book.ownerId,number:Math.min(g.shownIds.length+1,g.books.length),pageIndex:g.revealPage,pageCount:book.pages.length,page:book.pages[g.revealPage]};
+  }
   return view;
 }
 export function botAction(g,id) {
-  if(g.phase==='reveal')return {type:g.revealPage===g.books[g.revealBook].pages.length-1?'finish-book':'next'};
   if(g.phase==='text')return {type:'submit',round:g.round,text:g.round===0?['A sunny day','A little house','A sailing boat'][g.players.findIndex(p=>p.id===id)%3]:'A mysterious masterpiece'};
   // Practice bots make a simple sketch; they do not use an external AI service.
   return {type:'submit',round:g.round,strokes:[{tool:'brush',color:'#222222',size:12,points:[[1500,2200],[1500,1600],[2000,1100],[2500,1600],[2500,2200],[1500,2200]]},{tool:'brush',color:'#eab308',size:35,points:Array.from({length:33},(_,i)=>[2800+200*Math.cos(i*Math.PI/16),1000+200*Math.sin(i*Math.PI/16)])}]};
 }
 export function legalActions(g,id) {
-  if(g.phase==='reveal')return g.books[g.revealBook].ownerId===id?[botAction(g,id)]:[];
-  return !g.finished&&!g.ready.includes(id)?[{type:'submit'}]:[];
+  return composing(g)&&!g.ready.includes(id)?[{type:'submit'}]:[];
 }

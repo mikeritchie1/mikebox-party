@@ -1,9 +1,9 @@
 :root{--drawing-paper-texture:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23716654' opacity='.045' filter='url(%23n)' d='M0 0h120v120H0z'/%3E%3C/svg%3E"),repeating-linear-gradient(0deg,transparent 0 27px,#a6aeb42b 27px 28px)}
 /* Warm paper, graphite ink and muted indigo binding. */
-.drawing-tile{background:#f4eddd!important;color:#302d3b!important;border:2px solid #5c526b!important}
-.drawing-art{position:absolute;inset:7% 0 27%;display:grid;place-content:center;font-size:clamp(48px,9vw,110px);color:#65537d;transform:rotate(-12deg)}
+.drawing-tile{background:#f4eddd!important;color:#382e25!important;border:2px solid #8c6d52!important}
+.drawing-art{position:absolute;inset:7% 0 27%;display:grid;place-content:center;font-size:clamp(48px,9vw,110px);color:#674832;transform:rotate(-12deg)}
 .drawing-art span{font-size:.5em;line-height:.3;color:#ba7455}
-body.drawing-theme{--chrome-bg:#eee6d8;--chrome-ink:#393342;--chrome-edge:#bfb2a1;--drawing-ink:#302d3b;--drawing-muted:#665f66;--drawing-accent:#65537d;background-color:#f1ebde!important;background-image:var(--drawing-paper-texture)!important;color:var(--drawing-ink)!important}
+body.drawing-theme{--chrome-bg:#eee6d8;--chrome-ink:#382e25;--chrome-edge:#bfb2a1;--drawing-ink:#382e25;--drawing-muted:#6c5e51;--drawing-accent:#674832;background-color:#f1ebde!important;background-image:var(--drawing-paper-texture)!important;color:var(--drawing-ink)!important}
 body.drawing-theme .game-stage,body.drawing-theme #app,body.drawing-theme .simple-lobby{background:transparent!important;color:var(--drawing-ink)!important}
 body.drawing-theme .site-header{color:var(--drawing-ink)!important;background:#f1ebdecc!important;border-bottom:1px solid #bfb2a144}
 body.drawing-theme .brand{color:var(--drawing-ink)!important;text-shadow:none!important}
@@ -11,19 +11,16 @@ body.drawing-theme .site-header button,body.drawing-theme .header-room{color:var
 body.drawing-theme .game-header-controls>.icon-button,body.drawing-theme .spectator-toggle,body.drawing-theme .customization-toggle{border:1px solid var(--chrome-edge)!important;border-radius:50%;background:var(--chrome-bg)!important;color:var(--chrome-ink)!important}
 body.drawing-theme .header-room{font-size:12px;letter-spacing:2px;font-weight:750}
 body.drawing-theme .seat,body.drawing-theme .empty-seat-slot{color:var(--drawing-ink)!important;border-color:#bfb2a1!important;background:#fffaf0!important}
-body.drawing-theme.in-lobby button.empty-seat-slot:hover{background:#e3d8ea!important}
+body.drawing-theme.in-lobby button.empty-seat-slot:hover{background:#ebddc9!important}
 body.drawing-theme .game-options,body.drawing-theme .seats-heading,body.drawing-theme .room-code,body.drawing-theme .visibility-options{color:var(--drawing-ink)!important}
-.drawing-theme .drawing-room{background:#f4eddd!important;color:#302d3b!important;border:2px solid #bfb2a1!important}
+.drawing-theme .drawing-room{background:#f4eddd!important;color:#382e25!important;border:2px solid #bfb2a1!important}
 .drawing-theme .room-tile *{color:inherit!important}
-.drawing-round-length{font-weight:700;color:#65537d}
+.drawing-round-length{font-weight:700;color:#674832}
 body.drawing-theme:has(.drawing-game){height:100dvh;overflow:hidden}
 body.drawing-theme:has(.drawing-game) .game-stage{height:100dvh!important;width:100%!important;position:relative!important;transform:none!important;display:flex;flex-direction:column}
 body.drawing-theme:has(.drawing-game) #app{flex:1;min-height:0;position:relative;padding:0!important;margin:0!important;width:100%!important;max-width:none!important;overflow:hidden}
 .drawing-game{position:absolute;inset:0;overflow:hidden;color:var(--drawing-ink);font-family:'Segoe UI',sans-serif}
-body.drawing-theme .drawing-game .drawing-opponents{top:0;left:0;right:0;height:72px;padding:7px 16px;gap:12px;align-items:start}
-body.drawing-theme .drawing-game .drawing-opponents .opponent-identity{flex-direction:row-reverse;gap:6px;justify-content:center}
 body.drawing-theme .drawing-game .drawing-opponents .opponent{gap:3px;color:var(--drawing-ink)}
-body.drawing-theme .drawing-game .drawing-opponents .opponent-identity>.avatar{width:30px;height:30px;min-width:30px;font-size:21px}
 body.drawing-theme .drawing-game .drawing-opponents strong{font-size:12px;line-height:16px;min-width:0}
 body.drawing-theme .drawing-game .drawing-seat-ready{color:var(--drawing-muted);font-size:11px;min-height:14px}
 body.drawing-theme .drawing-game .submitted .drawing-seat-ready{color:#35654b}
@@ -37,7 +34,7 @@ body.drawing-theme .drawing-game .drawing-prompt{position:absolute;top:76px;left
 body.drawing-theme .drawing-game .drawing-page .drawing-canvas{position:absolute;inset:0;width:100%;height:100%;background:#fffefb;touch-action:none}
 .drawing-canvas.is-preview{cursor:zoom-in}
 body.drawing-theme .drawing-game button{font:inherit;font-weight:650;border:1px solid #c6b9aa;border-radius:9px;background:#faf6ed;color:var(--drawing-ink);padding:8px 12px;min-height:36px;cursor:pointer;touch-action:manipulation}
-body.drawing-theme .drawing-game button:hover,body.drawing-theme .drawing-game button[aria-pressed=true]{background:#e5ddeb;border-color:#887298}
+body.drawing-theme .drawing-game button:hover,body.drawing-theme .drawing-game button[aria-pressed=true]{background:#efe2d0;border-color:#aa8b6b}
 body.drawing-theme .drawing-game button:disabled{opacity:.5;cursor:default}
 body.drawing-theme .drawing-game .drawing-tools{position:absolute;bottom:58px;left:14px;right:14px;display:flex;align-items:center;justify-content:center;gap:10px;z-index:5;background:#eee6d8;border:1px solid #c6b9aa;border-radius:12px;padding:7px 10px;max-width:1000px;margin:auto;box-shadow:0 3px 12px #5b493314}
 .drawing-tool-group{display:flex;gap:3px}
@@ -57,20 +54,11 @@ body.drawing-theme .drawing-game #drawing-ready,body.drawing-theme .drawing-game
 body.drawing-theme .drawing-game .drawing-word-form{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;width:min(84%,680px);display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
 .drawing-word-form label{font-weight:750;color:var(--drawing-ink);font-size:16px}
 body.drawing-theme .drawing-game .drawing-word-form input{flex:1;min-width:120px;border:1px solid #b8a994;background:#fffefb;color:var(--drawing-ink);border-radius:10px;font:inherit;padding:14px;box-shadow:inset 0 2px 3px #5b493308}
-.drawing-word-form input:focus{outline:3px solid #8e769e66;outline-offset:2px}
-body.drawing-theme .drawing-game .phrase-entry{top:50%;bottom:auto;transform:translate(-50%,-45%);display:grid;grid-template-columns:minmax(0,1fr) auto;padding:clamp(22px,4vw,48px);width:min(88%,720px);background:#fffefb;border:1px solid #cfc3b1;border-radius:4px;box-shadow:0 12px 30px #5b493319,3px 3px 0 #e3dac9;gap:16px}
-.phrase-entry label{grid-column:1/-1;font:italic 600 clamp(24px,3vw,36px) Georgia,serif}
-.phrase-entry p{grid-column:1/-1;font-size:14px;color:var(--drawing-muted);line-height:1.6}
-.phrase-entry .drawing-progress{grid-column:1/-1;text-align:right}
+.drawing-word-form input:focus{outline:3px solid #b392686e;outline-offset:2px}
 .drawing-wait,.drawing-finished{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px}
-.drawing-wait-icon{font-size:60px;color:#8e769e}
+.drawing-wait-icon{font-size:60px;color:#a68765}
 .drawing-finished h1{font:italic 600 clamp(32px,6vw,72px) Georgia,serif;color:var(--drawing-accent)}
 .drawing-finished .button{margin:8px}
-body.drawing-theme .drawing-game.phase-reveal .drawing-opponents,body.drawing-theme .drawing-game.phase-finished .drawing-opponents{display:none}
-body.drawing-theme .drawing-game.phase-reveal .drawing-prompt{top:12px;left:20px;right:20px;font-size:22px}
-.booklet-owner .avatar{display:flex;width:36px;height:36px;font-size:25px;flex-shrink:0}
-.booklet-owner strong{font-family:Georgia,serif;font-style:italic}
-body.drawing-theme .phase-reveal .drawing-workspace{inset:66px 26px 64px}
 body.drawing-theme .drawing-game .revealed-phrase{position:absolute;inset:10%;display:flex;align-items:center;justify-content:center;font:600 clamp(22px,4vw,56px) Georgia,serif;text-align:center;overflow-wrap:anywhere;overflow:auto;color:var(--drawing-ink)}
 .reveal-controls{position:absolute;bottom:12px;left:16px;right:16px;display:flex;justify-content:center;align-items:center;gap:12px;color:var(--drawing-muted);font-size:13px}
 .booklet-page-number{font-variant-numeric:tabular-nums}
@@ -88,9 +76,6 @@ body.drawing-theme .drawing-game.is-focused .drawing-round{top:12px;left:16px;ri
 @media(max-width:1000px){body.drawing-theme .drawing-game .drawing-tools{gap:6px}.brush-size input{width:65px}.drawing-colors{gap:2px}}
 /* A phone's short edge is valuable drawing space: tools live in a narrow left rail. */
 @media(pointer:coarse), (max-width:700px), (max-height:540px){
- body.drawing-theme .drawing-game .drawing-opponents{height:56px;padding:5px 8px;gap:4px}
- body.drawing-theme .drawing-game .drawing-opponents .opponent-identity{gap:3px;flex-direction:column}
- body.drawing-theme .drawing-game .drawing-opponents .opponent-identity>.avatar{width:24px;min-width:24px;height:24px;font-size:17px}
  body.drawing-theme .drawing-game .drawing-opponents strong{font-size:10px;line-height:12px}
  body.drawing-theme .drawing-game .drawing-seat-ready{font-size:9px;min-height:10px;line-height:10px}
  body.drawing-theme .drawing-game .drawing-round{top:60px;right:12px;font-size:11px}
@@ -116,12 +101,6 @@ body.drawing-theme .drawing-game.is-focused .drawing-round{top:12px;left:16px;ri
  body.drawing-theme .drawing-game .drawing-word-form{width:90%;gap:7px;bottom:9px}
  .drawing-word-form label{font-size:12px}
  body.drawing-theme .drawing-game .drawing-word-form input{padding:9px}
- body.drawing-theme .drawing-game .phrase-entry{top:56%;bottom:auto;width:min(88%,650px);padding:18px;gap:10px}
- .phrase-entry label{font-size:24px}.phrase-entry p{font-size:12px}
- body.drawing-theme .drawing-game.phase-reveal .drawing-prompt{top:5px;font-size:16px;gap:7px}
- .booklet-owner .avatar{width:28px;height:28px;font-size:20px}
- .booklet-owner>span:last-child{font-size:10px}
- body.drawing-theme .phase-reveal .drawing-workspace{inset:42px 14px 49px}
  .reveal-controls{bottom:7px;font-size:11px;gap:8px}
  body.drawing-theme .drawing-game.is-focused .drawing-workspace{inset:0 0 0 88px}
  body.drawing-theme .drawing-game.is-focused .drawing-tools{top:6px;bottom:82px;left:6px;justify-content:center}
@@ -133,17 +112,13 @@ body.drawing-theme .drawing-game.is-focused .drawing-round{top:12px;left:16px;ri
 }
 @media(max-height:350px){body.drawing-theme .drawing-game.is-focused .drawing-tools{gap:2px;padding:3px}.drawing-tools input[type=color]{height:16px}.drawing-colors{grid-template-columns:repeat(4,12px)}body.drawing-theme .drawing-game .drawing-colors button{width:12px;height:12px}}
 @media(max-width:480px) and (orientation:portrait){
- body.drawing-theme .drawing-game .phrase-entry{grid-template-columns:1fr}
- .phrase-entry label,.phrase-entry p,.phrase-entry .drawing-progress{grid-column:1}
  .drawing-word-form.has-drawing label{display:none}
  .drawing-word-form.has-drawing .drawing-progress{width:100%;text-align:right}
- body.drawing-theme .drawing-game.phase-reveal .drawing-prompt{flex-wrap:wrap}
- .booklet-owner>span:last-child{display:none}
  body.drawing-theme .drawing-game .revealed-phrase{font-size:clamp(20px,6vw,36px)}
 }
 
 body.drawing-theme .drawing-game .drawing-opponents .opponent strong{color:var(--drawing-ink)}
-.drawing-word-form input::placeholder{color:#776e76;opacity:1}
+.drawing-word-form input::placeholder{color:#756657;opacity:1}
 body.drawing-theme .drawing-game.phase-text:not(.has-previous) .drawing-actions{top:auto;bottom:14px;transform:none}
 body.drawing-theme .drawing-game.phase-reveal .drawing-actions,body.drawing-theme .drawing-game.phase-finished .drawing-actions{display:none}
 @media(max-width:700px){body.drawing-theme:has(.drawing-game) .brand-game-title{display:none}}
@@ -157,35 +132,24 @@ body.drawing-theme .drawing-game>.drawing-workspace{inset:84px 112px 86px 24px}
 body.drawing-theme .drawing-game .drawing-task{position:absolute;inset:0 0 auto;height:32px;display:flex;align-items:center;justify-content:center;font:650 clamp(14px,1.7vw,21px) 'Segoe UI',sans-serif;line-height:1.2;pointer-events:none}
 body.drawing-theme .drawing-game .drawing-task strong{max-width:100%;font:inherit;overflow-wrap:anywhere}
 body.drawing-theme .drawing-game .drawing-task+.drawing-canvas{top:38px;height:calc(100% - 38px)}
-body.drawing-theme .drawing-game.phase-text.has-previous .drawing-canvas{bottom:58px;height:calc(100% - 96px)}
 body.drawing-theme .drawing-game .drawing-page .drawing-word-form{position:absolute;inset:auto 0 0;width:100%;transform:none;display:flex;align-items:center;gap:8px;margin:0;background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
 body.drawing-theme .drawing-game .drawing-page .drawing-word-form label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-body.drawing-theme .drawing-game .drawing-page .drawing-word-form input{width:100%;min-width:0;font-size:16px;padding:10px 12px;border:2px solid #887298}
-body.drawing-theme .drawing-game .drawing-page .phrase-entry{inset:0;display:flex;flex-direction:column;justify-content:center;gap:18px}
-body.drawing-theme .drawing-game .drawing-page .phrase-entry label{position:static;width:auto;height:auto;clip-path:none;overflow:visible;font:650 clamp(16px,2vw,24px) 'Segoe UI',sans-serif;text-align:center}
-body.drawing-theme .drawing-game .drawing-page .phrase-entry input{flex:none;width:90%}
-.drawing-page-footer{position:absolute;bottom:8px;left:16px;right:16px;height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#655b69}
+body.drawing-theme .drawing-game .drawing-page .drawing-word-form input{width:100%;min-width:0;font-size:16px;padding:10px 12px;border:2px solid #aa8b6b}
+.drawing-page-footer{position:absolute;bottom:8px;left:16px;right:16px;height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#675b50}
 .drawing-page-number{font:600 11px 'Segoe UI',sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 body.drawing-theme .drawing-page .reveal-controls{position:static;inset:auto;display:flex;gap:6px;justify-content:flex-end;margin-left:auto}
 body.drawing-theme .drawing-page .reveal-controls button{min-width:62px;min-height:30px;padding:4px 10px;font-size:13px}
-.drawing-page-timer{position:absolute;bottom:0;left:0;right:0;height:5px;overflow:hidden;background:#dfd5e5;pointer-events:none}
-.drawing-page-timer i{display:block;width:100%;height:100%;background:#7b5ba0;transform-origin:left;transition:transform .2s linear}
+.drawing-page-timer{position:absolute;bottom:0;left:0;right:0;height:5px;overflow:hidden;background:#e9dcca;pointer-events:none}
+.drawing-page-timer i{display:block;width:100%;height:100%;background:#8e6040;transform-origin:left;transition:transform .2s linear}
 .drawing-page-timer.urgent i{background:#b45252}
 .drawing-page-timer[hidden]{display:none}
 body.drawing-theme .drawing-game>.drawing-actions{top:50%;right:16px;bottom:auto;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:65}
-body.drawing-theme .drawing-game>.drawing-actions>.rail-button{width:76px;height:68px;min-height:68px;min-width:0;font-size:16px;padding:6px;line-height:1.1;border:1px solid #89719d;border-radius:12px;background:#eee6d8;box-shadow:0 3px 9px #35244220}
-body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{background:#65537d;color:white}
-body.drawing-theme .drawing-game .drawing-tools{bottom:16px;background:#4b3b63;border:2px solid #9a80b1;box-shadow:0 5px 20px #30203c40;color:#fff}
-body.drawing-theme .drawing-game .drawing-tools .brush-size,body.drawing-theme .drawing-game .drawing-tools .drawing-zoom{color:#fff4e9}
-body.drawing-theme .drawing-game .drawing-tools .drawing-tool-group button{background:#fcf7ef;color:#392c48;border:1px solid #d1bbde}
-body.drawing-theme .drawing-game .drawing-tools button[aria-pressed=true]{background:#dec5f0;box-shadow:inset 0 0 0 2px #a97bc6}
-body.drawing-theme .drawing-game.phase-reveal>.drawing-workspace{inset:50px 20px 14px}
-body.drawing-theme .drawing-game.phase-reveal>.booklet-owner{top:8px;font:italic 600 clamp(17px,2.2vw,25px) Georgia,serif}
-body.drawing-theme .drawing-game.phase-reveal>.booklet-owner strong{font:inherit}
-body.drawing-theme .drawing-game.is-cover>.booklet-owner{visibility:hidden}
-.booklet-cover{position:absolute;inset:8%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;color:#302d3b}
-.booklet-cover h2{font:italic 600 clamp(18px,2.5vw,32px) Georgia,serif;line-height:1.3;overflow-wrap:anywhere}
-body.drawing-theme .booklet-cover .avatar{display:flex;width:88px;height:88px;min-width:88px;font-size:58px}
+body.drawing-theme .drawing-game>.drawing-actions>.rail-button{width:76px;height:68px;min-height:68px;min-width:0;font-size:16px;padding:6px;line-height:1.1;border:1px solid #ae9477;border-radius:12px;background:#eee6d8;box-shadow:0 3px 9px #5b493320}
+body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{background:#674832;color:white}
+body.drawing-theme .drawing-game .drawing-tools{bottom:16px;background:#eee3d2;border:2px solid #b69b7f;box-shadow:0 5px 20px #5b49332b;color:var(--drawing-ink)}
+body.drawing-theme .drawing-game .drawing-tools .brush-size,body.drawing-theme .drawing-game .drawing-tools .drawing-zoom{color:#4f3c2c}
+body.drawing-theme .drawing-game .drawing-tools .drawing-tool-group button{background:#fcf7ef;color:#493627;border:1px solid #cbb496}
+body.drawing-theme .drawing-game .drawing-tools button[aria-pressed=true]{background:#e5cfaf;box-shadow:inset 0 0 0 2px #a17a53}
 body.drawing-theme .drawing-game .drawing-page .revealed-phrase{inset:4%;font-style:normal}
 body.drawing-theme .drawing-game.is-focused>.drawing-workspace{inset:0 100px 86px 0}
 body.drawing-theme .drawing-game.is-focused .drawing-page-content{inset:0}
@@ -201,18 +165,11 @@ body.drawing-theme .drawing-game.is-focused .drawing-actions .emoji-control{disp
  body.drawing-theme .drawing-game>.drawing-actions>.rail-button{width:52px;height:48px;min-height:48px;font-size:12px;border-radius:10px}
  body.drawing-theme .drawing-game .drawing-task{height:28px;font-size:14px}
  body.drawing-theme .drawing-game .drawing-task+.drawing-canvas{top:32px;height:calc(100% - 32px)}
- body.drawing-theme .drawing-game.phase-text.has-previous .drawing-canvas{height:calc(100% - 84px);bottom:52px}
  .drawing-page-content{inset:8px 10px 40px}
  .drawing-page-footer{left:10px;right:10px;bottom:6px;height:30px}
  .drawing-page-number{font-size:10px}
  body.drawing-theme .drawing-page .reveal-controls button{min-width:48px;min-height:28px;padding:3px 7px;font-size:12px}
  body.drawing-theme .drawing-game .drawing-page .drawing-word-form input{padding:7px 9px}
- body.drawing-theme .drawing-game .drawing-page .phrase-entry{gap:12px}
- body.drawing-theme .drawing-game.phase-reveal>.drawing-workspace{inset:38px 12px 12px}
- body.drawing-theme .drawing-game.phase-reveal>.booklet-owner{font-size:16px;left:10px;right:10px}
- body.drawing-theme .booklet-cover .avatar{width:58px;height:58px;min-width:58px;font-size:39px}
- .booklet-cover{gap:12px}
- .booklet-cover h2{font-size:18px}
  body.drawing-theme .drawing-game.is-focused>.drawing-workspace{inset:0 72px 0 88px}
  body.drawing-theme .drawing-game.is-focused .drawing-task+.drawing-canvas{top:0;height:100%}
  body.drawing-theme .drawing-game.is-focused>.drawing-tools{top:6px;bottom:6px}
@@ -220,55 +177,316 @@ body.drawing-theme .drawing-game.is-focused .drawing-actions .emoji-control{disp
 
 body.drawing-theme .drawing-game.phase-text:not(.has-previous)>.drawing-actions{top:50%;bottom:auto;transform:translateY(-50%)}
 body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{min-width:0;width:76px}
-body.drawing-theme .drawing-game .drawing-page .phrase-entry label{font-size:clamp(14px,1.7vw,21px)}
-@media(pointer:coarse), (max-width:700px), (max-height:540px){body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{width:52px}.drawing-page-number{font-size:11px}body.drawing-theme .drawing-game .drawing-page .phrase-entry label{font-size:14px}}
+@media(pointer:coarse), (max-width:700px), (max-height:540px){body.drawing-theme .drawing-game>.drawing-actions>#drawing-ready{width:52px}.drawing-page-number{font-size:11px}}
 
 /* Shared seat sizing across card and drawing games. */
 body{--roster-avatar-size:56px;--roster-name-size:15px}
 body .player-roster .opponent .avatar{width:var(--roster-avatar-size)!important;height:var(--roster-avatar-size)!important;min-width:var(--roster-avatar-size)!important;font-size:calc(var(--roster-avatar-size)*.67)!important}
 body .player-roster .opponent strong{font-size:var(--roster-name-size)!important;line-height:1.2}
-body.drawing-theme .drawing-game .drawing-opponents{height:clamp(136px,21dvh,190px);padding:3px 10px 8px 150px;gap:clamp(0px,1vw,18px)}
-body.drawing-theme .drawing-game .drawing-opponents .opponent-identity{flex-direction:column;gap:6px}
-body.drawing-theme .drawing-game>.drawing-workspace{top:clamp(136px,21dvh,190px)}
 body.drawing-theme .drawing-game.phase-finished>.drawing-opponents{display:grid}
 body.drawing-theme .drawing-game.phase-finished>.drawing-actions{display:flex}
-body.drawing-theme .drawing-game.phase-reveal>.drawing-workspace{top:54px}
 body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
 /* Keep the final page and seats in place beneath the shared result window. */
 body.drawing-theme .drawing-game>.game-result{inset:clamp(136px,21dvh,190px) 110px 16px 24px;background:none;backdrop-filter:none;padding:0;pointer-events:none;z-index:30}
-body.drawing-theme .drawing-game .game-result-content{width:min(100%,430px);padding:14px 18px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;pointer-events:auto;background:linear-gradient(145deg,#fcf7ef,#e9dcec);border:2px solid #a28bb3;box-shadow:0 8px 24px #30203c40;color:#302d3b}
+body.drawing-theme .drawing-game .game-result-content{width:min(100%,430px);padding:14px 18px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;pointer-events:auto;background:linear-gradient(145deg,#fcf7ef,#eee1cc);border:2px solid #b69b7f;box-shadow:0 8px 24px #5b49332b;color:#382e25}
 body.drawing-theme .drawing-game .result-announcement h1{font-size:28px;line-height:1.15}
 body.drawing-theme .drawing-game .result-actions{margin:0;gap:10px;flex-wrap:nowrap}
 body.drawing-theme .drawing-game .result-actions button{min-height:36px;padding:8px 12px;font-size:13px}
-body.drawing-theme .drawing-game .result-restart{background:#65537d;color:white}
-body.drawing-theme .drawing-game .result-lobby{background:#e5ddeb;color:#302d3b}
+body.drawing-theme .drawing-game .result-restart{background:#674832;color:white}
+body.drawing-theme .drawing-game .result-lobby{background:#efe2d0;color:#382e25}
 body.drawing-theme .drawing-game .drawing-page-number{font-size:16px;font-weight:800}
 body.drawing-theme .drawing-page .reveal-controls{position:absolute;left:50%;right:auto;bottom:0;transform:translateX(-50%);margin:0;justify-content:center;gap:10px}
 body.drawing-theme .drawing-page .reveal-controls button{width:92px;height:40px;min-width:92px;min-height:40px;padding:6px 10px;font-size:15px}
-body.drawing-theme .phase-reveal .drawing-page-footer{height:42px}
-body.drawing-theme .phase-reveal .drawing-page-content{bottom:58px}
-body.drawing-theme .booklet-owner .avatar{display:flex;width:40px;height:40px;font-size:27px;flex-shrink:0}
-body.drawing-theme .drawing-game.phase-reveal>.booklet-owner{top:4px;height:44px;flex-wrap:nowrap}
-body.drawing-theme.in-lobby .seats-heading,body.drawing-theme.in-lobby .seats-heading>span{color:#51445f!important;opacity:1}
-body.drawing-theme.in-lobby .lobby-toolbar h1{color:#65537d!important;text-shadow:none!important}
-body.drawing-theme .drawing-turn-options{color:#302d3b;font-size:14px}
+body.drawing-theme.in-lobby .seats-heading,body.drawing-theme.in-lobby .seats-heading>span,body.drawing-theme.in-lobby .lobby-player-range{color:#67503b!important;opacity:1}
+body.drawing-theme.in-lobby .lobby-toolbar h1{color:var(--drawing-accent)!important;text-shadow:none!important}
+body.drawing-theme .drawing-turn-options{color:#382e25;font-size:14px}
 .drawing-turn-options output{min-width:110px;text-align:center;font-weight:700}
 @media(pointer:coarse), (max-width:700px), (max-height:540px){
  body{--roster-avatar-size:34px;--roster-name-size:10px}
- body.drawing-theme .drawing-game .drawing-opponents{height:90px;padding:2px 4px 8px 100px;gap:3px}
- body.drawing-theme .drawing-game .drawing-opponents .opponent-identity{gap:3px}
- body.drawing-theme .drawing-game>.drawing-workspace{top:90px}
- body.drawing-theme .drawing-game.phase-reveal>.drawing-workspace{top:46px}
  body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
  body.drawing-theme .drawing-game>.game-result{inset:90px 76px 12px 12px}
  body.drawing-theme .drawing-game .result-announcement h1{font-size:23px}
  body.drawing-theme .drawing-game .drawing-page-number{font-size:14px}
  body.drawing-theme .drawing-page .reveal-controls{gap:6px}
  body.drawing-theme .drawing-page .reveal-controls button{width:65px;height:34px;min-width:65px;min-height:34px;font-size:13px}
- body.drawing-theme .phase-reveal .drawing-page-content{bottom:50px}
- body.drawing-theme .phase-reveal .drawing-page-footer{height:36px}
- body.drawing-theme .booklet-owner .avatar{width:30px;height:30px;font-size:21px}
- body.drawing-theme .drawing-game.phase-reveal>.booklet-owner{height:36px;font-size:16px;gap:7px}
  body.in-game .sh-game .player-roster .opponent-identity{height:auto;min-height:34px}
 }
-body.drawing-theme .drawing-game .result-announcement h1{color:#302d3b}
+body.drawing-theme .drawing-game .result-announcement h1{color:#382e25}
+
+/* The roster is the table edge. Each player's current booklet sits beside their avatar. */
+body.drawing-theme .drawing-game {
+  --book-roster-height: 85px;
+  --book-avatar-size: 41px;
+}
+body.drawing-theme .drawing-game .drawing-opponents {
+  display: grid;
+  align-items: start;
+  height: var(--book-roster-height);
+  padding: 4px 12px;
+  gap: clamp(2px, 1vw, 14px);
+}
+body.drawing-theme .drawing-game.is-focused .drawing-opponents { display: none; }
+body.drawing-theme .drawing-game .drawing-opponents .opponent { position: static; }
+body.drawing-theme .drawing-game .drawing-opponents .opponent-identity { gap: 2px; flex-direction: column; }
+body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1vw, 9px);
+  width: 100%;
+}
+body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items > .avatar {
+  width: var(--book-avatar-size) !important;
+  height: var(--book-avatar-size) !important;
+  min-width: var(--book-avatar-size) !important;
+  font-size: calc(var(--book-avatar-size) * .67) !important;
+}
+body.drawing-theme .drawing-game .drawing-seat-items > .avatar > i { display: none; }
+body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-ready {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 15px;
+  color: #247346;
+}
+.drawing-booklet {
+  display: block;
+  flex: 0 0 auto;
+  width: calc(var(--book-avatar-size) * .58);
+  aspect-ratio: 4 / 5;
+  border: 1px solid #45372e;
+  border-radius: 3px 5px 5px 3px;
+  background: linear-gradient(90deg, #29190d58 0 18%, transparent 18%), var(--book-color);
+  box-shadow: 1px 2px #eee4d2, 2px 3px #866f67;
+}
+.drawing-booklet::after {
+  content: '';
+  display: block;
+  width: 45%;
+  height: 25%;
+  margin: 28% auto 0;
+  border-block: 1px solid #fff2ce;
+}
+.drawing-booklet-flight { position: absolute; z-index: 70; pointer-events: none; }
+.booklets-in-transit [data-booklet-station] { visibility: hidden; }
+.phase-reveal .is-presenting [data-booklet-station],
+.booklet-landing .is-presenting [data-booklet-station] { opacity: .22; }
+.booklet-opening .drawing-page, .booklet-landing .drawing-page { z-index: 5; }
+.booklet-opening .drawing-page { pointer-events: none; }
+.booklet-landing .drawing-page { pointer-events: none; }
+.booklet-returned .drawing-page { visibility: hidden; }
+
+body.drawing-theme .drawing-game:not(.is-focused) > .drawing-workspace {
+  top: var(--book-roster-height);
+  justify-items: center;
+  align-items: start;
+}
+body.drawing-theme .drawing-game:not(.is-focused) .drawing-page {
+  width: min(100cqw, calc(100cqh * 1.55));
+  aspect-ratio: 1.55;
+}
+body.drawing-theme .drawing-game.phase-reveal > .drawing-workspace,
+body.drawing-theme .drawing-game.phase-closing > .drawing-workspace,
+body.drawing-theme .drawing-game.phase-returning > .drawing-workspace,
+body.drawing-theme .drawing-game.phase-reveal-ready > .drawing-workspace {
+  inset: var(--book-roster-height) 14px 14px;
+}
+body.drawing-theme .drawing-game > .game-result {
+  inset: var(--book-roster-height) 0 12px;
+  background: none;
+  backdrop-filter: none;
+  padding: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+body.drawing-theme .drawing-game .drawing-page .phrase-entry {
+  inset: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: clamp(24px, 9cqh, 70px);
+  gap: clamp(13px, 3cqh, 24px);
+}
+body.drawing-theme .drawing-game .drawing-page .phrase-entry label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  overflow: visible;
+  font: 650 clamp(24px, 4vw, 42px) / 1.14 Georgia, serif;
+  text-align: center;
+  text-wrap: balance;
+}
+body.drawing-theme .drawing-game .drawing-page .drawing-word-form input {
+  flex: 0 1 auto;
+  width: min(100%, 34ch);
+  min-height: 44px;
+}
+body.drawing-theme .drawing-game .drawing-page .has-drawing input { margin-inline: auto; }
+
+.booklet-heading {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 5px;
+  border-bottom: 1px solid #d7cbbf;
+}
+.booklet-heading h2 {
+  color: var(--drawing-ink);
+  font: 600 clamp(15px, 2.2vw, 25px) Georgia, serif;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.booklet-heading > span {
+  color: var(--drawing-muted);
+  font-size: clamp(10px, 1.4vw, 14px);
+  white-space: nowrap;
+}
+.booklet-page-body { position: absolute; inset: clamp(29px, 5cqh, 44px) 0 0; }
+body.drawing-theme .drawing-game.has-open-book .drawing-page-content { bottom: 60px; }
+body.drawing-theme .drawing-game.has-open-book .drawing-page-footer { height: 42px; }
+body.drawing-theme .drawing-game.has-open-book .drawing-page .drawing-canvas { touch-action: pan-y; }
+body.drawing-theme .drawing-game .drawing-page .revealed-phrase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 3cqh, 24px);
+}
+.revealed-phrase span { font: 600 clamp(13px, 2vw, 22px) 'Segoe UI', sans-serif; }
+.revealed-phrase strong { font: inherit; overflow-wrap: anywhere; max-width: 100%; }
+.booklet-flipping-leaf {
+  z-index: 3;
+  background: #fffefb;
+  box-shadow: 2px 0 8px #59473542;
+  pointer-events: none;
+}
+body.drawing-theme .drawing-game .drawing-page .reveal-controls button[data-book="finish-book"] {
+  width: auto;
+  white-space: nowrap;
+}
+.booklet-wait {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  height: 100%;
+  overflow-y: auto;
+  text-align: center;
+}
+.booklet-wait h2 { font: 650 clamp(23px, 4vw, 38px) / 1.15 Georgia, serif; }
+.booklet-wait p { color: var(--drawing-muted); font-size: 14px; }
+.booklet-presenters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+body.drawing-theme .drawing-game .booklet-presenters button {
+  background: var(--drawing-accent);
+  color: white;
+  border-color: var(--drawing-accent);
+  min-height: 44px;
+}
+
+.drawing-brush-settings { display: flex; align-items: center; gap: 6px; }
+.drawing-page-number { margin-inline-start: auto; }
+body.drawing-theme .drawing-game .drawing-page-content { top: 6px; }
+body.drawing-theme .drawing-game .drawing-task {
+  height: 24px;
+  align-items: start;
+}
+body.drawing-theme .drawing-game .drawing-task + .drawing-canvas {
+  top: 25px;
+  height: calc(100% - 25px);
+}
+body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-content { bottom: 54px; }
+body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-footer { height: 44px; }
+body.drawing-theme .drawing-game .drawing-page .drawing-page-footer .drawing-word-form {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+body.drawing-theme .drawing-game .drawing-page .drawing-page-footer .drawing-word-form input {
+  flex: 1;
+  width: 100%;
+}
+body.drawing-theme .drawing-game.is-focused .drawing-page-content { inset: 0; }
+body.drawing-theme .drawing-game.is-focused .drawing-task + .drawing-canvas { top: 0; height: 100%; }
+body.drawing-theme .drawing-game.is-focused .drawing-page-footer { display: flex; pointer-events: none; }
+body.drawing-theme .drawing-game.is-focused .drawing-page-number {
+  background: #fffefbe6;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+body.drawing-theme .drawing-game .drawing-actions .emoji-drawer {
+  background: var(--chrome-bg);
+  border-color: var(--chrome-edge);
+}
+body.drawing-theme #modal {
+  background: #fcf7ed;
+  border-color: var(--chrome-edge);
+  color: var(--drawing-ink);
+}
+body.drawing-theme #modal .button.dark,
+body.drawing-theme #modal .confirm-stay {
+  background: var(--drawing-accent);
+  color: white;
+}
+body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--drawing-ink); }
+
+@media (pointer:coarse), (max-width:700px), (max-height:540px) {
+  body.drawing-theme .drawing-game { --book-roster-height: 64px; --book-avatar-size: 29px; }
+  body.drawing-theme .drawing-game .drawing-opponents { padding: 3px 4px; gap: 3px; }
+  body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items { gap: 3px; }
+  body.drawing-theme .drawing-game.has-open-book .drawing-page-content { bottom: 48px; }
+  body.drawing-theme .drawing-game.has-open-book .drawing-page-footer { height: 34px; }
+  body.drawing-theme .drawing-game.is-focused { --draw-tool-width: 156px; }
+  body.drawing-theme .drawing-game.is-focused > .drawing-workspace { left: calc(var(--draw-tool-width) + 10px); }
+  body.drawing-theme .drawing-game.is-focused > .drawing-tools {
+    width: var(--draw-tool-width);
+    padding: 6px;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  body.drawing-theme .drawing-game .drawing-tools > * { flex-shrink: 0; }
+  body.drawing-theme .drawing-game .drawing-tools .drawing-tool-group,
+  body.drawing-theme .drawing-game .drawing-tools .drawing-navigation {
+    grid-template-columns: repeat(3, 44px);
+    gap: 4px;
+  }
+  body.drawing-theme .drawing-game .drawing-tools .history-tools { grid-template-columns: repeat(2, 44px); }
+  body.drawing-theme .drawing-game .drawing-tools button[data-draw] {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 15px;
+  }
+  body.drawing-theme .drawing-game .drawing-tools .drawing-tool-group svg { width: 21px; height: 21px; }
+  body.drawing-theme .drawing-game .drawing-tools .drawing-navigation button {
+    background: #fcf7ef;
+    border: 1px solid #cbb496;
+  }
+  body.drawing-theme .drawing-game .drawing-tools .drawing-colors { grid-template-columns: repeat(4, 32px); gap: 4px; }
+  body.drawing-theme .drawing-game .drawing-tools .drawing-colors button { width: 32px; height: 32px; }
+  body.drawing-theme .drawing-game .drawing-tools input[type=color] { width: 44px; height: 40px; }
+  body.drawing-theme .drawing-game .drawing-tools .brush-size input { width: 82px; height: 25px; }
+}
+@media (orientation:portrait) and (max-width:700px) {
+  body.drawing-theme .drawing-game { --book-avatar-size: clamp(20px, 6.2vw, 32px); }
+  body.drawing-theme .drawing-game:not(.is-focused) > .drawing-workspace {
+    right: 12px;
+    bottom: 66px;
+  }
+  body.drawing-theme .drawing-game:not(.is-focused) .drawing-page {
+    width: 100%;
+    height: 100cqh;
+    aspect-ratio: auto;
+  }
+  body.drawing-theme .drawing-game:not(.is-focused) > .drawing-actions,
+  body.drawing-theme .drawing-game.phase-text:not(.has-previous):not(.is-focused) > .drawing-actions {
+    top: auto;
+    bottom: 9px;
+    transform: none;
+    flex-direction: row;
+  }
+}

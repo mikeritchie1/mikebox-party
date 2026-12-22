@@ -17,6 +17,9 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     }
     for(const p of pages)await p.getByRole('button',{name:'Ready',exact:true}).click();
     await page.getByRole('button',{name:'Play game',exact:true}).click();
+    await expect(pages[2].getByText('Turn your phone sideways')).toBeVisible();
+    await expect(pages[2].locator('#drawing-phrase')).toBeHidden();
+    await pages[2].setViewportSize({width:844,height:390});
     for(let i=0;i<3;i++){await expect(pages[i].locator('#drawing-phrase')).toBeVisible();await pages[i].locator('#drawing-phrase').fill(`Secret ${i}`);await pages[i].locator('#drawing-ready').click();}
     for(let i=0;i<3;i++){
       const p=pages[i];await expect(p.locator('.drawing-prompt strong')).toHaveText(`Draw: Secret ${(i+2)%3}`);
@@ -45,15 +48,20 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     await pages[1].locator('#drawing-ready').click();await pages[2].locator('#drawing-ready').click();
     for(let i=0;i<3;i++){
       await expect(pages[i].locator('canvas')).toBeVisible();await expect(pages[i].locator('.drawing-prompt')).toHaveText('What does this drawing show?');
+      await expect(pages[i].locator('.drawing-page-footer #drawing-phrase')).toBeVisible();
+      await expect(pages[i].locator('.drawing-page-footer form + .drawing-page-number')).toBeVisible();
       await pages[i].locator('#drawing-phrase').fill(`Guess ${i}`);await pages[i].locator('#drawing-ready').click();
     }
-    for(let book=0;book<3;book++){
-      const owner=pages[book];for(const p of pages)await expect(p.locator('.booklet-cover')).toBeVisible();await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('.revealed-phrase')).toHaveText(`Secret ${book}`);
+    for(const p of pages)await expect(p.getByRole('button',{name:'Show my booklet'})).toBeVisible();
+    for(const book of [2,0,1]){
+      const owner=pages[book];
+      await owner.getByRole('button',{name:'Show my booklet'}).click();
+      for(const p of pages)await expect(p.locator('.drawing-page-content:not(.booklet-flipping-leaf) .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
-      await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('canvas')).toBeVisible();
-      await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.revealed-phrase')).toHaveText(`Secret ${book}`);
+      await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-page-content:not(.booklet-flipping-leaf) canvas')).toBeVisible();
+      await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-page-content:not(.booklet-flipping-leaf) .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
-      await owner.getByRole('button',{name:'Next',exact:true}).click();
+      await owner.getByRole('button',{name:'Finish showing',exact:true}).click();
     }
     for(const p of pages)await expect(p.locator('.game-result')).toBeVisible();
     await page.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of pages)await expect(p.locator('.seat')).toHaveCount(3);
