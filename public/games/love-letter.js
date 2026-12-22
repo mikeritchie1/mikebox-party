@@ -58,8 +58,11 @@ window.LoveLetterGame=(()=>{
   if(!moves.length)return '';
   const {esc,state}=ctx,playerName=id=>esc(state.game.players.find(p=>p.id===id).name);
   const content=target
-   ? `${moves.filter(a=>a.targetId===target).map(a=>`<button data-ll-guess="${a.guess}">${a.guess} ${names[a.guess]}</button>`).join('')}<button data-ll-back>Back</button>`
-   : `${[...new Set(moves.map(a=>a.targetId))].map(id=>`<button data-ll-target="${id}">${playerAvatar(id)}${playerName(id)}${id===state.selfId?' (you)':''}</button>`).join('')}`;
+   ? `${moves.filter(a=>a.targetId===target).map(a=>`<button data-ll-guess="${a.guess}"><span class="ll-choice-label">${a.guess} ${names[a.guess]}</span></button>`).join('')}<button data-ll-back><span class="ll-choice-label">Back</span></button>`
+   : [...new Set(moves.map(a=>a.targetId))].map(id=>{
+    const label=`${playerName(id)}${id===state.selfId?' (you)':''}`;
+    return `<button data-ll-target="${id}" title="${label}">${playerAvatar(id)}<span class="ll-choice-label">${label}</span></button>`;
+   }).join('');
   return `<div class="ll-choices" role="group" aria-label="${target?`Guess ${playerName(target)}’s card`:'Choose a player'}">${content}</div>`;
  }
  function preview(g){

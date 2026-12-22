@@ -20,6 +20,8 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await tv.goto(`${base}/?watch=${code}`);
   for(const p of [host,guest])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
   await expect(host.locator('.ll-game')).toBeVisible();await expect(guest.locator('.ll-game')).toBeVisible();
+  await expect(host.locator('.ll-game .avatar > .online')).toHaveCount(0);
+  await expect(guest.locator('.ll-game .avatar > .online')).toHaveCount(0);
   await expect(tv.locator('.hand')).toHaveCount(0);expect(await tv.evaluate(()=>state.game.hand)).toEqual([]);
   expect(await guest.evaluate(()=>state.game.players.every(p=>!('hand'in p)&&!('revealedHand'in p)))).toBe(true);
   await expect(host.locator('.hand .ll-card-face').first()).toHaveCSS('background-image',/love-letter\/cards.jpg/);await expect(host.locator('.draw-pile>.card-back')).toHaveCSS('background-image',/love-letter\/back.jpg/);await expect(guest.locator('.opponent-cards i').first()).toHaveCSS('background-image',/love-letter\/back.jpg/);
@@ -156,6 +158,10 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
    const layout=await page.evaluate(()=>{const page=document.querySelector('.ll-game').getBoundingClientRect(),hand=document.querySelector('.hand').getBoundingClientRect(),table=document.querySelector('.ll-table').getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>innerWidth,handBottom:hand.bottom,pageBottom:page.bottom,tableBottom:table.bottom,handTop:hand.top};});
    await expect.poll(()=>page.locator('.opponent').evaluateAll(es=>es.every(e=>{const avatar=e.querySelector('.avatar').getBoundingClientRect(),cards=e.querySelector('.ll-discards').getBoundingClientRect();return cards.top>=avatar.bottom&&cards.top-avatar.bottom<32&&Math.abs((avatar.left+avatar.width/2)-(cards.left+cards.width/2))<2;}))).toBe(true);
    const size=await page.locator('.hand .ll-card').first().evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight}));expect(await page.locator('.draw-pile>.card-back').evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight}))).toEqual(size);expect(await page.locator('.ll-discards .ll-card').evaluateAll(es=>es.every(e=>Math.abs(e.offsetWidth-es[0].offsetWidth)<=1&&Math.abs(e.offsetHeight-es[0].offsetHeight)<=1))).toBe(true);
+   const deck=await page.locator('.draw-pile').boundingBox(),status=await page.locator('.game-status').boundingBox(),opponentPile=await rightDiscards.last().boundingBox();
+   expect(Math.abs(deck.y+deck.height/2-viewport.height/2)).toBeLessThan(3);
+   expect(status.y-opponentPile.y-opponentPile.height).toBeGreaterThan(3);
+   expect(handCard.y-status.y-status.height).toBeGreaterThan(6);
    const pile=await rightDiscards.evaluateAll(slots=>{
     const cards=slots.map(slot=>slot.querySelector('.ll-card')),bounds=cards.map(card=>card.getBoundingClientRect());
     const last=bounds.at(-1);
@@ -175,6 +181,26 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
    await page.screenshot({path:`test-results/love-letter-${viewport.width}.png`});expect(layout.overflow,JSON.stringify({viewport,layout})).toBe(false);expect(layout.handBottom).toBeLessThanOrEqual(layout.pageBottom+1);
   }
   await page.setViewportSize({width:390,height:844});await expect(page.locator('.opponent')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.ll-game')).toBeVisible();await page.screenshot({path:'test-results/love-letter-four-player-portrait.png'});
+  const rotatedDeck=await page.locator('.draw-pile').boundingBox();
+  expect(Math.abs(rotatedDeck.x+rotatedDeck.width/2-195)).toBeLessThan(3);
+  await page.setViewportSize({width:568,height:320});
+  g.actor=0;g.players[0].hand=[card(5),card(4)];g.players[3].out=false;g.players[3].hand=[card(2)];
+  g.players.slice(1).forEach((p,i)=>{p.name=`Long display name ${i+1}`;p.protected=false;});
+  g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await page.locator('.opponent [data-ll-inspect]').first().press('Enter');
+  const preview=page.locator('.ll-preview'),previewSize=()=>preview.getByRole('img').evaluate(e=>[e.offsetWidth,e.offsetHeight,e.getBoundingClientRect().top]);
+  const readOnlySize=await previewSize();
+  await expect(preview.getByRole('button')).toHaveCount(0);
+  await page.locator('.hand [aria-label="View Prince (5)"]').click();
+  expect(await previewSize()).toEqual(readOnlySize);
+  await preview.getByRole('button',{name:'Play',exact:true}).click();
+  const targets=preview.locator('[data-ll-target]');
+  await expect(targets).toHaveCount(4);
+  expect(await previewSize()).toEqual(readOnlySize);
+  const targetPositions=await targets.evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().toJSON()));
+  expect(new Set(targetPositions.map(button=>button.top)).size).toBe(1);
+  expect(targetPositions.at(-1).right).toBeLessThanOrEqual(568);
+  g.pendingPlay=null;
   g.finished=true;g.phase='finished';g.winners=[g.players[0].id];g.actor=-1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect(page.locator('.game-result')).toBeVisible();expect(await page.locator('.game-result-content').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).a)).toBeGreaterThanOrEqual(.7);
  }finally{await page.goto('about:blank');await party.close();}
 });

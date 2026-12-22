@@ -389,7 +389,8 @@ function joinUrl() {
   return `${local && best ? best : location.origin}/?room=${state.code}`;
 }
 function avatar(player, n, passed=false) {
-  return `<span class="avatar avatar-${n % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}<i class="${player.connected ? 'online' : ''}"></i>${passed?'<span class="passed-badge" aria-label="Passed">'+String.fromCodePoint(0x1f44d)+'</span>':''}</span>`;
+  const connection=state?.status==='playing'||player.connected?'':'<i></i>';
+  return `<span class="avatar avatar-${n % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${passed?'<span class="passed-badge" aria-label="Passed">'+String.fromCodePoint(0x1f44d)+'</span>':''}</span>`;
 }
 function renderLobby() {
   const controls=document.createElement('div');controls.className='game-header-controls lobby-header-controls';
