@@ -250,3 +250,25 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-infection-example strong { font-size:22px; }
 .pandemic-gallery-roles .pandemic-character-card { flex:0 0 230px; width:230px; margin:0; }
 .pandemic-gallery-roles .pandemic-character-card img { height:145px; }
+
+.pandemic-status-text { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.pandemic-status-text small { display:block; font-size:11px; color:#bdd4de; line-height:1.2; }
+.pandemic-page .pandemic-own-role { flex:0 0 auto; display:block; width:90px; height:124px; min-height:0; padding:0!important; border:0!important; background:transparent!important; overflow:hidden; }
+.pandemic-own-role .pandemic-character-card { width:90px; height:124px; margin:0; padding:2px; border-width:2px; border-radius:4px; overflow:hidden; }
+.pandemic-own-role .pandemic-character-card header { font-size:7px; padding:2px; }
+.pandemic-own-role .pandemic-character-card img { height:56px; margin:2px 0; }
+.pandemic-own-role .pandemic-character-card ul { padding:2px 3px 2px 8px; font-size:4px; line-height:1.1; }
+.pandemic-own-role .pandemic-character-card li + li { margin-top:1px; }
+.pandemic-role-preview .pandemic-character-card { width:min(250px, 65vw); max-height:65dvh; overflow:auto; margin:0; }
+@media (min-width:701px) {
+ .pandemic-spectating .pandemic-board-decks, .pandemic-spectating .pandemic-actions { top:calc(50% + 10px); }
+ .pandemic-board .pandemic-board-decks, .pandemic-board .pandemic-actions { top:calc(50% - 42.5px); }
+}
+@media (orientation:landscape) and (max-height:540px), (max-width:700px) {
+ .pandemic-page .pandemic-own-role { width:58px; height:78px; }
+ .pandemic-own-role .pandemic-character-card { width:58px; height:78px; }
+ .pandemic-own-role .pandemic-character-card header { font-size:5px; }
+ .pandemic-own-role .pandemic-character-card img { height:34px; }
+ .pandemic-own-role .pandemic-character-card ul { font-size:3px; }
+ .pandemic-status-text small { font-size:8px; }
+}

@@ -112,6 +112,12 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
     await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
     await expect(host.locator('.pandemic-board .pandemic-hand')).toBeVisible();
+    await expect(host.locator('.pandemic-own-role .pandemic-character-card')).toBeVisible();
+    await expect(host.locator('.pandemic-status-text small')).toHaveText('Player starts in Atlanta.');
+    await host.getByRole('button',{name:'View Operations Expert character card'}).click();
+    await expect(host.locator('.pandemic-role-preview .pandemic-character-card')).toBeVisible();
+    await expect(host.getByRole('dialog',{name:'Operations Expert'})).toHaveCount(0);
+    await host.getByRole('button',{name:'Close card'}).click();
     await expect(tv.locator('.pandemic-board-decks .pile-count')).toHaveCount(2);
     await tv.getByRole('button',{name:'View decks and discards'}).click();
     const decks=tv.getByRole('dialog',{name:'Decks'});
