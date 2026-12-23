@@ -80,3 +80,16 @@ body .opponent .turn-timer:not(.own-timer){left:0;right:0;margin-inline:auto;wid
   44%{transform:translate(var(--dx),var(--dy)) rotate(290deg);animation-timing-function:ease-in}
   100%{transform:translate(calc(var(--dx)*1.25),calc(var(--dy) + 95px)) rotate(640deg);opacity:0}
 }
+
+/* Roster names sit below the avatar independently of cards and tokens. */
+body.in-game .game-page .opponent-identity > strong { order: 1; text-align: center; }
+.pandemic-player-info > .avatar { order: -1; }
+.pandemic-player-info > strong { text-align: center; }
+@media(max-height:540px), (pointer:coarse){
+  body.in-game .game-page.sh-game .opponent-identity {
+    flex-direction: column;
+    height: auto;
+    gap: 1px;
+    --roster-avatar-size: 24px;
+  }
+}

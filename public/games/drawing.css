@@ -545,3 +545,21 @@ body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--dra
 
 .booklet-heading .avatar,.booklet-presenters .avatar{width:26px;height:26px;font-size:18px;flex:none}
 .booklet-presenters button{display:inline-flex;align-items:center;gap:6px}
+
+/* Leave the avatar on the name's center line and hang the book beside it. */
+body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items {
+  position: relative;
+  width: var(--book-avatar-size);
+}
+.drawing-seat-items .drawing-booklet {
+  position: absolute;
+  left: calc(100% + 4px);
+}
+body.drawing-theme .drawing-game .drawing-opponents {
+  padding-inline: calc(var(--book-avatar-size) * .58 + 6px);
+}
+body.drawing-theme .drawing-game .drawing-opponents strong { text-align: center; }
+.drawing-game .drawing-page[style*="--book-color"] {
+  outline: 3px solid var(--book-color);
+  outline-offset: -3px;
+}

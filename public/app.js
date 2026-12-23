@@ -180,6 +180,7 @@ function renderProfile() {
   if (!element) { element=document.createElement('div'); element.className='dashboard-profile'; document.querySelector('.site-header').append(element); }
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
   element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
+  element.querySelector('.profile-avatar').style.backgroundColor = seatColor(state?.selfId);
   const options=element.querySelector('.dashboard-avatar-options');options.scrollTop=menuScroll;options.addEventListener('scroll',updateMenuScrollHints,{passive:true});
   requestAnimationFrame(updateMenuScrollHints);
 }
@@ -466,6 +467,10 @@ function joinUrl() {
   const local = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
   const best = urls.find(u => /\/\/192\.168\./.test(u)) || urls.find(u => /\/\/10\./.test(u)) || urls[0];
   return `${local && best ? best : location.origin}/?room=${state.code}`;
+}
+function seatColor(id) {
+  const index = state?.players.findIndex(player => player.id === id) ?? -1;
+  return index < 0 ? '' : `var(--seat-${index})`;
 }
 function avatar(player, n, passed=false) {
   const connection=state?.status==='playing'||player.connected?'':'<i></i>';
@@ -869,7 +874,7 @@ function renderDrawingGame() {
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.DrawingGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,rect:cardRect,sideways:sidewaysStage});
+  window.DrawingGame.render({app,state,request,esc,avatar,seatColor,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,rect:cardRect,sideways:sidewaysStage});
 }
 function renderShitheadGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);

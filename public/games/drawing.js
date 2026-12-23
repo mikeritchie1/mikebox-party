@@ -3,7 +3,6 @@ window.DrawingGame=(()=>{
   let ctx, key='', surface=null, strokes=[],redo=[],text='', brush=12,eraser=40,color='#202124',tool='brush',camera={x:2048,y:2048,zoom:1},pointers=new Map(),active=null,gesture=null,saveTimer,clockTimer,observer,deadline=0,locked=false,pending=false,cursorPoint=null,focused=false;
   let frame=null, bookPending=false,wheel={time:0,delta:0,turned:false};
   const SIZE=4096, colors=['#202124','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#a855f7'];
-  const bindings=['#62507d','#9f5d43','#426b65','#806128','#5a7096','#8e505f','#62754c','#6a6278'];
   const motions=new Set();
   function unmount(){focused=false;document.body.classList.remove('drawing-focus');const header=document.querySelector('.site-header');if(header)header.inert=false;clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';frame=null;surface=null;cursorPoint=null;active=null;gesture=null;pointers.clear();motions.forEach(animation=>animation.cancel());}
   function local(e,element=surface){
@@ -111,10 +110,12 @@ window.DrawingGame=(()=>{
     const number=r?(r.cover?'Cover':`${r.pageIndex+1} / ${r.pageCount}`):composing?`${g.round+1} / ${g.totalRounds}`:'';
     const last=r?.pageIndex===r?.pageCount-1;
     const controls=canRevealControl()?`<nav class="reveal-controls" aria-label="Booklet pages"><button data-book="back" ${r.pageIndex<=0?'disabled':''}>Back</button><button data-book="${last?'finish-book':'next'}">${last?'Finish showing':'Next'}</button></nav>`:'';
-    return `<div class="drawing-workspace"><div class="drawing-page"><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer">${entry}${controls}<span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining"><i></i></div>':''}</div></div>`;
+    const owner=r?.ownerId || (composing && g.bookletOwners[ctx.state.selfId]);
+    const binding=owner?` style="--book-color:${bookColor(owner)}"`:'';
+    return `<div class="drawing-workspace"><div class="drawing-page"${binding}><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer">${entry}${controls}<span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining"><i></i></div>':''}</div></div>`;
   }
   function bookColor(id){
-    return bindings[ctx.state.game.players.findIndex(player=>player.id===id)]||bindings[0];
+    return ctx.seatColor(id);
   }
   function bookletAvatar(id){
     const seats=ctx.state.players,index=seats.findIndex(p=>p.id===id);

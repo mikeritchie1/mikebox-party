@@ -20,16 +20,31 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     await expect(pages[2].getByText('Turn your phone sideways')).toBeHidden();
     await expect(pages[2].locator('#drawing-phrase')).toBeVisible();
     await expect(pages[2].locator('.game-stage')).toHaveCSS('transform','matrix(0, 1, -1, 0, 0, 0)');
+    const seatColors=await Promise.all(pages.map(p=>p.locator('.profile-avatar').evaluate(e=>getComputedStyle(e).backgroundColor)));
+    expect(new Set(seatColors).size).toBe(3);
     const openingWidths=[];
     for(let i=0;i<3;i++){
       const input=pages[i].locator('#drawing-phrase');
       await expect(input).toBeVisible();
+      await expect(pages[i].locator('.drawing-page')).toHaveCSS('outline-color',seatColors[i]);
       openingWidths.push(await input.evaluate(element=>element.offsetWidth));
       await input.fill(`Secret ${i}`);
       await pages[i].locator('#drawing-ready').click();
     }
     for(let i=0;i<3;i++){
       const p=pages[i];await expect(p.locator('.drawing-prompt strong')).toHaveText(`Draw: Secret ${(i+2)%3}`);
+      await expect(p.locator('.drawing-workspace .drawing-page')).toHaveCSS('outline-color',seatColors[(i+2)%3]);
+      const stations=await p.locator('.drawing-opponents .opponent').evaluateAll(nodes=>nodes.map(node=>{
+        const avatar=node.querySelector('.avatar'),book=node.querySelector('.drawing-booklet'),name=node.querySelector('strong');
+        const center=e=>e.offsetLeft+e.offsetWidth/2;
+        return {seat:state.players.findIndex(s=>s.id===node.dataset.playerId),avatar:getComputedStyle(avatar).backgroundColor,
+          book:getComputedStyle(book).backgroundColor,delta:Math.abs(center(name)-center(node.querySelector('.drawing-seat-items')))};
+      }));
+      for(const station of stations){
+        expect(station.avatar).toBe(seatColors[station.seat]);
+        expect(station.book).toBe(seatColors[(station.seat+2)%3]);
+        expect(station.delta).toBeLessThanOrEqual(1);
+      }
       await p.getByRole('button',{name:'Draw mode',exact:true}).click();
       const canvas=p.locator('canvas'),r=await canvas.boundingBox();
       await p.mouse.move(r.x+r.width*.4,r.y+r.height*.4);await p.mouse.down();await p.mouse.move(r.x+r.width*.6,r.y+r.height*.6,{steps:15});await p.mouse.up();
