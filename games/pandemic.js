@@ -88,8 +88,7 @@ export function startPresentation(g,scale){
   g.infectionDiscard.forEach((city,index)=>{
     const cubes=3-Math.floor(index/3);
     steps.push({kind:'infection-reveal',city,cubes,duration:850},
-      {kind:'infection-cubes',city,cubes,interval:cubeInterval,duration:cubes*cubeInterval+720},
-      {kind:'infection-discard',city,cubes,duration:620});
+      {kind:'infection-cubes',city,cubes,interval:cubeInterval,duration:cubes*cubeInterval+720});
   });
   const size=g.setupPileSizes.reduce((sum,n)=>sum+n,0);
   steps.push({kind:'epidemics',duration:2400},{kind:'split',interval:splitInterval,duration:size*splitInterval+1050});

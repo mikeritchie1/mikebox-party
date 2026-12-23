@@ -382,7 +382,7 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-epidemic-card li strong {color:#e2f690;font-size:8cqw;line-height:1;text-transform:uppercase}
 .pandemic-epidemic-card li span {font-size:6.7cqw;line-height:1.13}
 
-.pandemic-infection-card { width:196px; height:140px; position:relative; overflow:hidden; border:4px solid #43835e; border-radius:7px; background:#153b2f; color:white; text-align:left; }
+.pandemic-infection-card { width:217px; height:auto; aspect-ratio:7/5; position:relative; overflow:hidden; border:4px solid #43835e; border-radius:7px; background:#153b2f; color:white; text-align:left; container-type:inline-size; }
 .pandemic-infection-card header { position:absolute; z-index:1; inset:0 0 auto; display:flex; justify-content:space-between; align-items:center; padding:4px 7px; background:#122d25e8; font:bold 10px sans-serif; text-transform:uppercase; letter-spacing:.1em; }
 .pandemic-infection-card header span { width:10px; height:10px; border-radius:50%; background:var(--disease); }
 .pandemic-infection-card svg { width:100%; height:100%; }
@@ -401,7 +401,9 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-deck-gallery { max-height:72dvh; }
 .pandemic-gallery-examples, .pandemic-gallery-events, .pandemic-gallery-roles { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:18px; align-items:start; }
 .pandemic-deck-gallery figure { min-width:0; }
-.pandemic-deck-gallery .pandemic-card, .pandemic-deck-gallery .pandemic-infection-card, .pandemic-deck-gallery .pandemic-epidemic-card, .pandemic-gallery-roles .pandemic-character-card { box-sizing:border-box; display:block; width:100%; height:auto; aspect-ratio:1060 / 1484; margin:0; container-type:inline-size; }
+.pandemic-deck-gallery .pandemic-card, .pandemic-deck-gallery .pandemic-epidemic-card, .pandemic-gallery-roles .pandemic-character-card { box-sizing:border-box; display:block; width:100%; height:auto; aspect-ratio:5/7; margin:0; container-type:inline-size; }
+.pandemic-gallery-examples figure:has(> .pandemic-infection-card) { grid-column:1/-1; grid-row:2; }
+.pandemic-deck-gallery .pandemic-infection-card { width:calc((100% - 18px) * .7); margin-inline:auto; }
 .pandemic-deck-gallery .pandemic-infection-card svg { height:100%; }
 .pandemic-gallery-roles .pandemic-character-card { overflow:hidden; }
 .pandemic-gallery-roles .pandemic-character-card header { font-size:7cqw; padding:3cqw; }
@@ -429,10 +431,10 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 
 .pandemic-card-back { container-type:inline-size; }
 .pandemic-card-back::after { font-size:85cqw; }
-.pandemic-card-back.infection::after { content:'\2623'; font-size:70cqw; }
+.pandemic-card-back.infection::after { content:'\2623'; font-size:50cqw; }
 .pandemic-deck-gallery .pandemic-epidemic-card { display:flex; flex-direction:column; text-align:left; }
 
-/* One aspect ratio for the table, hand, gallery and travelling cards. */
+/* Cards use the same proportions in either orientation. */
 .pandemic-atlas-map {background:radial-gradient(ellipse,#c2e0ed,#a9cddd)}
 .pandemic-atlas-marker image {opacity:.9}
 .pandemic-atlas-marker .pandemic-atlas-current {stroke:#fff;stroke-width:5;filter:drop-shadow(0 0 5px #031727)}
@@ -488,11 +490,17 @@ body.pandemic-playing .pandemic-page .pandemic-side-rail .pandemic-actions {
   position:relative;inset:auto;transform:none;flex-direction:row;align-items:center;gap:6px;pointer-events:auto;
 }
 .pandemic-pile-pair {
+  --pile-card-w:var(--deck-w);
+  --pile-card-h:calc(var(--deck-w) * 1.4);
   position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);
   display:flex;gap:6px;
 }
+.pandemic-pile-pair[data-pile-pair="infection"] {
+  --pile-card-w:calc(var(--deck-w) * 1.4);
+  --pile-card-h:var(--deck-w);
+}
 .pandemic-page .pandemic-deck-count {
-  position:relative;width:var(--deck-w);height:calc(var(--deck-w)*1.4);min-width:0;min-height:0;padding:0;
+  position:relative;width:var(--pile-card-w);height:var(--pile-card-h);min-width:0;min-height:0;padding:0;
 }
 .pandemic-page .pandemic-deck-count .pile-count {position:absolute;inset:0}
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{height:calc(var(--hand-h) + 14px);inset:auto 8px 0;padding:4px 0 4px 12px;gap:12px;flex-direction:row}
@@ -506,11 +514,11 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn{inset:5px
 .pandemic-page .pandemic-card-preview{z-index:80;max-height:98%;overflow-y:auto}
 .pandemic-page .pandemic-card-preview .pandemic-card{flex:none}
 .pandemic-page .pandemic-epidemic-display{pointer-events:none}
-.pandemic-infection-card {aspect-ratio:5/7;width:155px;height:auto;container-type:inline-size}
 .pandemic-infection-card svg{background:#0c282e;display:block}
 .pandemic-infection-card strong{font:700 8cqw/1.1 system-ui;overflow-wrap:anywhere}
 .p-discard-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.p-discard-list :is(.pandemic-card,.pandemic-infection-card){width:100%;height:auto;aspect-ratio:5/7;container-type:inline-size}
+.p-discard-list .pandemic-card{width:100%;height:auto;aspect-ratio:5/7;container-type:inline-size}
+.p-discard-list .pandemic-infection-card{width:100%}
 .p-flight{position:absolute;inset:0 auto auto 0;z-index:95;pointer-events:none;aspect-ratio:5/7;filter:drop-shadow(0 12px 10px #0006)}
 .pandemic-page .p-flight>:is(.pandemic-card,.pandemic-infection-card,.pandemic-epidemic-card){width:100%;height:100%;container-type:inline-size;overflow:hidden}
 body.pandemic-playing dialog:has(.pandemic-reference-card){width:min(850px,96vw);max-width:96%;padding:18px;max-height:96%;overflow:auto}
@@ -665,7 +673,7 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode .pandemic
 
 .pandemic-page .pandemic-discard {
   position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate;
-  width:var(--deck-w);height:calc(var(--deck-w) * 1.4);min-height:0;min-width:0;
+  width:var(--pile-card-w);height:var(--pile-card-h);min-height:0;min-width:0;
   padding:3px;border:1px dashed #91adb6;border-radius:5px;
   background:#0a2736;color:#e9f3f3;font-size:11px;line-height:1.05;text-align:center;
 }
@@ -675,9 +683,9 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode .pandemic
 .pandemic-page .pandemic-discard > :is(.pandemic-card,.pandemic-infection-card,.pandemic-epidemic-card) {
   width:100%;height:100%;margin:0;container-type:inline-size;
 }
-.pandemic-discard .pandemic-infection-card header {padding:4% 5%;font-size:7cqw}
-.pandemic-discard .pandemic-infection-card header span {width:12%;height:auto;aspect-ratio:1}
-.pandemic-discard .pandemic-infection-card strong {padding:4%;font-size:9cqw}
+.pandemic-discard .pandemic-infection-card header {padding:2% 4%;font-size:6cqw}
+.pandemic-discard .pandemic-infection-card header span {width:8%;height:auto;aspect-ratio:1}
+.pandemic-discard .pandemic-infection-card strong {padding:3% 4%;font-size:7cqw}
 .pandemic-discard-count {
   position:absolute;top:1px;right:1px;min-width:1.3em;padding:1px 2px;
   border-radius:3px;background:#071c2ce8;color:#fff;font-size:.9em;
@@ -760,11 +768,6 @@ body.pandemic-playing .pandemic-page .pandemic-opponent-count {
 .pandemic-difficulty output{min-width:116px;text-align:center}
 .pandemic-setting-up .pandemic-turn{visibility:hidden}
 .pandemic-setting-up .pandemic-actions{visibility:hidden}
-.pandemic-setting-up .pandemic-setup-infection{
-  position:absolute;z-index:83;aspect-ratio:5/7;pointer-events:none;
-}
-.pandemic-setup-infection .pandemic-infection-card{width:100%;height:100%;margin:0}
-.pandemic-setup-infection .pandemic-infection-card header{font-size:8cqw}
 .pandemic-setting-up .pandemic-setup-deck{
   position:absolute;z-index:80;inset:4px 8px auto;
   height:calc(var(--pandemic-checklist-top, 65%) - 8px);
@@ -897,9 +900,11 @@ body.pandemic-playing:not(.phone-device) .pandemic-side-rail .pandemic-actions .
 @media (prefers-reduced-motion:no-preference) {
   .pandemic-actions > .pandemic-action-ready {animation:lobby-ready-glow 1.7s ease-in-out infinite}
 }
-.pandemic-card-preview > :is(.pandemic-infection-card,.pandemic-epidemic-card) {
-  width:clamp(110px, min(20vw,42vh), 260px);height:auto;
+.pandemic-card-preview {
+  --preview-short-edge:clamp(110px, min(20vw,42vh), 260px);
 }
+.pandemic-card-preview > .pandemic-epidemic-card {width:var(--preview-short-edge);height:auto}
+.pandemic-card-preview > .pandemic-infection-card {width:calc(var(--preview-short-edge) * 1.4)}
 
 body.pandemic-playing .pandemic-page.pandemic-hand-mode {
   --hand-w:clamp(78px, 26vmin, 170px);
