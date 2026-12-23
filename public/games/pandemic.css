@@ -837,3 +837,12 @@ body.phone-device.pandemic-playing .pandemic-setting-up.pandemic-spectating .pan
 }
 .pandemic-discard > button:hover {background:#fff1}
 .pandemic-discard-count {z-index:2}
+
+.pandemic-server-notice {
+  padding:8px 12px;border:1px solid #8bc2cb;border-radius:8px;
+  background:#173a4e;color:#f0f7fb;font-size:13px;text-align:center;
+}
+.pandemic-server-notice a {color:#a9f4d5}
+.pandemic-page>.pandemic-server-notice {
+  position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:90;width:max-content;max-width:96%;
+}

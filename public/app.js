@@ -1054,6 +1054,9 @@ document.addEventListener('click', async event => {
     if (action === 'remove') await request('remove-player', { id: button.dataset.id });
     if (action === 'replace') await request('replace-bot', { id: button.dataset.id });
     if (action === 'ready') await request('set-ready',{ready:!state.players.find(p=>p.id===state.selfId)?.ready});
+    if(action==='start'&&state.gameId==='pandemic'&&!state.supportsSetup){
+      return openModal(`<h2 id="modal-title">Pandemic setup needs the updated server</h2>${window.PandemicGame.setupServerNotice()}`);
+    }
     if (action === 'start') await request('start-game');
     if (action === 'restart') await request('restart-game');
     if (action === 'ct-draw') await request('move', { type: 'draw' });

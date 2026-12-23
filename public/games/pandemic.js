@@ -11,7 +11,15 @@ window.PandemicGame=(()=>{
   const player=id=>ctx.state.game.players.find(p=>p.id===id),seat=id=>ctx.state.players.find(p=>p.id===id),esc=value=>ctx.esc(value);
   function unmount(){clearTimeout(setupTimer);setupClock=null;renderedGame=null;lastSetupStep=null;resizeObserver?.disconnect();ctx=null;gameId=null;selectedCard=null;travelSelecting=false;rolePreview=false;}
   function tileArt(){return '<div class="pandemic-art" aria-hidden="true"><img src="/games/pandemic/world.svg" alt=""><span class="pandemic-art-orbit"></span><span class="pandemic-art-mark">✚</span><i></i><i></i><i></i></div>';}
+  function setupServerNotice(){
+    const updated=new URL('/?game=pandemic',location.href);
+    const local=updated.protocol==='http:'&&updated.port==='3000';
+    updated.port='3001';
+    return `<div class="pandemic-server-notice" role="status">This server is running an older version of Pandemic and skips the opening setup.
+      ${local?`<a href="${updated.href}">Open the updated Pandemic server</a>`:'Start a new room on a server with the Pandemic setup update.'}</div>`;
+  }
   function lobbyOptions(state,host){
+    if(!state.supportsSetup)return setupServerNotice();
     load().catch(()=>{loading=null;});
     const levels=[3,4,6],labels=['Easy','Medium','Hard'],index=levels.indexOf(state.options.difficulty);
     return `<div class="starting-hand pandemic-difficulty"><span>Difficulty</span>
@@ -327,6 +335,7 @@ window.PandemicGame=(()=>{
       ${self?`<footer class="pandemic-hand-area ${ownTurn?'active':''}"><button class="pandemic-own-role" data-piece="pawn-seat-${self.id}" data-p-action="role" aria-label="View ${esc(role.name)} character card">${roleCard(role)}</button><div class="pandemic-hand" aria-label="Your Pandemic cards">${g.hand.map((card,index)=>cardMarkup(card,{index})).join('')}${self.storedEvent?cardMarkup(self.storedEvent,{index:g.hand.length,stored:true}):''}</div></footer>`:''}
       ${!frame&&g.phase==='epidemic-intensify'?`<aside class="pandemic-epidemic-display" aria-label="Epidemic card">${epidemicCard()}</aside>`:''}${rolePreview&&self?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card">${roleCard(role)}</aside>`:selectedCard?cardPreview(selectedCard):''}${pendingMarkup(g)}${forecastMarkup(g)}${g.finished?ctx.resultWindow(`<h1>${g.won?'Humanity wins!':'The outbreak wins'}</h1>`):''}
       ${setupMarkup(game,frame)}
+      ${ctx.state.supportsSetup?'':setupServerNotice()}
     </section>`;
     const page=ctx.app.querySelector('.pandemic-page');
     if(!newGame)page.append(...flights.filter(flight=>frame||!flight.classList.contains('pandemic-setup-flight')));
@@ -765,5 +774,5 @@ window.PandemicGame=(()=>{
   document.addEventListener('keydown',event=>{if(ctx&&event.key==='Escape'&&(selectedCard||rolePreview)){selectedCard=null;travelSelecting=false;rolePreview=false;render(ctx);}});
   document.addEventListener('input',event=>{if(event.target.id==='pandemic-action-search'){const q=event.target.value.toLowerCase(),selector='.pandemic-action-list button';document.querySelectorAll(selector).forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q));}});
   function help(){return `<h2 id="modal-title">Pandemic</h2><ul class="quick-rules"><li>Work together to discover all four cures. Eight outbreaks, exhausted cubes or an empty player deck cause a team loss.</li><li>Use up to four actions: move, treat, build a station, share a city card or discover a cure.</li><li>Drive along routes. Direct flights spend the destination card; charter flights spend your current city card. Shuttle between stations.</li><li>At a station, spend five city cards of one color for its cure; Scientists need four. A cured color treats completely in one action.</li><li>Share a matching city card with someone in your city, with their agreement. Researchers may give any city card.</li><li>After actions, draw two player cards, resolve epidemics, discard to seven, then infect cities. Use Continue to resolve each step.</li><li>Events cost no action and can be used on other turns. Epidemic intensification and each infection have separate event windows.</li><li>Select a city on the map to inspect it. Actions lists every legal move, including role abilities.</li></ul><p class="pandemic-credits">Unofficial implementation with original graphics and wording. Pandemic was designed by Matt Leacock; Pandemic and Z-Man Games are trademarks of their respective owners. Not affiliated with or sponsored by the publisher. <a href="https://cdn.svc.asmodee.net/production-zman/uploads/2024/09/Pandemic_Rulebook.pdf" target="_blank" rel="noopener">Official base-game rulebook</a>. Geography: public-domain Natural Earth data.</p><button class="button dark full" data-action="close">Close</button>`;}
-  return {render,unmount,tileArt,lobbyOptions,help};
+  return {setupServerNotice,render,unmount,tileArt,lobbyOptions,help};
 })();
