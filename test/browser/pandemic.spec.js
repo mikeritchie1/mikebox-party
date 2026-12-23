@@ -100,6 +100,10 @@ test('all city cards share the atlas template and locate each city on the map',a
     game.supply.blue-=4;game.supply.yellow-=3;game.supply.black-=2;
     await publish();
     const map=host.locator('.pandemic-map');
+    const infectedCity=map.getByRole('img',{name:'Chicago, 1 disease cubes'});
+    await infectedCity.locator('.city-dot').click({timeout:5000});
+    await expect(infectedCity.locator('.city-cubes rect')).toHaveCount(1);
+    await expect(host.locator('.pandemic-inline-panel,.pandemic-card-preview,dialog[open]')).toHaveCount(0);
     await expect(map.locator(':scope > circle,.geo-leader')).toHaveCount(0);
     const wrapRoutes=map.locator('.pandemic-wrap-route');
     await expect(wrapRoutes).toHaveCount(3);
@@ -186,6 +190,8 @@ test('all city cards share the atlas template and locate each city on the map',a
     await expect(host.getByText('2023 national figures')).toHaveCount(0);
     await expect(host.locator('.pandemic-card-preview .pandemic-atlas-stats')).toBeVisible();
     await expect(host.getByRole('button',{name:'Use for travel'})).toBeVisible();
+    await infectedCity.locator('.city-dot').click();
+    await expect(host.locator('.pandemic-card-preview .pandemic-atlas-card')).toBeVisible();
     await host.screenshot({path:'test-results/pandemic-blue-atlas.png'});
     await host.locator('.pandemic-metrics').click({position:{x:2,y:2},force:true});
     await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
