@@ -62,7 +62,7 @@ export function createGame(seats,random=randomInt,settings={}){
     supply:Object.fromEntries(COLORS.map(c=>[c,24])),cures:Object.fromEntries(COLORS.map(c=>[c,false])),stations:['atlanta'],
     playerDeck:[],playerDiscard:[],removedPlayerCards:[],infectionDeck:shuffle(DATA.cities.map(c=>c.id),random),infectionDiscard:[],removedInfections:[],
     infectionRate:0,outbreaks:0,epidemicsRemaining:0,infectionsRemaining:0,infectionStarted:false,quietNight:false,
-    actor:0,actionsLeft:4,actionsSkipped:0,cardsDrawn:0,phase:'actions',turn:1,operationsUsed:false,pendingConsent:null,forecast:null,resumePhase:null,log:[],finished:false,won:false,reason:null};
+    actor:0,actionsLeft:4,actionsSkipped:0,turnActions:[],cardsDrawn:0,phase:'actions',turn:1,operationsUsed:false,pendingConsent:null,forecast:null,resumePhase:null,log:[],finished:false,won:false,reason:null};
   const deck=shuffle([...DATA.cities.map(c=>c.id),...DATA.events.map(e=>e.id)],random);
   const size={2:4,3:3,4:2}[seats.length];
   for(let n=0;n<size;n++)for(const p of g.players)p.hand.push(deck.shift());
@@ -81,7 +81,7 @@ export function createGame(seats,random=randomInt,settings={}){
 // Only live rooms play the timed presentation. The engine starts with the
 // completed setup so rules, legal moves and simulations share one state.
 export function startPresentation(g,scale){
-  const dealInterval=65,splitInterval=35,cubeInterval=560;
+  const dealInterval=230,splitInterval=95,cubeInterval=560;
   const steps=[{kind:'prepare',duration:2200},{kind:'deal',interval:dealInterval,duration:g.players.reduce((sum,p)=>sum+p.hand.length,0)*dealInterval+1050},
     {kind:'pawns',duration:g.players.length*560+650},{kind:'station',duration:1050},
     {kind:'outbreak-marker',duration:1350},{kind:'infection-marker',duration:1350}];
@@ -108,9 +108,14 @@ function checkLimit(g){
   if(overflow(g)){if(g.phase!=='discard'){g.resumePhase=g.phase;g.phase='discard';}}
   else if(g.phase==='discard'){g.phase=g.resumePhase;g.resumePhase=null;}
 }
-function spend(g){g.actionsLeft--;if(!g.actionsLeft)g.phase='draw';}
+function spend(g,description){
+  (g.turnActions??=[]).push(description);
+  note(g,description);
+  g.actionsLeft--;
+  if(!g.actionsLeft)g.phase='draw';
+}
 function discard(g,p,id){const i=p.hand.indexOf(id);if(i<0)throw new Error('That card is not in your hand.');p.hand.splice(i,1);g.playerDiscard.push(id);}
-function finishTurn(g){g.actor=(g.actor+1)%g.players.length;g.actionsLeft=4;g.actionsSkipped=0;g.cardsDrawn=0;g.phase='actions';g.turn++;g.operationsUsed=false;g.infectionStarted=false;note(g,`${g.players[g.actor].name}'s turn.`);}
+function finishTurn(g){g.actor=(g.actor+1)%g.players.length;g.actionsLeft=4;g.actionsSkipped=0;g.turnActions=[];g.cardsDrawn=0;g.phase='actions';g.turn++;g.operationsUsed=false;g.infectionStarted=false;note(g,`${g.players[g.actor].name}'s turn.`);}
 function prepareInfections(g){g.phase='infection';g.infectionsRemaining=RATES[g.infectionRate];g.infectionStarted=false;}
 function startEpidemic(g){
   g.infectionRate=Math.min(6,g.infectionRate+1);g.epidemicsRemaining--;
@@ -235,7 +240,8 @@ export function act(g,id,input,context={}){
       try{
         if(stored.type==='share-take'){
           if(g.players[g.actor].id!==requester.id||g.phase!=='actions')throw new Error('The turn has moved on.');
-          p.hand.splice(p.hand.indexOf(action.cardId),1);requester.hand.push(action.cardId);spend(g);checkLimit(g);g.activity++;note(g,`${p.name} shares ${CITY[action.cardId].name} with ${requester.name}.`);
+          p.hand.splice(p.hand.indexOf(action.cardId),1);requester.hand.push(action.cardId);
+          spend(g,`${p.name} shares ${CITY[action.cardId].name} with ${requester.name}.`);checkLimit(g);g.activity++;
         }else act(g,pending.requesterId,stored,{...context,approvedBy:p.id});
       }catch(error){g.pendingConsent=pending;throw error;}
     }else{g.pendingConsent=null;g.activity++;note(g,'The request was cancelled.');}
@@ -257,23 +263,24 @@ export function act(g,id,input,context={}){
   else if(action.type==='continue')step(g);
   else if(action.type==='end-turn'){g.actionsSkipped=g.actionsLeft;g.actionsLeft=0;g.phase='draw';}
   else{
+    let description;
     if(['drive','direct-flight','charter-flight','shuttle-flight','dispatch','operations-flight'].includes(action.type)){
       if(action.cardId)discard(g,p,action.cardId);
       g.players.find(p=>p.id===action.pawnId).city=action.city;
       if(action.type==='operations-flight')g.operationsUsed=true;
-      medicCleanup(g);note(g,`${g.players.find(p=>p.id===action.pawnId).name} travels to ${CITY[action.city].name}.`);
+      medicCleanup(g);description=`${g.players.find(p=>p.id===action.pawnId).name} travels to ${CITY[action.city].name}.`;
     }else if(action.type==='treat'){
       const amount=p.role==='medic'||g.cures[action.color]?g.cubes[p.city][action.color]:1;
-      g.cubes[p.city][action.color]-=amount;g.supply[action.color]+=amount;note(g,`${p.name} treats ${action.color} in ${CITY[p.city].name}.`);
-    }else if(action.type==='build'){if(action.cardId)discard(g,p,action.cardId);buildStation(g,action);note(g,`Research station built in ${CITY[p.city].name}.`);}
+      g.cubes[p.city][action.color]-=amount;g.supply[action.color]+=amount;description=`${p.name} treats ${action.color} in ${CITY[p.city].name}.`;
+    }else if(action.type==='build'){if(action.cardId)discard(g,p,action.cardId);buildStation(g,action);description=`Research station built in ${CITY[p.city].name}.`;}
     else if(action.type==='cure'){
-      action.cardIds.forEach(card=>discard(g,p,card));g.cures[action.color]=true;medicCleanup(g);note(g,`${p.name} discovers the ${action.color} cure!`);
+      action.cardIds.forEach(card=>discard(g,p,card));g.cures[action.color]=true;medicCleanup(g);description=`${p.name} discovers the ${action.color} cure!`;
     }else if(action.type==='share-give'){
-      p.hand.splice(p.hand.indexOf(action.cardId),1);g.players.find(p=>p.id===action.playerId).hand.push(action.cardId);note(g,`${p.name} shares ${CITY[action.cardId].name}.`);
+      p.hand.splice(p.hand.indexOf(action.cardId),1);g.players.find(p=>p.id===action.playerId).hand.push(action.cardId);description=`${p.name} shares ${CITY[action.cardId].name}.`;
     }else if(action.type==='recover-event'){
-      g.playerDiscard.splice(g.playerDiscard.indexOf(action.cardId),1);p.storedEvent=action.cardId;note(g,`${p.name} prepares ${EVENTS[action.cardId].name}.`);
+      g.playerDiscard.splice(g.playerDiscard.indexOf(action.cardId),1);p.storedEvent=action.cardId;description=`${p.name} prepares ${EVENTS[action.cardId].name}.`;
     }
-    spend(g);checkLimit(g);won(g);
+    spend(g,description);checkLimit(g);won(g);
   }
   g.activity++;return g;
 }
@@ -291,7 +298,7 @@ export function gameView(g,id){
     hand:own?own.hand.map(cardInfo):[],cubes:g.cubes,supply:g.supply,cures:g.cures,eradicated:Object.fromEntries(COLORS.map(c=>[c,eradicated(g,c)])),stations:g.stations,
     playerDeckCount:g.playerDeck.length,playerDiscard:g.playerDiscard.map(cardInfo),removedPlayerCards:g.removedPlayerCards.map(cardInfo),infectionDeckCount:g.infectionDeck.length,infectionDiscard:g.infectionDiscard.map(cardInfo),removedInfections:g.removedInfections,
     infectionRate:RATES[g.infectionRate],infectionRateIndex:g.infectionRate,outbreaks:g.outbreaks,quietNight:g.quietNight,epidemicsRemaining:g.epidemicsRemaining,infectionsRemaining:g.infectionsRemaining,
-    actorId:g.players[g.actor].id,actionsLeft:g.actionsLeft,actionsTaken:4-g.actionsLeft-(g.actionsSkipped||0),cardsDrawn:g.cardsDrawn,turnPhase,phase:g.phase,turn:g.turn,finished:g.finished,won:g.won,reason:g.reason,log:g.log,
+    actorId:g.players[g.actor].id,actionsLeft:g.actionsLeft,actionsTaken:4-g.actionsLeft-(g.actionsSkipped||0),turnActions:g.turnActions||[],cardsDrawn:g.cardsDrawn,turnPhase,phase:g.phase,turn:g.turn,finished:g.finished,won:g.won,reason:g.reason,log:g.log,
     overflowId:overflow(g)?.id||null,pendingConsent:pending?{requesterId:pending.requesterId,ownerId:pending.ownerId,type:pending.action.type,city:pending.action.city,card:pending.action.cardId?cardInfo(pending.action.cardId):null}:null,
     forecast:g.forecast?{ownerId:g.forecast.ownerId,...(g.forecast.ownerId===id?{cards:g.forecast.cards.map(cardInfo)}:{})}:null,legal:legalActions(g,id)};
 }
