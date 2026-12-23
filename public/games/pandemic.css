@@ -503,8 +503,8 @@ body.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-actions{
 body.pandemic-playing .pandemic-page .pandemic-board-decks{display:flex;left:12px;flex-direction:column;gap:8px}
 body.pandemic-playing .pandemic-page .pandemic-board-decks button{width:var(--deck-w);height:calc(var(--deck-w)*1.4)}
 .p-discards {left:calc(16px + var(--deck-w));display:flex;flex-direction:column;gap:8px;z-index:6}
-body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{height:calc(var(--hand-h) + 14px);inset:auto 12px 0;padding:4px;gap:12px;flex-direction:row}
-body.pandemic-playing .pandemic-page .pandemic-hand{--pandemic-card-width:var(--hand-w)!important;padding:0}
+body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{height:calc(var(--hand-h) + 14px);inset:auto 8px 0;padding:4px 0 4px 12px;gap:12px;flex-direction:row}
+body.pandemic-playing .pandemic-page .pandemic-hand{--pandemic-card-width:var(--hand-w)!important;flex:1 1 0;width:auto;justify-content:center;padding:0}
 body.pandemic-playing .pandemic-page .pandemic-hand-area :is(.pandemic-card,.pandemic-own-role){width:var(--hand-w)!important;height:var(--hand-h)!important;flex:0 0 var(--hand-w);min-height:0}
 body.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-turn{
   inset:auto 10px calc(var(--foot) - 38px);min-height:32px;gap:10px;justify-content:center
@@ -578,7 +578,7 @@ body.pandemic-playing .pandemic-page.pandemic-board .pandemic-board-decks,
 body.pandemic-playing .pandemic-page.pandemic-board .p-discards{top:auto;bottom:8px;transform:none;flex-direction:row;gap:5px;left:8px}
 body.pandemic-playing .pandemic-page.pandemic-board .p-discards{left:calc(13px + var(--deck-w))}
 body.pandemic-playing .pandemic-page.pandemic-board :is(.pandemic-board-decks,.p-discards){gap:calc(var(--deck-w) + 10px)}
-body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{left:calc(28px + var(--deck-w)*4)}
+body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{left:calc(23px + var(--deck-w)*4)}
 body.pandemic-playing .pandemic-page.pandemic-board{--deck-w:80px}
 body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-map{display:block}
 body.pandemic-playing .pandemic-page.pandemic-spectating{--side:calc(22px + 2 * var(--deck-w))}
@@ -831,7 +831,7 @@ body.phone-device.pandemic-playing .pandemic-setting-up.pandemic-spectating .pan
 }
 
 body.pandemic-playing .pandemic-page.pandemic-board {
-  --hand-w:var(--hand-card-w,clamp(64px,16dvh,132px));
+  --hand-w:min(var(--hand-card-w,clamp(64px,16dvh,132px)),calc((100vw - 60px)/6));
   --deck-w:var(--hand-w);
   --foot:calc(var(--hand-h) + 12px);
 }

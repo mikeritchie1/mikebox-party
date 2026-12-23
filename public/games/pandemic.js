@@ -359,7 +359,7 @@ window.PandemicGame=(()=>{
       <div class="pandemic-map-frame">${mapMarkup(g)}${!ctx.handOnly?status:''}</div>
       <aside class="pandemic-actions"><button data-p-action="actions" aria-label="Game actions">✚</button><button data-p-action="decks" aria-label="View decks and discards">▤</button>${ctx.reactionPicker()}</aside>
       ${ctx.handOnly?status:''}
-      ${self?`<footer class="pandemic-hand-area ${ownTurn?'active':''}"><button class="pandemic-own-role" data-piece="pawn-seat-${self.id}" data-p-action="role" aria-label="View ${esc(role.name)} character card">${roleCard(role)}</button><div class="pandemic-hand" aria-label="Your Pandemic cards">${g.hand.map((card,index)=>cardMarkup(card,{index})).join('')}${self.storedEvent?cardMarkup(self.storedEvent,{index:g.hand.length,stored:true}):''}</div></footer>`:''}
+      ${self?`<footer class="pandemic-hand-area ${ownTurn?'active':''}"><div class="pandemic-hand" aria-label="Your Pandemic cards">${g.hand.map((card,index)=>cardMarkup(card,{index})).join('')}${self.storedEvent?cardMarkup(self.storedEvent,{index:g.hand.length,stored:true}):''}</div><button class="pandemic-own-role" data-piece="pawn-seat-${self.id}" data-p-action="role" aria-label="View ${esc(role.name)} character card">${roleCard(role)}</button></footer>`:''}
       ${!frame&&g.phase==='epidemic-intensify'?`<aside class="pandemic-epidemic-display" aria-label="Epidemic card">${epidemicCard()}</aside>`:''}${inspectedCard?cardPreview(inspectedCard.id):rolePreview&&self?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card">${roleCard(role)}</aside>`:selectedCard?cardPreview(selectedCard):''}${pendingMarkup(g)}${forecastMarkup(g)}${g.finished?ctx.resultWindow(`<h1>${g.won?'Humanity wins!':'The outbreak wins'}</h1>`):''}
       ${actionPanel?`<aside class="pandemic-inline-panel" aria-label="Game action options"><button class="pandemic-panel-close" data-p-action="close-panel" aria-label="Close action options">&#215;</button>${actionPanel}</aside>`:''}
       ${setupMarkup(game,frame)}
@@ -635,8 +635,12 @@ window.PandemicGame=(()=>{
     syncPieceArrivals(page);
   }
   function fitHand(){
-    const hand=ctx?.app.querySelector('.pandemic-hand');if(!hand)return;const cards=hand.querySelectorAll('.pandemic-card:not(.p-arriving)');if(!cards.length)return;
-    const w=cards[0].offsetWidth,step=cards.length>1?Math.max(8,Math.min(w+9,(hand.clientWidth-w-12)/(cards.length-1))):w;
+    const hand=ctx?.app.querySelector('.pandemic-hand');
+    if(!hand)return;
+    const cards=hand.querySelectorAll('.pandemic-card:not(.p-arriving)');
+    if(!cards.length)return;
+    const width=parseFloat(getComputedStyle(cards[0]).width);
+    const step=cards.length>1?Math.max(0,Math.min(width+9,(hand.clientWidth-width-1)/(cards.length-1))):width;
     hand.style.setProperty('--pandemic-hand-step',`${step}px`);
   }
   function cardFlights(g,id){

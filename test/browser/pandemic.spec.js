@@ -96,6 +96,18 @@ test('all city cards share the atlas template and locate each city on the map',a
     const hand=host.locator('.pandemic-hand'),cards=hand.locator('.pandemic-atlas-card');
     await expect(cards).toHaveCount(48);
     await expect(hand.locator('.pandemic-card:not(.pandemic-atlas-card)')).toHaveCount(1);
+    const largeHand=await hand.evaluate(hand=>{
+      const cards=[...hand.querySelectorAll('.pandemic-card')].map(card=>card.getBoundingClientRect());
+      const page=hand.closest('.pandemic-page');
+      const piles=[...page.querySelectorAll('.pandemic-board-decks button,.pandemic-discard')];
+      const pilesRight=Math.max(...piles.map(pile=>pile.getBoundingClientRect().right));
+      const roleLeft=page.querySelector('.pandemic-own-role').getBoundingClientRect().left;
+      return {leftGap:cards[0].left-pilesRight,rightGap:roleLeft-cards.at(-1).right,overlap:cards[0].right-cards[1].left};
+    });
+    expect(largeHand.leftGap).toBeGreaterThanOrEqual(11);
+    expect(largeHand.rightGap).toBeGreaterThanOrEqual(11);
+    expect(Math.abs(largeHand.leftGap-largeHand.rightGap)).toBeLessThan(2);
+    expect(largeHand.overlap).toBeGreaterThan(0);
     await expect.poll(()=>cards.locator('img').evaluateAll(flags=>flags.every(flag=>flag.naturalWidth>0))).toBe(true);
     const markers=await cards.locator('.pandemic-atlas-marker .pandemic-atlas-current').evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('cx'),node.getAttribute('cy')].join(',')));
     expect(new Set(markers).size).toBe(cities.length);
@@ -384,6 +396,17 @@ test('Pandemic switches views and shows spectator card counts without city searc
     }
     expect(cardsLayout.role.width).toBe(cardsLayout.hand.width);
     expect(cardsLayout.role.height).toBe(cardsLayout.hand.height);
+    const centered=await phone.locator('.pandemic-page').evaluate(page=>{
+      const cards=[...page.querySelectorAll('.pandemic-hand .pandemic-card')].map(card=>card.getBoundingClientRect());
+      const piles=[...page.querySelectorAll('.pandemic-board-decks button,.pandemic-discard')];
+      const pilesRight=Math.max(...piles.map(pile=>pile.getBoundingClientRect().right));
+      const role=page.querySelector('.pandemic-own-role').getBoundingClientRect();
+      return {leftGap:cards[0].left-pilesRight,rightGap:role.left-cards.at(-1).right,edgeGap:page.getBoundingClientRect().right-role.right};
+    });
+    expect(centered.leftGap).toBeGreaterThan(11);
+    expect(centered.rightGap).toBeGreaterThan(11);
+    expect(Math.abs(centered.leftGap-centered.rightGap)).toBeLessThan(2);
+    expect(centered.edgeGap).toBeCloseTo(8,0);
     await phone.getByRole('button',{name:'View decks and discards'}).click();
     const phoneDecks=phone.getByRole('dialog',{name:'Decks'});
     await expect(phoneDecks.locator('.pandemic-gallery-events')).toHaveCSS('grid-template-columns', /\S+px \S+px/);
@@ -394,7 +417,7 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
     await expect(phone.locator('.pandemic-map')).toBeHidden();
     const handLayout=await phone.locator('.pandemic-hand-area').evaluate(area=>({role:area.querySelector('.pandemic-own-role').getBoundingClientRect().toJSON(),hand:area.querySelector('.pandemic-hand').getBoundingClientRect().toJSON()}));
-    expect(handLayout.role.right).toBeLessThanOrEqual(handLayout.hand.left);
+    expect(handLayout.hand.right).toBeLessThanOrEqual(handLayout.role.left);
     await phone.setViewportSize({width:390,height:844});
     await expect(phone.locator('.game-orientation')).toBeHidden();
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
