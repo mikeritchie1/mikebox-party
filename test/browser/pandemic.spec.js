@@ -165,14 +165,11 @@ test('all city cards share the atlas template and locate each city on the map',a
     await expect(hand.locator('.pandemic-card:not(.pandemic-atlas-card)')).toHaveCount(1);
     const largeHand=await hand.evaluate(hand=>{
       const cards=[...hand.querySelectorAll('.pandemic-card')].map(card=>card.getBoundingClientRect());
-      const page=hand.closest('.pandemic-page');
-      const piles=[...page.querySelectorAll('.pandemic-board-decks .pandemic-deck-count,.pandemic-discard')];
-      const pilesRight=Math.max(...piles.map(pile=>pile.getBoundingClientRect().right));
-      const roleLeft=page.querySelector('.pandemic-own-role').getBoundingClientRect().left;
-      return {leftGap:cards[0].left-pilesRight,rightGap:roleLeft-cards.at(-1).right,overlap:cards[0].right-cards[1].left};
+      const bounds=hand.getBoundingClientRect();
+      return {leftGap:cards[0].left-bounds.left,rightGap:bounds.right-cards.at(-1).right,overlap:cards[0].right-cards[1].left};
     });
-    expect(largeHand.leftGap).toBeGreaterThanOrEqual(11);
-    expect(largeHand.rightGap).toBeGreaterThanOrEqual(11);
+    expect(largeHand.leftGap).toBeGreaterThanOrEqual(-1);
+    expect(largeHand.rightGap).toBeGreaterThanOrEqual(-1);
     expect(Math.abs(largeHand.leftGap-largeHand.rightGap)).toBeLessThan(2);
     expect(largeHand.overlap).toBeGreaterThan(0);
     await expect.poll(()=>cards.locator('img').evaluateAll(flags=>flags.every(flag=>flag.naturalWidth>0))).toBe(true);
@@ -292,8 +289,7 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
       const panel=document.querySelector('.pandemic-checklist')?.getBoundingClientRect();
       if(!card||!deck||!panel)return false;
       const overlaps=card.left<panel.right&&card.right>panel.left&&card.top<panel.bottom&&card.bottom>panel.top;
-      return !overlaps&&Math.abs((card.left+card.right-deck.left-deck.right)/2)<2&&
-        card.bottom<=deck.top&&(deck.top-card.bottom<=10||panel.top-card.bottom<=10);
+      return !overlaps&&Math.abs(card.top-deck.top)<2&&Math.abs(deck.left-card.right-8)<2;
     },null,{timeout:10000})));
     await expect(tv.locator('.pandemic-checklist[aria-label="Setup checklist"] .pandemic-checklist-detail strong')).toHaveText(/ starts$/,{timeout:30000});
     await expect(tv.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('First player');
@@ -377,7 +373,7 @@ test('Pandemic shows shared hands and animates cubes out of and back into the su
   }finally{await close();}
 });
 
-test('Pandemic fans out public hands from both sides and centers spectator piles between seats',async({browser})=>{
+test('Pandemic fans out stacked public hands and fits both pile pairs on the map',async({browser})=>{
   const {host,phone,tv,fixture,publish,close}=await setup(browser,{sharedHands:true,bots:2});
   try{
     const game=fixture();
@@ -396,19 +392,33 @@ test('Pandemic fans out public hands from both sides and centers spectator piles
       });
       expect(layout).toEqual({below:true,rows:1,overlap:true});
     }
-    const layout=await tv.locator('.pandemic-page').evaluate(page=>{
-      const rect=selector=>page.querySelector(selector).getBoundingClientRect();
-      const map=rect('.pandemic-map-frame'),piles=rect('.pandemic-board-decks'),discards=rect('.p-discards');
-      const upper=rect('.pandemic-opponent:first-child'),lower=rect('.pandemic-opponent:nth-child(4)');
-      const metrics=rect('.pandemic-metrics'),board=page.getBoundingClientRect();
-      return {fullHeight:map.top===board.top&&map.bottom===board.bottom,metricsOnMap:metrics.top>=map.top&&metrics.bottom<map.bottom,
-        pilesFit:piles.top>upper.bottom&&piles.bottom<lower.top&&discards.top>upper.bottom&&discards.bottom<lower.top,
-        centered:Math.abs((piles.top+piles.bottom-upper.bottom-lower.top)/2)<1};
-    });
-    expect(layout).toEqual({fullHeight:true,metricsOnMap:true,pilesFit:true,centered:true});
+    for(const view of [tv,phone]){
+      const layout=await view.locator('.pandemic-page').evaluate(page=>{
+        const rect=selector=>page.querySelector(selector).getBoundingClientRect();
+        const map=rect('.pandemic-map-frame'),board=page.getBoundingClientRect();
+        const infection=rect('[data-pile-pair="infection"]'),player=rect('[data-pile-pair="player"]');
+        const right=page.querySelector('.pandemic-side-rail.right');
+        const left=page.querySelector('.pandemic-side-rail.left');
+        const stacked=rail=>{
+          const [first,second]=[...rail.querySelectorAll(':is(.pandemic-opponent,.pandemic-empty-seat)')].map(seat=>seat.getBoundingClientRect());
+          return second.top>=first.bottom&&second.top-first.bottom<25;
+        };
+        const fits=(kind,box)=>{
+          const anchor=rect(`[data-pile-anchor="${kind}"]`);
+          return box.left>=anchor.left-1&&box.right<=anchor.right+1&&box.top>=anchor.top-1&&box.bottom<=anchor.bottom+1;
+        };
+        return {infectionReadable:rect('[data-pile="infection"]').width>=24,mapHeight:map.top===board.top&&(page.classList.contains('pandemic-spectating')?map.bottom===board.bottom:map.bottom<board.bottom),
+          infectionFits:fits('infection',infection),playerFits:fits('player',player),pilesSplit:infection.bottom<player.top,
+          belowMetrics:infection.top>=rect('.pandemic-metrics').bottom,
+          seatsStacked:stacked(left)&&stacked(right),
+          actionsBelow:rect('.pandemic-actions').top>right.querySelector('.pandemic-opponent:last-of-type').getBoundingClientRect().bottom,
+          actionsClearHand:!page.classList.contains('pandemic-board')||rect('.pandemic-actions').left>=rect('.pandemic-hand-area').right};
+      });
+      expect(layout).toEqual({infectionReadable:true,mapHeight:true,infectionFits:true,playerFits:true,pilesSplit:true,belowMetrics:true,seatsStacked:true,actionsBelow:true,actionsClearHand:true});
+    }
     await expect(tv.getByRole('button',{name:'Deck',exact:true})).toBeVisible();
     for(const index of [0,1]){
-      const seat=seats.nth(index),trigger=seat.locator('.pandemic-player-info');
+      const seat=tv.locator(`.pandemic-side-rail.${index===0?'left':'right'} .pandemic-opponent`).first(),trigger=seat.locator('.pandemic-player-info');
       await trigger.click();
       await expect(trigger).toHaveAttribute('aria-expanded','true');
       const hand=tv.locator('#pandemic-expanded-hand');
@@ -503,7 +513,8 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await tv.locator('[data-pile="infection-discard"] button').click();
     await expect(tv.locator('.pandemic-card-preview .pandemic-infection-card')).toBeVisible();
     await expect(tv.getByRole('dialog')).toHaveCount(0);
-    await tv.locator('.pandemic-checklist header').click();
+    const checklistHeader=await tv.locator('.pandemic-checklist header').boundingBox();
+    await tv.mouse.click(checklistHeader.x+checklistHeader.width-5,checklistHeader.y+checklistHeader.height/2);
     await expect(tv.locator('.pandemic-card-preview')).toHaveCount(0);
     await host.getByRole('button',{name:'View Operations Expert character card'}).click();
     await expect(host.locator('.pandemic-role-preview .pandemic-character-card')).toBeVisible();
@@ -511,7 +522,7 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(host.locator('.pandemic-role-preview')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(host.getByRole('dialog',{name:'Operations Expert'})).toHaveCount(0);
     await host.keyboard.press('Escape');
-    await expect(tv.locator('.pandemic-board-decks .pile-count')).toHaveCount(2);
+    await expect(tv.locator('.pandemic-pile-pair .pile-count')).toHaveCount(2);
     const blueSupply=tv.getByRole('button',{name:'blue: Uncured, 19 cubes remaining'});
     await expect(blueSupply.locator('.pandemic-supply-cube.in-supply')).toHaveCount(19);
     await expect(blueSupply.locator('small')).toHaveText('19');
@@ -532,8 +543,10 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(decks.locator('.pandemic-gallery-events figcaption')).toHaveCount(0);
     const epidemicFits=await decks.locator('.pandemic-epidemic-card').evaluate(card=>card.scrollHeight<=card.clientHeight+1);
     expect(epidemicFits).toBe(true);
-    const deckSymbols=await tv.locator('.pandemic-card-back').evaluateAll(cards=>cards.map(card=>getComputedStyle(card,'::after').content));
-    expect(deckSymbols[0]).toContain('+');expect(deckSymbols[1]).toContain('\u2623');
+    for(const [kind,symbol] of [['player','+'],['infection','\u2623']]){
+      const content=await tv.locator(`[data-pile="${kind}"] .pandemic-card-back`).evaluate(card=>getComputedStyle(card,'::after').content);
+      expect(content).toContain(symbol);
+    }
     await expect(decks.locator('.pandemic-gallery-events .pandemic-event-rules')).toHaveCount(5);
     await expect(decks.locator('.pandemic-gallery-events')).toContainText('Skip the next Infect Cities step.');
     await expect(decks.locator('.pandemic-epidemic-card')).toContainText('Shuffle the cards in the Infection Discard Pile');
@@ -580,34 +593,25 @@ test('Pandemic switches views and shows spectator card counts without city searc
       return {page:rect('.pandemic-map-frame').toJSON(),actions:rect('.pandemic-actions').toJSON(),opponents:rect('.pandemic-opponents').toJSON()};
     });
     expect(layout.page.width).toBeGreaterThan(500);
-    expect(layout.actions.x).toBeGreaterThan(layout.page.right);
+    expect(layout.actions.x).toBeGreaterThan(layout.page.x+layout.page.width/2);
     const cardsLayout=await phone.locator('.pandemic-page').evaluate(page=>{
       const box=selector=>page.querySelector(selector).getBoundingClientRect().toJSON();
-      return {decks:[...page.querySelectorAll('.pandemic-board-decks .pandemic-deck-count')].map(card=>card.getBoundingClientRect().toJSON()),discards:[...page.querySelectorAll('.pandemic-discard')].map(card=>card.getBoundingClientRect().toJSON()),hand:box('.pandemic-hand .pandemic-card'),role:box('.pandemic-own-role'),map:box('.pandemic-map-frame')};
-    });
-    expect(cardsLayout.decks[0].right).toBeLessThanOrEqual(cardsLayout.decks[1].left);
-    expect(cardsLayout.decks[1].top).toBeGreaterThanOrEqual(cardsLayout.map.bottom);
-    expect(cardsLayout.decks[0].height/cardsLayout.decks[0].width).toBeCloseTo(1.4,1);
-    expect(cardsLayout.hand.height/cardsLayout.hand.width).toBeCloseTo(1.4,1);
-    expect(cardsLayout.decks[0].width).toBe(cardsLayout.hand.width);
-    expect(cardsLayout.decks[0].height).toBeCloseTo(cardsLayout.hand.height,0);
-    for(const discard of cardsLayout.discards){
-      expect(discard.width).toBe(cardsLayout.hand.width);
-      expect(discard.height).toBeCloseTo(cardsLayout.hand.height,0);
-    }
-    expect(cardsLayout.role.width).toBe(cardsLayout.hand.width);
-    expect(cardsLayout.role.height).toBe(cardsLayout.hand.height);
-    const centered=await phone.locator('.pandemic-page').evaluate(page=>{
+      const pairs=['infection','player'].map(kind=>({draw:box(`[data-pile="${kind}"]`),discard:box(`[data-pile="${kind}-discard"]`)}));
       const cards=[...page.querySelectorAll('.pandemic-hand .pandemic-card')].map(card=>card.getBoundingClientRect());
-      const piles=[...page.querySelectorAll('.pandemic-board-decks .pandemic-deck-count,.pandemic-discard')];
-      const pilesRight=Math.max(...piles.map(pile=>pile.getBoundingClientRect().right));
-      const role=page.querySelector('.pandemic-own-role').getBoundingClientRect();
-      return {leftGap:cards[0].left-pilesRight,rightGap:role.left-cards.at(-1).right,edgeGap:page.getBoundingClientRect().right-role.right};
+      const hand=box('.pandemic-hand'),role=box('.pandemic-own-role');
+      return {pairs,card:cards[0].toJSON(),role,leftGap:cards[0].left-hand.left,rightGap:hand.right-cards.at(-1).right};
     });
-    expect(centered.leftGap).toBeGreaterThan(11);
-    expect(centered.rightGap).toBeGreaterThan(11);
-    expect(Math.abs(centered.leftGap-centered.rightGap)).toBeLessThan(2);
-    expect(centered.edgeGap).toBeCloseTo(8,0);
+    for(const {draw,discard} of cardsLayout.pairs){
+      expect(draw.right).toBeLessThan(discard.left);
+      expect(draw.top).toBeCloseTo(discard.top,0);
+      expect(draw.width).toBeCloseTo(discard.width,0);
+      expect(draw.height/draw.width).toBeCloseTo(1.4,1);
+      expect(draw.width).toBeLessThanOrEqual(cardsLayout.card.width);
+    }
+    expect(cardsLayout.card.height/cardsLayout.card.width).toBeCloseTo(1.4,1);
+    expect(cardsLayout.role.width).toBe(cardsLayout.card.width);
+    expect(cardsLayout.role.height).toBe(cardsLayout.card.height);
+    expect(Math.abs(cardsLayout.leftGap-cardsLayout.rightGap)).toBeLessThan(2);
     await phone.getByRole('button',{name:'Deck',exact:true}).click();
     const phoneDecks=phone.getByRole('dialog',{name:'Decks'});
     await expect(phoneDecks.locator('.pandemic-gallery-events')).toHaveCSS('grid-template-columns', /\S+px \S+px/);
