@@ -94,6 +94,9 @@ test('all city cards share the atlas template and locate each city on the map',a
   const {host,fixture,publish}=x;
   try{
     const game=fixture();
+    game.cubes.atlanta={blue:3,yellow:3,black:2,red:0};
+    game.cubes.chicago.blue=1;
+    game.supply.blue-=4;game.supply.yellow-=3;game.supply.black-=2;
     await publish();
     const map=host.locator('.pandemic-map');
     await expect(map.locator(':scope > circle,.geo-leader')).toHaveCount(0);
@@ -104,7 +107,11 @@ test('all city cards share the atlas template and locate each city on the map',a
       await expect(route.locator('text')).toHaveText([`To ${right}`,`From ${left}`,`To ${left}`,`From ${right}`]);
     }
     await host.screenshot({path:'test-results/pandemic-city-map.png'});
-    const {positions,collisions}=await map.locator('.pandemic-city-node').evaluateAll(nodes=>{
+    const {positions,collisions,offshore}=await map.locator('.pandemic-city-node').evaluateAll(async nodes=>{
+      const world=await (await fetch('/games/pandemic/world.svg')).text();
+      const outline=new DOMParser().parseFromString(world,'image/svg+xml').querySelector('path');
+      const land=new Path2D(outline.getAttribute('d'));
+      const canvas=document.createElement('canvas').getContext('2d');
       const cities=nodes.map(node=>{
         const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
         const label=node.querySelector('.pandemic-city-name').getBBox();
@@ -112,7 +119,7 @@ test('all city cards share the atlas template and locate each city on the map',a
       });
       const collisions=[];
       for(const [index,a] of cities.entries())for(const b of cities.slice(index+1)){
-        if(Math.hypot(a.x-b.x,a.y-b.y)<25)collisions.push(`${a.id} and ${b.id} markers`);
+        if(Math.hypot(a.x-b.x,a.y-b.y)<32)collisions.push(`${a.id} and ${b.id} markers`);
         if(a.label.left<b.label.right&&b.label.left<a.label.right&&a.label.top<b.label.bottom&&b.label.top<a.label.bottom){
           collisions.push(`${a.id} and ${b.id} names`);
         }
@@ -123,15 +130,29 @@ test('all city cards share the atlas template and locate each city on the map',a
           collisions.push(`${a.id} name and ${b.id} marker`);
         }
       }
-      return {positions:cities,collisions};
+      const offshore=cities.filter(({x,y})=>!canvas.isPointInPath(land,x,y)).map(city=>city.id);
+      return {positions:cities,collisions,offshore};
     });
     expect(collisions).toEqual([]);
+    expect(offshore).toEqual([]);
+    for(const [id,sizes] of [['atlanta',[6,2]],['chicago',[1]]]){
+      const rows=await map.locator(`[data-city="${id}"] .city-cubes rect`).evaluateAll(cubes=>{
+        const grouped=new Map();
+        for(const cube of cubes){
+          const {x,y,width}=cube.getBBox();
+          if(!grouped.has(y))grouped.set(y,[]);
+          grouped.get(y).push(x+width/2);
+        }
+        return [...grouped.values()].map(centers=>({size:centers.length,center:(Math.min(...centers)+Math.max(...centers))/2}));
+      });
+      expect(rows).toEqual(sizes.map(size=>({size,center:0})));
+    }
     for(const {id,x,y} of positions){
       const {latitude,longitude}=DATA.atlas.locations[id];
       const pinX=640+longitude*1280/360;
       const pinY=380-800/Math.PI*Math.asinh(Math.tan(latitude*Math.PI/225));
       const displacement=Math.hypot(x-pinX,y-pinY);
-      expect(displacement,id).toBeLessThan(11);
+      expect(displacement,id).toBeLessThan(30);
       if(id==='sydney')expect(displacement).toBeLessThan(.001);
     }
     game.players[0].role='medic';

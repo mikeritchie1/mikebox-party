@@ -468,8 +468,8 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-atlas-marker image {opacity:.9}
 .pandemic-atlas-marker .pandemic-atlas-current {stroke:#fff;stroke-width:5;filter:drop-shadow(0 0 5px #031727)}
 .pandemic-wrap-route text {
-  font:700 12px 'DM Sans','Segoe UI',sans-serif;
-  fill:#c9e9f4;stroke:#0b2134;stroke-width:3px;paint-order:stroke fill;pointer-events:none;
+  font:700 10px 'DM Sans','Segoe UI',sans-serif;
+  fill:#c9e9f4;stroke:#0b2134;stroke-width:2.5px;paint-order:stroke fill;pointer-events:none;
 }
 .pandemic-map .city-hit {r:19px}
 body.pandemic-playing .pandemic-page {
