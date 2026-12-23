@@ -12,7 +12,7 @@ const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
 const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
 
-export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
+export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, {
@@ -132,7 +132,7 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
     room.botTimer = setTimeout(() => {
       try { (gameEngine.submitMove||gameEngine.act)(room.game,id,gameEngine.botAction(room.game,id),context(room)); broadcast(room); }
       catch (error) { console.error('Bot move failed:', error); }
-    }, botDelay ?? gameEngine.botDelay ?? 850);
+    }, botDelay);
     room.botTimer.unref();
   }
   const members = room => [...room.players, ...room.spectators];
