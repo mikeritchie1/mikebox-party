@@ -31,7 +31,7 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
 .pandemic-page .pandemic-deck-count{font-size:15px;line-height:18px;min-width:62px;padding:2px 7px;text-align:center}.pandemic-deck-count small,.pandemic-track small{display:block;font-size:9px;color:#c5dce3;line-height:12px}.pandemic-track{text-align:center;min-width:65px}.pandemic-track b{font-size:17px;line-height:20px}.pandemic-track.danger{color:#ff8b8b}.pandemic-quiet{font-size:24px;color:#ffe29a}
 .pandemic-map-frame{position:absolute;inset:164px 94px 178px 0;overflow:hidden}.pandemic-map{width:100%;height:100%;touch-action:none;user-select:none}.pandemic-routes path{fill:none;stroke:#b9dae077;stroke-width:1.4}.pandemic-routes .sea-route{stroke-dasharray:5 5;stroke:#a6cbdc99}
 .pandemic-city-node{cursor:pointer;outline:none}.city-hit{fill:transparent;stroke:none}.city-ring{fill:#092536;stroke:#5e879b;stroke-width:1.3}.city-dot{stroke:#e0f0f4;stroke-width:1}.pandemic-city-node.selected .city-ring,.pandemic-city-node:focus .city-ring{stroke:#e6f9bb;stroke-width:3;filter:drop-shadow(0 0 5px #b4e39d)}.pandemic-city-node text{font:700 12px 'DM Sans','Segoe UI',sans-serif;fill:#f3f8fb;stroke:#0b2134;stroke-width:4;paint-order:stroke fill;pointer-events:none}.research-station{fill:#d5f5f2;stroke:#75d1c0;stroke-width:1.5;stroke-linejoin:round}.city-cubes rect{stroke:#e4eff3;stroke-width:.3}.map-pawn path{stroke:#071c2c;stroke-width:1.5;filter:drop-shadow(0 1px 2px #000)}
-.pandemic-map-tools{position:absolute;bottom:8px;left:14px;display:flex;gap:5px}.pandemic-map-tools button{padding:4px 8px;min-width:32px;font-size:20px;line-height:24px}.pandemic-map-caption{position:absolute;right:8px;left:200px;bottom:10px;text-align:right;pointer-events:none;font-size:11px;color:#bdd4de;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.pandemic-map-caption{position:absolute;right:8px;left:200px;bottom:10px;text-align:right;pointer-events:none;font-size:11px;color:#bdd4de;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .pandemic-city{position:absolute;left:14px;top:177px;width:138px;z-index:4;display:flex;flex-direction:column;gap:6px;background:#0b2636e8;padding:10px;border:1px solid #335b6b;border-radius:12px}.pandemic-city>strong{font-size:14px;line-height:18px;color:var(--disease);overflow-wrap:anywhere}.pandemic-city small{color:#bedbdc;font-size:10px}.pandemic-city button{font-size:11px;padding:5px 6px;min-height:30px}.pandemic-city-cubes{display:flex;gap:7px;flex-wrap:wrap;font-size:12px}.pandemic-city-cubes span{color:var(--disease,#a6c4cf)}
 .pandemic-actions{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:65;--action-width:70px;--action-height:58px}
 .pandemic-actions>button{width:70px;height:58px;font-size:24px;padding:4px}.pandemic-actions>button small{display:block;font-size:10px;line-height:13px}.pandemic-actions .emoji-control{width:70px;height:58px}.pandemic-actions .emoji-drawer{width:70px;height:58px;background:#14384b;border-color:#567f91;border-radius:10px}.pandemic-actions .emoji-toggle{width:68px;min-width:68px;height:56px;min-height:56px;flex:0 0 68px;padding:0;border:0;background:transparent;font-size:30px}.pandemic-actions .emoji-picker{position:static;display:flex;flex-wrap:nowrap;flex:1;min-width:0;width:auto;max-width:none;height:56px;overflow:auto hidden;scrollbar-width:none;gap:0;padding:0;border:0;background:transparent;opacity:0;visibility:hidden;pointer-events:none}.pandemic-actions .emoji-picker button{flex:0 0 40px;padding:3px;border:0;background:none;font-size:25px}.pandemic-actions .expanded .emoji-drawer{width:min(500px,calc(100vw - 45px))}.pandemic-actions .expanded .emoji-picker{opacity:1;visibility:visible;pointer-events:auto}
@@ -51,7 +51,7 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
  .pandemic-map-frame{inset:108px 65px 113px 0}.pandemic-city{top:114px;left:8px;width:99px;padding:6px;gap:3px}.pandemic-city>strong{font-size:10px;line-height:12px}.pandemic-city-cubes{font-size:9px;gap:3px}.pandemic-city small{font-size:8px}.pandemic-city button{font-size:9px;padding:3px;min-height:23px}
  .pandemic-actions{right:10px;gap:7px}.pandemic-actions>button{width:48px;height:42px;min-height:42px;font-size:19px;padding:2px}.pandemic-actions>button small{font-size:8px;line-height:10px}.pandemic-actions .emoji-control,.pandemic-actions .emoji-drawer{width:48px;height:42px}.pandemic-actions .emoji-toggle{width:46px;min-width:46px;flex-basis:46px;height:40px;min-height:40px;font-size:25px}.pandemic-actions .emoji-picker{height:40px}
  .pandemic-turn{bottom:86px;left:115px;right:65px;min-height:24px;font-size:10px;gap:7px}.pandemic-turn button{font-size:10px;padding:4px 7px;min-height:26px}.pandemic-hand-area{height:83px;left:0;right:66px;gap:7px;padding:0 8px 4px}.pandemic-own-role{flex-basis:100px;gap:3px;font-size:10px!important;min-height:43px;padding:5px!important}.pandemic-own-role small{font-size:8px}.pandemic-page .pandemic-card{height:77px;padding:4px;border-top-width:4px;border-radius:5px}.pandemic-card strong{font-size:9px;line-height:10px}.pandemic-card-kind{font-size:6px;letter-spacing:0}.pandemic-card-art{font-size:20px;line-height:17px}.pandemic-card small{font-size:6px}
- .pandemic-map-tools{left:115px;bottom:4px;gap:3px}.pandemic-map-tools button{min-height:23px;min-width:23px;padding:1px 4px;font-size:15px;line-height:18px}.pandemic-map-caption{left:235px;bottom:6px;font-size:8px}.pandemic-spectating .pandemic-map-frame{bottom:42px}.pandemic-spectating .pandemic-turn{bottom:8px}
+ .pandemic-map-caption{left:235px;bottom:6px;font-size:8px}.pandemic-spectating .pandemic-map-frame{bottom:42px}.pandemic-spectating .pandemic-turn{bottom:8px}
  .pandemic-pending{max-width:calc(100% - 130px);padding:10px 12px;font-size:11px;gap:6px}.pandemic-pending button{font-size:11px;min-height:28px;padding:4px 7px}.pandemic-forecast{width:330px;padding:10px}.pandemic-forecast>strong{font-size:12px}.pandemic-forecast li{font-size:11px;margin:0}.pandemic-forecast li button{min-height:23px;padding:1px 6px}.pandemic-forecast ol{margin:6px 0}.pandemic-forecast>button{min-height:27px;padding:4px 8px;font-size:11px}
 }
 @media(max-width:650px) and (orientation:portrait){
@@ -469,8 +469,6 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-atlas-marker .pandemic-atlas-current {stroke:#fff;stroke-width:5;filter:drop-shadow(0 0 5px #031727)}
 .pandemic-map .geo-leader {stroke:#e0f2fc70;stroke-width:1;pointer-events:none}
 .pandemic-map .city-hit {r:19px}
-.pandemic-map-tools {display:flex;position:absolute;bottom:3px;left:5px}
-.pandemic-page .pandemic-map-tools button {width:32px;height:30px;min-height:0;padding:0}
 body.pandemic-playing .pandemic-page {
   --side:150px;--deck-w:88px;--hand-w:106px;--hand-h:calc(var(--hand-w)*1.4);
   --top:62px;--foot:calc(var(--hand-h) + 56px);
@@ -563,7 +561,6 @@ body.phone-device.pandemic-playing .pandemic-page .pandemic-cure small{font-size
 body.phone-device.pandemic-playing .rate-steps i{font-size:9px;line-height:14px;width:14px}
 body.phone-device.pandemic-playing .pandemic-page .pandemic-track{min-width:38px}
 body.phone-device.pandemic-playing .pandemic-page .pandemic-track b{font-size:12px;line-height:14px}
-body.phone-device.pandemic-playing .pandemic-page .pandemic-map-tools button{width:24px;height:24px;font-size:14px;line-height:1}
 body.phone-device.pandemic-playing .pandemic-page .p-discards button{font-size:7px;width:15px}
 body.phone-device.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-actions{right:6px}
 body.phone-device.pandemic-playing dialog:has(.pandemic-reference-card){width:min(780px,94%);padding:8px 14px}
@@ -573,7 +570,6 @@ body.phone-device.pandemic-playing .pandemic-reference-card strong{font-size:11p
 body.phone-device.pandemic-playing .pandemic-reference-card button span{font-size:9px}
 
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-opponents{display:none}
-.pandemic-preview-actions small {color:#e1edf3;background:#0a2437e8;padding:3px;border-radius:4px;font-size:11px}
 body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card{width:100%;height:100%;container-type:inline-size}
 body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card header{font-size:8cqw;line-height:1.05}
 body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card img{height:44%;object-fit:cover}
@@ -591,7 +587,6 @@ body.pandemic-playing .pandemic-page.pandemic-board .p-discards button{writing-m
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{left:calc(22px + var(--deck-w)*2)}
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-turn{left:calc(22px + var(--deck-w)*2)}
 body.pandemic-playing .pandemic-page.pandemic-board{--deck-w:80px}
-body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-map-tools{display:flex}
 body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-map{display:block}
 body.pandemic-playing .pandemic-page.pandemic-spectating{--side:136px}
 body.pandemic-playing .pandemic-page .pandemic-opponent .pandemic-player-info{padding:0}
@@ -627,4 +622,59 @@ body.pandemic-theme .result-actions .button{
   background:#c5f4e2;
   color:#12364b;
   border-color:#9fc6cb;
+}
+
+body.phone-device.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-map-frame {
+  inset-inline: 8px 40px;
+  container-type: size;
+}
+body.phone-device.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-map {
+  width: min(100%, 240cqh);
+  margin-inline: auto;
+}
+body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
+  --foot: 112px;
+}
+body.pandemic-playing .pandemic-page.pandemic-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
+  left: calc(clamp(190px, 20vw, 280px) + 24px);
+}
+body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
+  left: calc(clamp(130px, 23vmin, 180px) + 24px);
+}
+.pandemic-page .pandemic-preview-actions button[data-p-action="card-moves"] {
+  background: var(--travel-color);
+  border-color: var(--travel-color);
+  color: #071c2c;
+}
+.pandemic-travel-mode .pandemic-city-node:not(.travel-destination) {
+  opacity: .22;
+  pointer-events: none;
+}
+.pandemic-travel-mode .travel-destination .city-ring {
+  stroke: #e6f9bb;
+  stroke-width: 3;
+}
+.pandemic-travel-mode .pandemic-preview-actions {
+  width: 100%;
+}
+.pandemic-travel-destinations {
+  display: grid;
+  gap: 4px;
+  max-height: 24dvh;
+  overflow-y: auto;
+}
+
+body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode .pandemic-card-preview .pandemic-card {
+  width: clamp(130px, 23vmin, 180px);
+}
+
+.pandemic-page .pandemic-card-preview .pandemic-atlas-card {
+  aspect-ratio: 1060 / 1202;
+}
+.pandemic-card-preview .pandemic-atlas-map {
+  top: 29.63%;
+  bottom: 0;
+}
+.pandemic-card-preview .pandemic-atlas-stats {
+  display: none;
 }

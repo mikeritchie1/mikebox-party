@@ -13,9 +13,9 @@ async function setup(browser){
   await expect(phone.locator('#pandemic-difficulty')).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
   for(const p of [host,phone])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
   for(const p of [host,tv])await expect(p.locator('.pandemic-map')).toBeVisible();
-  await expect(phone.locator('.pandemic-hand-mode .pandemic-hand')).toBeVisible();
+  await expect(phone.locator('.pandemic-board .pandemic-hand')).toBeVisible();
+  await expect(phone.locator('.pandemic-map')).toBeVisible();
   await phone.screenshot({path:'test-results/pandemic-controller.png'});
-  await phone.getByRole('button',{name:'Show table'}).click();
   const room=server.rooms.get(code);
   const publish=()=>host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
   function fixture(){
@@ -32,6 +32,7 @@ test('all city cards share the atlas template and locate each city on the map',a
   const {host,fixture,publish}=x;
   try{
     const game=fixture();
+    game.players[0].role='medic';
     const cities=DATA.cities;
     game.players[0].hand=[...cities.map(city=>city.id),'forecast'];
     await publish();
@@ -49,11 +50,30 @@ test('all city cards share the atlas template and locate each city on the map',a
     await publish();
     await london.click();
     await expect(host.locator('.pandemic-card-preview .pandemic-atlas-card')).toBeVisible();
-    await expect(host.getByText('2023 national figures')).toBeVisible();
+    await expect(host.getByText('2023 national figures')).toHaveCount(0);
+    await expect(host.locator('.pandemic-card-preview .pandemic-atlas-stats')).toBeHidden();
     await expect(host.getByRole('button',{name:'Use for travel'})).toBeVisible();
     await host.screenshot({path:'test-results/pandemic-blue-atlas.png'});
     await host.locator('.pandemic-metrics').click({position:{x:2,y:2},force:true});
     await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
+    await london.click();
+    await host.getByRole('button',{name:'Use for travel'}).click();
+    await expect(host.locator('.travel-destination')).toHaveCount(1);
+    await expect(host.locator('.pandemic-travel-destinations').getByRole('button',{name:'London'})).toBeVisible();
+    await host.locator('.travel-destination[data-city="london"]').click();
+    await expect.poll(()=>game.players[0].city).toBe('london');
+    await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
+    game.players[0].role='operations-expert';
+    game.stations.push('london');
+    await publish();
+    await hand.getByRole('button',{name:'Madrid card',exact:true}).click();
+    await host.getByRole('button',{name:'Use for travel'}).click();
+    await expect(host.locator('.travel-destination')).toHaveCount(47);
+    await expect(host.locator('.pandemic-travel-destinations button')).toHaveCount(47);
+    await expect(host.getByRole('dialog')).toHaveCount(0);
+    await host.locator('.pandemic-travel-destinations').getByRole('button',{name:'Madrid'}).click();
+    await expect.poll(()=>game.players[0].city).toBe('madrid');
+    expect(game.operationsUsed).toBe(false);
     expect(x.errors).toEqual([]);
   }finally{await x.close();}
 });
@@ -81,7 +101,8 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await expect(host.locator('.pandemic-forecast')).toBeVisible();await expect(phone.locator('.pandemic-forecast')).toHaveCount(0);
     expect(await phone.evaluate(()=>state.game.forecast.cards)).toBeUndefined();
     await host.locator('[data-p-action=forecast-down]').first().click();await host.getByRole('button',{name:'Confirm order',exact:true}).click();await expect(host.locator('.pandemic-forecast')).toHaveCount(0);
-    const before=await phone.locator('.pandemic-map').getAttribute('viewBox');await phone.getByRole('button',{name:'Zoom map in',exact:true}).click();expect(await phone.locator('.pandemic-map').getAttribute('viewBox')).not.toBe(before);
+    await expect(phone.locator('.pandemic-map')).toHaveAttribute('viewBox','0 0 1280 650');
+    await expect(phone.getByRole('button',{name:'Zoom map in',exact:true})).toHaveCount(0);
     await phone.getByRole('button',{name:'Reactions',exact:true}).click();await phone.getByRole('button',{name:'smile',exact:true}).click();await expect(tv.locator('.floating-reaction')).toBeVisible();
     await phone.getByRole('button',{name:'Close reactions',exact:true}).click();
     await host.screenshot({path:'test-results/pandemic-desktop.png'});await phone.screenshot({path:'test-results/pandemic-phone.png'});
@@ -194,7 +215,7 @@ test('Pandemic switches views and shows spectator card counts without city searc
       return {decks:[...page.querySelectorAll('.pandemic-board-decks button')].map(card=>card.getBoundingClientRect().toJSON()),hand:box('.pandemic-hand .pandemic-card'),role:box('.pandemic-own-role'),map:box('.pandemic-map-frame')};
     });
     expect(cardsLayout.decks[0].right).toBeLessThanOrEqual(cardsLayout.decks[1].left);
-    expect(cardsLayout.decks[1].right).toBeLessThanOrEqual(cardsLayout.map.left);
+    expect(cardsLayout.decks[1].top).toBeGreaterThanOrEqual(cardsLayout.map.bottom);
     expect(cardsLayout.decks[0].height/cardsLayout.decks[0].width).toBeCloseTo(1.4,1);
     expect(cardsLayout.hand.height/cardsLayout.hand.width).toBeCloseTo(1.4,1);
     expect(cardsLayout.role.width).toBe(cardsLayout.hand.width);

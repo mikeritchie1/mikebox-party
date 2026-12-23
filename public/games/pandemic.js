@@ -1,6 +1,6 @@
 /* Original UI/artwork for an unofficial implementation of the base-game mechanics. */
 window.PandemicGame=(()=>{
-  let ctx=null,data=null,loading=null,gameId=null,city='atlanta',moves=[],busy=false,resizeObserver,forecastOrder=[],forecastKey='',selectedCard=null,rolePreview=false;
+  let ctx=null,data=null,loading=null,gameId=null,city='atlanta',moves=[],busy=false,resizeObserver,forecastOrder=[],forecastKey='',selectedCard=null,travelSelecting=false,rolePreview=false;
   const colors={blue:'#58a6ff',yellow:'#f4cd53',black:'#b8c2ca',red:'#ff707d'};
   const atlasColors={blue:'#337eaa',yellow:'#c79922',black:'#414953',red:'#ba434c'};
   const names={drive:'Drive / ferry','direct-flight':'Direct flight','charter-flight':'Charter flight','shuttle-flight':'Shuttle flight',dispatch:'Meet another pawn','operations-flight':'Operations flight',treat:'Treat disease',build:'Build station',cure:'Discover cure','share-give':'Give a city card','share-take':'Request a city card','recover-event':'Recover an event'};
@@ -8,7 +8,7 @@ window.PandemicGame=(()=>{
   const C=id=>data.cities.find(c=>c.id===id),R=id=>data.roles.find(r=>r.id===id),E=id=>data.events.find(e=>e.id===id);
   const atlasLocation=card=>card.kind==='city'?data.atlas.locations[card.id]:null;
   const player=id=>ctx.state.game.players.find(p=>p.id===id),seat=id=>ctx.state.players.find(p=>p.id===id),esc=value=>ctx.esc(value);
-  function unmount(){resizeObserver?.disconnect();ctx=null;gameId=null;selectedCard=null;rolePreview=false;}
+  function unmount(){resizeObserver?.disconnect();ctx=null;gameId=null;selectedCard=null;travelSelecting=false;rolePreview=false;}
   function tileArt(){return '<div class="pandemic-art" aria-hidden="true"><img src="/games/pandemic/world.svg" alt=""><span class="pandemic-art-orbit"></span><span class="pandemic-art-mark">✚</span><i></i><i></i><i></i></div>';}
   function lobbyOptions(state,host){return `<label class="pandemic-difficulty">Difficulty<select id="pandemic-difficulty" ${!host?'disabled':''}><option value="4" ${state.options.difficulty===4?'selected':''}>Introductory · 4 epidemics</option><option value="5" ${state.options.difficulty===5?'selected':''}>Standard · 5 epidemics</option><option value="6" ${state.options.difficulty===6?'selected':''}>Heroic · 6 epidemics</option></select></label><label><input id="pandemic-open-hands" type="checkbox" ${state.options.openHands?'checked':''} ${!host?'disabled':''}>Open hands</label>`;}
   function atlasFace(card,location){
@@ -75,11 +75,12 @@ window.PandemicGame=(()=>{
     const g=ctx.state.game,self=player(ctx.state.selfId),role=self&&R(self.role),newGame=gameId!==g.id;
     const moving=!newGame&&before&&before.activity!==g.activity&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     const from=moving?cardPositions(before):null;
-    if(newGame){zoom=1;gameId=g.id;city=self?.city||'atlanta';forecastKey='';selectedCard=null;rolePreview=false;}
-    if(selectedCard&&!g.hand.some(card=>card.id===selectedCard)&&self?.storedEvent?.id!==selectedCard)selectedCard=null;
+    if(newGame){gameId=g.id;city=self?.city||'atlanta';forecastKey='';selectedCard=null;travelSelecting=false;rolePreview=false;}
+    if(selectedCard&&!g.hand.some(card=>card.id===selectedCard)&&self?.storedEvent?.id!==selectedCard){selectedCard=null;travelSelecting=false;}
+    if(travelSelecting&&!cardFlights(g,selectedCard).length)travelSelecting=false;
     const others=ctx.state.players.filter(p=>p.id!==ctx.state.selfId),canStep=g.legal.some(a=>a.type==='continue');
     const flights=[...ctx.app.querySelectorAll('.p-flight')];
-    ctx.app.innerHTML=`<section class="pandemic-page ${!self?'pandemic-spectating':ctx.handOnly?'pandemic-hand-mode':'pandemic-board'} ${g.finished?'pandemic-finished':''}">
+    ctx.app.innerHTML=`<section class="pandemic-page ${!self?'pandemic-spectating':ctx.handOnly?'pandemic-hand-mode':'pandemic-board'} ${g.finished?'pandemic-finished':''} ${travelSelecting?'pandemic-travel-mode':''}">
       <div class="pandemic-opponents" style="--opponent-count:${Math.max(1,others.length)}">${others.map(p=>{const gp=player(p.id),r=R(gp.role);return `<div class="pandemic-opponent ${g.actorId===p.id&&!g.finished?'active':''}" data-player-id="${p.id}"><button class="pandemic-player-info" data-p-action="player" data-id="${p.id}"><strong>${esc(p.name)}</strong>${ctx.avatar(p,ctx.state.players.indexOf(p))}<span class="pandemic-role-tag" style="--pawn:${r.color}">${r.name}</span><small>${C(gp.city).name}</small></button><div class="pandemic-opponent-hand" aria-label="${gp.count} cards"><span class="pandemic-opponent-count" aria-hidden="true">${gp.count}</span>${Array.from({length:gp.count},()=>'<span class="pandemic-opponent-card"></span>').join('')}</div>${ctx.host&&!p.connected&&!p.bot?`<button data-action="replace" data-id="${p.id}" class="pandemic-replace">Replace with bot</button>`:''}</div>`;}).join('')}</div>
       <div class="pandemic-metrics"><div class="pandemic-cures">${Object.keys(colors).map(color=>`<button data-p-action="disease" data-color="${color}" class="pandemic-cure ${g.cures[color]?'cured':''}" style="--disease:${colors[color]}" aria-label="${color}: ${g.eradicated[color]?'eradicated':g.cures[color]?'cured':'uncured'}, ${g.supply[color]} cubes remaining"><span class="pandemic-vial ${g.cures[color]?'found':''} ${g.eradicated[color]?'eradicated':''}" aria-hidden="true"><i></i></span><small>${g.eradicated[color]?'Eradicated':g.cures[color]?'Cured':'Uncured'} &middot; ${g.supply[color]}</small></button>`).join('')}</div><span class="pandemic-track ${g.outbreaks>=6?'danger':''}"><b>${g.outbreaks}/8</b><small>Outbreaks</small></span><span class="pandemic-track"><b class="rate-steps">${[2,2,2,3,3,4,4].map((v,i)=>`<i class="${i===g.infectionRateIndex?'current':''}">${v}</i>`).join('')}</b><small>Infection rate</small></span><span class="pandemic-track"><b>${g.stations.length}/6</b><small>Stations</small></span>${g.quietNight?'<span class="pandemic-quiet" title="The next infection step is skipped">☾</span>':''}</div>
       <div class="pandemic-board-decks">${[['Player',g.playerDeckCount,'player'],['Infection',g.infectionDeckCount,'infection']].map(([name,count,kind])=>`<button data-p-action="decks" data-pile="${kind}" class="pandemic-deck-count" aria-label="${name} deck, ${count} cards"><span class="pandemic-card-back ${kind}" aria-hidden="true"><i></i></span><span class="pile-count">${count}</span></button>`).join('')}</div>
@@ -190,19 +191,29 @@ window.PandemicGame=(()=>{
     const w=cards[0].offsetWidth,step=cards.length>1?Math.max(8,Math.min(w+9,(hand.clientWidth-w-12)/(cards.length-1))):w;
     hand.style.setProperty('--pandemic-hand-step',`${step}px`);
   }
-  let zoom=1;
+  function cardFlights(g,id){
+    return g.legal.filter(a=>a.cardId===id&&a.pawnId===ctx.state.selfId&&['direct-flight','charter-flight','operations-flight'].includes(a.type));
+  }
+  function travelDestinations(g){
+    const destinations=new Map();
+    for(const move of cardFlights(g,selectedCard)){
+      if(!destinations.has(move.city)||destinations.get(move.city).type==='operations-flight'){
+        destinations.set(move.city,move);
+      }
+    }
+    return destinations;
+  }
   function mapMarkup(g){
+    const destinations=travelSelecting?travelDestinations(g):null;
     const edges=[];for(const c of data.cities)for(const id of c.neighbors)if(c.id<id){const to=C(id);if(Math.abs(c.x-to.x)>700){const y=(c.y+to.y)/2;edges.push(`<path class="sea-route" d="M${c.x},${c.y}L${c.x<to.x?0:1280},${y}M${c.x<to.x?1280:0},${y}L${to.x},${to.y}"/>`);}else edges.push(`<path d="M${c.x},${c.y}L${to.x},${to.y}"/>`);}
-    return `<svg class="pandemic-map" viewBox="0 0 1280 650" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><g class="pandemic-routes">${edges.join('')}</g>${data.cities.map(c=>{
-      const point=pin(c.id);
+    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="${document.body.classList.contains('phone-device')?'none':'xMidYMid meet'}" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><g class="pandemic-routes">${edges.join('')}</g>${data.cities.map(c=>{
+      const point=pin(c.id),eligible=destinations?.has(c.id);
       const occupants=g.players.filter(p=>p.city===c.id),cubes=Object.keys(colors).flatMap(color=>Array.from({length:g.cubes[c.id][color]},()=>color));
-      return `<path class="geo-leader" d="M${point.x} ${point.y}L${c.x} ${c.y}"/><circle cx="${point.x}" cy="${point.y}" r="2.5" fill="#bee7ee"/><g class="pandemic-city-node ${c.id===city?'selected':''}" transform="translate(${c.x} ${c.y})" role="button" tabindex="0" data-p-action="city" data-city="${c.id}" aria-label="${c.name}, ${cubes.length} disease cubes"><circle class="city-hit" r="22"/><circle class="city-ring" r="12"/><circle class="city-dot" r="7" fill="${colors[c.color]}"/><text y="-17" text-anchor="${c.x>1190?'end':c.x<130?'start':'middle'}">${c.name}</text>${g.stations.includes(c.id)?'<path class="research-station" d="M-19 10v-12l-7-6-7 6v12h14m-9-1V3h4v6"/>':''}<g class="city-cubes">${cubes.map((color,i)=>`<rect x="${(i%6)*7-17}" y="${17+Math.floor(i/6)*8}" width="6" height="6" rx="1" fill="${colors[color]}"/>`).join('')}</g>${occupants.map((p,i)=>`<g class="map-pawn" data-pawn="${p.id}" transform="translate(${i*17-(occupants.length-1)*8.5} -37)"><path d="M-6 8-4 0a5 5 0 1 1 8 0l2 8Z" fill="${R(p.role).color}"/><title>${esc(p.name)} · ${R(p.role).name}</title></g>`).join('')}</g>`;
-    }).join('')}</svg><div class="pandemic-map-tools"><button data-p-action="zoom" aria-label="Zoom map in">+</button><button data-p-action="reset-map" aria-label="Fit world map">&minus;</button></div>`;
+      return `<path class="geo-leader" d="M${point.x} ${point.y}L${c.x} ${c.y}"/><circle cx="${point.x}" cy="${point.y}" r="2.5" fill="#bee7ee"/><g class="pandemic-city-node ${c.id===city?'selected':''} ${eligible?'travel-destination':''}" transform="translate(${c.x} ${c.y})" ${destinations&&!eligible?'aria-hidden="true"':'role="button" tabindex="0"'} data-p-action="city" data-city="${c.id}" aria-label="${c.name}, ${cubes.length} disease cubes"><circle class="city-hit" r="22"/><circle class="city-ring" r="12"/><circle class="city-dot" r="7" fill="${colors[c.color]}"/><text y="-17" text-anchor="${c.x>1190?'end':c.x<130?'start':'middle'}">${c.name}</text>${g.stations.includes(c.id)?'<path class="research-station" d="M-19 10v-12l-7-6-7 6v12h14m-9-1V3h4v6"/>':''}<g class="city-cubes">${cubes.map((color,i)=>`<rect x="${(i%6)*7-17}" y="${17+Math.floor(i/6)*8}" width="6" height="6" rx="1" fill="${colors[color]}"/>`).join('')}</g>${occupants.map((p,i)=>`<g class="map-pawn" data-pawn="${p.id}" transform="translate(${i*17-(occupants.length-1)*8.5} -37)"><path d="M-6 8-4 0a5 5 0 1 1 8 0l2 8Z" fill="${R(p.role).color}"/><title>${esc(p.name)} · ${R(p.role).name}</title></g>`).join('')}</g>`;
+    }).join('')}</svg>`;
   }
   function bindMap(){
     const svg=ctx.app.querySelector('svg.pandemic-map');
-    const center=C(city),w=1280/zoom,h=650/zoom;
-    svg.setAttribute('viewBox',`${Math.max(0,Math.min(1280-w,center.x-w/2))} ${Math.max(0,Math.min(650-h,center.y-h/2))} ${w} ${h}`);
     svg.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.target.matches('[data-city]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
   }
   function pendingMarkup(g){
@@ -249,7 +260,10 @@ window.PandemicGame=(()=>{
   function cardPreview(id){
     const g=ctx.state.game,p=player(ctx.state.selfId),card=g.hand.find(c=>c.id===id)||(p?.storedEvent?.id===id?p.storedEvent:null);
     if(!card)return '';
-    return `<aside class="pandemic-card-preview" aria-label="Selected card">${cardMarkup(card,{button:false})}<div class="pandemic-preview-actions">${card.kind==='city'?`<small>${data.atlas.year} national figures</small>`:''}${card.kind==='event'?`<button data-p-action="event-options" data-card-id="${id}">Play event</button>`:''}${g.legal.some(a=>a.type==='direct-flight'&&a.cardId===id)?`<button data-p-action="card-moves" data-card-id="${id}">Use for travel</button>`:''}${g.legal.some(a=>a.type==='discard'&&a.cardId===id)?`<button data-p-action="discard" data-card-id="${id}">Discard</button>`:''}</div></aside>`;
+    const travel=travelSelecting
+      ? `<div class="pandemic-travel-destinations" aria-label="Travel destinations">${[...travelDestinations(g).keys()].sort((a,b)=>C(a).name.localeCompare(C(b).name)).map(city=>`<button data-p-action="travel-destination" data-city="${city}">${esc(C(city).name)}</button>`).join('')}</div>`
+      : cardFlights(g,id).length?`<button data-p-action="card-moves" style="--travel-color:${colors[card.color]}">Use for travel</button>`:'';
+    return `<aside class="pandemic-card-preview" aria-label="Selected card">${cardMarkup(card,{button:false})}<div class="pandemic-preview-actions">${card.kind==='event'?`<button data-p-action="event-options" data-card-id="${id}">Play event</button>`:''}${travel}${g.legal.some(a=>a.type==='discard'&&a.cardId===id)?`<button data-p-action="discard" data-card-id="${id}">Discard</button>`:''}</div></aside>`;
   }
   const roleRules={
     medic:['Remove all cubes of one color when doing Treat Disease.','Automatically remove cubes of cured diseases from the city you are in (and prevent them from being placed there).'],
@@ -275,30 +289,34 @@ window.PandemicGame=(()=>{
   }
   async function send(move){
     if(busy||!move)return;busy=true;
-    try{selectedCard=null;if(move.city&&move.pawnId===ctx.state.selfId)city=move.city;await ctx.request('move',move);ctx?.sound(move.type==='discard'?'discard':move.type==='continue'?'deal':'play');ctx?.closeModal();}catch(error){ctx?.toast(error.message);}finally{busy=false;}
+    try{selectedCard=null;travelSelecting=false;if(move.city&&move.pawnId===ctx.state.selfId)city=move.city;await ctx.request('move',move);ctx?.sound(move.type==='discard'?'discard':move.type==='continue'?'deal':'play');ctx?.closeModal();}catch(error){if(ctx){render(ctx);ctx.toast(error.message);}}finally{busy=false;}
   }
   document.addEventListener('click',event=>{
     if(!ctx||ctx.state.gameId!=='pandemic')return;
+    const destination=event.target.closest('[data-p-action=city],[data-p-action=travel-destination]');
+    if(travelSelecting&&destination)return send(travelDestinations(ctx.state.game).get(destination.dataset.city));
+    if(travelSelecting&&event.target.closest('.pandemic-map-frame'))return;
     if((selectedCard||rolePreview)&&!event.target.closest('.pandemic-card-preview,[data-p-action=card],[data-p-action=role]')){
-      selectedCard=null;rolePreview=false;ctx.app.querySelector('.pandemic-card-preview')?.remove();
+      const wasSelecting=travelSelecting;
+      selectedCard=null;travelSelecting=false;rolePreview=false;
+      if(wasSelecting)render(ctx);else ctx.app.querySelector('.pandemic-card-preview')?.remove();
     }
     const button=event.target.closest('[data-p-action]');if(!button||button.disabled)return;
     const action=button.dataset.pAction,g=ctx.state.game,legal=g.legal;
-    if(action==='zoom'||action==='reset-map'){ctx.closeModal();zoom=action==='zoom'?Math.min(3,zoom+1):1;return render(ctx);}
     if(action==='city'){
       city=button.dataset.city;render(ctx);
       const c=C(city);
-      return ctx.openModal(`<h2 id="modal-title">${esc(c.name)}</h2><p>${g.stations.includes(city)?'Research station &middot; ':''}${Object.entries(g.cubes[city]).filter(([,n])=>n).map(([color,n])=>n+' '+color).join(', ')||'No cubes'}</p>${infectionCard(c)}<button data-p-action="zoom">Zoom to city</button>`);
+      return ctx.openModal(`<h2 id="modal-title">${esc(c.name)}</h2><p>${g.stations.includes(city)?'Research station &middot; ':''}${Object.entries(g.cubes[city]).filter(([,n])=>n).map(([color,n])=>n+' '+color).join(', ')||'No cubes'}</p>${infectionCard(c)}`);
     }
     if(action==='actions')return actionMenu();if(action==='decks')return decks();
-    if(action==='role'){selectedCard=null;rolePreview=!rolePreview;ctx.sound('page');return render(ctx);}
+    if(action==='role'){selectedCard=null;travelSelecting=false;rolePreview=!rolePreview;ctx.sound('page');return render(ctx);}
 
     if(action==='player'){
       const p=player(button.dataset.id),r=R(p.role);return ctx.openModal(`<h2 id="modal-title">${esc(p.name)} · ${r.name}</h2>${roleCard(r)}<p>${C(p.city).name}</p>${p.hand?`<div class="pandemic-public-hand">${p.hand.map(c=>cardMarkup(c,{button:false})).join('')}</div>`:'<p>Private hand</p>'}`);
     }
     if(action==='disease'){const color=button.dataset.color;return ctx.openModal(`<h2 id="modal-title">${color[0].toUpperCase()+color.slice(1)} disease</h2><p>${g.eradicated[color]?'Eradicated: no new cubes will be added.':g.cures[color]?'Cured: one treatment removes this color from a city.':'Not cured yet.'}</p><p>${g.supply[color]} cubes in supply · ${24-g.supply[color]} on the map</p>`);}
-    if(action==='card'){rolePreview=false;selectedCard=selectedCard===button.dataset.cardId?null:button.dataset.cardId;ctx.sound('page');return render(ctx);}
-    if(action==='close-card'){selectedCard=null;rolePreview=false;return render(ctx);}
+    if(action==='card'){travelSelecting=false;rolePreview=false;selectedCard=selectedCard===button.dataset.cardId?null:button.dataset.cardId;ctx.sound('page');return render(ctx);}
+    if(action==='close-card'){selectedCard=null;travelSelecting=false;rolePreview=false;return render(ctx);}
     if(action==='action-group'){
       if(button.dataset.type==='share')return actionList('Share knowledge',legal.filter(a=>a.type.startsWith('share-')));
       if(button.dataset.type==='cure')return ctx.openModal(`<h2 id="modal-title">Discover a cure</h2><div class="pandemic-action-list">${[...new Set(legal.filter(a=>a.type==='cure').map(a=>a.color))].map(color=>`<button data-p-action="cure-color" data-color="${color}">${color}</button>`).join('')}</div>`);
@@ -312,7 +330,10 @@ window.PandemicGame=(()=>{
       const list=legal.filter(a=>a.type==='event'&&a.cardId===button.dataset.cardId);if(list.length===1)return send(list[0]);return actionList(E(button.dataset.cardId).name,list);
     }
     if(action==='airlift-player')return actionList('Airlift destination',legal.filter(a=>a.type==='event'&&a.cardId==='airlift'&&a.pawnId===button.dataset.id));
-    if(action==='card-moves')return actionList('Travel',legal.filter(a=>a.cardId===button.dataset.cardId&&a.city&&a.type!=='event'));
+    if(action==='card-moves'){
+      travelSelecting=true;
+      return ctx.handOnly?ctx.showBoard():render(ctx);
+    }
     if(['continue','end-turn','decline','cancel-request'].includes(action))return send({type:action});
     if(action==='discard')return send({type:'discard',cardId:button.dataset.cardId});
     if(action==='accept')return send({type:'accept',...(button.dataset.cardId?{cardId:button.dataset.cardId}:{})});
@@ -321,7 +342,7 @@ window.PandemicGame=(()=>{
     }
     if(action==='forecast-confirm')return send({type:'forecast-order',order:[...forecastOrder]});
   });
-  document.addEventListener('keydown',event=>{if(ctx&&event.key==='Escape'&&(selectedCard||rolePreview)){selectedCard=null;rolePreview=false;render(ctx);}});
+  document.addEventListener('keydown',event=>{if(ctx&&event.key==='Escape'&&(selectedCard||rolePreview)){selectedCard=null;travelSelecting=false;rolePreview=false;render(ctx);}});
   document.addEventListener('input',event=>{if(event.target.id==='pandemic-action-search'){const q=event.target.value.toLowerCase(),selector='.pandemic-action-list button';document.querySelectorAll(selector).forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q));}});
   function help(){return `<h2 id="modal-title">Pandemic</h2><ul class="quick-rules"><li>Work together to discover all four cures. Eight outbreaks, exhausted cubes or an empty player deck cause a team loss.</li><li>Use up to four actions: move, treat, build a station, share a city card or discover a cure.</li><li>Drive along routes. Direct flights spend the destination card; charter flights spend your current city card. Shuttle between stations.</li><li>At a station, spend five city cards of one color for its cure; Scientists need four. A cured color treats completely in one action.</li><li>Share a matching city card with someone in your city, with their agreement. Researchers may give any city card.</li><li>After actions, draw two player cards, resolve epidemics, discard to seven, then infect cities. Use Continue to resolve each step.</li><li>Events cost no action and can be used on other turns. Epidemic intensification and each infection have separate event windows.</li><li>Select a city on the map to inspect it. Actions lists every legal move, including role abilities.</li></ul><p class="pandemic-credits">Unofficial implementation with original graphics and wording. Pandemic was designed by Matt Leacock; Pandemic and Z-Man Games are trademarks of their respective owners. Not affiliated with or sponsored by the publisher. <a href="https://cdn.svc.asmodee.net/production-zman/uploads/2024/09/Pandemic_Rulebook.pdf" target="_blank" rel="noopener">Official base-game rulebook</a>. Geography: public-domain Natural Earth data.</p><button class="button dark full" data-action="close">Close</button>`;}
   return {render,unmount,tileArt,lobbyOptions,help};
