@@ -102,11 +102,11 @@ test('Pandemic exposes epidemic event windows, cure-card selection, shared victo
     g=fixture();g.players[0].role='scientist';g.players[0].hand=['atlanta','chicago','montreal','new-york'];g.cures.red=g.cures.yellow=g.cures.black=true;await publish();
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=cure]').click();await host.locator('[data-p-action=cure-color]').click();
     for(const box of await host.locator('[data-cure-card]').all())await box.check();await host.getByRole('button',{name:'Discover cure',exact:true}).click();
-    for(const p of [host,phone,tv])await expect(p.locator('.pandemic-result')).toContainText('Humanity wins!');
-    expect(await phone.getByRole('button',{name:'Restart',exact:true}).count()).toBe(0);
-    await host.getByRole('button',{name:'Restart',exact:true}).click();for(const p of [host,phone,tv])await expect(p.locator('.pandemic-result')).toHaveCount(0);
+    for(const p of [host,phone,tv])await expect(p.locator('.game-result')).toContainText('Humanity wins!');
+    expect(await phone.getByRole('button',{name:'Play again',exact:true}).count()).toBe(0);
+    await host.getByRole('button',{name:'Play again',exact:true}).click();for(const p of [host,phone,tv])await expect(p.locator('.game-result')).toHaveCount(0);
     g=room.game;g.outbreaks=7;g.players.forEach(p=>p.role='researcher');g.cubes.atlanta.blue=3;g.supply.blue-=3;infectCity(g,'atlanta','blue');await publish();
-    for(const p of [host,phone,tv])await expect(p.locator('.pandemic-result')).toContainText('The outbreak won');
+    for(const p of [host,phone,tv])await expect(p.locator('.game-result')).toContainText('The outbreak wins');
     await host.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of [host,phone,tv])await expect(p.locator('.seat')).toHaveCount(2);
     await expect(host.locator('.empty-seat-slot')).toHaveCount(2);expect(x.errors).toEqual([]);
   }finally{await x.close();}

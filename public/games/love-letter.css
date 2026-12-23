@@ -139,3 +139,8 @@ body.in-game .ll-game .pile-count{font-size:clamp(18px,calc(var(--ll-card-w)*.2)
 .ll-card{cursor:default}
 .ll-card[role=button]:focus-visible{outline:3px solid #ead0a2;outline-offset:3px}
 body.phone-device.love-letter-theme.in-game.header-hidden .ll-game{--ll-header-h:0px}
+body.love-letter-theme .game-result{background:#35131db8}
+body.love-letter-theme .game-result-content{background:linear-gradient(145deg,#713747,#421e2c);border-color:#d1a76d;box-shadow:0 12px 0 #280f1955,0 20px 70px #1d071077}
+body.love-letter-theme .result-announcement{color:#fff1d2}
+body.love-letter-theme .result-announcement h1>span{color:#e4c4ad}
+body.love-letter-theme .result-actions .button{background:#ead0a2;color:#42202a;border-color:#bf9560}

@@ -44,10 +44,10 @@ test('the Durak result syncs to phones and spectators, with host-only restart an
     await watch.getByRole('button',{name:'Reactions',exact:true}).click();await watch.getByRole('button',{name:'party',exact:true}).click();
     await expect(host.locator('.spectator-reaction[aria-label$="party"]')).toBeVisible();
     await expect(guest.locator('.spectator-reaction[aria-label$="party"]')).toBeVisible();
-    for(const page of [guest,watch]){await expect(page.getByRole('button',{name:'Restart',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Go to lobby',exact:true})).toHaveCount(0);}
+    for(const page of [guest,watch]){await expect(page.getByRole('button',{name:'Play again',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Go to lobby',exact:true})).toHaveCount(0);}
     expect(await guest.locator('.game-result-content').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})).toBe(true);
     await host.screenshot({path:'test-results/durak-result-desktop.png'});await guest.screenshot({path:'test-results/durak-result-phone.png'});
-    await host.getByRole('button',{name:'Restart',exact:true}).click();
+    await host.getByRole('button',{name:'Play again',exact:true}).click();
     for(const page of [host,guest,watch])await expect(page.locator('.game-result')).toHaveCount(0);
     expect(room.game.finished).toBe(false);expect(room.game.players.every(p=>p.hand.length===6)).toBe(true);
     expect(room.players.map(p=>p.id)).toEqual(ids);expect(room.spectators.map(p=>p.id)).toEqual(spectators);

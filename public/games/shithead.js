@@ -41,6 +41,9 @@ window.ShitheadGame=(()=>{
     const others=g.players.filter(p=>p.id!==state.selfId),top=g.pile.at(-1),canTake=g.legal.some(a=>a.type==='take'),mine=g.actorId===state.selfId;
     const hand=[...g.hand].sort((a,b)=>ctx.sortMode==='rank'?a.rank-b.rank||a.suit.localeCompare(b.suit):a.suit.localeCompare(b.suit)||a.rank-b.rank);
     const planning=g.phase==='planning',tableHand=self&&!g.hand.length&&!self.out;
+    const winner=g.players.find(p=>p.id===g.winner);
+    const loser=g.players.find(p=>p.id===g.loser);
+    const resultTitle=winner?`${esc(winner.name)} wins!`:loser?`${esc(loser.name)} is the Shithead!`:'Everyone is out!';
     app.innerHTML=`<section class="game-page sh-game ${planning?'sh-planning':''} ${tableHand?'sh-table-hand':''} ${!self?'sh-spectating':''}" style="--sh-seats:${g.players.length}">
       <div class="opponents sh-opponents player-roster" style="--opponent-count:${Math.max(1,others.length)}">${others.map(p=>{
         const seat=state.players.find(s=>s.id===p.id);
@@ -50,7 +53,7 @@ window.ShitheadGame=(()=>{
       <div class="game-status" role="status">${status()}</div><aside class="game-actions">${self?`<button class="rail-button" data-action="sort" aria-label="Sort cards: ${ctx.sortMode==='rank'?'Numbers':'Suits'}">${ctx.sortMode==='rank'?'123':'&#9824;&#9829;'}<small>${ctx.sortMode==='rank'?'Numbers':'Suits'}</small></button>`:''}${ctx.reactionPicker()}<div class="turn-actions">${planning&&self&&!self.ready?'<button class="rail-button" data-s-action="ready">Ready</button>':''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}</div></aside>
       ${g.phase==='ace-target'&&mine?`<div class="sh-targets" aria-label="Choose ace target">${g.legal.map(a=>`<button data-s-action="target" data-target="${a.targetId}">Send to ${esc(g.players.find(p=>p.id===a.targetId).name)}</button>`).join('')}</div>`:''}
       ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>planning?!self.ready:g.source==='hand'&&g.legal.some(a=>a.cardIds?.includes(c.id))):''}
-      ${g.finished?`<section class="sh-result" role="status"><span>ALL CARDS ON THE TABLE</span><h1>${g.winner?`${esc(g.players.find(p=>p.id===g.winner).name)} wins!`:g.loser?`${esc(g.players.find(p=>p.id===g.loser).name)} is the Shithead!`:'Everyone is out!'}</h1><p>${g.winners.length?`First out: ${esc(g.players.find(p=>p.id===g.winners[0]).name)}`:''}</p>${ctx.host?'<div><button data-action="restart">Play again</button><button data-action="rematch">Go to lobby</button></div>':'<p>Waiting for the host to start another game.</p>'}</section>`:''}
+      ${g.finished?ctx.resultWindow(`<h1>${resultTitle}</h1>`):''}
     </section>`;
     if(planningCard)app.querySelectorAll(`[data-card="${planningCard}"]`).forEach(c=>c.classList.add('sh-selected'));
   }

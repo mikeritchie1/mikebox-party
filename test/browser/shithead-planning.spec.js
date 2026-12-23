@@ -14,6 +14,25 @@ test('planning swaps visible cards, shares Ready badges, preserves deadline and 
   await host.getByRole('button',{name:'Customization',exact:true}).click();await host.getByRole('button',{name:'Durak skins',exact:true}).click();await host.locator('[data-skin=blue]').click();
   await expect(host.locator('.sh-own-table .sh-back').first()).toHaveCSS('background-color','rgb(35, 77, 145)');await expect(host.locator('.sh-back').first()).not.toContainText('?');
   expect(await host.locator('.sh-own-table .sh-card').first().evaluate(e=>e.offsetWidth)).toBe(await host.locator('.table-size-probe').evaluate(e=>e.offsetWidth));
+  for(const table of await host.locator('.sh-table-cards').all()){
+    const backs=table.locator('.sh-back');
+    await expect(backs).toHaveCount(3);
+    await expect(backs.first()).toHaveCSS('transform','none');
+    await expect(backs.first()).toHaveCSS('box-shadow','none');
+    await expect(table.locator('.sh-card').first()).toHaveCSS('opacity','1');
+    const down=await backs.first().boundingBox();
+    const upCard=await table.locator('.sh-card').first().boundingBox();
+    const own=await table.evaluate(node=>node.classList.contains('sh-own-table'));
+    expect(down.x).toBeCloseTo(upCard.x);
+    expect(own?down.y>upCard.y:down.y<upCard.y).toBe(true);
+  }
+  const playOutline=await host.locator('.sh-pile-stack > .empty-pile').boundingBox();
+  const discardOutline=await host.locator('.discard-pile > .empty-pile').boundingBox();
+  const tableCard=await host.locator('.sh-own-table .sh-card').first().boundingBox();
+  for(const outline of [playOutline,discardOutline]){
+    expect(outline.width).toBeCloseTo(tableCard.width);
+    expect(outline.height).toBeCloseTo(tableCard.height);
+  }
   const positions=await host.evaluate(()=>({own:cardRect(app.querySelector('.sh-own-table')),pile:cardRect(app.querySelector('.sh-pile-stack'))}));expect(positions.own.x+positions.own.w).toBeLessThan(positions.pile.x);
   await host.getByRole('button',{name:'Leave game',exact:true}).click();await expect(host.getByRole('button',{name:'Stay here',exact:true})).toBeVisible();await host.getByRole('button',{name:'Return to lobby',exact:true}).click();await expect(host.locator('.simple-lobby')).toBeVisible();await expect(guest.locator('.simple-lobby')).toBeVisible();expect(room.game).toBeNull();
  }finally{for(const ctx of contexts)await ctx.close();await party.close();}

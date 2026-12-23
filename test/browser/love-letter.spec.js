@@ -147,7 +147,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await guest.getByRole('button',{name:'Show table',exact:true}).click();await guest.screenshot({path:'test-results/love-letter-portrait-table.png'});
   await host.getByRole('button',{name:'How to play',exact:true}).click();await expect(host.getByRole('dialog')).toContainText('Classic Tempest edition');await expect(host.locator('.ll-reference .ll-card')).toHaveCount(8);await host.getByRole('button',{name:'Close',exact:true}).click();
   g.phase='finished';g.finished=true;g.winners=[room.players[0].id];g.actor=-1;await publish();await expect(host.locator('.game-result')).toBeVisible();await expect(host.locator('.opponents')).toBeVisible();await expect(guest.locator('.result-actions')).toHaveCount(0);
-  await host.getByRole('button',{name:'Restart',exact:true}).click();await expect(host.locator('.game-result')).toHaveCount(0);await expect(host.locator('.ll-game')).toBeVisible();
+  await host.getByRole('button',{name:'Play again',exact:true}).click();await expect(host.locator('.game-result')).toHaveCount(0);await expect(host.locator('.ll-game')).toBeVisible();
   await host.getByRole('button',{name:'Leave game',exact:true}).click();await host.getByRole('button',{name:'Return to lobby',exact:true}).click();await expect(host.locator('.lobby-player-range')).toHaveText('2–4 players');await expect(guest.locator('.lobby-player-range')).toHaveText('2–4 players');expect(errors).toEqual([]);
  }finally{for(const c of contexts)await c.close();await party.close();}
 });
@@ -267,7 +267,7 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
   expect(new Set(targetPositions.map(button=>button.top)).size).toBe(1);
   expect(targetPositions.at(-1).right).toBeLessThanOrEqual(568);
   g.pendingPlay=null;
-  g.finished=true;g.phase='finished';g.winners=[g.players[0].id];g.actor=-1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect(page.locator('.game-result')).toBeVisible();expect(await page.locator('.game-result-content').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).a)).toBeGreaterThanOrEqual(.7);
+  g.finished=true;g.phase='finished';g.winners=[g.players[0].id];g.actor=-1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect(page.locator('.game-result')).toBeVisible();await expect(page.locator('.game-result')).toHaveCSS('background-color','rgba(53, 19, 29, 0.72)');expect(await page.locator('.game-result-content').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).a)).toBeGreaterThanOrEqual(.7);
  }finally{await page.goto('about:blank');await party.close();}
 });
 

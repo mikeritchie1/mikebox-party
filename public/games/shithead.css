@@ -14,7 +14,6 @@ body.shithead-theme .seat .icon-button{color:#ffb3c2}body.shithead-theme .seat-r
 body.shithead-theme .spectator-toggle{background:#493255;color:#fff0df!important;border-color:#b89ac880}
 .sh-starting-hand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.sh-starting-hand select{background:#493255;color:#fff0df;border-color:#b89ac8;max-width:100%}.sh-deal-note{color:#e2cce9;font-size:11px}
 .shithead-room{background:#493255!important;border:1px solid #b89ac8;color:#fff0df!important}.shithead-room .room-tile-top,.shithead-room .room-host,.shithead-room .room-player-name,.shithead-room .room-tile-footer{color:#fff0df!important}.shithead-room .room-status{background:#e0c5ed;color:#35233f}
-.sh-result{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:4;width:min(95%,460px);padding:25px;border:1px solid #b89ac8;border-radius:18px;background:#392644;box-shadow:0 15px 60px #140f2280;text-align:center;display:flex;flex-direction:column;gap:14px}.sh-result>span{font-size:9px;letter-spacing:2px;color:#e0c5ed}.sh-result h1{font:italic 700 30px Georgia,serif;color:#fff0df}.sh-result p{font-size:13px;color:#e2cce9}.sh-result>div{display:flex;gap:12px;justify-content:center}
 
 /* Plum controls throughout the lobby and table. */
 body.shithead-theme .site-header .game-header-controls>.icon-button,
@@ -91,3 +90,35 @@ body.in-game .sh-spectating .battlefield{grid-template-columns:minmax(0,1fr)}
 .sh-avatar .sh-ready-badge{right:-6px;top:-4px;font-size:17px}
 @media(max-height:540px), (pointer:coarse){.sh-avatar .sh-ready-badge{right:-4px;top:-3px;font-size:12px}}
 body.in-game .sh-game .opponent-identity .sh-avatar{display:inline-flex}
+
+/* Keep the face-up row above a single back at each seat. */
+.sh-opponent .sh-down-row{top:0}
+.sh-opponent .sh-up-row{top:calc(var(--sh-card-w)*.35)}
+body.in-game .sh-game .sh-table-cards :is(.playing-card,.sh-back){
+  opacity:1;
+  visibility:visible;
+  filter:none;
+  transform:none;
+  border-radius:5px;
+}
+body.in-game .sh-game .sh-table-cards .sh-back{
+  transform:none;
+  box-shadow:none;
+}
+body.in-game .sh-game .sh-table-cards .sh-back::before{
+  inset:clamp(1px,calc(var(--sh-card-w)*.09),5px);
+}
+body.in-game .sh-game :is(.discard-pile > .card-back,.discard-pile > .empty-pile,.sh-pile-stack > .empty-pile){
+  width:var(--table-card-w);
+  height:calc(var(--table-card-w)*1.43);
+  border-radius:7px;
+}
+body.shithead-theme .game-result-content{
+  background:linear-gradient(145deg,#53375f,#392644);
+  border-color:#b89ac8;
+}
+body.shithead-theme .result-actions .button{
+  background:#e0c5ed;
+  color:#35233f;
+  border-color:#b89ac8;
+}
