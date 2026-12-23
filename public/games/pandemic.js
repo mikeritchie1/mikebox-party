@@ -102,14 +102,14 @@ window.PandemicGame=(()=>{
     const count=g.supply[color],status=g.eradicated[color]?'Eradicated':g.cures[color]?'Cured':'Uncured';
     return `<button data-p-action="disease" data-color="${color}" class="pandemic-cure ${g.cures[color]?'cured':''}" style="--disease:${colors[color]}" aria-label="${color}: ${status}, ${count} cubes remaining"><span class="pandemic-supply-pieces" aria-hidden="true"><span class="pandemic-vial ${g.cures[color]?'found':''} ${g.eradicated[color]?'eradicated':''}"><i></i></span><span class="pandemic-cube-grid">${Array.from({length:24},(_,i)=>`<i data-piece="supply-${color}-${i}" class="pandemic-supply-cube ${i<count?'in-supply':''}"></i>`).join('')}</span></span><small>${count}</small></button>`;
   }
-  function outbreakTrack(count){
+  function outbreakTrack(count,showMarker){
     const steps=Array.from({length:9},(_,i)=>({x:10+i*19,y:i%2?25:11}));
     const active=steps[count];
-    return `<div class="pandemic-track outbreak-track ${count>=6?'danger':''}" role="img" aria-label="${count} of 8 outbreaks">
+    return `<div class="pandemic-track outbreak-track ${count>=6?'danger':''}" role="img" aria-label="${showMarker?`${count} of 8 outbreaks`:'Outbreak track'}">
       <svg viewBox="0 0 172 36" aria-hidden="true">
         <polyline points="${steps.map(({x,y})=>`${x},${y}`).join(' ')}"/>
         ${steps.slice(0,-1).map(({x,y})=>`<circle class="outbreak-step" cx="${x}" cy="${y}" r="5"/>`).join('')}
-        <circle data-piece="outbreak" class="outbreak-marker" cx="${active.x}" cy="${active.y}" r="8"/>
+        ${showMarker?`<circle data-piece="outbreak" class="outbreak-marker" cx="${active.x}" cy="${active.y}" r="8"/>`:''}
         <text x="${steps[8].x}" y="${steps[8].y}" dy=".35em" text-anchor="middle">&#9760;</text>
       </svg>
       <small>Outbreaks <strong>${count}/8</strong></small>
@@ -117,11 +117,12 @@ window.PandemicGame=(()=>{
   }
   function metricsMarkup(g){
     const rates=[2,2,2,3,3,4,4],stationsLeft=6-g.stations.length;
+    const showInfectionMarker=g.showInfectionMarker!==false;
     return `<div class="pandemic-metrics">
       <div class="pandemic-cures">${Object.keys(colors).map(color=>diseaseSupply(g,color)).join('')}</div>
-      ${outbreakTrack(g.outbreaks)}
-      <div class="pandemic-track infection-track" role="img" aria-label="Infection rate ${rates[g.infectionRateIndex]}, step ${g.infectionRateIndex+1} of 7">
-        <div class="rate-steps" aria-hidden="true">${rates.map((rate,i)=>`<span><i>${i===g.infectionRateIndex?'<b data-piece="infection-rate" class="infection-marker"></b>':''}</i><strong>${rate}</strong></span>`).join('')}</div>
+      ${outbreakTrack(g.outbreaks,g.showOutbreakMarker!==false)}
+      <div class="pandemic-track infection-track" role="img" aria-label="${showInfectionMarker?`Infection rate ${rates[g.infectionRateIndex]}, step ${g.infectionRateIndex+1} of 7`:'Infection rate track'}">
+        <div class="rate-steps" aria-hidden="true">${rates.map((rate,i)=>`<span><i>${showInfectionMarker&&i===g.infectionRateIndex?'<b data-piece="infection-rate" class="infection-marker"></b>':''}</i><strong>${rate}</strong></span>`).join('')}</div>
         <small>Infection rate</small>
       </div>
       <div class="pandemic-track station-track" role="img" aria-label="${stationsLeft} research stations remaining">
@@ -171,7 +172,8 @@ window.PandemicGame=(()=>{
     const cubes=Object.fromEntries(data.cities.map(({id})=>[id,{blue:0,yellow:0,black:0,red:0}]));
     const supply={blue:24,yellow:24,black:24,red:24};
     const discards=[];
-    for(const step of game.setup.steps.slice(0,frame.index+1)){
+    const completed=game.setup.steps.slice(0,frame.index+1);
+    for(const step of completed){
       if(step.kind==='infection-cubes'){
         const color=C(step.city).color;
         cubes[step.city][color]=step.cubes;
@@ -184,9 +186,12 @@ window.PandemicGame=(()=>{
     const stacked=frame.kind==='first-player'?game.playerDeckCount:frame.kind==='stack'?
       game.setup.pileSizes.slice(0,frame.pile).reduce((sum,n)=>sum+n+1,0):0;
     const playerDeckCount=['prepare','deal'].includes(frame.kind)?stock+game.players.reduce((sum,p)=>sum+p.count,0):
-      ['pawns','station','infection-reveal','infection-cubes','infection-discard','epidemics'].includes(frame.kind)?stock:stacked;
+      ['pawns','station','outbreak-marker','infection-marker','infection-reveal','infection-cubes','infection-discard','epidemics'].includes(frame.kind)?stock:stacked;
     const preparing=frame.kind==='prepare',showPawns=!['prepare','deal'].includes(frame.kind);
-    return {...game,cubes,supply,showPawns,hand:preparing?[]:game.hand,
+    return {...game,cubes,supply,showPawns,
+      showOutbreakMarker:completed.some(step=>step.kind==='outbreak-marker'),
+      showInfectionMarker:completed.some(step=>step.kind==='infection-marker'),
+      hand:preparing?[]:game.hand,
       players:preparing?game.players.map(p=>({...p,count:0,hand:p.hand?[]:undefined})):game.players,
       stations:!showPawns||frame.kind==='pawns'?[]:game.stations,
       infectionDiscard:discards,infectionDeckCount:48-revealed,playerDeckCount};
@@ -200,6 +205,8 @@ window.PandemicGame=(()=>{
       case 'pawns':return ['Place the pawns','Everyone starts in Atlanta.'];
       case 'deal':return ['Deal starting hands','One card per player, clockwise.'];
       case 'station':return ['Set up Atlanta','Place the starting research station.'];
+      case 'outbreak-marker':return ['Place the outbreak token','Start at 0 outbreaks.'];
+      case 'infection-marker':return ['Place the infection rate token','Start on the first circle, at an infection rate of 2.'];
       case 'infection-reveal':return [`Draw an infection card`,place];
       case 'infection-cubes':return [`Infect ${place}`,`Place ${frame.cubes} ${C(frame.city).color} ${frame.cubes===1?'cube':'cubes'}.`];
       case 'infection-discard':return ['Discard the infection card',place];
@@ -225,6 +232,16 @@ window.PandemicGame=(()=>{
   }
   function animateSetup(page,frame,game,before,cards,pieces){
     const {scale}=frame,area=ctx.rect(page),duration=ms=>ms*scale;
+    const markerId={ 'outbreak-marker':'outbreak', 'infection-marker':'infection-rate' }[frame.kind];
+    if(markerId){
+      page.querySelector(`[data-piece="${markerId}"]`)?.animate([
+        {transform:'scale(0)',opacity:0},
+        {transform:'scale(1.35)',opacity:1,offset:.52},
+        {transform:'scale(.87)',offset:.78},
+        {transform:'scale(1)',opacity:1}
+      ],{duration:duration(780),delay:-duration(frame.elapsed),easing:'ease-in-out'});
+      return;
+    }
     const point=selector=>relativeRect(page.querySelector(selector),area);
     function fly(html,start,end,ms,delay=0,discard,onLand){
       if(!start||!end)return;

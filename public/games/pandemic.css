@@ -863,3 +863,7 @@ body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
 .pandemic-inline-panel .pandemic-reference-card button {min-height:34px}
 .pandemic-city-node.travel-destination .city-hit {fill:#e6f9bb20}
 .pandemic-city-node.travel-destination:focus .city-ring {stroke-width:5}
+
+.pandemic-metrics :is(.outbreak-marker,.infection-marker) {
+  transform-box:fill-box;transform-origin:center;
+}

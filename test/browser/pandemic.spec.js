@@ -20,11 +20,17 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   await expect(phone.locator(sharedHands?'#pandemic-shared-hands':'#pandemic-private-hands')).toBeChecked();
   await expect(phone.getByRole('button',{name:'Harder difficulty'})).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
   if(trackSetup)await tv.evaluate(()=>{
-    window.setupSeen=[];window.setupMotions=new Set();
+    window.setupSeen=[];window.setupMotions=new Set();window.setupMarkers={};
     new MutationObserver(()=>{
       const banner=document.querySelector('.pandemic-setup-banner');
       if(banner){
         const title=banner.querySelector('strong').textContent;
+        if(!(title in window.setupMarkers)){
+          window.setupMarkers[title]=[...document.querySelectorAll('.outbreak-marker,.infection-marker')].map(marker=>({
+            piece:marker.dataset.piece,
+            animated:marker.getAnimations().some(animation=>animation.effect.getKeyframes().some(frame=>frame.transform==='scale(1.35)'))
+          }));
+        }
         if(window.setupSeen.at(-1)!==banner.textContent.trim())window.setupSeen.push(banner.textContent.trim());
         if(document.querySelector('.pandemic-setup-flight,.pandemic-piece-flight.cube'))window.setupMotions.add(title);
       }
@@ -191,6 +197,15 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
     await expect(tv.locator('.pandemic-setup-banner')).toHaveCount(0,{timeout:5000});
     const stages=await tv.evaluate(()=>window.setupSeen);
     expect(stages[0]).toContain('Set up Pandemic');
+    const markers=await tv.evaluate(()=>window.setupMarkers);
+    expect(markers['Set up Pandemic']).toEqual([]);
+    expect(markers['Set up Atlanta']).toEqual([]);
+    expect(markers['Place the outbreak token']).toEqual([{piece:'outbreak',animated:true}]);
+    expect(markers['Place the infection rate token']).toEqual([
+      {piece:'outbreak',animated:false},{piece:'infection-rate',animated:true}
+    ]);
+    await expect(tv.locator('.outbreak-marker')).toHaveAttribute('cx','10');
+    await expect(tv.locator('.rate-steps > span').first().locator('.infection-marker')).toHaveCount(1);
     expect(stages.findIndex(text=>text.startsWith('Place the pawns'))).toBeGreaterThan(stages.findIndex(text=>text.startsWith('Deal starting hands')));
     expect(stages.filter(text=>text.startsWith('Infect ')).map(text=>Number(text.match(/Place (\d)/)[1]))).toEqual([3,3,3,2,2,2,1,1,1]);
     expect(stages.filter(text=>text.startsWith('Draw an infection card'))).toHaveLength(9);
