@@ -56,3 +56,7 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 /* Keep the reaction control first in each game's action rail. */
 :is(.game-actions,.drawing-actions,.pandemic-actions) > .emoji-control{order:-1}
 body .site-header .header-join-room{margin-right:0}
+
+.finish-crown{position:absolute;right:-10px;top:-16px;z-index:10;width:27px;height:27px;display:grid;place-items:center;color:#e7b943;filter:drop-shadow(0 1px 2px #0009);pointer-events:none}.finish-crown>span{font-size:27px;line-height:1}.finish-crown b{position:absolute;top:11px;color:#241b12;font:bold 10px sans-serif}.finish-crown-2{color:#c9d0d5}.finish-crown-3{color:#c8864f}.finish-crown-4{color:#e6d8bb}
+.finish-confetti{position:fixed;z-index:9999;width:7px;height:10px;border-radius:2px;pointer-events:none;animation:finish-burst .9s ease-out forwards}
+@keyframes finish-burst{to{transform:translate(var(--dx),var(--dy)) rotate(360deg);opacity:0}}

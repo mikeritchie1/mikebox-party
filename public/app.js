@@ -323,6 +323,47 @@ socket.on('connect', async () => {
 });
 socket.on('disconnect', () => connection(false));
 socket.on('connect_error', () => connection(false));
+function celebrateFinish(before, after, gameId) {
+  document.querySelectorAll('.finish-crown').forEach(badge => badge.remove());
+  if (!after || !['durak', 'shithead'].includes(gameId)) return;
+  const order = gameId === 'shithead' ? (after.winners || []) : [];
+  for (const [index, id] of order.entries()) {
+    const anchor = id === state.selfId ? document.querySelector('.profile-avatar') : document.querySelector(`[data-player-id="${CSS.escape(id)}"] .avatar`);
+    if (!anchor) continue;
+    const badge = document.createElement('span');
+    badge.className = `finish-crown finish-crown-${Math.min(index + 1, 4)}`;
+    badge.setAttribute('aria-label', `Finished in position ${index + 1}`);
+    badge.innerHTML = `<span aria-hidden="true">&#9819;</span><b>${index + 1}</b>`;
+    anchor.style.position = 'relative';
+    anchor.appendChild(badge);
+  }
+  if (!before || before.id !== after.id) return;
+  const newlyOut = after.players.filter(p => p.out && !before.players.find(old => old.id === p.id)?.out);
+  if (!newlyOut.length) return;
+  if (audioContext?.state === 'running') {
+    const start = audioContext.currentTime;
+    [523, 659, 784].forEach((frequency, i) => {
+      const tone = audioContext.createOscillator(), gain = audioContext.createGain(), at = start + i * .09;
+      tone.type = 'triangle'; tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(.001, at); gain.gain.exponentialRampToValueAtTime(.08, at + .015); gain.gain.exponentialRampToValueAtTime(.001, at + .16);
+      tone.connect(gain).connect(audioContext.destination); tone.start(at); tone.stop(at + .16);
+      tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+    });
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const player of newlyOut) {
+    const anchor = player.id === state.selfId ? document.querySelector('.profile-avatar') : document.querySelector(`[data-player-id="${CSS.escape(player.id)}"] .avatar`);
+    if (!anchor) continue;
+    const rect = anchor.getBoundingClientRect();
+    for (let i = 0; i < 18; i++) {
+      const piece = document.createElement('span'), angle = 2 * Math.PI * i / 18, distance = 40 + (i % 3) * 16;
+      piece.className = 'finish-confetti'; piece.style.left = `${rect.left + rect.width / 2}px`; piece.style.top = `${rect.top + rect.height / 2}px`;
+      piece.style.setProperty('--dx', `${Math.cos(angle) * distance}px`); piece.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
+      piece.style.background = ['#ffd66b', '#f47d79', '#79d898', '#a9bfff'][i % 4];
+      document.body.appendChild(piece); piece.addEventListener('animationend', () => piece.remove(), {once:true});
+    }
+  }
+}
 function receiveRoomState(data) {
   const previousStatus=state?.status;
   clearCardFlights();
@@ -334,6 +375,7 @@ function receiveRoomState(data) {
   const before = state?.code === data.code ? state.game : null;
   const after = data.game;
   state = data; render();
+  celebrateFinish(before, after, data.gameId);
   if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId))animateStateCards(before,after,geometry,previousStatus);
 }
