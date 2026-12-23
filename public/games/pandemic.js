@@ -46,9 +46,12 @@ window.PandemicGame=(()=>{
   function eventFace(card){
     return `<span class="pandemic-event-header"><small>Event</small><strong>${esc(card.name)}</strong></span><span class="pandemic-event-timing">Play any time. Not an action.</span><img class="pandemic-event-art" src="/games/pandemic/event-${card.id}.png" alt=""><span class="pandemic-event-rules">${esc(eventText[card.id])}</span>`;
   }
-  function infectionCard(city){
+  function infectionMap(city){
     const {x:cx,y:cy}=pin(city.id),width=235,height=318,x=cx-width/2,y=cy-height/2;
-    return `<article class="pandemic-infection-card"><header>Infection <span style="--disease:${colors[city.color]}"></span></header><svg viewBox="${x} ${y} ${width} ${height}" role="img" aria-label="Map around ${esc(city.name)}"><image href="/games/pandemic/world.svg" width="1280" height="650"/><circle cx="${cx}" cy="${cy}" r="8" fill="${colors[city.color]}" stroke="white" stroke-width="3"/></svg><strong>${esc(city.name)}</strong></article>`;
+    return `<svg viewBox="${x} ${y} ${width} ${height}" role="img" aria-label="Map around ${esc(city.name)}"><image href="/games/pandemic/world.svg" width="1280" height="650"/><circle cx="${cx}" cy="${cy}" r="8" fill="${colors[city.color]}" stroke="white" stroke-width="3"/></svg>`;
+  }
+  function infectionCard(city){
+    return `<article class="pandemic-infection-card"><header>Infection <span style="--disease:${colors[city.color]}"></span></header>${infectionMap(city)}<strong>${esc(city.name)}</strong></article>`;
   }
   function epidemicCard(){
     return `<article class="pandemic-epidemic-card"><header>Epidemic</header><ol><li><strong>1 - Increase</strong><span>Move the infection rate marker forward 1 space.</span></li><li><strong>2 - Infect</strong><span>Draw the bottom card from the Infection Deck and put 3 cubes on that city. Discard that card.</span></li><li><strong>3 - Intensify</strong><span>Shuffle the cards in the Infection Discard Pile and put them on top of the Infection Deck.</span></li></ol></article>`;
@@ -69,6 +72,46 @@ window.PandemicGame=(()=>{
     return {actions:`${name} · ${g.actionsLeft} action${g.actionsLeft===1?'':'s'} left`,draw:`${name} · draw two cards`,'epidemic-intensify':'Epidemic · events may be played before intensifying','epidemic-next':'Resolve the second epidemic',infection:`${name} · ${g.infectionsRemaining} infection${g.infectionsRemaining===1?'':'s'} remaining`}[g.phase]||'';
   }
   function nextLabel(){return {draw:'Draw 2 cards','epidemic-intensify':'Intensify','epidemic-next':'Next epidemic',infection:ctx.state.game.quietNight?'Continue':'Infect city'}[ctx.state.game.phase]||'Continue';}
+  function diseaseSupply(g,color){
+    const count=g.supply[color],status=g.eradicated[color]?'Eradicated':g.cures[color]?'Cured':'Uncured';
+    return `<button data-p-action="disease" data-color="${color}" class="pandemic-cure ${g.cures[color]?'cured':''}" style="--disease:${colors[color]}" aria-label="${color}: ${status}, ${count} cubes remaining"><span class="pandemic-supply-pieces" aria-hidden="true"><span class="pandemic-vial ${g.cures[color]?'found':''} ${g.eradicated[color]?'eradicated':''}"><i></i></span><span class="pandemic-cube-grid">${Array.from({length:24},(_,i)=>`<i class="pandemic-supply-cube ${i<count?'in-supply':''}"></i>`).join('')}</span></span><small>${count}</small></button>`;
+  }
+  function outbreakTrack(count){
+    const steps=Array.from({length:9},(_,i)=>({x:10+i*19,y:i%2?25:11}));
+    const active=steps[count];
+    return `<div class="pandemic-track outbreak-track ${count>=6?'danger':''}" role="img" aria-label="${count} of 8 outbreaks">
+      <svg viewBox="0 0 172 36" aria-hidden="true">
+        <polyline points="${steps.map(({x,y})=>`${x},${y}`).join(' ')}"/>
+        ${steps.slice(0,-1).map(({x,y})=>`<circle class="outbreak-step" cx="${x}" cy="${y}" r="5"/>`).join('')}
+        <circle class="outbreak-marker" cx="${active.x}" cy="${active.y}" r="8"/>
+        <text x="${steps[8].x}" y="${steps[8].y}" dy=".35em" text-anchor="middle">&#9760;</text>
+      </svg>
+      <small>Outbreaks <strong>${count}/8</strong></small>
+    </div>`;
+  }
+  function metricsMarkup(g){
+    const rates=[2,2,2,3,3,4,4],stationsLeft=6-g.stations.length;
+    return `<div class="pandemic-metrics">
+      <div class="pandemic-cures">${Object.keys(colors).map(color=>diseaseSupply(g,color)).join('')}</div>
+      ${outbreakTrack(g.outbreaks)}
+      <div class="pandemic-track infection-track" role="img" aria-label="Infection rate ${rates[g.infectionRateIndex]}, step ${g.infectionRateIndex+1} of 7">
+        <div class="rate-steps" aria-hidden="true">${rates.map((rate,i)=>`<span><i>${i===g.infectionRateIndex?'<b class="infection-marker"></b>':''}</i><strong>${rate}</strong></span>`).join('')}</div>
+        <small>Infection rate</small>
+      </div>
+      <div class="pandemic-track station-track" role="img" aria-label="${stationsLeft} research stations remaining">
+        <div class="pandemic-station-grid" aria-hidden="true">${Array.from({length:6},(_,i)=>`<svg viewBox="0 0 16 16" class="${i<stationsLeft?'in-supply':''}"><path d="M2 7 8 2l6 5h-2v7H9v-4H7v4H4V7z"/></svg>`).join('')}</div>
+        <small>Stations left <strong>${stationsLeft}</strong></small>
+      </div>
+      ${g.quietNight?'<span class="pandemic-quiet" title="The next infection step is skipped">&#9789;</span>':''}
+    </div>`;
+  }
+  function discardTop(kind,cards){
+    const card=cards.at(-1),name=kind==='infection'?'Infection':'Player';
+    const art=card?.kind==='city'?infectionMap(card):card?.kind==='event'?`<img src="/games/pandemic/event-${card.id}.png" alt="">`:'';
+    return `<button class="pandemic-discard ${kind} ${card?'has-card':''}" data-p-action="decks" data-pile="${kind}-discard" aria-label="${name} discard, ${card?`${esc(card.name)} on top, ${cards.length} cards`:'empty'}" style="--disease:${colors[card?.color]||'#84d9c5'}">
+      ${card?`<span class="pandemic-discard-art" aria-hidden="true">${art}</span><strong>${esc(card.name)}</strong><small class="pandemic-discard-count" aria-hidden="true">${cards.length}</small>`:'<span>Empty</span>'}
+    </button>`;
+  }
   function render(context){
     const before=ctx?.state.game;
     ctx=context;if(!data){ctx.app.innerHTML='<div class="loading">Preparing the world map…</div>';load().then(()=>{if(ctx)render(ctx);}).catch(error=>ctx?.toast(error.message));return;}
@@ -84,9 +127,9 @@ window.PandemicGame=(()=>{
     const flights=[...ctx.app.querySelectorAll('.p-flight')];
     ctx.app.innerHTML=`<section class="pandemic-page ${!self?'pandemic-spectating':ctx.handOnly?'pandemic-hand-mode':'pandemic-board'} ${g.finished?'pandemic-finished':''} ${travelSelecting?'pandemic-travel-mode':''}">
       <div class="pandemic-opponents" style="--opponent-count:${Math.max(1,others.length)}">${others.map(p=>{const gp=player(p.id),r=R(gp.role);return `<div class="pandemic-opponent ${g.actorId===p.id&&!g.finished?'active':''}" data-player-id="${p.id}"><button class="pandemic-player-info" data-p-action="player" data-id="${p.id}"><strong>${esc(p.name)}</strong>${ctx.avatar(p,ctx.state.players.indexOf(p))}<span class="pandemic-role-tag" style="--pawn:${r.color}">${r.name}</span><small>${C(gp.city).name}</small></button><div class="pandemic-opponent-hand" aria-label="${gp.count} cards"><span class="pandemic-opponent-count" aria-hidden="true">${gp.count}</span>${Array.from({length:gp.count},()=>'<span class="pandemic-opponent-card"></span>').join('')}</div>${ctx.host&&!p.connected&&!p.bot?`<button data-action="replace" data-id="${p.id}" class="pandemic-replace">Replace with bot</button>`:''}</div>`;}).join('')}</div>
-      <div class="pandemic-metrics"><div class="pandemic-cures">${Object.keys(colors).map(color=>`<button data-p-action="disease" data-color="${color}" class="pandemic-cure ${g.cures[color]?'cured':''}" style="--disease:${colors[color]}" aria-label="${color}: ${g.eradicated[color]?'eradicated':g.cures[color]?'cured':'uncured'}, ${g.supply[color]} cubes remaining"><span class="pandemic-vial ${g.cures[color]?'found':''} ${g.eradicated[color]?'eradicated':''}" aria-hidden="true"><i></i></span><small>${g.eradicated[color]?'Eradicated':g.cures[color]?'Cured':'Uncured'} &middot; ${g.supply[color]}</small></button>`).join('')}</div><span class="pandemic-track ${g.outbreaks>=6?'danger':''}"><b>${g.outbreaks}/8</b><small>Outbreaks</small></span><span class="pandemic-track"><b class="rate-steps">${[2,2,2,3,3,4,4].map((v,i)=>`<i class="${i===g.infectionRateIndex?'current':''}">${v}</i>`).join('')}</b><small>Infection rate</small></span><span class="pandemic-track"><b>${g.stations.length}/6</b><small>Stations</small></span>${g.quietNight?'<span class="pandemic-quiet" title="The next infection step is skipped">☾</span>':''}</div>
+      ${metricsMarkup(g)}
       <div class="pandemic-board-decks">${[['Player',g.playerDeckCount,'player'],['Infection',g.infectionDeckCount,'infection']].map(([name,count,kind])=>`<button data-p-action="decks" data-pile="${kind}" class="pandemic-deck-count" aria-label="${name} deck, ${count} cards"><span class="pandemic-card-back ${kind}" aria-hidden="true"><i></i></span><span class="pile-count">${count}</span></button>`).join('')}</div>
-      <div class="p-discards">${[['player',g.playerDiscard],['infection',g.infectionDiscard]].map(([kind,cards])=>`<button data-p-action="decks" data-pile="${kind}-discard" title="${kind} discard">${cards.length} discarded</button>`).join('')}</div>
+      <div class="p-discards">${discardTop('player',g.playerDiscard)}${discardTop('infection',g.infectionDiscard)}</div>
       <div class="pandemic-map-frame">${mapMarkup(g)}</div>
       <aside class="pandemic-actions"><button data-p-action="actions" aria-label="Game actions">✚</button><button data-p-action="decks" aria-label="View decks and discards">▤</button>${ctx.reactionPicker()}</aside>
       <div class="pandemic-turn ${g.actorId===ctx.state.selfId?'your-turn':''}" role="status"><span class="pandemic-status-text"><small>${esc(g.log[0]||'')}</small><b>${esc(phaseText())}</b></span>${!g.finished&&!g.pendingConsent&&!g.forecast?canStep?`<button data-p-action="continue">${nextLabel()}</button>`:'':''}</div>
