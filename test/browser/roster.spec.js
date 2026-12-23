@@ -10,10 +10,21 @@ for(const mobile of [false,true])test(`shared player layout on ${mobile?'phone':
     for(const game of ['durak','shithead','love-letter','drawing','pandemic','card-table']){
       await page.evaluate(async game=>{
         await request('create-room',{game,name:'One'});
-        await request('add-bot');
+        for(let i=0;i<(game==='pandemic'?3:1);i++)await request('add-bot');
         await request('set-ready',{ready:true});
         await request('start-game');
       },game);
+      if(game==='pandemic'){
+        if(mobile)await page.getByRole('button',{name:'Show table'}).click();
+        const others=page.locator('.pandemic-opponent');
+        await expect(others).toHaveCount(3);
+        for(const other of await others.all()){
+          await expect(other).toBeInViewport({ratio:.99});
+          const hand=await other.locator('.pandemic-opponent-hand').boundingBox();
+          const name=await other.locator('strong').boundingBox();
+          expect(hand.x+hand.width<=name.x||name.x+name.width<=hand.x||hand.y+hand.height<=name.y||name.y+name.height<=hand.y).toBe(true);
+        }
+      }
       const seat=page.locator('[data-player-id]').filter({hasText:'Chip'}).first();
       await expect(seat,game).toBeVisible();
       const metrics=await seat.evaluate(node=>{

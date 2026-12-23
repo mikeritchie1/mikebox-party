@@ -12,7 +12,10 @@ async function setup(browser){
   await host.locator('#pandemic-difficulty').selectOption('5');await expect(host.locator('#pandemic-open-hands')).not.toBeChecked();
   await expect(phone.locator('#pandemic-difficulty')).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
   for(const p of [host,phone])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
-  for(const p of [host,phone,tv])await expect(p.locator('.pandemic-map')).toBeVisible();
+  for(const p of [host,tv])await expect(p.locator('.pandemic-map')).toBeVisible();
+  await expect(phone.locator('.pandemic-hand-mode .pandemic-hand')).toBeVisible();
+  await phone.screenshot({path:'test-results/pandemic-controller.png'});
+  await phone.getByRole('button',{name:'Show table'}).click();
   const room=server.rooms.get(code);
   const publish=()=>host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
   function fixture(){
@@ -24,20 +27,20 @@ async function setup(browser){
   return {server,contexts,host,phone,tv,room,publish,fixture,errors,close:async()=>{for(const c of contexts)await c.close();await server.close();}};
 }
 
-test('blue city cards share the atlas template and locate each city on the map',async({browser})=>{
+test('all city cards share the atlas template and locate each city on the map',async({browser})=>{
   const x=await setup(browser);
   const {host,fixture,publish}=x;
   try{
     const game=fixture();
-    const blue=DATA.cities.filter(city=>city.color==='blue');
-    game.players[0].hand=[...blue.map(city=>city.id),'tokyo','forecast'];
+    const cities=DATA.cities;
+    game.players[0].hand=[...cities.map(city=>city.id),'forecast'];
     await publish();
     const hand=host.locator('.pandemic-hand'),cards=hand.locator('.pandemic-atlas-card');
-    await expect(cards).toHaveCount(12);
-    await expect(hand.locator('.pandemic-card:not(.pandemic-atlas-card)')).toHaveCount(2);
+    await expect(cards).toHaveCount(48);
+    await expect(hand.locator('.pandemic-card:not(.pandemic-atlas-card)')).toHaveCount(1);
     await expect.poll(()=>cards.locator('img').evaluateAll(flags=>flags.every(flag=>flag.naturalWidth>0))).toBe(true);
-    const markers=await cards.locator('.pandemic-atlas-marker circle').evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('cx'),node.getAttribute('cy')].join(',')));
-    expect(new Set(markers).size).toBe(blue.length);
+    const markers=await cards.locator('.pandemic-atlas-marker .pandemic-atlas-current').evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('cx'),node.getAttribute('cy')].join(',')));
+    expect(new Set(markers).size).toBe(cities.length);
     const london=hand.getByRole('button',{name:'London card',exact:true});
     await expect(london.locator('.pandemic-atlas-flag')).toHaveAttribute('src','/games/pandemic/flags/gb.png');
     await expect(london.locator('.pandemic-atlas-stats')).toContainText('68,526,000');
@@ -45,10 +48,12 @@ test('blue city cards share the atlas template and locate each city on the map',
     game.players[0].hand=['london','madrid','tokyo'];
     await publish();
     await london.click();
-    await expect(host.getByRole('dialog',{name:'London'}).locator('.pandemic-atlas-card')).toBeVisible();
-    await expect(host.getByText('2023 national figures · World Bank')).toBeVisible();
+    await expect(host.locator('.pandemic-card-preview .pandemic-atlas-card')).toBeVisible();
+    await expect(host.getByText('2023 national figures')).toBeVisible();
     await expect(host.getByRole('button',{name:'Use for travel'})).toBeVisible();
     await host.screenshot({path:'test-results/pandemic-blue-atlas.png'});
+    await host.locator('.pandemic-metrics').click({position:{x:2,y:2},force:true});
+    await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
     expect(x.errors).toEqual([]);
   }finally{await x.close();}
 });
@@ -59,14 +64,18 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     const g=fixture();g.playerDeck=['madrid','london',...g.playerDeck.filter(id=>!['madrid','london'].includes(id))];await publish();
     await expect(host.locator('.pandemic-city-node')).toHaveCount(48);await expect(host.locator('.pandemic-own-role')).toContainText('Operations Expert');
     expect(await tv.evaluate(()=>state.game.hand.length)).toBe(0);expect(await host.evaluate(()=>state.game.players.find(p=>p.id!==state.selfId).hand)).toBeUndefined();
-    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list button').filter({hasText:'Chicago'}).click();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await expect(host.locator('.pandemic-reference-card button')).toHaveCount(8);
+    await host.screenshot({path:'test-results/pandemic-actions.png'});
+    await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list button').filter({hasText:'Chicago'}).click();
     expect(g.players[0].city).toBe('chicago');expect(g.actionsLeft).toBe(3);
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=build]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').first().click();expect(g.stations).toContain('chicago');
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list button').filter({hasText:'Atlanta'}).click();
-    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share-take]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').click();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').filter({hasText:'Request'}).click();
     await expect(phone.locator('.pandemic-pending')).toBeVisible();await phone.getByRole('button',{name:'Share Tokyo',exact:true}).click();
     expect(g.players[0].hand).toContain('tokyo');expect(g.phase).toBe('draw');
     await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();await expect(host.getByRole('button',{name:'Infect city',exact:true})).toBeVisible();
+    await expect(host.locator('[data-motion=draw]')).toHaveCount(2);
+    await expect(tv.locator('[data-motion=private]')).toHaveCount(2);
     await host.getByRole('button',{name:'Infect city',exact:true}).click();await host.getByRole('button',{name:'Infect city',exact:true}).click();expect(g.actor).toBe(1);
     await host.getByRole('button',{name:'Forecast card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();
     await expect(host.locator('.pandemic-forecast')).toBeVisible();await expect(phone.locator('.pandemic-forecast')).toHaveCount(0);
@@ -76,7 +85,7 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await phone.getByRole('button',{name:'Reactions',exact:true}).click();await phone.getByRole('button',{name:'smile',exact:true}).click();await expect(tv.locator('.floating-reaction')).toBeVisible();
     await phone.getByRole('button',{name:'Close reactions',exact:true}).click();
     await host.screenshot({path:'test-results/pandemic-desktop.png'});await phone.screenshot({path:'test-results/pandemic-phone.png'});
-    await phone.setViewportSize({width:390,height:844});await expect(phone.getByText('Turn your phone sideways')).toBeVisible();await expect(phone.locator('.pandemic-map')).toBeHidden();
+    await phone.setViewportSize({width:390,height:844});await expect(phone.locator('.pandemic-map')).toBeVisible();
     expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1)).toBe(true);
     await phone.screenshot({path:'test-results/pandemic-portrait.png'});await phone.setViewportSize({width:844,height:390});await expect(phone.locator('.pandemic-map')).toBeVisible();expect(x.errors).toEqual([]);expect(room.game.turn).toBe(2);
   }finally{await x.close();}
@@ -86,7 +95,7 @@ test('Pandemic exposes epidemic event windows, cure-card selection, shared victo
   test.setTimeout(60000);const x=await setup(browser);const {host,phone,tv,fixture,publish,room}=x;
   try{
     let g=fixture();g.players[0].hand=['resilient-population'];g.playerDeck=['epidemic-1','madrid',...g.playerDeck.filter(id=>!['epidemic-1','madrid'].includes(id))];g.infectionDeck=['tokyo','paris','london'];g.infectionDiscard=['chicago'];
-    await publish();await host.getByRole('button',{name:'End actions',exact:true}).click();await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();
+    await publish();await host.getByRole('button',{name:'Game actions'}).click();await host.getByRole('button',{name:'End actions',exact:true}).click();await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();
     await expect(host.getByRole('button',{name:'Intensify',exact:true})).toBeVisible();expect(g.infectionDiscard).toContain('london');
     await host.getByRole('button',{name:'Resilient Population card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();await host.locator('.pandemic-action-list button').filter({hasText:'London'}).click();
     expect(g.removedInfections).toContain('london');await host.getByRole('button',{name:'Intensify',exact:true}).click();expect(g.infectionDeck).not.toContain('london');
@@ -108,6 +117,8 @@ test('Pandemic switches views and shows spectator card counts without city searc
   const {host,phone,tv,fixture,publish}=x;
   try{
     fixture();await host.evaluate(()=>{window.pandemicTestSounds=[];window.cardSound=kind=>window.pandemicTestSounds.push(kind);});await publish();
+    await tv.screenshot({path:'test-results/pandemic-spectator.png'});
+    await host.screenshot({path:'test-results/pandemic-table.png'});
     await expect(tv.locator('.pandemic-opponent-count')).toHaveCount(2);
     await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
     await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
@@ -135,8 +146,8 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(decks.locator('.pandemic-gallery-events .pandemic-event-rules')).toHaveCount(5);
     await expect(decks.locator('.pandemic-gallery-events')).toContainText('Skip the next Infect Cities step.');
     await expect(decks.locator('.pandemic-epidemic-card')).toContainText('Shuffle the cards in the Infection Discard Pile');
-    await expect(decks.locator('.pandemic-infection-card svg circle')).toHaveCount(1);
-    expect(await decks.locator('.pandemic-infection-card svg').getAttribute('viewBox')).not.toBe('0 0 1280 650');
+    await expect(decks.locator('.pandemic-gallery-examples .pandemic-infection-card svg circle')).toHaveCount(1);
+    expect(await decks.locator('.pandemic-gallery-examples .pandemic-infection-card svg').getAttribute('viewBox')).not.toBe('0 0 1280 650');
     await expect.poll(()=>decks.locator('.pandemic-event-art').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
     await expect(decks.locator('.pandemic-gallery-examples .pandemic-atlas-card')).toHaveCount(1);
     const atlasLayout=await decks.locator('.pandemic-gallery-examples .pandemic-atlas-card').evaluate(card=>{
@@ -184,8 +195,8 @@ test('Pandemic switches views and shows spectator card counts without city searc
     });
     expect(cardsLayout.decks[0].right).toBeLessThanOrEqual(cardsLayout.decks[1].left);
     expect(cardsLayout.decks[1].right).toBeLessThanOrEqual(cardsLayout.map.left);
-    expect(cardsLayout.decks[0].width).toBe(cardsLayout.hand.width);
-    expect(cardsLayout.decks[0].height).toBe(cardsLayout.hand.height);
+    expect(cardsLayout.decks[0].height/cardsLayout.decks[0].width).toBeCloseTo(1.4,1);
+    expect(cardsLayout.hand.height/cardsLayout.hand.width).toBeCloseTo(1.4,1);
     expect(cardsLayout.role.width).toBe(cardsLayout.hand.width);
     expect(cardsLayout.role.height).toBe(cardsLayout.hand.height);
     await phone.getByRole('button',{name:'View decks and discards'}).click();
@@ -211,7 +222,7 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(phone.getByRole('button',{name:'Show top bar'})).toBeVisible();
     await phone.getByRole('button',{name:'Show top bar'}).click();
     await expect(phone.getByRole('button',{name:'Hide top bar'})).toBeVisible();
-    await host.getByRole('button',{name:'End actions',exact:true}).click();
+    await host.getByRole('button',{name:'Game actions'}).click();await host.getByRole('button',{name:'End actions',exact:true}).click();
     await expect.poll(()=>host.evaluate(()=>window.pandemicTestSounds)).toContain('play');
     expect(x.errors).toEqual([]);
   }finally{await x.close();}

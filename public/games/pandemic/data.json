@@ -1,5 +1,5 @@
 {
-  "blueAtlas": {
+  "atlas": {
     "year": 2023,
     "countries": {
       "us": {
@@ -41,6 +41,146 @@
         "name": "Russia",
         "population": 143826130,
         "density": 8.8
+      },
+      "ar": {
+        "name": "Argentina",
+        "population": 45538401,
+        "density": 16.6
+      },
+      "au": {
+        "name": "Australia",
+        "population": 26659922,
+        "density": 3.5
+      },
+      "br": {
+        "name": "Brazil",
+        "population": 211140729,
+        "density": 25.3
+      },
+      "cd": {
+        "name": "DR Congo",
+        "population": 105789731,
+        "density": 46.7
+      },
+      "cl": {
+        "name": "Chile",
+        "population": 19658835,
+        "density": 26.5
+      },
+      "cn": {
+        "name": "China",
+        "population": 1410710000,
+        "density": 150.3
+      },
+      "co": {
+        "name": "Colombia",
+        "population": 52321152,
+        "density": 47.2
+      },
+      "dz": {
+        "name": "Algeria",
+        "population": 46164219,
+        "density": 19.4
+      },
+      "eg": {
+        "name": "Egypt",
+        "population": 114535772,
+        "density": 115.1
+      },
+      "hk": {
+        "name": "Hong Kong",
+        "population": 7536100,
+        "density": 7177.2
+      },
+      "id": {
+        "name": "Indonesia",
+        "population": 281190067,
+        "density": 148.6
+      },
+      "in": {
+        "name": "India",
+        "population": 1438069596,
+        "density": 483.7
+      },
+      "iq": {
+        "name": "Iraq",
+        "population": 45074049,
+        "density": 103.8
+      },
+      "ir": {
+        "name": "Iran",
+        "population": 90608707,
+        "density": 55.8
+      },
+      "jp": {
+        "name": "Japan",
+        "population": 124516650,
+        "density": 341.6
+      },
+      "kr": {
+        "name": "South Korea",
+        "population": 51712619,
+        "density": 529.8
+      },
+      "mx": {
+        "name": "Mexico",
+        "population": 129739759,
+        "density": 66.7
+      },
+      "ng": {
+        "name": "Nigeria",
+        "population": 227882945,
+        "density": 250.2
+      },
+      "pe": {
+        "name": "Peru",
+        "population": 33845617,
+        "density": 26.4
+      },
+      "ph": {
+        "name": "Philippines",
+        "population": 114891199,
+        "density": 385.3
+      },
+      "pk": {
+        "name": "Pakistan",
+        "population": 247504495,
+        "density": 321.1
+      },
+      "sa": {
+        "name": "Saudi Arabia",
+        "population": 33702731,
+        "density": 15.7
+      },
+      "sd": {
+        "name": "Sudan",
+        "population": 50042791,
+        "density": 26.8
+      },
+      "th": {
+        "name": "Thailand",
+        "population": 71702435,
+        "density": 140.3
+      },
+      "tr": {
+        "name": "Türkiye",
+        "population": 85325965,
+        "density": 110.9
+      },
+      "tw": {
+        "name": "Taiwan",
+        "population": 23420442,
+        "density": 647
+      },
+      "vn": {
+        "name": "Vietnam",
+        "population": 100352192,
+        "density": 320.2
+      },
+      "za": {
+        "name": "South Africa",
+        "population": 63212384,
+        "density": 52.1
       }
     },
     "locations": {
@@ -103,6 +243,186 @@
         "country": "ru",
         "longitude": 30.314074,
         "latitude": 59.94096
+      },
+      "los-angeles": {
+        "country": "us",
+        "longitude": -118.231986,
+        "latitude": 34.049219
+      },
+      "mexico-city": {
+        "country": "mx",
+        "longitude": -99.132934,
+        "latitude": 19.444388
+      },
+      "miami": {
+        "country": "us",
+        "longitude": -80.226052,
+        "latitude": 25.789557
+      },
+      "bogota": {
+        "country": "co",
+        "longitude": -74.08529,
+        "latitude": 4.598369
+      },
+      "lima": {
+        "country": "pe",
+        "longitude": -77.052008,
+        "latitude": -12.046067
+      },
+      "santiago": {
+        "country": "cl",
+        "longitude": -70.650504,
+        "latitude": -33.440205
+      },
+      "buenos-aires": {
+        "country": "ar",
+        "longitude": -58.432513,
+        "latitude": -34.610715
+      },
+      "sao-paulo": {
+        "country": "br",
+        "longitude": -46.626966,
+        "latitude": -23.556734
+      },
+      "lagos": {
+        "country": "ng",
+        "longitude": 3.389585,
+        "latitude": 6.445208
+      },
+      "kinshasa": {
+        "country": "cd",
+        "longitude": 15.313026,
+        "latitude": -4.327778
+      },
+      "johannesburg": {
+        "country": "za",
+        "longitude": 28.028064,
+        "latitude": -26.168099
+      },
+      "khartoum": {
+        "country": "sd",
+        "longitude": 32.532233,
+        "latitude": 15.590024
+      },
+      "algiers": {
+        "country": "dz",
+        "longitude": 3.048607,
+        "latitude": 36.765011
+      },
+      "istanbul": {
+        "country": "tr",
+        "longitude": 28.974277,
+        "latitude": 41.017602
+      },
+      "cairo": {
+        "country": "eg",
+        "longitude": 31.248022,
+        "latitude": 30.051906
+      },
+      "moscow": {
+        "country": "ru",
+        "longitude": 37.613577,
+        "latitude": 55.75411
+      },
+      "baghdad": {
+        "country": "iq",
+        "longitude": 44.391923,
+        "latitude": 33.340594
+      },
+      "tehran": {
+        "country": "ir",
+        "longitude": 51.422398,
+        "latitude": 35.673889
+      },
+      "riyadh": {
+        "country": "sa",
+        "longitude": 46.720487,
+        "latitude": 24.634497
+      },
+      "karachi": {
+        "country": "pk",
+        "longitude": 67.0104,
+        "latitude": 24.8608
+      },
+      "mumbai": {
+        "country": "in",
+        "longitude": 72.875839,
+        "latitude": 19.068408
+      },
+      "delhi": {
+        "country": "in",
+        "longitude": 77.19998,
+        "latitude": 28.600023
+      },
+      "chennai": {
+        "country": "in",
+        "longitude": 80.2707,
+        "latitude": 13.0827
+      },
+      "kolkata": {
+        "country": "in",
+        "longitude": 88.369126,
+        "latitude": 22.569579
+      },
+      "beijing": {
+        "country": "cn",
+        "longitude": 116.394201,
+        "latitude": 39.90172
+      },
+      "seoul": {
+        "country": "kr",
+        "longitude": 126.997785,
+        "latitude": 37.568295
+      },
+      "tokyo": {
+        "country": "jp",
+        "longitude": 139.749462,
+        "latitude": 35.686963
+      },
+      "shanghai": {
+        "country": "cn",
+        "longitude": 121.434559,
+        "latitude": 31.218398
+      },
+      "hong-kong": {
+        "country": "hk",
+        "longitude": 114.183064,
+        "latitude": 22.306927
+      },
+      "taipei": {
+        "country": "tw",
+        "longitude": 121.568333,
+        "latitude": 25.035833
+      },
+      "osaka": {
+        "country": "jp",
+        "longitude": 135.503754,
+        "latitude": 34.691095
+      },
+      "bangkok": {
+        "country": "th",
+        "longitude": 100.514699,
+        "latitude": 13.751945
+      },
+      "ho-chi-minh-city": {
+        "country": "vn",
+        "longitude": 106.7009,
+        "latitude": 10.7769
+      },
+      "manila": {
+        "country": "ph",
+        "longitude": 120.980271,
+        "latitude": 14.606105
+      },
+      "jakarta": {
+        "country": "id",
+        "longitude": 106.827492,
+        "latitude": -6.172472
+      },
+      "sydney": {
+        "country": "au",
+        "longitude": 151.212548,
+        "latitude": -33.871373
       }
     }
   },
@@ -111,8 +431,8 @@
       "id": "san-francisco",
       "name": "San Francisco",
       "color": "blue",
-      "x": 100,
-      "y": 175,
+      "x": 188,
+      "y": 216,
       "population": 5864000,
       "neighbors": [
         "tokyo",
@@ -125,8 +445,8 @@
       "id": "chicago",
       "name": "Chicago",
       "color": "blue",
-      "x": 245,
-      "y": 145,
+      "x": 302,
+      "y": 190,
       "population": 9121000,
       "neighbors": [
         "los-angeles",
@@ -138,10 +458,10 @@
     },
     {
       "id": "montreal",
-      "name": "Montr\u00e9al",
+      "name": "Montréal",
       "color": "blue",
-      "x": 320,
-      "y": 120,
+      "x": 380,
+      "y": 156,
       "population": 3429000,
       "neighbors": [
         "washington",
@@ -153,8 +473,8 @@
       "id": "new-york",
       "name": "New York",
       "color": "blue",
-      "x": 370,
-      "y": 150,
+      "x": 448,
+      "y": 218,
       "population": 20464000,
       "neighbors": [
         "washington",
@@ -167,8 +487,8 @@
       "id": "washington",
       "name": "Washington",
       "color": "blue",
-      "x": 345,
-      "y": 198,
+      "x": 394,
+      "y": 266,
       "population": 4679000,
       "neighbors": [
         "atlanta",
@@ -181,8 +501,8 @@
       "id": "atlanta",
       "name": "Atlanta",
       "color": "blue",
-      "x": 270,
-      "y": 232,
+      "x": 309,
+      "y": 252,
       "population": 4715000,
       "neighbors": [
         "miami",
@@ -194,8 +514,8 @@
       "id": "london",
       "name": "London",
       "color": "blue",
-      "x": 560,
-      "y": 110,
+      "x": 583,
+      "y": 133,
       "population": 8586000,
       "neighbors": [
         "madrid",
@@ -208,8 +528,8 @@
       "id": "madrid",
       "name": "Madrid",
       "color": "blue",
-      "x": 525,
-      "y": 200,
+      "x": 567,
+      "y": 229,
       "population": 5427000,
       "neighbors": [
         "paris",
@@ -223,8 +543,8 @@
       "id": "paris",
       "name": "Paris",
       "color": "blue",
-      "x": 600,
-      "y": 175,
+      "x": 635,
+      "y": 192,
       "population": 10755000,
       "neighbors": [
         "algiers",
@@ -238,8 +558,8 @@
       "id": "essen",
       "name": "Essen",
       "color": "blue",
-      "x": 640,
-      "y": 100,
+      "x": 666,
+      "y": 130,
       "population": 575000,
       "neighbors": [
         "milan",
@@ -252,8 +572,8 @@
       "id": "milan",
       "name": "Milan",
       "color": "blue",
-      "x": 655,
-      "y": 195,
+      "x": 692,
+      "y": 218,
       "population": 5232000,
       "neighbors": [
         "istanbul",
@@ -265,8 +585,8 @@
       "id": "st-petersburg",
       "name": "St. Petersburg",
       "color": "blue",
-      "x": 735,
-      "y": 85,
+      "x": 751,
+      "y": 89,
       "population": 4879000,
       "neighbors": [
         "istanbul",
@@ -278,8 +598,8 @@
       "id": "los-angeles",
       "name": "Los Angeles",
       "color": "yellow",
-      "x": 150,
-      "y": 250,
+      "x": 221,
+      "y": 280,
       "population": 14900000,
       "neighbors": [
         "mexico-city",
@@ -292,8 +612,8 @@
       "id": "mexico-city",
       "name": "Mexico City",
       "color": "yellow",
-      "x": 235,
-      "y": 310,
+      "x": 278,
+      "y": 337,
       "population": 19463000,
       "neighbors": [
         "miami",
@@ -307,8 +627,8 @@
       "id": "miami",
       "name": "Miami",
       "color": "yellow",
-      "x": 330,
-      "y": 280,
+      "x": 356,
+      "y": 316,
       "population": 5582000,
       "neighbors": [
         "bogota",
@@ -319,10 +639,10 @@
     },
     {
       "id": "bogota",
-      "name": "Bogot\u00e1",
+      "name": "Bogotá",
       "color": "yellow",
-      "x": 330,
-      "y": 380,
+      "x": 377,
+      "y": 371,
       "population": 8702000,
       "neighbors": [
         "lima",
@@ -336,8 +656,8 @@
       "id": "lima",
       "name": "Lima",
       "color": "yellow",
-      "x": 275,
-      "y": 465,
+      "x": 361,
+      "y": 432,
       "population": 9121000,
       "neighbors": [
         "santiago",
@@ -349,8 +669,8 @@
       "id": "santiago",
       "name": "Santiago",
       "color": "yellow",
-      "x": 295,
-      "y": 565,
+      "x": 370,
+      "y": 506,
       "population": 6015000,
       "neighbors": [
         "lima"
@@ -360,8 +680,8 @@
       "id": "buenos-aires",
       "name": "Buenos Aires",
       "color": "yellow",
-      "x": 405,
-      "y": 555,
+      "x": 459,
+      "y": 536,
       "population": 13639000,
       "neighbors": [
         "sao-paulo",
@@ -370,10 +690,10 @@
     },
     {
       "id": "sao-paulo",
-      "name": "S\u00e3o Paulo",
+      "name": "São Paulo",
       "color": "yellow",
-      "x": 455,
-      "y": 475,
+      "x": 482,
+      "y": 459,
       "population": 20186000,
       "neighbors": [
         "lagos",
@@ -386,8 +706,8 @@
       "id": "lagos",
       "name": "Lagos",
       "color": "yellow",
-      "x": 605,
-      "y": 365,
+      "x": 636,
+      "y": 349,
       "population": 11547000,
       "neighbors": [
         "khartoum",
@@ -399,8 +719,8 @@
       "id": "kinshasa",
       "name": "Kinshasa",
       "color": "yellow",
-      "x": 670,
-      "y": 435,
+      "x": 697,
+      "y": 411,
       "population": 9046000,
       "neighbors": [
         "khartoum",
@@ -412,8 +732,8 @@
       "id": "johannesburg",
       "name": "Johannesburg",
       "color": "yellow",
-      "x": 720,
-      "y": 545,
+      "x": 740,
+      "y": 492,
       "population": 3888000,
       "neighbors": [
         "khartoum",
@@ -424,8 +744,8 @@
       "id": "khartoum",
       "name": "Khartoum",
       "color": "yellow",
-      "x": 745,
-      "y": 360,
+      "x": 759,
+      "y": 345,
       "population": 4887000,
       "neighbors": [
         "cairo",
@@ -438,8 +758,8 @@
       "id": "algiers",
       "name": "Algiers",
       "color": "black",
-      "x": 600,
-      "y": 250,
+      "x": 641,
+      "y": 270,
       "population": 2946000,
       "neighbors": [
         "istanbul",
@@ -452,8 +772,8 @@
       "id": "istanbul",
       "name": "Istanbul",
       "color": "black",
-      "x": 720,
-      "y": 218,
+      "x": 749,
+      "y": 209,
       "population": 13576000,
       "neighbors": [
         "moscow",
@@ -468,8 +788,8 @@
       "id": "cairo",
       "name": "Cairo",
       "color": "black",
-      "x": 715,
-      "y": 285,
+      "x": 724,
+      "y": 279,
       "population": 14718000,
       "neighbors": [
         "baghdad",
@@ -483,8 +803,8 @@
       "id": "moscow",
       "name": "Moscow",
       "color": "black",
-      "x": 790,
-      "y": 145,
+      "x": 793,
+      "y": 154,
       "population": 15512000,
       "neighbors": [
         "tehran",
@@ -496,8 +816,8 @@
       "id": "baghdad",
       "name": "Baghdad",
       "color": "black",
-      "x": 815,
-      "y": 255,
+      "x": 807,
+      "y": 246,
       "population": 6204000,
       "neighbors": [
         "riyadh",
@@ -511,8 +831,8 @@
       "id": "tehran",
       "name": "Tehran",
       "color": "black",
-      "x": 865,
-      "y": 200,
+      "x": 860,
+      "y": 202,
       "population": 7419000,
       "neighbors": [
         "karachi",
@@ -525,8 +845,8 @@
       "id": "riyadh",
       "name": "Riyadh",
       "color": "black",
-      "x": 790,
-      "y": 325,
+      "x": 804,
+      "y": 309,
       "population": 5037000,
       "neighbors": [
         "karachi",
@@ -538,8 +858,8 @@
       "id": "karachi",
       "name": "Karachi",
       "color": "black",
-      "x": 895,
-      "y": 315,
+      "x": 867,
+      "y": 277,
       "population": 20711000,
       "neighbors": [
         "delhi",
@@ -553,8 +873,8 @@
       "id": "mumbai",
       "name": "Mumbai",
       "color": "black",
-      "x": 900,
-      "y": 390,
+      "x": 882,
+      "y": 344,
       "population": 16910000,
       "neighbors": [
         "delhi",
@@ -566,8 +886,8 @@
       "id": "delhi",
       "name": "Delhi",
       "color": "black",
-      "x": 955,
-      "y": 265,
+      "x": 932,
+      "y": 233,
       "population": 22242000,
       "neighbors": [
         "chennai",
@@ -581,8 +901,8 @@
       "id": "chennai",
       "name": "Chennai",
       "color": "black",
-      "x": 965,
-      "y": 420,
+      "x": 947,
+      "y": 381,
       "population": 8865000,
       "neighbors": [
         "kolkata",
@@ -596,8 +916,8 @@
       "id": "kolkata",
       "name": "Kolkata",
       "color": "black",
-      "x": 1020,
-      "y": 310,
+      "x": 947,
+      "y": 298,
       "population": 14374000,
       "neighbors": [
         "bangkok",
@@ -610,8 +930,8 @@
       "id": "beijing",
       "name": "Beijing",
       "color": "red",
-      "x": 1080,
-      "y": 140,
+      "x": 1030,
+      "y": 179,
       "population": 17311000,
       "neighbors": [
         "shanghai",
@@ -622,8 +942,8 @@
       "id": "seoul",
       "name": "Seoul",
       "color": "red",
-      "x": 1160,
-      "y": 165,
+      "x": 1107,
+      "y": 195,
       "population": 22547000,
       "neighbors": [
         "shanghai",
@@ -635,8 +955,8 @@
       "id": "tokyo",
       "name": "Tokyo",
       "color": "red",
-      "x": 1240,
-      "y": 180,
+      "x": 1182,
+      "y": 218,
       "population": 13189000,
       "neighbors": [
         "shanghai",
@@ -649,8 +969,8 @@
       "id": "shanghai",
       "name": "Shanghai",
       "color": "red",
-      "x": 1100,
-      "y": 220,
+      "x": 1058,
+      "y": 241,
       "population": 13482000,
       "neighbors": [
         "taipei",
@@ -664,8 +984,8 @@
       "id": "hong-kong",
       "name": "Hong Kong",
       "color": "red",
-      "x": 1090,
-      "y": 310,
+      "x": 1019,
+      "y": 288,
       "population": 7106000,
       "neighbors": [
         "taipei",
@@ -680,8 +1000,8 @@
       "id": "taipei",
       "name": "Taipei",
       "color": "red",
-      "x": 1180,
-      "y": 270,
+      "x": 1093,
+      "y": 305,
       "population": 8338000,
       "neighbors": [
         "osaka",
@@ -694,8 +1014,8 @@
       "id": "osaka",
       "name": "Osaka",
       "color": "red",
-      "x": 1240,
-      "y": 250,
+      "x": 1150,
+      "y": 269,
       "population": 2871000,
       "neighbors": [
         "tokyo",
@@ -706,8 +1026,8 @@
       "id": "bangkok",
       "name": "Bangkok",
       "color": "red",
-      "x": 1035,
-      "y": 380,
+      "x": 985,
+      "y": 346,
       "population": 7151000,
       "neighbors": [
         "ho-chi-minh-city",
@@ -721,8 +1041,8 @@
       "id": "ho-chi-minh-city",
       "name": "Ho Chi Minh City",
       "color": "red",
-      "x": 1105,
-      "y": 405,
+      "x": 1033,
+      "y": 395,
       "population": 8314000,
       "neighbors": [
         "manila",
@@ -735,8 +1055,8 @@
       "id": "manila",
       "name": "Manila",
       "color": "red",
-      "x": 1205,
-      "y": 360,
+      "x": 1122,
+      "y": 365,
       "population": 20767000,
       "neighbors": [
         "sydney",
@@ -750,8 +1070,8 @@
       "id": "jakarta",
       "name": "Jakarta",
       "color": "red",
-      "x": 1050,
-      "y": 480,
+      "x": 1013,
+      "y": 459,
       "population": 26063000,
       "neighbors": [
         "sydney",
@@ -764,8 +1084,8 @@
       "id": "sydney",
       "name": "Sydney",
       "color": "red",
-      "x": 1215,
-      "y": 555,
+      "x": 1178,
+      "y": 505,
       "population": 3785000,
       "neighbors": [
         "los-angeles",
