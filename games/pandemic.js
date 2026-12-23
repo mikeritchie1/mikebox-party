@@ -22,8 +22,8 @@ export function cardInfo(id){
   return {id,kind:'epidemic',name:'Epidemic'};
 }
 function note(g,text){g.log=[text,...g.log].slice(0,30);}
-function lose(g,reason){g.finished=true;g.won=false;g.reason=reason;g.phase='finished';g.pendingConsent=null;g.forecast=null;note(g,reason);}
-function won(g){if(COLORS.every(c=>g.cures[c])){g.finished=true;g.won=true;g.reason='All four cures have been discovered.';g.phase='finished';g.pendingConsent=null;g.forecast=null;note(g,g.reason);}}
+function lose(g,reason){g.finishedFrom=g.phase;g.finished=true;g.won=false;g.reason=reason;g.phase='finished';g.pendingConsent=null;g.forecast=null;note(g,reason);}
+function won(g){if(COLORS.every(c=>g.cures[c])){g.finishedFrom=g.phase;g.finished=true;g.won=true;g.reason='All four cures have been discovered.';g.phase='finished';g.pendingConsent=null;g.forecast=null;note(g,g.reason);}}
 function total(g,color){return Object.values(g.cubes).reduce((n,city)=>n+city[color],0);}
 function eradicated(g,color){return !!g.cures[color]&&total(g,color)===0;}
 function medicCleanup(g){
@@ -62,7 +62,7 @@ export function createGame(seats,random=randomInt,settings={}){
     supply:Object.fromEntries(COLORS.map(c=>[c,24])),cures:Object.fromEntries(COLORS.map(c=>[c,false])),stations:['atlanta'],
     playerDeck:[],playerDiscard:[],removedPlayerCards:[],infectionDeck:shuffle(DATA.cities.map(c=>c.id),random),infectionDiscard:[],removedInfections:[],
     infectionRate:0,outbreaks:0,epidemicsRemaining:0,infectionsRemaining:0,infectionStarted:false,quietNight:false,
-    actor:0,actionsLeft:4,phase:'actions',turn:1,operationsUsed:false,pendingConsent:null,forecast:null,resumePhase:null,log:[],finished:false,won:false,reason:null};
+    actor:0,actionsLeft:4,actionsSkipped:0,cardsDrawn:0,phase:'actions',turn:1,operationsUsed:false,pendingConsent:null,forecast:null,resumePhase:null,log:[],finished:false,won:false,reason:null};
   const deck=shuffle([...DATA.cities.map(c=>c.id),...DATA.events.map(e=>e.id)],random);
   const size={2:4,3:3,4:2}[seats.length];
   for(let n=0;n<size;n++)for(const p of g.players)p.hand.push(deck.shift());
@@ -111,7 +111,7 @@ function checkLimit(g){
 }
 function spend(g){g.actionsLeft--;if(!g.actionsLeft)g.phase='draw';}
 function discard(g,p,id){const i=p.hand.indexOf(id);if(i<0)throw new Error('That card is not in your hand.');p.hand.splice(i,1);g.playerDiscard.push(id);}
-function finishTurn(g){g.actor=(g.actor+1)%g.players.length;g.actionsLeft=4;g.phase='actions';g.turn++;g.operationsUsed=false;g.infectionStarted=false;note(g,`${g.players[g.actor].name}'s turn.`);}
+function finishTurn(g){g.actor=(g.actor+1)%g.players.length;g.actionsLeft=4;g.actionsSkipped=0;g.cardsDrawn=0;g.phase='actions';g.turn++;g.operationsUsed=false;g.infectionStarted=false;note(g,`${g.players[g.actor].name}'s turn.`);}
 function prepareInfections(g){g.phase='infection';g.infectionsRemaining=RATES[g.infectionRate];g.infectionStarted=false;}
 function startEpidemic(g){
   g.infectionRate=Math.min(6,g.infectionRate+1);g.epidemicsRemaining--;
@@ -124,6 +124,7 @@ function step(g){
   if(g.phase==='draw'){
     if(g.playerDeck.length<2)return lose(g,'The player deck ran out before two cards could be drawn.');
     const drawn=g.playerDeck.splice(0,2),p=g.players[g.actor];
+    g.cardsDrawn=drawn.length;
     for(const id of drawn)if(id.startsWith('epidemic-')){g.epidemicsRemaining++;g.removedPlayerCards.push(id);}else{p.hand.push(id);note(g,`${p.name} draws ${g.options.openHands?cardInfo(id).name:'a card'}.`);}
     if(g.epidemicsRemaining)startEpidemic(g);else{prepareInfections(g);checkLimit(g);}
   }else if(g.phase==='epidemic-next')startEpidemic(g);
@@ -255,7 +256,7 @@ export function act(g,id,input,context={}){
     medicCleanup(g);checkLimit(g);note(g,`${p.name} plays ${EVENTS[action.cardId].name}.`);
   }else if(action.type==='discard'){discard(g,p,action.cardId);checkLimit(g);}
   else if(action.type==='continue')step(g);
-  else if(action.type==='end-turn'){g.actionsLeft=0;g.phase='draw';}
+  else if(action.type==='end-turn'){g.actionsSkipped=g.actionsLeft;g.actionsLeft=0;g.phase='draw';}
   else{
     if(['drive','direct-flight','charter-flight','shuttle-flight','dispatch','operations-flight'].includes(action.type)){
       if(action.cardId)discard(g,p,action.cardId);
@@ -285,11 +286,13 @@ export function gameView(g,id){
   const setup=presentationRemaining(g)?{
     steps:g.presentation.steps,scale:g.presentation.scale,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes
   }:null;
+  const phase=g.finished?g.finishedFrom:g.phase;
+  const turnPhase=phase==='discard'?g.resumePhase:phase;
   return {id:g.id,activity:g.activity,options:g.options,setup,players:g.players.map(p=>({id:p.id,name:p.name,role:p.role,city:p.city,count:p.hand.length,storedEvent:p.storedEvent?cardInfo(p.storedEvent):null,...(g.options.openHands||p.id===id?{hand:p.hand.map(cardInfo)}:{})})),
     hand:own?own.hand.map(cardInfo):[],cubes:g.cubes,supply:g.supply,cures:g.cures,eradicated:Object.fromEntries(COLORS.map(c=>[c,eradicated(g,c)])),stations:g.stations,
     playerDeckCount:g.playerDeck.length,playerDiscard:g.playerDiscard.map(cardInfo),removedPlayerCards:g.removedPlayerCards.map(cardInfo),infectionDeckCount:g.infectionDeck.length,infectionDiscard:g.infectionDiscard.map(cardInfo),removedInfections:g.removedInfections,
     infectionRate:RATES[g.infectionRate],infectionRateIndex:g.infectionRate,outbreaks:g.outbreaks,quietNight:g.quietNight,epidemicsRemaining:g.epidemicsRemaining,infectionsRemaining:g.infectionsRemaining,
-    actorId:g.players[g.actor].id,actionsLeft:g.actionsLeft,phase:g.phase,turn:g.turn,finished:g.finished,won:g.won,reason:g.reason,log:g.log,
+    actorId:g.players[g.actor].id,actionsLeft:g.actionsLeft,actionsTaken:4-g.actionsLeft-(g.actionsSkipped||0),cardsDrawn:g.cardsDrawn,turnPhase,phase:g.phase,turn:g.turn,finished:g.finished,won:g.won,reason:g.reason,log:g.log,
     overflowId:overflow(g)?.id||null,pendingConsent:pending?{requesterId:pending.requesterId,ownerId:pending.ownerId,type:pending.action.type,city:pending.action.city,card:pending.action.cardId?cardInfo(pending.action.cardId):null}:null,
     forecast:g.forecast?{ownerId:g.forecast.ownerId,...(g.forecast.ownerId===id?{cards:g.forecast.cards.map(cardInfo)}:{})}:null,legal:legalActions(g,id)};
 }

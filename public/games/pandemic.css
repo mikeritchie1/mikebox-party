@@ -253,8 +253,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-gallery-roles .pandemic-character-card { flex:0 0 230px; width:230px; margin:0; }
 .pandemic-gallery-roles .pandemic-character-card img { height:145px; }
 
-.pandemic-status-text { display:flex; flex-direction:column; align-items:center; gap:2px; }
-.pandemic-status-text small { display:block; font-size:11px; color:#bdd4de; line-height:1.2; }
 .pandemic-page .pandemic-own-role { flex:0 0 auto; display:block; width:90px; height:124px; min-height:0; padding:0!important; border:0!important; background:transparent!important; overflow:hidden; }
 .pandemic-own-role .pandemic-character-card { width:90px; height:124px; margin:0; padding:2px; border-width:2px; border-radius:4px; overflow:hidden; }
 .pandemic-own-role .pandemic-character-card header { font-size:7px; padding:2px; }
@@ -272,7 +270,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
  .pandemic-own-role .pandemic-character-card header { font-size:5px; }
  .pandemic-own-role .pandemic-character-card img { height:34px; }
  .pandemic-own-role .pandemic-character-card ul { font-size:3px; }
- .pandemic-status-text small { font-size:8px; }
 }
 
 /* Compact landscape layout, including the rotated portrait-phone stage. */
@@ -515,9 +512,6 @@ body.pandemic-playing .pandemic-page .pandemic-hand-area :is(.pandemic-card,.pan
 body.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-turn{
   inset:auto 10px calc(var(--foot) - 38px);min-height:32px;gap:10px;justify-content:center
 }
-body.pandemic-playing .pandemic-status-text {flex-direction:row;gap:10px;min-width:0;font-size:13px}
-.pandemic-status-text small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pandemic-status-text b{flex:none}
 body.pandemic-playing .pandemic-page.pandemic-hand-mode{--hand-w:155px;--deck-w:64px}
 body.pandemic-playing .pandemic-hand-mode .pandemic-board-decks{top:50%;transform:translateY(-50%)}
 body.pandemic-playing .pandemic-hand-mode .p-discards{position:absolute;top:50%;transform:translateY(-50%)}
@@ -551,7 +545,6 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-hand-mode{--hand-w:cl
 body.phone-device.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area{inset:42px 48px 6px 108px;padding:2px}
 body.phone-device.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-turn{bottom:calc(var(--foot) - 25px);min-height:22px}
 body.phone-device.pandemic-playing .pandemic-page .pandemic-turn button{min-height:24px;font-size:10px;padding:3px 7px}
-body.phone-device.pandemic-playing .pandemic-status-text{font-size:10px}
 body.phone-device.pandemic-playing .pandemic-page .pandemic-opponent{gap:2px}
 body.phone-device.pandemic-playing .pandemic-page .pandemic-opponent .pandemic-opponent-card+.pandemic-opponent-card{margin-left:-12px}
 body.phone-device.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-metrics{gap:6px}
@@ -796,22 +789,14 @@ body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
 .pandemic-difficulty output{min-width:116px;text-align:center}
 .pandemic-setting-up .pandemic-turn{visibility:hidden}
 .pandemic-setting-up .pandemic-actions{visibility:hidden}
-.pandemic-setting-up .pandemic-setup-banner{
-  position:absolute;z-index:82;left:50%;bottom:calc(var(--foot) - 45px);
-  transform:translateX(-50%);min-width:min(370px,80%);padding:7px 14px;
-  border:1px solid #709da7;border-radius:9px;background:#102d40;color:#f4fbfb;text-align:center;
-  display:grid;gap:3px;pointer-events:none;
-}
-.pandemic-setup-banner strong{font-size:16px}
-.pandemic-setup-banner small{font-size:12px;color:#c4e2e6}
-.pandemic-setting-up.pandemic-spectating .pandemic-setup-banner{bottom:8px}
 .pandemic-setting-up .pandemic-setup-infection{
   position:absolute;z-index:83;aspect-ratio:5/7;pointer-events:none;
 }
 .pandemic-setup-infection .pandemic-infection-card{width:100%;height:100%;margin:0}
 .pandemic-setup-infection .pandemic-infection-card header{font-size:8cqw}
 .pandemic-setting-up .pandemic-setup-deck{
-  position:absolute;z-index:80;inset:4px 8px calc(var(--foot) + 42px);
+  position:absolute;z-index:80;inset:4px 8px auto;
+  height:calc(var(--pandemic-checklist-top, 65%) - 8px);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
   pointer-events:none;container-type:size;
   --setup-card-width:min(160px,16cqw,calc((100cqh - 26px) / 2.8));
@@ -828,11 +813,7 @@ body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
 .pandemic-setup-piles>div{text-align:center}
 .pandemic-setup-piles small{font-size:11px}
 .pandemic-setup-deck .used{visibility:hidden}
-body.phone-device.pandemic-playing .pandemic-setup-deck{gap:4px;bottom:calc(var(--foot) + 24px)}
-body.phone-device.pandemic-playing .pandemic-setup-banner strong{font-size:13px}
-body.phone-device.pandemic-playing .pandemic-setup-banner small{font-size:10px}
-body.phone-device.pandemic-playing .pandemic-setting-up .pandemic-setup-banner{padding:3px 8px;bottom:calc(var(--foot) - 19px)}
-body.phone-device.pandemic-playing .pandemic-setting-up.pandemic-spectating .pandemic-setup-banner{bottom:3px}
+body.phone-device.pandemic-playing .pandemic-setup-deck{gap:4px}
 .pandemic-setup-blue{position:relative}
 .pandemic-setup-blue strong{position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 3px #000}
 .pandemic-discard > button {
@@ -865,12 +846,49 @@ body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
   inset:auto 8px 4px;min-height:0;z-index:4;pointer-events:none;
 }
 .pandemic-map-frame .pandemic-turn button {pointer-events:auto}
-.pandemic-map-frame .pandemic-status-text {
-  padding:4px 8px;border-radius:6px;background:#0b2636eb;
+.pandemic-checklist {
+  position:absolute;z-index:8;box-sizing:border-box;container-type:size;
+  display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid #577b8f;border-radius:8px;background:#0c2737f7;color:#edf7fc;
 }
-.pandemic-map-frame .pandemic-turn:has(.pandemic-status-text b:empty) {display:none}
-.pandemic-page.pandemic-setting-up:not(.pandemic-spectating) .pandemic-setup-banner {
-  bottom:calc(var(--foot) + 4px);
+.pandemic-checklist > header {
+  display:flex;justify-content:space-between;align-items:center;gap:6px;
+  min-width:0;padding:4px 7px;border-bottom:1px solid #577b8f70;
+  font-size:clamp(9px, 7cqh, 14px);white-space:nowrap;
+}
+.pandemic-checklist header > span {color:#9dddce;font-weight:800}
+.pandemic-checklist header > strong {overflow:hidden;text-overflow:ellipsis}
+.pandemic-checklist ol {
+  display:grid;gap:0;margin:3px 6px;padding:0;list-style:none;
+  font-size:clamp(8px, 5.5cqh, 13px);line-height:1.12;
+}
+.pandemic-checklist li {
+  display:grid;grid-template-columns:1em minmax(0,1fr) auto;align-items:center;gap:3px;
+  padding:1px 3px;border-radius:3px;color:#b6cbd7;
+}
+.pandemic-checklist li > span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pandemic-checklist li::before {content:'\25cb';color:#a6bdca;text-align:center}
+.pandemic-checklist li[data-state="complete"]::before {content:'\2713';color:#88dfb8}
+.pandemic-checklist li[data-state="current"] {color:#f5fffc;background:#254f55;font-weight:800}
+.pandemic-checklist li[data-state="current"]::before {content:'\25b8';color:#a9f0cf}
+.pandemic-checklist li b {font-variant-numeric:tabular-nums}
+.pandemic-checklist-detail {
+  margin:auto 7px 3px;padding-top:2px;border-top:1px solid #577b8f70;flex-shrink:0;
+  display:grid;gap:1px;line-height:1.1;font-size:clamp(8px, 6.6cqh, 13px);
+}
+.pandemic-checklist-detail > * {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pandemic-checklist-detail small {font-size:.9em;color:#b6cbd7}
+.pandemic-hand-mode .pandemic-checklist {inset:6px auto auto 6px;width:min(48%,250px);height:155px}
+@container (max-height: 115px) {
+  .pandemic-checklist > header {padding:1px 4px;line-height:1.1}
+  .pandemic-checklist ol {gap:0 2px;margin:1px 3px}
+  .pandemic-checklist[aria-label="Setup checklist"] ol {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pandemic-checklist li {padding:0 1px;gap:1px}
+  .pandemic-checklist-detail {margin:auto 4px 2px;padding-top:1px}
+  .pandemic-checklist-detail small {display:none}
+}
+@container (max-height: 115px) and (max-width: 190px) {
+  .pandemic-checklist[aria-label="Setup checklist"] ol {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .pandemic-inline-panel {
   position:absolute;z-index:81;inset:var(--top) auto var(--foot) 10px;

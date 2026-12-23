@@ -22,7 +22,7 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   if(trackSetup)await tv.evaluate(()=>{
     window.setupSeen=[];window.setupMotions=new Set();window.setupMarkers={};
     new MutationObserver(()=>{
-      const banner=document.querySelector('.pandemic-setup-banner');
+      const banner=document.querySelector('.pandemic-checklist[aria-label="Setup checklist"] .pandemic-checklist-detail');
       if(banner){
         const title=banner.querySelector('strong').textContent;
         if(!(title in window.setupMarkers)){
@@ -52,10 +52,15 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   });
   for(const p of [host,phone])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
   if(trackSetup){
-    await expect(tv.locator('.pandemic-setup-banner strong')).toHaveText('Set up Pandemic');
+    await expect(tv.locator('.pandemic-checklist[aria-label="Setup checklist"] .pandemic-checklist-detail strong')).toHaveText('Set up Pandemic');
     await expect(tv.locator('.map-pawn,.research-station,.city-cubes rect')).toHaveCount(0);
     await expect(host.locator('.pandemic-hand .pandemic-card')).toHaveCount(0);
     await expect(tv.locator('.pandemic-opponent-card')).toHaveCount(0);
+    await expect(phone.locator('.pandemic-checklist li')).toHaveCount(8);
+    await expect.poll(()=>phone.locator('.pandemic-checklist').evaluate(panel=>({
+      overflow:panel.scrollHeight-panel.clientHeight,
+      clipped:[...panel.querySelectorAll('li span')].filter(label=>label.scrollWidth>label.clientWidth).map(label=>label.textContent),
+    }))).toEqual({overflow:0,clipped:[]});
   }
   if(checkDeal){
     const deal=tv.locator('[data-motion=deal]');
@@ -205,10 +210,11 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     expect(referenceLayout.fits).toBe(true);
     expect(referenceLayout.ratio).toBeGreaterThan(4);
     await host.screenshot({path:'test-results/pandemic-actions.png'});
-    await host.locator('[data-p-action=action-group][data-type=drive]').click();await expect(host.locator('.pandemic-map-frame .pandemic-turn')).toContainText('Select a highlighted destination on the map.');
+    await host.locator('[data-p-action=action-group][data-type=drive]').click();await expect(host.locator('.pandemic-checklist-detail')).toContainText('Select a highlighted destination on the map.');
     await expect(host.getByRole('dialog')).toHaveCount(0);
     await host.locator('.travel-destination[data-city="chicago"] .city-hit').click();
     expect(g.players[0].city).toBe('chicago');expect(g.actionsLeft).toBe(3);
+    await expect(tv.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('Take actions1/4');
     await expect(tv.locator(`.pandemic-piece-flight.pawn[data-target="pawn-${g.players[0].id}"]`)).toHaveCount(1);
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=build]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').first().click();expect(g.stations).toContain('chicago');
     const stations=tv.locator('[data-focus-metric="stations"]');
@@ -220,7 +226,11 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').filter({hasText:'Request'}).click();
     await expect(phone.locator('.pandemic-pending')).toBeVisible();await phone.getByRole('button',{name:'Share Tokyo',exact:true}).click();
     expect(g.players[0].hand).toContain('tokyo');expect(g.phase).toBe('draw');
+    await expect(tv.locator('.pandemic-checklist li[data-state="complete"]')).toHaveText('Take actions4/4');
+    await expect(tv.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('Draw cards0/2');
     await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();await expect(host.getByRole('button',{name:'Infect city',exact:true})).toBeVisible();
+    await expect(tv.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('Infect cities0/2');
+    await expect(tv.locator('.pandemic-checklist li[data-state="complete"]')).toHaveText(['Take actions4/4','Draw cards2/2']);
     const draws=host.locator('[data-motion=draw]');
     await expect(draws).toHaveCount(2);
     expect(await draws.evaluateAll(flights=>flights.map(flight=>flight.getAnimations()[0].effect.getKeyframes().length))).toEqual([2,2]);
@@ -257,12 +267,21 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
     await Promise.all([host,tv].map(page=>page.waitForFunction(()=>{
       const deck=document.querySelector('[data-pile="infection"]')?.getBoundingClientRect();
       const card=document.querySelector('[data-setup-focus]')?.getBoundingClientRect();
-      return card&&deck&&Math.abs((card.left+card.right-deck.left-deck.right)/2)<2&&
-        card.bottom<=deck.top&&deck.top-card.bottom<=10;
+      const panel=document.querySelector('.pandemic-checklist')?.getBoundingClientRect();
+      if(!card||!deck||!panel)return false;
+      const overlaps=card.left<panel.right&&card.right>panel.left&&card.top<panel.bottom&&card.bottom>panel.top;
+      return !overlaps&&Math.abs((card.left+card.right-deck.left-deck.right)/2)<2&&
+        card.bottom<=deck.top&&(deck.top-card.bottom<=10||panel.top-card.bottom<=10);
     },null,{timeout:10000})));
-    await expect(tv.locator('.pandemic-setup-banner strong')).toHaveText(/ starts$/,{timeout:30000});
+    await expect(tv.locator('.pandemic-checklist[aria-label="Setup checklist"] .pandemic-checklist-detail strong')).toHaveText(/ starts$/,{timeout:30000});
+    await expect(tv.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('First player');
+    await expect(tv.locator('.pandemic-checklist li[data-state="complete"]')).toHaveCount(7);
+    const setupBox=await tv.locator('.pandemic-checklist').boundingBox();
     await expect(tv.locator('[data-pile="player"] .pile-count')).toHaveText(String(room.game.playerDeck.length));
-    await expect(tv.locator('.pandemic-setup-banner')).toHaveCount(0,{timeout:5000});
+    await expect(tv.locator('.pandemic-checklist[aria-label="Setup checklist"]')).toHaveCount(0,{timeout:5000});
+    const play=tv.getByRole('complementary',{name:'Turn checklist'});
+    await expect(play).toContainText('Play phase');
+    expect(await play.boundingBox()).toEqual(setupBox);
     const stages=await tv.evaluate(()=>window.setupSeen);
     expect(stages[0]).toContain('Set up Pandemic');
     const markers=await tv.evaluate(()=>window.setupMarkers);
@@ -341,7 +360,9 @@ test('Pandemic exposes epidemic event windows, cure-card selection, shared victo
   try{
     let g=fixture();g.players[0].hand=['resilient-population'];g.playerDeck=['epidemic-1','madrid',...g.playerDeck.filter(id=>!['epidemic-1','madrid'].includes(id))];g.infectionDeck=['tokyo','paris','london'];g.infectionDiscard=['chicago'];
     g.cubes.london.blue=3;g.supply.blue-=3;
-    await publish();await host.getByRole('button',{name:'Game actions'}).click();await host.getByRole('button',{name:'End actions',exact:true}).click();await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();
+    await publish();await host.getByRole('button',{name:'Game actions'}).click();await host.getByRole('button',{name:'End actions',exact:true}).click();
+    await expect(tv.locator('.pandemic-checklist li[data-state="complete"]')).toHaveText('Take actions0/4');
+    await host.getByRole('button',{name:'Draw 2 cards',exact:true}).click();
     const infection=tv.locator('[data-focus-metric="infection"]');
     const outbreaks=tv.locator('[data-focus-metric="outbreak"]');
     await expect(infection.locator('.pandemic-focus-before')).toHaveAttribute('aria-label',/step 1 of 7/);
@@ -386,11 +407,14 @@ test('Pandemic switches views and shows spectator card counts without city searc
     await expect(tv.getByRole('button',{name:'Hand only'})).toHaveCount(0);
     await expect(host.locator('.pandemic-board .pandemic-hand')).toBeVisible();
     await expect(host.locator('.pandemic-own-role .pandemic-character-card')).toBeVisible();
-    await expect(host.locator('.pandemic-status-text small')).toContainText('starts in Atlanta.');
-    await expect(host.locator('.pandemic-map-frame .pandemic-status-text b')).toHaveText('You have 4 actions left.');
-    const turnBottom=await host.locator('.pandemic-map-frame').evaluate(map=>
-      map.getBoundingClientRect().bottom-map.querySelector('.pandemic-turn').getBoundingClientRect().bottom);
-    expect(turnBottom).toBeCloseTo(4,0);
+    await expect(host.locator('.pandemic-checklist-detail small')).toContainText('starts in Atlanta.');
+    await expect(host.locator('.pandemic-checklist-detail strong')).toHaveText('You have 4 actions left.');
+    await expect(host.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('Take actions0/4');
+    const checklistFits=await host.locator('.pandemic-checklist').evaluate(panel=>{
+      const box=panel.getBoundingClientRect(),spot=panel.parentElement.querySelector('[data-checklist-anchor]').getBoundingClientRect();
+      return Math.abs(box.x-spot.x)<1&&Math.abs(box.y-spot.y)<1&&panel.scrollHeight<=panel.clientHeight;
+    });
+    expect(checklistFits).toBe(true);
     await tv.locator('[data-pile="infection"]').click();
     await expect(tv.getByRole('dialog')).toHaveCount(0);
     await tv.locator('[data-pile="infection-discard"] button').click();
