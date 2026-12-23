@@ -179,7 +179,7 @@ function renderProfile() {
   let element=document.querySelector('.dashboard-profile');
   if (!element) { element=document.createElement('div'); element.className='dashboard-profile'; document.querySelector('.site-header').append(element); }
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
-  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
+  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div>${finishBadge(state?.selfId)}</div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
   const options=element.querySelector('.dashboard-avatar-options');options.scrollTop=menuScroll;options.addEventListener('scroll',updateMenuScrollHints,{passive:true});
   requestAnimationFrame(updateMenuScrollHints);
 }
@@ -323,26 +323,36 @@ socket.on('connect', async () => {
 });
 socket.on('disconnect', () => connection(false));
 socket.on('connect_error', () => connection(false));
-function celebrateFinish(before, after, gameId) {
-  document.querySelectorAll('.finish-crown').forEach(badge => badge.remove());
-  if (!after || !['durak', 'shithead'].includes(gameId)) return;
-  const order = gameId === 'shithead' ? (after.winners || []) : [];
-  for (const [index, id] of order.entries()) {
-    const anchor = id === state.selfId ? document.querySelector('.profile-avatar') : document.querySelector(`[data-player-id="${CSS.escape(id)}"] .avatar`);
-    if (!anchor) continue;
-    const badge = document.createElement('span');
-    badge.className = `finish-crown finish-crown-${Math.min(index + 1, 4)}`;
-    badge.setAttribute('aria-label', `Finished in position ${index + 1}`);
-    badge.innerHTML = `<span aria-hidden="true">&#9819;</span><b>${index + 1}</b>`;
-    anchor.style.position = 'relative';
-    anchor.appendChild(badge);
+function finishPlace(g,id) {
+  if (!g || !id) return 0;
+  if (state.gameId === 'pandemic') return g.finished ? (g.won ? 1 : -1) : 0;
+  if (state.gameId === 'love-letter') {
+    if (g.roundWinners.includes(id) || g.winners.includes(id)) return 1;
+    return g.players.find(p => p.id === id)?.out || g.finished ? -1 : 0;
   }
-  if (!before || before.id !== after.id) return;
-  const newlyOut = after.players.filter(p => p.out && !before.players.find(old => old.id === p.id)?.out);
-  if (!newlyOut.length) return;
-  if (audioContext?.state === 'running') {
-    const start = audioContext.currentTime;
-    [523, 659, 784].forEach((frequency, i) => {
+  if (!['durak','shithead'].includes(state.gameId)) return 0;
+  if (g.loser === id) return -1;
+  const place = g.winners.indexOf(id) + 1;
+  return !place && g.winner ? -1 : place;
+}
+
+function finishBadge(id) {
+  const place = finishPlace(state?.game,id);
+  if (!place) return '';
+  const label = place < 0 ? 'Lost' : 'Finished in position ' + place;
+  const style = place < 0 ? 'finish-loss' : place <= 3 ? 'finish-crown' : 'finish-number';
+  return `<span role="img" aria-label="${label}" class="finish-badge ${style}" data-place="${place}">${place < 0 ? '&times;' : place}</span>`;
+}
+
+function celebrateFinish(before, after, gameId) {
+  if (!before || !after || before.id !== after.id || (gameId === 'love-letter' && before.round !== after.round)) return;
+  const changes = state.players.filter(p => finishPlace(after,p.id) && finishPlace(before,p.id) !== finishPlace(after,p.id));
+  if (!changes.length) return;
+  const lost = changes.some(p => finishPlace(after,p.id) < 0);
+  if (lost && !(gameId === 'love-letter' && after.lastPlay?.eliminatedId)) cardSound('knockout');
+  if (changes.some(p => finishPlace(after,p.id) > 0) && audioContext?.state === 'running') {
+    const start = audioContext.currentTime + (lost ? .2 : 0);
+    [523, 659, 784, 1047].forEach((frequency, i) => {
       const tone = audioContext.createOscillator(), gain = audioContext.createGain(), at = start + i * .09;
       tone.type = 'triangle'; tone.frequency.value = frequency;
       gain.gain.setValueAtTime(.001, at); gain.gain.exponentialRampToValueAtTime(.08, at + .015); gain.gain.exponentialRampToValueAtTime(.001, at + .16);
@@ -351,12 +361,18 @@ function celebrateFinish(before, after, gameId) {
     });
   }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (const player of newlyOut) {
-    const anchor = player.id === state.selfId ? document.querySelector('.profile-avatar') : document.querySelector(`[data-player-id="${CSS.escape(player.id)}"] .avatar`);
+  for (const player of changes) {
+    const anchor = player.id === state.selfId ? document.querySelector('.dashboard-avatar-control') : document.querySelector(`[data-player-id="${CSS.escape(player.id)}"] .avatar`);
     if (!anchor) continue;
+    anchor.querySelector('.finish-badge')?.classList.add('finish-pop');
+    if (finishPlace(after,player.id) < 0) {
+      anchor.animate([0,-6,5,-4,3,0].map(x => ({transform:'translateX('+x+'px)'})), {duration:420});
+      continue;
+    }
     const rect = anchor.getBoundingClientRect();
-    for (let i = 0; i < 18; i++) {
-      const piece = document.createElement('span'), angle = 2 * Math.PI * i / 18, distance = 40 + (i % 3) * 16;
+    if (!rect.width) continue;
+    for (let i = 0; i < 32; i++) {
+      const piece = document.createElement('span'), angle = 2 * Math.PI * i / 32, distance = 48 + (i % 5) * 15;
       piece.className = 'finish-confetti'; piece.style.left = `${rect.left + rect.width / 2}px`; piece.style.top = `${rect.top + rect.height / 2}px`;
       piece.style.setProperty('--dx', `${Math.cos(angle) * distance}px`); piece.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
       piece.style.background = ['#ffd66b', '#f47d79', '#79d898', '#a9bfff'][i % 4];
@@ -446,7 +462,7 @@ function joinUrl() {
 }
 function avatar(player, n, passed=false) {
   const connection=state?.status==='playing'||player.connected?'':'<i></i>';
-  return `<span class="avatar avatar-${n % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${passed?'<span class="passed-badge" aria-label="Passed">'+String.fromCodePoint(0x1f44d)+'</span>':''}</span>`;
+  return `<span class="avatar avatar-${n % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${passed&&!finishPlace(state.game,player.id)?'<span class="passed-badge" aria-label="Passed">'+String.fromCodePoint(0x1f44d)+'</span>':''}</span>`;
 }
 function renderLobby() {
   const controls=document.createElement('div');controls.className='game-header-controls lobby-header-controls';

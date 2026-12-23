@@ -57,6 +57,25 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 :is(.game-actions,.drawing-actions,.pandemic-actions) > .emoji-control{order:-1}
 body .site-header .header-join-room{margin-right:0}
 
-.finish-crown{position:absolute;right:-10px;top:-16px;z-index:10;width:27px;height:27px;display:grid;place-items:center;color:#e7b943;filter:drop-shadow(0 1px 2px #0009);pointer-events:none}.finish-crown>span{font-size:27px;line-height:1}.finish-crown b{position:absolute;top:11px;color:#241b12;font:bold 10px sans-serif}.finish-crown-2{color:#c9d0d5}.finish-crown-3{color:#c8864f}.finish-crown-4{color:#e6d8bb}
-.finish-confetti{position:fixed;z-index:9999;width:7px;height:10px;border-radius:2px;pointer-events:none;animation:finish-burst .9s ease-out forwards}
-@keyframes finish-burst{to{transform:translate(var(--dx),var(--dy)) rotate(360deg);opacity:0}}
+/* Placement belongs to the avatar, even when the hand has gone. */
+body .avatar:has(>.finish-badge){position:relative;overflow:visible}
+body.in-game .opponent.player-out{opacity:1}
+body .opponent-cards[aria-label="0 cards"] .opponent-count,
+body .pandemic-opponent-hand[aria-label="0 cards"] .pandemic-opponent-count{display:none}
+.finish-badge{position:absolute;right:-8px;top:-6px;z-index:20;display:grid;place-items:center;width:21px;height:21px;pointer-events:none;font:900 13px/1 system-ui;color:#241b12;isolation:isolate;filter:drop-shadow(0 2px 2px #0009)}
+.finish-badge:before{content:"";position:absolute;inset:0;background:#eee7d3;border-radius:50%;z-index:-1}
+.finish-crown{width:28px;height:25px;right:-11px;top:-10px;padding-top:6px;--metal:#ffbf26}
+.finish-crown[data-place="2"]{--metal:#b7c8da}
+.finish-crown[data-place="3"]{--metal:#dc894b}
+.finish-crown:before{background:linear-gradient(155deg,white,var(--metal) 45%,var(--metal) 80%,white);border-radius:0;clip-path:polygon(0 12%,28% 33%,50% 0,72% 33%,100% 12%,87% 100%,13% 100%)}
+.dashboard-avatar-control>.finish-badge{right:-5px;top:-4px}
+.finish-loss{color:white;font-size:18px}
+.finish-loss:before{background:#b73045;border:2px solid #ffbfb4}
+.finish-pop{animation:finish-pop .65s both}
+@keyframes finish-pop{0%{transform:scale(0) rotate(-30deg)}48%{transform:scale(1.65) rotate(10deg)}74%{transform:scale(.88) rotate(-5deg)}100%{transform:scale(1)}}
+.finish-confetti{position:fixed;z-index:9999;width:7px;height:10px;border-radius:2px;pointer-events:none;animation:finish-burst 1.1s forwards}
+@keyframes finish-burst{
+  0%{animation-timing-function:ease-out}
+  44%{transform:translate(var(--dx),var(--dy)) rotate(290deg);animation-timing-function:ease-in}
+  100%{transform:translate(calc(var(--dx)*1.25),calc(var(--dy) + 95px)) rotate(640deg);opacity:0}
+}

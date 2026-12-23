@@ -145,6 +145,7 @@ test('a final successful defense can end in a draw', () => {
   act(g, 'p1', { type: 'defend', cardId: 'clubs-7' });
   assert.equal(g.finished, true);
   assert.equal(g.loser, null);
+  assert.deepEqual(gameView(g,null).winners,['p0','p1']);
 });
 
 test('phase clocks use 25 seconds for defense and 15 for attackers, with Pass only after covering',()=>{

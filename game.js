@@ -50,7 +50,7 @@ export function createGame(seats, random = randomInt, settings = {}) {
     if (c.suit === trumpCard.suit && c.rank < lowest) { lowest = c.rank; attacker = index; }
   }));
   const game = {
-    id:randomUUID(), activity:0, drawSequence:1, drawEvents:initialDraws,
+    id:randomUUID(), activity:0, lastPlayAt:{}, winners:[], drawSequence:1, drawEvents:initialDraws,
     players, deck, trump: trumpCard.suit, trumpCard, options, deckSize: deckSizeFor(seats.length, options),
     discard: [], table: [], transfers: [], leadJokers: [], jokerLeader: null, round: 0, attacker, defender: 0, actor: attacker,
     phase: 'attack', taking: false, passed: [], log: [], finished: false, loser: null,
@@ -110,7 +110,15 @@ function finishBout(g) {
     while (p.hand.length < g.options.startingHand && g.deck.length) {const card=g.deck.shift();p.hand.push(card);draws.push({playerId:p.id,cardId:card.id});}
   }
   if(draws.length){g.drawSequence=(g.drawSequence||0)+1;g.drawEvents=draws;}
-  if (!g.deck.length) for (const p of g.players) if (!p.hand.length) p.out = true;
+  // Confirm after refills, in the order the final cards were played.
+  if (!g.deck.length) {
+    const cleared = g.players.filter(p => !p.out && !p.hand.length);
+    cleared.sort((a,b) => g.lastPlayAt[a.id] - g.lastPlayAt[b.id]);
+    for (const p of cleared) {
+      p.out = true;
+      g.winners.push(p.id);
+    }
+  }
   const remaining = g.players.filter(p => !p.out);
   g.table = [];
   if (remaining.length <= 1) {
@@ -185,7 +193,7 @@ export function act(g, playerId, action) {
   if (!legal) throw new Error('That move is not available. Wait for your turn or choose a highlighted card.');
   const playerIndex=g.players.findIndex(p=>p.id===playerId);
   const player = g.players[playerIndex];
-  if(legal.cardId)g.activity=(g.activity||0)+1;
+  if(legal.cardId)g.lastPlayAt[playerId]=++g.activity;
   if (legal.type === 'lead-joker') {
     const [joker] = player.hand.splice(player.hand.findIndex(c => c.id === legal.cardId), 1);
     g.leadJokers.push(joker); g.phase = 'joker-lead';
@@ -279,6 +287,6 @@ export function gameView(g, playerId) {
     attackerIds: g.attackers.filter(i=>!g.players[i].out&&g.players[i].hand.length).map(i=>g.players[i].id),
     attackerId: g.players[g.attacker].id, defenderId: g.players[g.defender].id,
     actorId: g.players[g.actor]?.id || null, phase: g.phase, taking: g.taking, limit: g.limit,
-    finished: g.finished, loser: g.loser, log: g.log, legal: legalActions(g, playerId),
+    finished: g.finished, winners: [...g.winners], loser: g.loser, log: g.log, legal: legalActions(g, playerId),
   };
 }
