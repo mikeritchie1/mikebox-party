@@ -15,10 +15,10 @@ test('first out wins is the default and a final five immediately ends an ace exc
     await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await page.locator('.sh-own-table [data-card="clubs-5"]').click();
     await expect(page.locator('.sh-result h1')).toContainText('wins!');expect(g.winner).toBe(room.players[0].id);expect(g.players.filter(p=>!p.out)).toHaveLength(2);expect(g.loser).toBeNull();
-    await expect(page.locator('.dashboard-avatar-control .finish-crown')).toHaveText('1');
+    await expect(page.locator('.dashboard-avatar-control .finish-badge')).toHaveCount(0);
     await expect(page.locator('.opponent .finish-loss')).toHaveCount(2);
     await page.evaluate(()=>render());
-    await expect(page.locator('.finish-crown')).toHaveText('1');
+    await expect(page.locator('.opponent .finish-loss svg')).toHaveCount(2);
     await expect(page.locator('.finish-pop')).toHaveCount(0);
     await page.getByRole('button',{name:'Go to lobby',exact:true}).click();await expect(page.locator('#shithead-first-out')).toBeChecked();
     await page.locator('#shithead-last-out').check();await expect(page.locator('#shithead-last-out')).toBeChecked();

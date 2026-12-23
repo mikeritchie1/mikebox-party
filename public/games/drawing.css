@@ -341,9 +341,9 @@ body.drawing-theme .drawing-game > .game-result {
 body.drawing-theme .drawing-game .drawing-page .phrase-entry {
   inset: 0;
   flex-direction: column;
-  justify-content: flex-start;
-  padding-top: clamp(36px, 18cqh, 120px);
-  gap: clamp(22px, 15cqh, 90px);
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: clamp(12px, 8cqh, 52px);
 }
 body.drawing-theme .drawing-game .drawing-page .phrase-entry label {
   position: static;
@@ -367,13 +367,14 @@ body.drawing-theme .drawing-game .drawing-page .has-drawing input { margin-inlin
   z-index: 1;
   inset: 0 0 auto;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 0 4px 5px;
   border-bottom: 1px solid #d7cbbf;
 }
 .booklet-heading h2 {
+  flex: 1;
   color: var(--drawing-ink);
   font: 600 clamp(15px, 2.2vw, 25px) Georgia, serif;
   overflow: hidden;
@@ -440,14 +441,13 @@ body.drawing-theme .drawing-game .drawing-task + .drawing-canvas {
   top: 25px;
   height: calc(100% - 25px);
 }
-body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-content { bottom: 54px; }
-body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-footer { height: 44px; }
+body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-content { bottom: 68px; }
+body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-footer { height: 44px; bottom: 18px; }
 body.drawing-theme .drawing-game .drawing-page .drawing-page-footer .drawing-word-form {
-  position: static;
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  inset: 0 42px;
   width: auto;
-  justify-content: flex-start;
+  justify-content: center;
 }
 body.drawing-theme .drawing-game .drawing-page .drawing-page-footer .drawing-word-form input {
   margin: 0;
@@ -478,7 +478,7 @@ body.drawing-theme #modal .confirm-stay {
 body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--drawing-ink); }
 
 @media (pointer:fine) and (min-width:701px) and (min-height:541px) {
-  body.drawing-theme .drawing-game > .drawing-tools { left: 24px; right: 112px; }
+  body.drawing-theme .drawing-game > .drawing-tools { width: max-content; max-width: calc(100% - 136px); left: 24px; right: 112px; }
   body.drawing-theme .drawing-game.is-focused > .drawing-tools { left: 0; right: 100px; }
 }
 
@@ -488,14 +488,17 @@ body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--dra
   body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items { gap: 3px; }
   body.drawing-theme .drawing-game.has-open-book .drawing-page-content { bottom: 48px; }
   body.drawing-theme .drawing-game.has-open-book .drawing-page-footer { height: 34px; }
+  body.drawing-theme .drawing-game.is-focused .drawing-opponents { left: calc(var(--draw-tool-width) + 10px); }
   body.drawing-theme .drawing-game.is-focused { --draw-tool-width: 156px; }
   body.drawing-theme .drawing-game.is-focused > .drawing-workspace { left: calc(var(--draw-tool-width) + 10px); }
   body.drawing-theme .drawing-game.is-focused > .drawing-tools {
-    top: var(--book-roster-height);
+    top: 4px;
+    bottom: 4px;
     width: var(--draw-tool-width);
     padding: 6px;
-    justify-content: flex-start;
-    gap: 5px;
+    justify-content: space-evenly;
+    gap: 3px;
+    overflow: hidden;
   }
   body.drawing-theme .drawing-game .drawing-tools > * { flex-shrink: 0; }
   body.drawing-theme .drawing-game .drawing-tools .drawing-tool-group,
@@ -539,3 +542,6 @@ body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--dra
     flex-direction: row;
   }
 }
+
+.booklet-heading .avatar,.booklet-presenters .avatar{width:26px;height:26px;font-size:18px;flex:none}
+.booklet-presenters button{display:inline-flex;align-items:center;gap:6px}

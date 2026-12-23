@@ -179,7 +179,7 @@ function renderProfile() {
   let element=document.querySelector('.dashboard-profile');
   if (!element) { element=document.createElement('div'); element.className='dashboard-profile'; document.querySelector('.site-header').append(element); }
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
-  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div>${finishBadge(state?.selfId)}</div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
+  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
   const options=element.querySelector('.dashboard-avatar-options');options.scrollTop=menuScroll;options.addEventListener('scroll',updateMenuScrollHints,{passive:true});
   requestAnimationFrame(updateMenuScrollHints);
 }
@@ -336,12 +336,19 @@ function finishPlace(g,id) {
   return !place && g.winner ? -1 : place;
 }
 
+const jesterHat = `<svg viewBox="0 0 36 32" aria-hidden="true">
+  <path fill="#9854db" stroke="#41214f" d="M7 25Q5 10 3 14Q4 4 13 12Q17 1 20 4L24 13Q34 4 33 16Q29 12 28 25Z"/>
+  <path fill="#ff586e" d="M13 24Q12 11 20 4Q17 12 23 24Z"/>
+  <g fill="#ffd75c" stroke="#603718"><rect x="6" y="22" width="23" height="6" rx="2"/>
+  <circle cx="3.5" cy="15" r="3"/><circle cx="20" cy="4" r="3"/><circle cx="32.5" cy="16" r="3"/></g>
+</svg>`;
+
 function finishBadge(id) {
   const place = finishPlace(state?.game,id);
   if (!place) return '';
   const label = place < 0 ? 'Lost' : 'Finished in position ' + place;
   const style = place < 0 ? 'finish-loss' : place <= 3 ? 'finish-crown' : 'finish-number';
-  return `<span role="img" aria-label="${label}" class="finish-badge ${style}" data-place="${place}">${place < 0 ? '&times;' : place}</span>`;
+  return `<span role="img" aria-label="${label}" class="finish-badge ${style}" data-place="${place}">${place < 0 ? jesterHat : place}</span>`;
 }
 
 function celebrateFinish(before, after, gameId) {

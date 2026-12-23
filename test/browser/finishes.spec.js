@@ -20,7 +20,7 @@ test('Durak shows the recorded finish order and hides empty hands',async({page})
     await expect(page.locator('.opponent .finish-badge')).toHaveText(['3','2','4','1']);
     await expect(page.locator('.opponent .finish-crown')).toHaveCount(3);
     await expect(page.locator('.opponent-count:visible')).toHaveCount(0);
-    await expect(page.locator('.dashboard-avatar-control .finish-loss')).toBeVisible();
+    await expect(page.locator('.dashboard-avatar-control .finish-badge')).toHaveCount(0);
     await page.reload();
     await expect(page.locator('.opponent .finish-number')).toHaveText('4');
     await expect(page.locator('.finish-pop,.finish-confetti')).toHaveCount(0);

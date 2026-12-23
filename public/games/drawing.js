@@ -116,6 +116,10 @@ window.DrawingGame=(()=>{
   function bookColor(id){
     return bindings[ctx.state.game.players.findIndex(player=>player.id===id)]||bindings[0];
   }
+  function bookletAvatar(id){
+    const seats=ctx.state.players,index=seats.findIndex(p=>p.id===id);
+    return index<0?'':ctx.avatar(seats[index],index);
+  }
   function revealedPage(reveal,g){
     const owner=ctx.state.players.find(player=>player.id===reveal.ownerId);
     const name=ctx.esc(owner.name);
@@ -123,15 +127,15 @@ window.DrawingGame=(()=>{
     const page=!reveal.page?'<div class="booklet-wait"><h2>Open booklet</h2></div>':reveal.page.kind==='drawing'
       ?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>'
       :`<div class="revealed-phrase">${opening?`<span>${name}'s starting word or phrase</span>`:''}<strong>${ctx.esc(reveal.page.text)||'No phrase submitted'}</strong></div>`;
-    return paper(`<header class="booklet-heading"><h2>${name}'s booklet</h2><span>Booklet ${reveal.number} of ${g.totalRounds}</span></header><div class="booklet-page-body">${page}</div>`);
+    return paper(`<header class="booklet-heading">${bookletAvatar(owner.id)}<h2>${name}'s booklet</h2><span>Booklet ${reveal.number} of ${g.totalRounds}</span></header><div class="booklet-page-body">${page}</div>`);
   }
   function waitingPage(g){
     if(g.phase==='returning')return paper('<div class="booklet-wait" role="status"><h2>Booklets are coming home</h2></div>');
     const self=ctx.state.selfId;
-    const showOwn=self&&!g.shownIds.includes(self)?'<button data-book="start-book">Show my booklet</button>':'';
+    const showOwn=self&&!g.shownIds.includes(self)?`<button data-book="start-book">${bookletAvatar(self)}Show my booklet</button>`:'';
     const fallback=guestBooklets(g);
     return paper(`<div class="booklet-wait"><h2>Booklets are back</h2><p>Anyone can volunteer to go next.</p>
-      <div class="booklet-presenters">${showOwn}${fallback.map(p=>`<button data-book="start-book" data-owner="${ctx.esc(p.id)}">Show ${ctx.esc(p.name)}'s booklet</button>`).join('')}</div>
+      <div class="booklet-presenters">${showOwn}${fallback.map(p=>`<button data-book="start-book" data-owner="${ctx.esc(p.id)}">${bookletAvatar(p.id)}Show ${ctx.esc(p.name)}'s booklet</button>`).join('')}</div>
     </div>`);
   }
   function guestBooklets(g){
