@@ -579,7 +579,6 @@ body.pandemic-playing .pandemic-page.pandemic-board .p-discards{top:auto;bottom:
 body.pandemic-playing .pandemic-page.pandemic-board .p-discards{left:calc(13px + var(--deck-w))}
 body.pandemic-playing .pandemic-page.pandemic-board :is(.pandemic-board-decks,.p-discards){gap:calc(var(--deck-w) + 10px)}
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{left:calc(28px + var(--deck-w)*4)}
-body.pandemic-playing .pandemic-page.pandemic-board .pandemic-turn{left:calc(28px + var(--deck-w)*4)}
 body.pandemic-playing .pandemic-page.pandemic-board{--deck-w:80px}
 body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-map{display:block}
 body.pandemic-playing .pandemic-page.pandemic-spectating{--side:calc(22px + 2 * var(--deck-w))}
@@ -628,10 +627,10 @@ body.phone-device.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
   --foot: 112px;
 }
-body.pandemic-playing .pandemic-page.pandemic-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
+body.pandemic-playing .pandemic-page.pandemic-card-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
   left: calc(clamp(190px, 20vw, 280px) + 24px);
 }
-body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
+body.phone-device.pandemic-playing .pandemic-page.pandemic-card-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
   left: calc(clamp(130px, 23vmin, 180px) + 24px);
 }
 .pandemic-page .pandemic-preview-actions button[data-p-action="card-moves"] {
@@ -659,17 +658,6 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode:not(.pand
 
 body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode .pandemic-card-preview .pandemic-card {
   width: clamp(130px, 23vmin, 180px);
-}
-
-.pandemic-page .pandemic-card-preview .pandemic-atlas-card {
-  aspect-ratio: 1060 / 1202;
-}
-.pandemic-card-preview .pandemic-atlas-map {
-  top: 29.63%;
-  bottom: 0;
-}
-.pandemic-card-preview .pandemic-atlas-stats {
-  display: none;
 }
 
 .pandemic-page .p-arriving{display:none}
@@ -776,11 +764,6 @@ body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
 .pandemic-page .pandemic-opponent-card.face-up::before {display:none}
 .pandemic-page .pandemic-opponent-card.face-up:hover {transform:translateY(-2px)}
 .pandemic-page .pandemic-opponent-hand .pandemic-opponent-card.p-arriving {display:none}
-.pandemic-card-detail.pandemic-card-zoom {justify-content:center;margin:0}
-.pandemic-card-detail.pandemic-card-zoom > .pandemic-card {
-  width:min(280px,64vw,47dvh);height:auto;aspect-ratio:5/7;flex:none;container-type:inline-size;
-}
-
 .pandemic-piece-flight {
   position:absolute;inset:0 auto auto 0;z-index:94;pointer-events:none;
   background:var(--piece-color);border-radius:20%;box-shadow:inset 1px 1px #fff7,inset -1px -1px #0005,0 2px 4px #0008;
@@ -846,3 +829,37 @@ body.phone-device.pandemic-playing .pandemic-setting-up.pandemic-spectating .pan
 .pandemic-page>.pandemic-server-notice {
   position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:90;width:max-content;max-width:96%;
 }
+
+body.pandemic-playing .pandemic-page.pandemic-board {
+  --hand-w:var(--hand-card-w,clamp(64px,16dvh,132px));
+  --deck-w:var(--hand-w);
+  --foot:calc(var(--hand-h) + 12px);
+}
+body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
+  --hand-w:var(--hand-card-w,clamp(48px,17vmin,76px));
+  --deck-w:var(--hand-w);
+  --foot:calc(var(--hand-h) + 12px);
+}
+body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
+  inset:4px 8px auto;min-height:0;z-index:4;pointer-events:none;
+}
+.pandemic-map-frame .pandemic-turn button {pointer-events:auto}
+.pandemic-map-frame .pandemic-status-text {
+  padding:4px 8px;border-radius:6px;background:#0b2636eb;
+}
+.pandemic-map-frame .pandemic-turn:has(.pandemic-status-text b:empty) {display:none}
+.pandemic-page.pandemic-setting-up:not(.pandemic-spectating) .pandemic-setup-banner {
+  bottom:calc(var(--foot) + 4px);
+}
+.pandemic-inline-panel {
+  position:absolute;z-index:81;inset:var(--top) auto var(--foot) 10px;
+  width:min(350px,54%);overflow:auto;padding:12px;
+  border:1px solid #62899c;border-radius:10px;background:#102d40;color:#f4fbfb;
+}
+.pandemic-inline-panel h2 {margin:0 28px 10px 0;font-size:18px}
+.pandemic-panel-close {position:absolute;top:5px;right:6px;padding:3px 8px}
+.pandemic-inline-panel .pandemic-reference-card {grid-template-columns:1fr;gap:5px}
+.pandemic-inline-panel .pandemic-reference-card:before {display:none}
+.pandemic-inline-panel .pandemic-reference-card button {min-height:34px}
+.pandemic-city-node.travel-destination .city-hit {fill:#e6f9bb20}
+.pandemic-city-node.travel-destination:focus .city-ring {stroke-width:5}
