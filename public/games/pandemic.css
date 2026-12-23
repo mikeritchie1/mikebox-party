@@ -26,8 +26,8 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
 .pandemic-page button{font:inherit;cursor:pointer;touch-action:manipulation;color:#ddf2f5;background:#14384b;border:1px solid #567f91;border-radius:10px;padding:7px 12px;min-height:36px}.pandemic-page button:hover{background:#20536a}.pandemic-page button:disabled{opacity:.4;cursor:default}
 .pandemic-opponents{position:absolute;top:0;left:130px;right:95px;height:118px;display:grid;grid-template-columns:repeat(var(--opponent-count),minmax(0,1fr));gap:12px;z-index:3}
 .pandemic-opponent{position:relative;min-width:0;text-align:center;padding:4px 0;display:flex;justify-content:center}.pandemic-page .pandemic-player-info{padding:0;border:0;background:transparent;display:flex;align-items:center;flex-direction:column;gap:4px;min-width:0;max-width:100%}
-.pandemic-player-info>strong{font-size:14px;line-height:18px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pandemic-player-info .avatar{display:flex!important;width:48px;height:48px;font-size:32px}.pandemic-opponent.active .avatar{box-shadow:0 0 0 3px #8de6d3,0 0 20px #79ddcd55}.pandemic-role-tag{font-size:10px;line-height:14px;font-weight:800;border-radius:4px;background:var(--pawn);color:#091e30;padding:1px 5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pandemic-player-info small{font-size:10px;line-height:13px;color:#bad3dc}.pandemic-replace{position:absolute;bottom:0;right:0;font-size:10px!important;padding:3px!important;min-height:22px!important}
-.pandemic-metrics{position:absolute;left:12px;right:100px;top:122px;display:flex;gap:14px;align-items:center;z-index:5;pointer-events:none}.pandemic-metrics>*{pointer-events:auto}.pandemic-cures{display:flex;gap:4px}.pandemic-page .pandemic-cure{border-color:var(--disease);color:var(--disease);display:flex;gap:5px;align-items:center;padding:4px 8px;min-height:34px}.pandemic-cure>span{font-size:22px;line-height:22px}.pandemic-cure.cured{box-shadow:inset 0 0 0 1px var(--disease);background:#214850}.pandemic-cure small{font-size:12px;font-weight:800}
+.pandemic-player-info>strong{font-size:14px;line-height:18px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pandemic-player-info .avatar{display:flex!important;width:48px;height:48px;font-size:32px}.pandemic-opponent.active .avatar{box-shadow:0 0 0 3px #8de6d3,0 0 20px #79ddcd55}.pandemic-role-tag{font-size:10px;line-height:14px;font-weight:800;border-radius:4px;background:var(--pawn);color:#091e30;padding:1px 5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pandemic-player-info small{font-size:10px;line-height:13px;color:#bad3dc}
+.pandemic-metrics{position:absolute;left:12px;right:100px;top:122px;display:flex;gap:14px;align-items:center;z-index:5;pointer-events:none}.pandemic-metrics>*{pointer-events:auto}.pandemic-cures{display:flex;gap:4px}.pandemic-page .pandemic-cure{border:1px solid var(--disease);border-radius:10px;background:#14384b;color:var(--disease);display:flex;gap:5px;align-items:center;padding:4px 8px;min-height:34px}.pandemic-cure>span{font-size:22px;line-height:22px}.pandemic-cure.cured{box-shadow:inset 0 0 0 1px var(--disease);background:#214850}.pandemic-cure small{font-size:12px;font-weight:800}
 .pandemic-page .pandemic-deck-count{font-size:15px;line-height:18px;min-width:62px;padding:2px 7px;text-align:center}.pandemic-deck-count small,.pandemic-track small{display:block;font-size:9px;color:#c5dce3;line-height:12px}.pandemic-track{text-align:center;min-width:65px}.pandemic-track b{font-size:17px;line-height:20px}.pandemic-track.danger{color:#ff8b8b}.pandemic-quiet{font-size:24px;color:#ffe29a}
 .pandemic-map-frame{position:absolute;inset:164px 94px 178px 0;overflow:hidden}.pandemic-map{width:100%;height:100%;touch-action:none;user-select:none}.pandemic-routes path{fill:none;stroke:#b9dae077;stroke-width:1.4}.pandemic-routes .sea-route{stroke-dasharray:5 5;stroke:#a6cbdc99}
 .city-hit{fill:transparent;stroke:none}.city-ring{fill:#092536;stroke:#5e879b;stroke-width:1.3}.city-dot{stroke:#e0f0f4;stroke-width:1}.pandemic-city-node text{font:700 12px 'DM Sans','Segoe UI',sans-serif;fill:#f3f8fb;stroke:#0b2134;stroke-width:4;paint-order:stroke fill;pointer-events:none}.research-station{fill:#d5f5f2;stroke:#75d1c0;stroke-width:1.5;stroke-linejoin:round}.city-cubes rect{stroke:#e4eff3;stroke-width:.3}.map-pawn path{stroke:#071c2c;stroke-width:1.5;filter:drop-shadow(0 1px 2px #000)}
@@ -219,7 +219,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-card-preview { position:absolute; z-index:20; left:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; padding:8px; border-radius:10px; background:#0b2636ef; }
 .pandemic-page .pandemic-card-preview .pandemic-card { width:180px; height:252px; flex:none; }
 .pandemic-preview-close { align-self:flex-end; }
-.pandemic-preview-actions { display:flex; flex-direction:column; gap:5px; }
 @media (orientation:landscape) and (max-height:540px) { .pandemic-page .pandemic-card-preview .pandemic-card { width:110px; height:155px; } .pandemic-card-preview { top:48%; } }
 
 .pandemic-deck-gallery { max-height:65dvh; overflow-y:auto; }
@@ -506,9 +505,6 @@ body.pandemic-playing .pandemic-page .pandemic-opponent-hand .pandemic-opponent-
   margin:0 0 0 calc(var(--mini-step) - var(--mini-width));
 }
 body.pandemic-playing .pandemic-page .pandemic-opponent-count{position:absolute;inset:0;z-index:2}
-body.pandemic-playing .pandemic-page .pandemic-side-rail .pandemic-actions {
-  position:relative;inset:auto;transform:none;flex-direction:row;align-items:center;gap:6px;pointer-events:auto;
-}
 .pandemic-pile-pair {
   --pile-card-w:var(--deck-w);
   --pile-card-h:calc(var(--deck-w) * 1.4);
@@ -567,8 +563,6 @@ body.phone-device.pandemic-playing .pandemic-page .pandemic-track{min-width:38px
 body.phone-device.pandemic-playing .pandemic-page .pandemic-track b{font-size:12px;line-height:14px}
 body.phone-device.pandemic-playing .pandemic-side-rail {width:98px;gap:6px}
 body.phone-device.pandemic-playing .pandemic-empty-seat {min-height:86px}
-body.phone-device.pandemic-playing .pandemic-side-rail .pandemic-actions {flex-direction:row;gap:2px}
-body.phone-device.pandemic-playing .pandemic-side-rail .pandemic-actions .emoji-control {flex:0 0 32px}
 body.phone-device.pandemic-playing dialog:has(.pandemic-reference-card){width:min(780px,94%);padding:8px 14px}
 body.phone-device.pandemic-playing .pandemic-reference-card{padding:5px;gap:3px 16px;margin:3px}
 body.phone-device.pandemic-playing .pandemic-reference-card button{padding:4px 6px;gap:1px;min-height:34px}
@@ -622,31 +616,6 @@ body.phone-device.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pand
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
   --foot: 112px;
 }
-body.pandemic-playing .pandemic-page.pandemic-card-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
-  left: calc(clamp(190px, 20vw, 280px) + 24px);
-}
-body.phone-device.pandemic-playing .pandemic-page.pandemic-card-travel-mode:not(.pandemic-hand-mode) .pandemic-map-frame {
-  left: calc(clamp(130px, 23vmin, 180px) + 24px);
-}
-.pandemic-page .pandemic-preview-actions button[data-p-action="card-moves"] {
-  background: var(--travel-color);
-  border-color: var(--travel-color);
-  color: #071c2c;
-}
-.pandemic-travel-mode .pandemic-preview-actions {
-  width: 100%;
-}
-.pandemic-travel-destinations {
-  display: grid;
-  gap: 4px;
-  max-height: 24dvh;
-  overflow-y: auto;
-}
-
-body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode .pandemic-card-preview .pandemic-card {
-  width: clamp(130px, 23vmin, 180px);
-}
-
 .pandemic-page .p-arriving{display:none}
 .p-flight[data-recipient]>.pandemic-card-back{width:100%;height:100%}
 .pandemic-page{--pandemic-active:#74ef91}
@@ -750,14 +719,11 @@ body.pandemic-playing .pandemic-page .pandemic-opponent-count {
   display:block;min-width:0;padding:0;container-type:inline-size;
 }
 .pandemic-page .pandemic-opponent-card.face-up::before {display:none}
-.pandemic-page .pandemic-opponent-card.face-up:hover {transform:translateY(-2px)}
 .pandemic-page .pandemic-opponent-hand .pandemic-opponent-card.p-arriving {display:none}
 .pandemic-expanded-hand {
   position:absolute;z-index:79;display:flex;align-items:center;gap:5px;
   overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain;
 }
-.pandemic-expanded-hand.unclipped {overflow:visible}
-.pandemic-expanded-hand.closing {pointer-events:none}
 .pandemic-page .pandemic-expanded-hand .pandemic-card {
   flex:0 0 var(--expanded-card-width);width:var(--expanded-card-width);height:auto;
   aspect-ratio:5/7;min-height:0;padding:0;container-type:inline-size;
@@ -817,11 +783,6 @@ body.pandemic-playing .pandemic-page .pandemic-opponent-count {
 body.phone-device.pandemic-playing .pandemic-setup-deck{gap:4px}
 .pandemic-setup-blue{position:relative}
 .pandemic-setup-blue strong{position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 3px #000}
-.pandemic-discard > button {
-  position:absolute;inset:0;z-index:3;width:100%;height:100%;
-  min-height:0;padding:0;border:0;background:transparent;
-}
-.pandemic-discard > button:hover {background:#fff1}
 .pandemic-discard-count {z-index:2}
 
 .pandemic-server-notice {
@@ -926,21 +887,9 @@ body.phone-device.pandemic-playing .pandemic-actions > button:is([data-p-action=
   width:32px;min-width:32px;padding-inline:0;font-size:9px;
 }
 .pandemic-actions > .pandemic-action-ready {border-color:#a7ecb6;background-color:#42614f;box-shadow:0 0 0 2px #82d69b70}
-body.pandemic-playing:not(.phone-device) .pandemic-side-rail .pandemic-actions > button {
-  width:45px;min-width:45px;height:37px;min-height:37px;padding:2px;font-size:12px;
-}
-body.pandemic-playing:not(.phone-device) .pandemic-side-rail .pandemic-actions :is(.emoji-control,.emoji-drawer) {width:45px;height:37px}
-body.pandemic-playing:not(.phone-device) .pandemic-side-rail .pandemic-actions .emoji-toggle {width:43px;min-width:43px;height:35px;min-height:35px;flex-basis:43px;font-size:20px}
-body.pandemic-playing:not(.phone-device) .pandemic-side-rail .pandemic-actions .expanded .emoji-drawer {width:min(440px,50vw)}
 @media (prefers-reduced-motion:no-preference) {
   .pandemic-actions > .pandemic-action-ready {animation:lobby-ready-glow 1.7s ease-in-out infinite}
 }
-.pandemic-card-preview {
-  --preview-short-edge:clamp(110px, min(20vw,42vh), 260px);
-}
-.pandemic-card-preview > .pandemic-epidemic-card {width:var(--preview-short-edge);height:auto}
-.pandemic-card-preview > .pandemic-infection-card {width:calc(var(--preview-short-edge) * 1.4)}
-
 body.pandemic-playing .pandemic-page.pandemic-hand-mode {
   --hand-w:clamp(78px, 26vmin, 170px);
 }
@@ -970,11 +919,11 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
 }
 .pandemic-page .pandemic-hand-seat {
   display:flex;
-  flex-direction:column;
+  flex-direction:row;
   align-items:center;
   min-width:0;
   padding:5px;
-  gap:4px;
+  gap:8px;
   border:1px solid #527589;
   border-radius:9px;
   background:#143448;
@@ -988,18 +937,37 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
   height:32px;
   font-size:20px;
 }
+.pandemic-hand-identity {
+  display:grid;
+  justify-items:center;
+  flex:0 1 64px;
+  min-width:0;
+  gap:2px;
+}
+.pandemic-hand-identity strong {
+  max-width:100%;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font-size:12px;
+  line-height:1.1;
+}
 .pandemic-page .pandemic-hand-seat .pandemic-opponent-hand {
-  --mini-width:clamp(24px, 10vmin, 46px);
+  --mini-width:clamp(24px, 7vmin, 35px);
   --mini-step:min(calc(var(--mini-width) * .58), max(0px, (100% - var(--mini-width)) / var(--mini-gaps, 1)));
   display:flex;
   position:relative;
-  justify-content:center;
-  width:100%;
+  justify-content:flex-start;
+  flex:1;
+  min-width:0;
+  width:auto;
   margin:0;
   min-height:calc(var(--mini-width) * 1.4);
 }
 .pandemic-hand-seat .pandemic-opponent-card { pointer-events:none; }
 .pandemic-hand-seat .pandemic-opponent-count { display:none; }
+.pandemic-hand,.pandemic-hand .pandemic-card {touch-action:none}
+.pandemic-page .pandemic-hand .pandemic-card.hand-preview {transform:translateY(-12px)}
 .pandemic-hand-mode .pandemic-expanded-hand {
   position:static;
   width:max-content;
@@ -1028,9 +996,11 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
   }
   .pandemic-player-content { inset:8px 68px 8px 8px; gap:6px; }
   body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {right:5px;max-width:58px}
-  .pandemic-page .pandemic-hand-seat { gap:2px; padding:3px; }
-  .pandemic-hand-seat .avatar { width:24px; height:24px; font-size:15px; }
-  .pandemic-page .pandemic-hand-seat .pandemic-opponent-hand { --mini-width:clamp(24px, 8vmin, 32px); }
+  .pandemic-page .pandemic-hand-seat { gap:6px; padding:3px; }
+  .pandemic-hand-identity {flex-basis:42px}
+  .pandemic-hand-identity strong {font-size:10px}
+  .pandemic-hand-seat .avatar { width:22px; height:22px; font-size:14px; }
+  .pandemic-page .pandemic-hand-seat .pandemic-opponent-hand { --mini-width:clamp(20px, 6.5vmin, 29px); }
 }
 
 .pandemic-metrics :is(.outbreak-marker,.infection-marker) {

@@ -98,7 +98,7 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
 
 test('all city cards share the atlas template and locate each city on the map',async({browser})=>{
   const x=await setup(browser);
-  const {host,tv,fixture,publish}=x;
+  const {host,phone,tv,fixture,publish}=x;
   try{
     const game=fixture();
     game.cubes.atlanta={blue:3,yellow:3,black:2,red:0};
@@ -194,17 +194,8 @@ test('all city cards share the atlas template and locate each city on the map',a
     await expect(london.locator('.pandemic-atlas-stats')).toContainText('283.2');
     game.players[0].hand=['london','madrid','tokyo'];
     await publish();
-    await london.click();
-    await expect(host.locator('.pandemic-card-preview .pandemic-atlas-card')).toBeVisible();
-    await expect(host.getByText('2023 national figures')).toHaveCount(0);
-    await expect(host.locator('.pandemic-card-preview .pandemic-atlas-stats')).toBeVisible();
-    await expect(host.getByRole('button',{name:'Use for travel'})).toBeVisible();
     await host.screenshot({path:'test-results/pandemic-blue-atlas.png'});
-    await host.keyboard.press('Escape');
-    await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
     await london.click();
-    await host.getByRole('button',{name:'Use for travel'}).click();
-    await host.locator('.pandemic-travel-destinations').getByRole('button',{name:'London'}).click();
     await expect(host.locator('.pandemic-map')).toHaveCount(0);
     await expect.poll(()=>game.players[0].city).toBe('london');
     await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
@@ -212,21 +203,44 @@ test('all city cards share the atlas template and locate each city on the map',a
     game.stations.push('london');
     await publish();
     await hand.getByRole('button',{name:'Madrid card',exact:true}).click();
-    await host.getByRole('button',{name:'Use for travel'}).click();
-    await expect(host.locator('.pandemic-travel-destinations button')).toHaveCount(47);
-    await expect(host.getByRole('dialog')).toHaveCount(0);
-    await host.locator('.pandemic-travel-destinations').getByRole('button',{name:'Madrid'}).click();
+    await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
+    await expect(host.locator('.pandemic-action-list button')).toHaveCount(48);
+    await host.getByRole('textbox',{name:'Filter actions'}).fill('Madrid');
+    await host.locator('.pandemic-action-list').getByRole('button',{name:/^Direct flight.*Madrid/}).click();
     await expect.poll(()=>game.players[0].city).toBe('madrid');
     expect(game.operationsUsed).toBe(false);
     game.players[0].hand.push('airlift');
     await publish();
     await host.getByRole('button',{name:'Airlift card',exact:true}).click();
-    await host.getByRole('button',{name:'Play event',exact:true}).click();
     await host.locator('.pandemic-action-list').getByRole('button',{name:/Madrid/}).click();
     await host.getByRole('textbox',{name:'Filter actions'}).fill('Tokyo');
     await host.locator('.pandemic-action-list').getByRole('button',{name:/Tokyo$/}).click();
     await expect.poll(()=>game.players[0].city).toBe('tokyo');
     await expect(host.locator('.pandemic-map')).toHaveCount(0);
+    game.players[1].hand.push('one-quiet-night');
+    await publish();
+    const quietNight=phone.getByRole('button',{name:'One Quiet Night card',exact:true});
+    await expect(quietNight).toBeVisible();
+    const bounds=await quietNight.boundingBox();
+    const xPos=bounds.x+bounds.width/2,yPos=bounds.y+bounds.height/2;
+    const touch=await phone.context().newCDPSession(phone);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:xPos,y:yPos}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:xPos,y:yPos-60}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await touch.detach();
+    await expect.poll(()=>game.quietNight).toBe(true);
+    await expect(phone.locator('.pandemic-card-preview')).toHaveCount(0);
+    game.players[1].hand.push('government-grant');
+    game.stations=['atlanta','london','paris','tokyo','chicago','new-york'];
+    await publish();
+    await phone.getByRole('button',{name:'Government Grant card',exact:true}).tap();
+    await expect(phone.getByRole('heading',{name:/Government Grant/})).toBeVisible();
+    await phone.getByRole('textbox',{name:'Filter actions'}).fill('Sydney');
+    await phone.locator('.pandemic-action-list').getByRole('button',{name:'Sydney',exact:true}).tap();
+    await phone.getByRole('heading',{name:'Choose a station to move'}).waitFor();
+    await phone.locator('.pandemic-action-list').getByRole('button',{name:/move station from Atlanta/}).tap();
+    await expect.poll(()=>game.stations.includes('sydney')).toBe(true);
+    expect(game.stations).not.toContain('atlanta');
     expect(x.errors).toEqual([]);
   }finally{await x.close();}
 });
@@ -299,7 +313,7 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await expect(actionHistory).toHaveCount(0);
     await expect(host.locator('.pandemic-hand-area.active')).toHaveCount(0);
     await expect(phone.locator('.pandemic-hand-area.active .pandemic-card').first()).toHaveCSS('outline-style','solid');
-    await host.getByRole('button',{name:'Forecast card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();
+    await host.getByRole('button',{name:'Forecast card',exact:true}).click();
     await expect(host.locator('.pandemic-forecast')).toBeVisible();
     const discardFlight=tv.locator('[data-motion=play][data-discard=player][data-card-id=forecast]');
     await expect(discardFlight).toHaveCount(1);
@@ -449,7 +463,7 @@ test('Pandemic fans out stacked public hands and fits both pile pairs on the map
       const layout=await seat.evaluate(node=>{
         const mini=node.querySelector('.pandemic-opponent-hand');
         const cards=[...mini.querySelectorAll('.pandemic-opponent-card')].map(card=>card.getBoundingClientRect());
-        return {below:mini.getBoundingClientRect().top>node.querySelector('button').getBoundingClientRect().bottom,
+        return {below:mini.getBoundingClientRect().top>node.querySelector('.pandemic-player-info').getBoundingClientRect().bottom,
           rows:new Set(cards.map(card=>card.top)).size,overlap:cards[0].right>cards[1].left};
       });
       expect(layout).toEqual({below:true,rows:1,overlap:true});
@@ -481,35 +495,13 @@ test('Pandemic fans out stacked public hands and fits both pile pairs on the map
             close(decks[0].width,decks[0].height*1.4)&&decks.every((deck,i)=>close(deck.width,discards[i].width)&&close(deck.height,discards[i].height)),
           infectionFits:fits('infection',infection),playerFits:fits('player',player),pilesSplit:infection.bottom<player.top,citiesClear,
           belowMetrics:infection.top>=rect('.pandemic-metrics').bottom,
-          seatsStacked:stacked(left)&&stacked(right),
-          actionsBelow:rect('.pandemic-actions').top>right.querySelector('.pandemic-opponent:last-of-type').getBoundingClientRect().bottom};
+          seatsStacked:stacked(left)&&stacked(right)};
       });
-      expect(layout).toEqual({infectionReadable:true,mapHeight:true,matchingCards:true,infectionFits:true,playerFits:true,pilesSplit:true,citiesClear:true,belowMetrics:true,seatsStacked:true,actionsBelow:true});
+      expect(layout).toEqual({infectionReadable:true,mapHeight:true,matchingCards:true,infectionFits:true,playerFits:true,pilesSplit:true,citiesClear:true,belowMetrics:true,seatsStacked:true});
     }
-    await expect(tv.getByRole('button',{name:'Deck',exact:true})).toBeVisible();
-    for(const index of [0,1]){
-      const seat=tv.locator(`.pandemic-side-rail.${index===0?'left':'right'} .pandemic-opponent`).first(),trigger=seat.locator('.pandemic-player-info');
-      await trigger.click();
-      await expect(trigger).toHaveAttribute('aria-expanded','true');
-      const hand=tv.locator('#pandemic-expanded-hand');
-      await expect(hand.locator('.pandemic-card')).toHaveCount(8);
-      await expect.poll(async()=>{
-        const box=await hand.boundingBox(),mini=await seat.locator('.pandemic-opponent-hand').boundingBox();
-        return index===0?box.x>=mini.x+mini.width:box.x+box.width<=mini.x;
-      }).toBe(true);
-      const cards=hand.locator('.pandemic-card');
-      await expect.poll(()=>cards.evaluateAll(nodes=>{
-        const boxes=nodes.map(node=>node.getBoundingClientRect());
-        return boxes[0].width>80&&boxes.every((box,i)=>i===0||box.left>=boxes[i-1].right);
-      })).toBe(true);
-      if(index===0){
-        await tv.screenshot({path:'test-results/pandemic-expanded-hand.png'});
-        await trigger.click();
-      }
-      else await tv.locator('.pandemic-checklist header').click();
-      await expect(trigger).toHaveAttribute('aria-expanded','false');
-      await expect(tv.locator('.pandemic-expanded-hand')).toHaveCount(0);
-    }
+    await expect(tv.locator('.pandemic-page button')).toHaveCount(0);
+    await tv.locator('.pandemic-side-rail.left .pandemic-player-info').first().click();
+    await expect(tv.locator('.pandemic-expanded-hand')).toHaveCount(0);
     const roster=phone.getByRole('group',{name:'Shared hands'});
     await expect(roster.getByRole('button')).toHaveCount(3);
     const handArea=phone.locator('.pandemic-hand-area');
@@ -518,6 +510,12 @@ test('Pandemic fans out stacked public hands and fits both pile pairs on the map
       await expect(seat.locator('.avatar')).toBeVisible();
       await expect(seat.locator('strong').first()).not.toBeEmpty();
       await expect(seat.locator('.pandemic-opponent-card')).toHaveCount(8);
+      const identity=await seat.locator('.pandemic-hand-identity').boundingBox();
+      const miniHand=await seat.locator('.pandemic-opponent-hand').boundingBox();
+      const slot=await seat.boundingBox();
+      expect(miniHand.x).toBeGreaterThanOrEqual(identity.x+identity.width);
+      expect(Math.abs(identity.y+identity.height/2-miniHand.y-miniHand.height/2)).toBeLessThan(3);
+      expect(slot.height).toBeLessThan(55);
     }
     await roster.getByRole('button').first().click();
     await expect(handArea.locator('#pandemic-expanded-hand .pandemic-card')).toHaveCount(8);
@@ -562,10 +560,12 @@ test('Pandemic exposes epidemic event windows, cure-card selection, shared victo
     await expect(tv.locator('.pandemic-piece-flight.marker[data-target="infection-rate"]')).toBeVisible();
     await expect(infection).toHaveCount(0);
     await expect(host.getByRole('button',{name:'Intensify',exact:true})).toBeVisible();expect(g.infectionDiscard).toContain('london');
-    await host.getByRole('button',{name:'Resilient Population card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();await host.locator('.pandemic-action-list button').filter({hasText:'London'}).click();
+    await host.getByRole('button',{name:'Resilient Population card',exact:true}).click();await host.locator('.pandemic-action-list button').filter({hasText:'London'}).click();
     expect(g.removedInfections).toContain('london');await host.getByRole('button',{name:'Intensify',exact:true}).click();expect(g.infectionDeck).not.toContain('london');
     g=fixture();g.players[0].role='scientist';g.players[0].hand=['atlanta','chicago','montreal','new-york'];g.cures.red=g.cures.yellow=g.cures.black=true;await publish();
-    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=cure]').click();await host.locator('[data-p-action=cure-color]').click();
+    await host.getByRole('button',{name:'Atlanta card',exact:true}).click();
+    await host.getByRole('button',{name:'Discover the blue cure'}).click();
+    await expect(host.getByRole('checkbox',{name:'Atlanta'})).toBeChecked();
     for(const box of await host.locator('[data-cure-card]').all())await box.check();await host.getByRole('button',{name:'Discover cure',exact:true}).click();
     const cure=tv.locator('[data-focus-metric="blue"]');
     await expect(cure.locator('.pandemic-focus-before .pandemic-focus-caption')).toHaveText('Blue (Uncured)');
@@ -607,12 +607,11 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     expect(checklistFits).toBe(true);
     await tv.locator('[data-pile="infection"]').click();
     await expect(tv.getByRole('dialog')).toHaveCount(0);
-    await tv.locator('[data-pile="infection-discard"] button').click();
-    await expect(tv.locator('.pandemic-card-preview .pandemic-infection-card')).toBeVisible();
-    await expect(tv.getByRole('dialog')).toHaveCount(0);
-    const checklistHeader=await tv.locator('.pandemic-checklist header').boundingBox();
-    await tv.mouse.click(checklistHeader.x+checklistHeader.width-5,checklistHeader.y+checklistHeader.height/2);
-    await expect(tv.locator('.pandemic-card-preview')).toHaveCount(0);
+    await tv.locator('[data-pile="infection-discard"]').click();
+    await expect(tv.locator('.pandemic-card-preview,.pandemic-page button')).toHaveCount(0);
+    await tv.getByRole('button',{name:'How to play'}).click();
+    await expect(tv.getByRole('dialog',{name:'Pandemic'})).toBeVisible();
+    await tv.keyboard.press('Escape');
     await host.getByRole('button',{name:'View Operations Expert character card'}).click();
     await expect(host.locator('.pandemic-role-preview .pandemic-character-card')).toBeVisible();
     await expect(host.locator('.pandemic-role-preview [data-p-action=close-card]')).toHaveCount(0);
@@ -626,7 +625,7 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     }));
     expect(countOffsets[0]).toBeGreaterThan(20);
     expect(countOffsets[1]).toBeCloseTo(countOffsets[0],0);
-    const blueSupply=tv.getByRole('button',{name:'blue: Uncured, 19 cubes remaining'});
+    const blueSupply=tv.getByRole('img',{name:'blue: Uncured, 19 cubes remaining'});
     await expect(blueSupply.locator('.pandemic-supply-cube.in-supply')).toHaveCount(19);
     await expect(blueSupply.locator('small')).toHaveText('19');
     await expect(tv.getByRole('img',{name:'3 of 8 outbreaks'}).locator('.outbreak-marker')).toHaveAttribute('cx','67');
@@ -640,8 +639,8 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     const discard=tv.locator('[data-pile=player-discard] .pandemic-card');
     await expect(discard.locator('.pandemic-event-rules')).toBeVisible();
     expect(await discard.evaluate(card=>card.offsetHeight/card.offsetWidth)).toBeCloseTo(1.4,1);
-    await tv.getByRole('button',{name:'Deck',exact:true}).click();
-    const decks=tv.getByRole('dialog',{name:'Decks'});
+    await host.getByRole('button',{name:'Deck',exact:true}).click();
+    const decks=host.getByRole('dialog',{name:'Decks'});
     await expect(decks.locator('.pandemic-gallery-examples figure')).toHaveCount(3);
     await expect(decks.locator('.pandemic-gallery-roles .pandemic-character-card')).toHaveCount(7);
     await expect(decks.locator('.pandemic-gallery-events .pandemic-card')).toHaveCount(5);
@@ -679,14 +678,8 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     for(const card of galleryLayout){expect(Math.abs(card.width-galleryLayout[0].width)).toBeLessThanOrEqual(1);expect(Math.abs(card.height-galleryLayout[0].height)).toBeLessThanOrEqual(1);}
     await expect(decks.locator('.pandemic-deck-summary')).toHaveCount(0);
     await expect(decks.locator('.pandemic-gallery-events')).toHaveCSS('grid-template-columns', /\S+px \S+px/);
-    await tv.keyboard.press('Escape');
-
-    await host.getByRole('button',{name:'Forecast card',exact:true}).click();
-    await expect(host.locator('.pandemic-card-preview')).toBeVisible();
-    await expect(host.locator('.pandemic-card-preview [data-p-action=close-card]')).toHaveCount(0);
-    expect(await host.evaluate(()=>window.pandemicTestSounds)).toContain('page');
-    await expect(host.locator('.pandemic-card-preview').getByRole('button',{name:'Play event'})).toBeVisible();
     await host.keyboard.press('Escape');
+
     await expect(host.locator('.pandemic-hand-roster')).toHaveCount(0);
     await expect(phone.locator('.pandemic-hand-roster')).toHaveCount(0);
     await expect(host.getByRole('button',{name:'Game actions',exact:true})).toHaveText('Action');

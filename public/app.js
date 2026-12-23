@@ -701,10 +701,12 @@ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e
   if(event.pointerId===handSwipePointer){handSwipePointer=null;handSwipeSuppressUntil=Date.now()+500;}
 },true);
 document.addEventListener('click',event=>{
-  if(event.isTrusted&&(handSwipePointer!==null||Date.now()<handSwipeSuppressUntil)&&event.target.closest('.hand .playing-card')){event.preventDefault();event.stopImmediatePropagation();}
+  if(event.isTrusted&&(handSwipePointer!==null||Date.now()<handSwipeSuppressUntil)&&event.target.closest('.hand .playing-card,.pandemic-page')){event.preventDefault();event.stopImmediatePropagation();}
 },true);
-function bindHandBrowsing(){
-  const hand=app.querySelector('.hand');if(!hand||state?.game?.phase==='planning')return;
+function bindHandBrowsing({handSelector='.hand',cardSelector='.playing-card',canFlick,tapToPlay=false}={}){
+  const hand=app.querySelector(handSelector);if(!hand||state?.game?.phase==='planning')return;
+  const handLabel=hand.getAttribute('aria-label')||'Your cards';
+  const canPlay=canFlick||(card=>state?.game?.legal.some(a=>a.cardId===card.dataset.card||a.cardIds?.includes(card.dataset.card)));
   let pointer=null,start=null,held=false,holdTimer,suppressUntil=0,selected=null,anchor=null,swiped=false;
   const point=event=>{
     const stage=gameStage.getBoundingClientRect(),sideways=document.body.classList.contains('phone-device')&&innerHeight>innerWidth;
@@ -712,24 +714,24 @@ function bindHandBrowsing(){
   };
   const preview=event=>{
     const p=point(event),x=p.x;
-    const cards=[...hand.querySelectorAll('.playing-card')];
+    const cards=[...hand.querySelectorAll(cardSelector)];
     let next=cards[0];for(const card of cards){if(cardRect(card).x<=x)next=card;}
     if(next!==selected){selected=next;anchor=p;}
     cards.forEach(card=>card.classList.toggle('hand-preview',card===selected));
-    if(selected)hand.setAttribute('aria-label',`Your cards: ${selected.getAttribute('aria-label').replace(/^Play /,'')}`);
+    if(selected)hand.setAttribute('aria-label',`${handLabel}: ${selected.getAttribute('aria-label').replace(/^Play /,'')}`);
   };
   const begin=event=>{held=true;suppressUntil=Date.now()+700;try{hand.setPointerCapture(event.pointerId);}catch{}preview(event);};
   hand.addEventListener('pointerdown',event=>{
-    if(pointer!==null||!event.target.closest('.playing-card'))return;
+    if(pointer!==null||!event.target.closest(cardSelector))return;
     suppressUntil=0;pointer=event.pointerId;start=event;held=false;selected=null;anchor=null;swiped=false;holdTimer=setTimeout(()=>begin(start),240);
   },true);
   hand.addEventListener('pointermove',event=>{
     if(event.pointerId!==pointer)return;
-    if(!held&&Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>8){clearTimeout(holdTimer);begin(state?.gameId==='love-letter'?start:event);}
+    if(!held&&Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>8){clearTimeout(holdTimer);begin(canFlick||state?.gameId==='love-letter'?start:event);}
     if(held){
       event.preventDefault();if(swiped)return;preview(event);
       const p=point(event),up=anchor.y-p.y;
-      if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&state?.game?.legal.some(a=>a.cardId===selected.dataset.card||a.cardIds?.includes(selected.dataset.card))){
+      if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&canPlay(selected)){
         swiped=true;handSwipePointer=event.pointerId;handSwipeSuppressUntil=Date.now()+1500;
         if(state.gameId==='love-letter')window.LoveLetterGame.flickCard(selected.dataset.card);
         else selected.click();
@@ -738,8 +740,15 @@ function bindHandBrowsing(){
   },{passive:false});
   const end=event=>{
     if(event.pointerId!==pointer)return;clearTimeout(holdTimer);
+    const tapped=tapToPlay&&event.type==='pointerup'&&event.pointerType==='touch'&&!held
+      ? start.target.closest(cardSelector):null;
     if(held){suppressUntil=Date.now()+700;event.preventDefault();}
-    pointer=null;held=false;hand.querySelectorAll('.hand-preview').forEach(c=>c.classList.remove('hand-preview'));hand.setAttribute('aria-label','Your cards');
+    pointer=null;held=false;hand.querySelectorAll('.hand-preview').forEach(c=>c.classList.remove('hand-preview'));hand.setAttribute('aria-label',handLabel);
+    if(tapped&&!tapped.disabled){
+      event.preventDefault();
+      handSwipeSuppressUntil=Date.now()+500;
+      tapped.click();
+    }
   };
   hand.addEventListener('pointerup',end);hand.addEventListener('pointercancel',end);
   hand.addEventListener('contextmenu',event=>event.preventDefault());
@@ -802,7 +811,7 @@ function observeGameLayout(){
   gameResizeObserver?.disconnect();const page=app.querySelector('.game-page');if(!page)return;
   fitGameLayout();gameResizeObserver??=new ResizeObserver(fitGameLayout);gameResizeObserver.observe(page);
 }
-function resultWindow(announcement,actions='<button class="button result-restart" data-action="restart">Play again</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'){return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${announcement}</div>${host()?`<div class="result-actions">${actions}</div>`:''}</div></div>`;}
+function resultWindow(announcement,actions='<button class="button result-restart" data-action="restart">Play again</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'){return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${announcement}</div>${host()&&actions?`<div class="result-actions">${actions}</div>`:''}</div></div>`;}
 function gameResult(g) {
   if(!g.finished)return '';
   const loser=state.players.find(p=>p.id===g.loser);
@@ -941,7 +950,7 @@ function renderPandemicGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,resultWindow,sound:cardSound});
+  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,resultWindow,bindHandBrowsing,sound:cardSound});
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
