@@ -99,12 +99,12 @@ window.PandemicGame=(()=>{
   function nextLabel(){return {draw:'Draw 2 cards','epidemic-intensify':'Intensify','epidemic-next':'Next epidemic',infection:ctx.state.game.quietNight?'Continue':'Infect city'}[ctx.state.game.phase]||'Continue';}
   function diseaseSupply(g,color){
     const count=g.supply[color],status=g.eradicated[color]?'Eradicated':g.cures[color]?'Cured':'Uncured';
-    return `<button data-p-action="disease" data-color="${color}" class="pandemic-cure ${g.cures[color]?'cured':''}" style="--disease:${colors[color]}" aria-label="${color}: ${status}, ${count} cubes remaining"><span class="pandemic-supply-pieces" aria-hidden="true"><span class="pandemic-vial ${g.cures[color]?'found':''} ${g.eradicated[color]?'eradicated':''}"><i></i></span><span class="pandemic-cube-grid">${Array.from({length:24},(_,i)=>`<i data-piece="supply-${color}-${i}" class="pandemic-supply-cube ${i<count?'in-supply':''}"></i>`).join('')}</span></span><small>${count}</small></button>`;
+    return `<button data-p-action="disease" data-color="${color}" data-metric="${color}" class="pandemic-cure ${g.cures[color]?'cured':''}" style="--disease:${colors[color]}" aria-label="${color}: ${status}, ${count} cubes remaining"><span class="pandemic-supply-pieces" aria-hidden="true"><span class="pandemic-vial ${g.cures[color]?'found':''} ${g.eradicated[color]?'eradicated':''}"><i></i></span><span class="pandemic-cube-grid">${Array.from({length:24},(_,i)=>`<i data-piece="supply-${color}-${i}" class="pandemic-supply-cube ${i<count?'in-supply':''}"></i>`).join('')}</span></span><small>${count}</small></button>`;
   }
   function outbreakTrack(count,showMarker){
     const steps=Array.from({length:9},(_,i)=>({x:10+i*19,y:i%2?25:11}));
     const active=steps[count];
-    return `<div class="pandemic-track outbreak-track ${count>=6?'danger':''}" role="img" aria-label="${showMarker?`${count} of 8 outbreaks`:'Outbreak track'}">
+    return `<div data-metric="outbreak" class="pandemic-track outbreak-track ${count>=6?'danger':''}" role="img" aria-label="${showMarker?`${count} of 8 outbreaks`:'Outbreak track'}">
       <svg viewBox="0 0 172 36" aria-hidden="true">
         <polyline points="${steps.map(({x,y})=>`${x},${y}`).join(' ')}"/>
         ${steps.slice(0,-1).map(({x,y})=>`<circle class="outbreak-step" cx="${x}" cy="${y}" r="5"/>`).join('')}
@@ -120,13 +120,13 @@ window.PandemicGame=(()=>{
     return `<div class="pandemic-metrics">
       <div class="pandemic-cures">${Object.keys(colors).map(color=>diseaseSupply(g,color)).join('')}</div>
       ${outbreakTrack(g.outbreaks,g.showOutbreakMarker!==false)}
-      <div class="pandemic-track infection-track" role="img" aria-label="${showInfectionMarker?`Infection rate ${rates[g.infectionRateIndex]}, step ${g.infectionRateIndex+1} of 7`:'Infection rate track'}">
+      <div data-metric="infection" class="pandemic-track infection-track" role="img" aria-label="${showInfectionMarker?`Infection rate ${rates[g.infectionRateIndex]}, step ${g.infectionRateIndex+1} of 7`:'Infection rate track'}">
         <div class="rate-steps" aria-hidden="true">${rates.map((rate,i)=>`<span><i>${showInfectionMarker&&i===g.infectionRateIndex?'<b data-piece="infection-rate" class="infection-marker"></b>':''}</i><strong>${rate}</strong></span>`).join('')}</div>
         <small>Infection rate</small>
       </div>
-      <div class="pandemic-track station-track" role="img" aria-label="${stationsLeft} research stations remaining">
+      <div data-metric="stations" class="pandemic-track station-track" role="img" aria-label="${stationsLeft} research stations remaining">
         <div class="pandemic-station-grid" aria-hidden="true">${Array.from({length:6},(_,i)=>`<svg data-piece="station-supply-${i}" viewBox="0 0 16 16" class="${i<stationsLeft?'in-supply':''}"><path d="M2 7 8 2l6 5h-2v7H9v-4H7v4H4V7z"/></svg>`).join('')}</div>
-        <small>Stations left <strong>${stationsLeft}</strong></small>
+        <small>Research stations left <strong>${stationsLeft}</strong></small>
       </div>
       ${g.quietNight?'<span class="pandemic-quiet" title="The next infection step is skipped">&#9789;</span>':''}
     </div>`;
@@ -352,6 +352,9 @@ window.PandemicGame=(()=>{
     const canStep=g.legal.some(a=>a.type==='continue'),showTurn=!frame||frame.kind==='first-player',ownTurn=!!self&&showTurn&&g.actorId===self.id&&!g.finished;
     const needsAction=ownTurn&&g.phase==='actions'&&g.actionsLeft>0&&!g.pendingConsent&&!g.forecast&&!selectedCard&&!rolePreview&&!inspectedCard&&!actionPanel&&!mapAction;
     const flights=[...ctx.app.querySelectorAll('.p-flight,.pandemic-piece-flight')];
+    const metricChanges=moving?changedMetrics(before,g):[];
+    const focusedMetrics=!newGame&&!ctx.handOnly&&!setupChanged&&!reduceMotion&&!metricChanges.length
+      ? [...ctx.app.querySelectorAll('.pandemic-metric-focus')] : [];
     const status=`<div class="pandemic-turn ${ownTurn?'your-turn':''}" role="status"><span class="pandemic-status-text"><small>${esc(g.log[0]||'')}</small><b>${mapAction||travelSelecting?'Select a highlighted destination on the map.':esc(phaseText())}</b></span>${mapAction||travelSelecting?'<button data-p-action="cancel-travel">Cancel</button>':!g.finished&&!g.pendingConsent&&!g.forecast&&canStep?`<button data-p-action="continue">${nextLabel()}</button>`:''}</div>`;
     renderedGame=g;lastSetupStep=frame?.index;
     ctx.app.innerHTML=`<section class="pandemic-page ${!self?'pandemic-spectating':ctx.handOnly?'pandemic-hand-mode':'pandemic-board'} ${g.finished?'pandemic-finished':''} ${frame?'pandemic-setting-up':''} ${travelSelecting||mapAction?'pandemic-travel-mode':''} ${travelSelecting&&selectedCard?'pandemic-card-travel-mode':''}">
@@ -370,6 +373,8 @@ window.PandemicGame=(()=>{
     </section>`;
     const page=ctx.app.querySelector('.pandemic-page');
     if(!newGame)page.append(...flights.filter(flight=>frame||!flight.classList.contains('pandemic-setup-flight')));
+    page.append(...focusedMetrics);
+    syncMetricFocus(page);
     syncDiscards(page);
     const setupFocus=page.querySelector('[data-setup-focus]');
     if(setupFocus){
@@ -390,7 +395,7 @@ window.PandemicGame=(()=>{
       if(setupChanged&&!reduceMotion)animateSetup(page,frame,g,before,from,piecesBefore);
     }else if(moving){
       animateChanges(before,g,from);
-      animatePieces(page,before,g,piecesBefore);
+      animatePieces(page,before,g,piecesBefore,1,45,metricChanges);
     }
   }
   function arrivalHand(page,id){
@@ -414,10 +419,13 @@ window.PandemicGame=(()=>{
       hand.setAttribute('aria-label',`${count} cards`);
     }
   }
+  function arrivalPieces(page,target){
+    return page.querySelectorAll(`[data-piece="${target}"],.pandemic-focus-after [data-focus-piece="${target}"]`);
+  }
   function syncPieceArrivals(page){
     page.querySelectorAll('.p-piece-arriving').forEach(piece=>piece.classList.remove('p-piece-arriving'));
     for(const flight of page.querySelectorAll('.pandemic-piece-flight[data-target]')){
-      page.querySelector(`[data-piece="${flight.dataset.target}"]`)?.classList.add('p-piece-arriving');
+      arrivalPieces(page,flight.dataset.target).forEach(piece=>piece.classList.add('p-piece-arriving'));
     }
   }
   function relativeRect(element,area){
@@ -575,19 +583,118 @@ window.PandemicGame=(()=>{
     const area=ctx.rect(page);
     return new Map([...page.querySelectorAll('[data-piece]')].map(piece=>[piece.dataset.piece,relativeRect(piece,area)]));
   }
-  function animatePieces(page,old,g,from,scale=1,cubeInterval=45){
-    const area=ctx.rect(page),to=piecePositions(page);
-    let sequence=0;
+  function syncMetricFocus(page){
+    const active=new Set([...page.querySelectorAll('[data-focus-metric]')].map(panel=>panel.dataset.focusMetric));
+    for(const metric of page.querySelectorAll('.pandemic-metrics [data-metric]')){
+      metric.classList.toggle('pandemic-metric-in-focus',active.has(metric.dataset.metric));
+    }
+    if(!active.size){
+      const landed=page.querySelectorAll('.pandemic-piece-flight[data-focus-landing]');
+      landed.forEach(flight=>flight.remove());
+      if(landed.length)syncPieceArrivals(page);
+    }
+  }
+  function changedMetrics(old,g){
+    if(!old)return [];
+    const changed=Object.keys(colors).filter(color=>old.supply[color]!==g.supply[color]||
+      old.cures[color]!==g.cures[color]||old.eradicated[color]!==g.eradicated[color]);
+    if(old.outbreaks!==g.outbreaks)changed.unshift('outbreak');
+    if(old.infectionRateIndex!==g.infectionRateIndex)changed.unshift('infection');
+    if(old.stations.length!==g.stations.length||old.stations.some(id=>!g.stations.includes(id)))changed.push('stations');
+    return changed;
+  }
+  function focusMetrics(page,old,g,area,changed){
+    if(!changed.length||page.classList.contains('pandemic-hand-mode'))return;
+
+    const previous=document.createElement('template');
+    previous.innerHTML=metricsMarkup(old);
+    const items=changed.map(key=>{
+      const metric=page.querySelector(`.pandemic-metrics [data-metric="${key}"]`);
+      return {key,metric,rect:relativeRect(metric,area)};
+    }).filter(({rect})=>rect);
+    if(!items.length)return;
+
+    const gap=12;
+    const width=items.reduce((sum,{rect})=>sum+rect.w,0)+gap*(items.length-1);
+    const height=Math.max(...items.map(({rect})=>rect.h));
+    const zoom=Math.min(3.2,(area.w-28)/width,(area.h-36)/(height+22));
+    const centerY=area.h/2;
+    const from=new Map(),to=new Map();
+    let left=(area.w-width*zoom)/2;
+    const panels=items.map(({key,metric,rect})=>{
+      const panel=document.createElement('div');
+      panel.className='pandemic-metric-focus';
+      panel.dataset.focusMetric=key;
+      panel.inert=true;
+      panel.setAttribute('aria-hidden','true');
+      Object.assign(panel.style,{left:`${rect.x-rect.w/2}px`,top:`${rect.y-rect.h/2}px`,width:`${rect.w}px`,height:`${rect.h}px`});
+      const centerX=left+rect.w*zoom/2;
+      left+=(rect.w+gap)*zoom;
+      const before=previous.content.querySelector(`[data-metric="${key}"]`);
+      const after=metric.cloneNode(true);
+      before.classList.add('pandemic-focus-before');
+      after.classList.add('pandemic-focus-after');
+      panel.append(before,after);
+      page.append(panel);
+      for(const [copy,positions,state] of [[before,from,old],[after,to,g]]){
+        for(const piece of copy.querySelectorAll('[data-piece]')){
+          const pos=relativeRect(piece,area);
+          const id=piece.dataset.piece;
+          if(pos)positions.set(id,{x:centerX+(pos.x-rect.x)*zoom,y:centerY+(pos.y-rect.y)*zoom,w:pos.w*zoom,h:pos.h*zoom});
+          piece.dataset.focusPiece=id;
+          delete piece.dataset.piece;
+          piece.classList.remove('p-piece-arriving');
+        }
+        if(colors[key]){
+          const caption=document.createElement('span');
+          caption.className='pandemic-focus-caption';
+          const status=state.eradicated[key]?'Eradicated':state.cures[key]?'Cured':'Uncured';
+          caption.textContent=`${key[0].toUpperCase()}${key.slice(1)} (${status})`;
+          copy.append(caption);
+        }
+      }
+      return {panel,before,after,pose:`translate(${centerX-rect.x}px,${centerY-rect.y}px) scale(${zoom})`};
+    });
+    syncMetricFocus(page);
+
+    const approach=g.setup?250:360;
+    const retreat=g.setup?200:320;
+    return {from,to,approach,play(lastLanding,scale){
+      const rest=Math.max(lastLanding,approach+350)+(g.setup?55:150);
+      const duration=rest+retreat;
+      for(const {panel,before,after,pose} of panels){
+        before.animate([{visibility:'hidden'}],{delay:approach*scale,duration:0,fill:'forwards'});
+        after.animate([{visibility:'visible'}],{delay:approach*scale,duration:0,fill:'forwards'});
+        const motion=panel.animate([
+          {transform:'none',easing:'ease-out'},
+          {transform:pose,offset:approach/duration},
+          {transform:pose,offset:rest/duration,easing:'ease-in'},
+          {transform:'none'}
+        ],{duration:duration*scale});
+        motion.onfinish=()=>{
+          const current=panel.parentElement;
+          panel.remove();
+          if(current?.isConnected)syncMetricFocus(current);
+        };
+      }
+    }};
+  }
+  function animatePieces(page,old,g,from,scale=1,cubeInterval=45,changes=changedMetrics(old,g)){
+    const area=ctx.rect(page),to=piecePositions(page),focus=focusMetrics(page,old,g,area,changes);
+    let sequence=0,lastLanding=0;
     function move(kind,source,target,color,delay=0){
-      const previous=from.get(source),end=to.get(target);
+      const focusOrigin=focus?.from.get(source),focusDestination=focus?.to.get(target);
+      const previous=focusOrigin||from.get(source),end=focusDestination||to.get(target);
       if(!previous||!end||(previous.x===end.x&&previous.y===end.y))return;
+      const focused=focusOrigin||focusDestination||(focus&&kind==='station');
+      if(focused)delay+=focus.approach;
       const ongoing=page.querySelector(`.pandemic-piece-flight[data-target="${source}"]`);
-      const origin=relativeRect(ongoing,area)||previous;
+      const origin=focusOrigin||relativeRect(ongoing,area)||previous;
       const start=source.startsWith('pawn-seat-')?{...origin,w:end.w,h:end.h}:origin;
       if(ongoing){
         ongoing.remove();
         ongoing.getAnimations().forEach(animation=>animation.cancel());
-        delay=0;
+        if(!focused)delay=0;
       }
       const flight=document.createElement('div');
       flight.className=`pandemic-piece-flight ${kind}`;
@@ -601,19 +708,27 @@ window.PandemicGame=(()=>{
       page.append(flight);
       const pose=(r,w,h)=>`translate(${r.x-size/2}px,${r.y-size/2}px) scale(${w/size},${h/size})`;
       const middle={x:(start.x+end.x)/2,y:(start.y+end.y)/2};
+      if(focusOrigin)flight.style.visibility='hidden';
       const animation=flight.animate([
-        {transform:pose(start,start.w,start.h)},
-        {transform:pose(middle,size,size)},
-        {transform:pose(end,end.w,end.h)}
-      ],{duration:520*scale,delay:delay*scale,easing:'ease-in-out',fill:'both'});
+        {transform:pose(start,start.w,start.h),visibility:'visible'},
+        {transform:pose(middle,size,size),visibility:'visible'},
+        {transform:pose(end,end.w,end.h),visibility:'visible'}
+      ],{duration:520*scale,delay:delay*scale,easing:'ease-in-out',fill:focusOrigin?'forwards':'both'});
+      if(focused)lastLanding=Math.max(lastLanding,delay+520);
       const finish=()=>{
         const currentPage=flight.parentElement;
         flight.remove();
         if(currentPage?.isConnected&&!currentPage.querySelector(`.pandemic-piece-flight[data-target="${target}"]`)){
-          currentPage.querySelector(`[data-piece="${target}"]`)?.classList.remove('p-piece-arriving');
+          arrivalPieces(currentPage,target).forEach(piece=>piece.classList.remove('p-piece-arriving'));
         }
       };
-      animation.onfinish=animation.oncancel=finish;
+      animation.onfinish=()=>{
+        // Keep pieces visible at their destinations if the enlarged tracker covers the map tile.
+        if(focused&&!focusDestination&&flight.parentElement?.querySelector('.pandemic-metric-focus')){
+          flight.dataset.focusLanding='';
+        }else finish();
+      };
+      animation.oncancel=finish;
     }
     const used=Object.fromEntries(Object.keys(colors).map(color=>[color,old?.supply[color]??24]));
     const returned={...g.supply};
@@ -642,10 +757,11 @@ window.PandemicGame=(()=>{
         const placing=old.showPawns===false&&g.showPawns;
         move('pawn',placing?`pawn-seat-${p.id}`:`pawn-${p.id}`,`pawn-${p.id}`,R(p.role).color,placing?i*560:0);
       });
-      move('marker','outbreak','outbreak','#f8cf94');
-      move('marker','infection-rate','infection-rate','#85df79');
+      if(old.outbreaks!==g.outbreaks)move('marker','outbreak','outbreak',g.outbreaks>=6?'#ff8989':'#f8cf94');
+      if(old.infectionRateIndex!==g.infectionRateIndex)move('marker','infection-rate','infection-rate','#85df79');
     }
     syncPieceArrivals(page);
+    focus?.play(lastLanding,scale);
   }
   function fitHand(){
     const hand=ctx?.app.querySelector('.pandemic-hand');

@@ -767,6 +767,22 @@ body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
 .pandemic-page .pandemic-opponent-card.face-up::before {display:none}
 .pandemic-page .pandemic-opponent-card.face-up:hover {transform:translateY(-2px)}
 .pandemic-page .pandemic-opponent-hand .pandemic-opponent-card.p-arriving {display:none}
+.pandemic-metric-in-focus,.pandemic-page:has(.pandemic-metric-focus) > .game-result {visibility:hidden}
+.pandemic-metric-focus {
+  position:absolute;z-index:93;pointer-events:none;
+  border-radius:6px;background:#102d40;
+  box-shadow:0 0 0 1px #7199a8,0 4px 16px #03121cc9;
+}
+.pandemic-metric-focus:has(> .pandemic-cure) {box-shadow:0 4px 16px #03121cc9}
+.pandemic-metric-focus > [data-metric] {
+  position:absolute;inset:0;width:100%;height:100%;min-width:0;
+  box-sizing:border-box;pointer-events:none;
+}
+.pandemic-metric-focus .pandemic-focus-after {visibility:hidden}
+.pandemic-metric-focus .pandemic-focus-caption {
+  position:absolute;inset:auto 0 100%;padding:2px 3px;border-radius:4px 4px 0 0;
+  background:#102d40;color:var(--disease);font:700 8px/1.2 system-ui;text-align:center;
+}
 .pandemic-piece-flight {
   position:absolute;inset:0 auto auto 0;z-index:94;pointer-events:none;
   background:var(--piece-color);border-radius:20%;box-shadow:inset 1px 1px #fff7,inset -1px -1px #0005,0 2px 4px #0008;
