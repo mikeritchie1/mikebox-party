@@ -576,9 +576,10 @@ body.pandemic-playing .pandemic-page .pandemic-opponent .pandemic-opponent-hand{
 body.pandemic-playing .pandemic-player-info .pandemic-role-tag{white-space:normal;line-height:1.08}
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-board-decks,
 body.pandemic-playing .pandemic-page.pandemic-board .p-discards{top:auto;bottom:8px;transform:none;flex-direction:row;gap:5px;left:8px}
-body.pandemic-playing .pandemic-page.pandemic-board .p-discards{bottom:calc(12px + var(--deck-w)*1.4)}
-body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{left:calc(22px + var(--deck-w)*2)}
-body.pandemic-playing .pandemic-page.pandemic-board .pandemic-turn{left:calc(22px + var(--deck-w)*2)}
+body.pandemic-playing .pandemic-page.pandemic-board .p-discards{left:calc(13px + var(--deck-w))}
+body.pandemic-playing .pandemic-page.pandemic-board :is(.pandemic-board-decks,.p-discards){gap:calc(var(--deck-w) + 10px)}
+body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{left:calc(28px + var(--deck-w)*4)}
+body.pandemic-playing .pandemic-page.pandemic-board .pandemic-turn{left:calc(28px + var(--deck-w)*4)}
 body.pandemic-playing .pandemic-page.pandemic-board{--deck-w:80px}
 body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-map{display:block}
 body.pandemic-playing .pandemic-page.pandemic-spectating{--side:calc(22px + 2 * var(--deck-w))}
@@ -727,17 +728,18 @@ body.pandemic-playing .pandemic-page .pandemic-opponent:nth-child(4){left:0;righ
 }
 .pandemic-page .pandemic-discard.has-card {border-style:solid;border-color:var(--disease);background:#19435c}
 .pandemic-page .pandemic-discard.has-card.infection {border-color:#86cf9f;background:#205145}
-.pandemic-discard-art {position:absolute;inset:0;z-index:-1}
-.pandemic-discard-art :is(img,svg) {display:block;width:100%;height:100%;object-fit:cover;opacity:.75}
-.pandemic-discard strong {
-  align-self:end;max-width:100%;padding:2px;border-radius:3px;background:#071c2ce8;
-  overflow-wrap:anywhere;
+.pandemic-page .pandemic-discard.has-card {padding:0;border:0}
+.pandemic-page .pandemic-discard > :is(.pandemic-card,.pandemic-infection-card) {
+  width:100%;height:100%;margin:0;container-type:inline-size;
 }
+.pandemic-discard .pandemic-infection-card header {padding:4% 5%;font-size:7cqw}
+.pandemic-discard .pandemic-infection-card header span {width:12%;height:auto;aspect-ratio:1}
+.pandemic-discard .pandemic-infection-card strong {padding:4%;font-size:9cqw}
 .pandemic-discard-count {
   position:absolute;top:1px;right:1px;min-width:1.3em;padding:1px 2px;
   border-radius:3px;background:#071c2ce8;color:#fff;font-size:.9em;
 }
-.pandemic-page.pandemic-board .pandemic-discard {height:calc(var(--deck-w) * .68)}
+
 body.phone-device.pandemic-playing .pandemic-page .pandemic-cure {
   flex-direction:column;gap:1px;padding:1px 3px;min-height:0;
 }
@@ -753,31 +755,31 @@ body.phone-device.pandemic-playing .rate-steps i {width:12px;height:12px}
 body.phone-device.pandemic-playing .rate-steps .infection-marker {width:8px;height:8px}
 body.phone-device.pandemic-playing .rate-steps span {font-size:8px}
 body.phone-device.pandemic-playing .pandemic-station-grid {grid-template-columns:repeat(3,10px)}
-body.phone-device.pandemic-playing .pandemic-page .pandemic-discard {font-size:8px;padding:1px}
-body.phone-device.pandemic-playing .pandemic-discard strong {padding:1px}
+body.phone-device.pandemic-playing .pandemic-page .pandemic-discard {font-size:8px}
+
 
 body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent {
   flex-direction:column;gap:5px;
 }
 body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-hand {
-  width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;
+  width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;
   overflow:visible;padding:2px;
 }
 body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
   inset:auto 1px 100% auto;min-width:14px;border-radius:3px;
   background:#d8e7df;line-height:1.2;font-size:10px;text-shadow:none;
 }
-.pandemic-opponent-hand .pandemic-opponent-card.face-up {
-  display:flex;align-items:center;gap:2px;margin:0!important;
-  min-width:0;width:100%;height:auto;min-height:24px;padding:2px;
-  background:#e8f1ee!important;border:1px solid #75949e;border-top:3px solid var(--disease);
-  color:#102a38;font-size:9px;text-align:left;line-height:1;
+.pandemic-page .pandemic-opponent-hand .pandemic-opponent-card.face-up {
+  display:block;width:100%;height:auto;aspect-ratio:5/7;min-height:0;
+  min-width:0;margin:0!important;padding:0;container-type:inline-size;
 }
-.pandemic-opponent-card.face-up img {width:11px;height:8px;object-fit:cover;flex:none}
-.pandemic-opponent-card.face-up strong {overflow-wrap:anywhere}
-.pandemic-page .pandemic-opponent-card.p-arriving {display:none}
-body.phone-device.pandemic-playing .pandemic-opponent-card.face-up {font-size:7px;min-height:19px}
-body.phone-device.pandemic-playing .pandemic-opponent-card.face-up img {display:none}
+.pandemic-page .pandemic-opponent-card.face-up::before {display:none}
+.pandemic-page .pandemic-opponent-card.face-up:hover {transform:translateY(-2px)}
+.pandemic-page .pandemic-opponent-hand .pandemic-opponent-card.p-arriving {display:none}
+.pandemic-card-detail.pandemic-card-zoom {justify-content:center;margin:0}
+.pandemic-card-detail.pandemic-card-zoom > .pandemic-card {
+  width:min(280px,64vw,47dvh);height:auto;aspect-ratio:5/7;flex:none;container-type:inline-size;
+}
 
 .pandemic-piece-flight {
   position:absolute;inset:0 auto auto 0;z-index:94;pointer-events:none;
@@ -829,3 +831,9 @@ body.phone-device.pandemic-playing .pandemic-setting-up .pandemic-setup-banner{p
 body.phone-device.pandemic-playing .pandemic-setting-up.pandemic-spectating .pandemic-setup-banner{bottom:3px}
 .pandemic-setup-blue{position:relative}
 .pandemic-setup-blue strong{position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 3px #000}
+.pandemic-discard > button {
+  position:absolute;inset:0;z-index:3;width:100%;height:100%;
+  min-height:0;padding:0;border:0;background:transparent;
+}
+.pandemic-discard > button:hover {background:#fff1}
+.pandemic-discard-count {z-index:2}

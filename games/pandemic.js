@@ -82,8 +82,8 @@ export function createGame(seats,random=randomInt,settings={}){
 // completed setup so rules, legal moves and simulations share one state.
 export function startPresentation(g,scale){
   const dealInterval=520,splitInterval=240,cubeInterval=560;
-  const steps=[{kind:'deal',interval:dealInterval,duration:g.players.reduce((sum,p)=>sum+p.hand.length,0)*dealInterval+1050},
-    {kind:'station',duration:1050}];
+  const steps=[{kind:'prepare',duration:2200},{kind:'deal',interval:dealInterval,duration:g.players.reduce((sum,p)=>sum+p.hand.length,0)*dealInterval+1050},
+    {kind:'pawns',duration:g.players.length*560+650},{kind:'station',duration:1050}];
   g.infectionDiscard.forEach((city,index)=>{
     const cubes=3-Math.floor(index/3);
     steps.push({kind:'infection-reveal',city,cubes,duration:1450},
