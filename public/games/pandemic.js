@@ -1,7 +1,7 @@
 /* Original UI/artwork for an unofficial implementation of the base-game mechanics. */
 window.PandemicGame=(()=>{
   let ctx=null,data=null,loading=null,gameId=null,city='atlanta',moves=[],busy=false,resizeObserver,forecastOrder=[],forecastKey='',selectedCard=null,travelSelecting=false,rolePreview=false;
-  let inspectedCard=null,mapAction=null,actionPanel=null;
+  let inspectedCard=null,mapAction=null,actionPanel=null,expandedHandId=null;
   let renderedGame=null,setupClock=null,setupTimer=null,lastSetupStep=null;
   const colors={blue:'#58a6ff',yellow:'#f4cd53',black:'#b8c2ca',red:'#ff707d'};
   const atlasColors={blue:'#337eaa',yellow:'#c79922',black:'#414953',red:'#ba434c'};
@@ -10,7 +10,7 @@ window.PandemicGame=(()=>{
   const C=id=>data.cities.find(c=>c.id===id),R=id=>data.roles.find(r=>r.id===id),E=id=>data.events.find(e=>e.id===id);
   const atlasLocation=card=>card.kind==='city'?data.atlas.locations[card.id]:null;
   const player=id=>ctx.state.game.players.find(p=>p.id===id),seat=id=>ctx.state.players.find(p=>p.id===id),esc=value=>ctx.esc(value);
-  function unmount(){clearTimeout(setupTimer);setupClock=null;renderedGame=null;lastSetupStep=null;resizeObserver?.disconnect();ctx=null;gameId=null;selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;mapAction=null;actionPanel=null;}
+  function unmount(){clearTimeout(setupTimer);setupClock=null;renderedGame=null;lastSetupStep=null;resizeObserver?.disconnect();ctx=null;gameId=null;selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;mapAction=null;actionPanel=null;expandedHandId=null;}
   function tileArt(){return '<div class="pandemic-art" aria-hidden="true"><img src="/games/pandemic/world.svg" alt=""><span class="pandemic-art-orbit"></span><span class="pandemic-art-mark">✚</span><i></i><i></i><i></i></div>';}
   function setupServerNotice(){
     const updated=new URL('/?game=pandemic',location.href);
@@ -76,12 +76,12 @@ window.PandemicGame=(()=>{
   function epidemicCard(){
     return `<article class="pandemic-epidemic-card"><header>Epidemic</header><ol><li><strong>1 - Increase</strong><span>Move the infection rate marker forward 1 space.</span></li><li><strong>2 - Infect</strong><span>Draw the bottom card from the Infection Deck and put 3 cubes on that city. Discard that card.</span></li><li><strong>3 - Intensify</strong><span>Shuffle the cards in the Infection Discard Pile and put them on top of the Infection Deck.</span></li></ol></article>`;
   }
-  function cardMarkup(card,{button=true,index=0,stored=false,thumbnail=false}={}){
+  function cardMarkup(card,{button=true,index=0,stored=false,thumbnail=false,inspect=thumbnail}={}){
     const location=atlasLocation(card);
     const body=`<span class="pandemic-card-kind">${stored?'Stored event':card.kind==='event'?'Event':card.kind==='epidemic'?'Epidemic':card.color}</span><strong>${esc(card.name)}</strong><span class="pandemic-card-art" aria-hidden="true">${card.kind==='event'?'✦':card.kind==='epidemic'?'☣':'◎'}</span>${card.kind==='city'?`<small>${card.population.toLocaleString()}</small>`:''}`;
     const face=card.kind==='event'?eventFace(card):location?atlasFace(card,location):body;
     const classes=`pandemic-card ${thumbnail?'pandemic-opponent-card face-up':''} ${card.kind}${location?` pandemic-atlas-card atlas-${card.color}`:''}`;
-    return button?`<button class="${classes}" data-p-action="${thumbnail?'inspect-card':'card'}" data-card-id="${card.id}" style="--disease:${colors[card.color]||'#89e4d4'};--card-index:${index}" aria-label="${thumbnail?'Zoom in on ':''}${esc(card.name)} card">${face}</button>`:`<div class="${classes}" style="--disease:${colors[card.color]||'#89e4d4'}">${face}</div>`;
+    return button?`<button class="${classes}" data-p-action="${inspect?'inspect-card':'card'}" data-card-id="${card.id}" style="--disease:${colors[card.color]||'#89e4d4'};--card-index:${index}" aria-label="${inspect?'Zoom in on ':''}${esc(card.name)} card">${face}</button>`:`<div class="${classes}" style="--disease:${colors[card.color]||'#89e4d4'}">${face}</div>`;
   }
   function phaseText(){
     const g=ctx.state.game,actor=player(g.actorId),name=g.actorId===ctx.state.selfId?'You':actor.name;
@@ -224,7 +224,7 @@ window.PandemicGame=(()=>{
     ['Deal hands',['deal']],
     ['Place pawns',['pawns']],
     ['Place station',['station']],
-    ['Set both tracks',['outbreak-marker','infection-marker']],
+    ['Set tracks',['outbreak-marker','infection-marker']],
     ['Seed cities',['infection-reveal','infection-cubes','infection-discard']],
     ['Build deck',['epidemics','split','shuffle','stack']],
     ['First player',['first-player']]
@@ -400,6 +400,63 @@ window.PandemicGame=(()=>{
       fly(back,start,point('[data-pile="player"]'),570,0,null,()=>setDrawCount(game.playerDeckCount+game.setup.pileSizes[frame.pile]+1));
     }
   }
+  function expandedHandMarkup(g){
+    const player=g.players.find(p=>p.id===expandedHandId);
+    if(!player?.hand)return '';
+    return `<aside id="pandemic-expanded-hand" class="pandemic-expanded-hand" data-hand-owner="${player.id}" aria-label="${esc(player.name)}&#8217;s hand">${player.hand.length?
+      player.hand.map(card=>cardMarkup(card,{inspect:true})).join(''):'<span>No cards</span>'}</aside>`;
+  }
+  function fitExpandedHand(page,hand){
+    if(!hand)return;
+    const area=ctx.rect(page);
+    const seat=page.querySelector(`[data-player-id="${CSS.escape(hand.dataset.handOwner)}"]`);
+    const origin=relativeRect(seat?.querySelector('.pandemic-opponent-hand'),area)||relativeRect(seat,area);
+    if(!origin)return;
+    const right=origin.x>area.w/2;
+    const edge=right?origin.x-origin.w/2-8:origin.x+origin.w/2+8;
+    const available=Math.max(1,right?edge-8:area.w-edge-8);
+    const count=Math.max(1,hand.querySelectorAll('.pandemic-card').length),gap=5;
+    const preferred=Math.min(152,area.h*.45);
+    const cardWidth=Math.min(available,Math.max(Math.min(78,preferred),(available-gap*(count-1))/count),preferred);
+    const width=Math.min(available,count*cardWidth+(count-1)*gap);
+    const height=cardWidth*1.4;
+    const top=Math.max(4,Math.min(origin.y-height/2,area.h-height-4));
+    Object.assign(hand.style,{left:`${right?edge-width:edge}px`,top:`${top}px`,width:`${width}px`});
+    hand.style.setProperty('--expanded-card-width',`${cardWidth}px`);
+  }
+  function moveExpandedHand(page,hand,closing){
+    const area=ctx.rect(page),seat=page.querySelector(`[data-player-id="${CSS.escape(hand.dataset.handOwner)}"]`);
+    const mini=seat?.querySelector('.pandemic-opponent-hand');
+    const fallback=relativeRect(mini,area)||relativeRect(seat,area);
+    const cards=[...hand.querySelectorAll('.pandemic-card')];
+    if(!fallback||!cards.length){if(closing)hand.remove();return;}
+    const overflow=hand.scrollWidth>hand.clientWidth+1;
+    if(!overflow)hand.classList.add('unclipped');
+    const animations=cards.map(card=>{
+      const from=relativeRect(mini?.querySelector(`[data-card-id="${CSS.escape(card.dataset.cardId)}"]`),area)||fallback;
+      const to=relativeRect(card,area);
+      const compact=`translate(${from.x-to.x}px,${from.y-to.y}px) scale(${from.w/to.w},${from.h/to.h})`;
+      const frames=[{transform:compact,opacity:0},{transform:'none',opacity:1}];
+      return card.animate(closing?frames.reverse():frames,{duration:closing?220:300,easing:'ease-out',fill:'both'});
+    });
+    Promise.allSettled(animations.map(animation=>animation.finished)).then(()=>{
+      if(closing)hand.remove();
+      else {hand.classList.remove('unclipped');animations.forEach(animation=>animation.cancel());}
+    });
+  }
+  function fitSpectatorPiles(page){
+    if(!page.classList.contains('pandemic-spectating'))return;
+    const area=ctx.rect(page),seats=page.querySelectorAll('.pandemic-opponent');
+    const upper=relativeRect(seats[0],area),lower=relativeRect(seats[3],area);
+    const min=upper?upper.y+upper.h/2+10:10;
+    const max=lower?lower.y-lower.h/2-10:area.h-10;
+    const width=Math.max(12,(max-min-8)/2.8);
+    page.style.setProperty('--spectator-pile-fit',`${width}px`);
+    const deck=relativeRect(page.querySelector('.pandemic-board-decks'),area);
+    const half=(deck?.h||0)/2;
+    const center=lower?(min+max)/2:Math.max(min+half,Math.min(area.h/2,max-half));
+    page.style.setProperty('--spectator-pile-center',`${center}px`);
+  }
   function render(context){
     const before=renderedGame;
     ctx=context;if(!data){ctx.app.innerHTML='<div class="loading">Preparing the world map…</div>';load().then(()=>{if(ctx)render(ctx);}).catch(error=>ctx?.toast(error.message));return;}
@@ -410,7 +467,11 @@ window.PandemicGame=(()=>{
     const moving=!newGame&&before&&!before.setup&&!frame&&before.activity!==g.activity&&!reduceMotion;
     const from=(moving||setupChanged)&&!newGame&&before&&!reduceMotion?cardPositions(before):null;
     const piecesBefore=(moving||setupChanged)&&!newGame&&before&&!reduceMotion?piecePositions(ctx.app.querySelector('.pandemic-page')):null;
-    if(newGame){gameId=g.id;city=self?.city||'atlanta';forecastKey='';selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;mapAction=null;actionPanel=null;}
+    if(newGame){gameId=g.id;city=self?.city||'atlanta';forecastKey='';selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;mapAction=null;actionPanel=null;expandedHandId=null;}
+    if(frame||ctx.handOnly||!g.players.some(p=>p.id===expandedHandId&&p.hand))expandedHandId=null;
+    const previousHand=ctx.app.querySelector('#pandemic-expanded-hand');
+    const handScroll=previousHand?.scrollLeft||0;
+    const closingHands=[...ctx.app.querySelectorAll('.pandemic-expanded-hand.closing')];
     if(selectedCard&&!g.hand.some(card=>card.id===selectedCard)&&self?.storedEvent?.id!==selectedCard){selectedCard=null;travelSelecting=false;}
     if(travelSelecting&&!cardFlights(g,selectedCard).length)travelSelecting=false;
     if(mapAction&&!mapMoves(g).length)mapAction=null;
@@ -429,14 +490,15 @@ window.PandemicGame=(()=>{
     const status=turnControl?`<div class="pandemic-turn">${turnControl}</div>`:'';
     renderedGame=g;lastSetupStep=frame?.index;
     ctx.app.innerHTML=`<section class="pandemic-page ${!self?'pandemic-spectating':ctx.handOnly?'pandemic-hand-mode':'pandemic-board'} ${g.finished?'pandemic-finished':''} ${frame?'pandemic-setting-up':''} ${travelSelecting||mapAction?'pandemic-travel-mode':''} ${travelSelecting&&selectedCard?'pandemic-card-travel-mode':''}">
-      <div class="pandemic-opponents ${g.options.openHands?'open-hands':''}" style="--opponent-count:${Math.max(1,others.length)}">${others.map(p=>{const gp=g.players.find(gp=>gp.id===p.id),r=R(gp.role);return `<div class="pandemic-opponent ${showTurn&&g.actorId===p.id&&!g.finished?'active':''}" data-player-id="${p.id}"><button class="pandemic-player-info" data-p-action="player" data-id="${p.id}" data-piece="pawn-seat-${p.id}"><strong>${esc(p.name)}</strong>${ctx.avatar(p,ctx.state.players.indexOf(p))}<span class="pandemic-role-tag" style="--pawn:${r.color}">${r.name}</span><small>${C(gp.city).name}</small></button><div class="pandemic-opponent-hand" aria-label="${gp.count} cards"><span class="pandemic-opponent-count" aria-hidden="true">${gp.count}</span>${gp.hand?gp.hand.map(card=>cardMarkup(card,{thumbnail:true})).join(''):Array.from({length:gp.count},()=>'<span class="pandemic-opponent-card"></span>').join('')}</div>${ctx.host&&!p.connected&&!p.bot?`<button data-action="replace" data-id="${p.id}" class="pandemic-replace">Replace with bot</button>`:''}</div>`;}).join('')}</div>
+      <div class="pandemic-opponents ${g.options.openHands?'open-hands':''}" style="--opponent-count:${Math.max(1,others.length)}">${others.map(p=>{const gp=g.players.find(gp=>gp.id===p.id),r=R(gp.role);return `<div class="pandemic-opponent ${showTurn&&g.actorId===p.id&&!g.finished?'active':''}" data-player-id="${p.id}"><button class="pandemic-player-info" data-p-action="player" data-id="${p.id}" ${gp.hand?`aria-expanded="${expandedHandId===p.id}"`: ''} data-piece="pawn-seat-${p.id}"><strong>${esc(p.name)}</strong>${ctx.avatar(p,ctx.state.players.indexOf(p))}<span class="pandemic-role-tag" style="--pawn:${r.color}">${r.name}</span><small>${C(gp.city).name}</small></button><div class="pandemic-opponent-hand" style="--mini-gaps:${Math.max(1,gp.count-1)}" aria-label="${gp.count} cards"><span class="pandemic-opponent-count" aria-hidden="true">${gp.count}</span>${gp.hand?gp.hand.map(card=>cardMarkup(card,{thumbnail:true})).join(''):Array.from({length:gp.count},()=>'<span class="pandemic-opponent-card"></span>').join('')}</div>${ctx.host&&!p.connected&&!p.bot?`<button data-action="replace" data-id="${p.id}" class="pandemic-replace">Replace with bot</button>`:''}</div>`;}).join('')}</div>
       ${metricsMarkup(g)}
       <div class="pandemic-board-decks">${[['Player',g.playerDeckCount,'player'],['Infection',g.infectionDeckCount,'infection']].map(([name,count,kind])=>`<div role="img" data-pile="${kind}" class="pandemic-deck-count" aria-label="${name} deck, ${count} cards"><span class="pandemic-card-back ${kind}" aria-hidden="true"><i></i></span><span class="pile-count">${count}</span></div>`).join('')}</div>
       <div class="p-discards">${discardTop('player',g.playerDiscard)}${discardTop('infection',g.infectionDiscard)}</div>
       <div class="pandemic-map-frame">${mapMarkup(g)}${!ctx.handOnly?status:''}</div>
       ${checklistMarkup(game,g,frame)}
-      <aside class="pandemic-actions"><button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks" aria-label="View decks and discards">▤</button>${ctx.reactionPicker()}</aside>
+      <aside class="pandemic-actions"><button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks">Deck</button>${ctx.reactionPicker()}</aside>
       ${ctx.handOnly?status:''}
+      ${expandedHandMarkup(g)}
       ${self?`<footer class="pandemic-hand-area ${ownTurn?'active':''}"><div class="pandemic-hand" aria-label="Your Pandemic cards">${g.hand.map((card,index)=>cardMarkup(card,{index})).join('')}${self.storedEvent?cardMarkup(self.storedEvent,{index:g.hand.length,stored:true}):''}</div><button class="pandemic-own-role" data-piece="pawn-seat-${self.id}" data-p-action="role" aria-label="View ${esc(role.name)} character card">${roleCard(role)}</button></footer>`:''}
       ${!frame&&g.phase==='epidemic-intensify'?`<aside class="pandemic-epidemic-display" aria-label="Epidemic card">${epidemicCard()}</aside>`:''}${inspectedCard?cardPreview(inspectedCard.id):rolePreview&&self?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card">${roleCard(role)}</aside>`:selectedCard?cardPreview(selectedCard):''}${pendingMarkup(g)}${forecastMarkup(g)}${g.finished?ctx.resultWindow(`<h1>${g.won?'Humanity wins!':'The outbreak wins'}</h1>`):''}
       ${actionPanel?`<aside class="pandemic-inline-panel" aria-label="Game action options"><button class="pandemic-panel-close" data-p-action="close-panel" aria-label="Close action options">&#215;</button>${actionPanel}</aside>`:''}
@@ -449,8 +511,23 @@ window.PandemicGame=(()=>{
     syncMetricFocus(page);
     syncDiscards(page);
     bindMap();
-    const fitBoard=()=>{fitHand();fitChecklist(page);fitSetupCard(page);};
+    const expandedHand=page.querySelector('#pandemic-expanded-hand');
+    const fitBoard=()=>{fitHand();fitSpectatorPiles(page);fitExpandedHand(page,expandedHand);fitChecklist(page);fitSetupCard(page);};
     fitBoard();
+    if(!newGame&&!reduceMotion&&!ctx.handOnly){
+      page.append(...closingHands);
+      if(previousHand&&previousHand.dataset.handOwner!==expandedHandId){
+        previousHand.removeAttribute('id');
+        previousHand.classList.add('closing');
+        previousHand.inert=true;
+        previousHand.setAttribute('aria-hidden','true');
+        page.append(previousHand);
+        previousHand.scrollLeft=handScroll;
+        moveExpandedHand(page,previousHand,true);
+      }
+      if(expandedHand&&previousHand?.dataset.handOwner!==expandedHandId)moveExpandedHand(page,expandedHand,false);
+    }
+    if(expandedHand&&previousHand?.dataset.handOwner===expandedHandId)expandedHand.scrollLeft=handScroll;
     resizeObserver?.disconnect();
     resizeObserver=new ResizeObserver(fitBoard);
     resizeObserver.observe(page);
@@ -483,6 +560,7 @@ window.PandemicGame=(()=>{
     fitHand();
     for(const hand of page.querySelectorAll('.pandemic-opponent-hand')){
       const count=hand.querySelectorAll('.pandemic-opponent-card:not(.p-arriving)').length;
+      hand.style.setProperty('--mini-gaps',Math.max(1,count-1));
       hand.querySelector('.pandemic-opponent-count').textContent=count;
       hand.setAttribute('aria-label',`${count} cards`);
     }
@@ -888,7 +966,7 @@ window.PandemicGame=(()=>{
     tehran: [6, -18], riyadh: [20, -20], karachi: [12, -22], mumbai: [-15, 9, 'end'],
     delhi: [6, -18], chennai: [-15, 4, 'end'], kolkata: [6, -18],
     shanghai: [-15, -7, 'end'], 'hong-kong': [-9, -23], taipei: [15, 4, 'start'],
-    osaka: [15, 14, 'start'], bangkok: [-15, 4, 'end'], 'ho-chi-minh-city': [15, 19, 'start'],
+    osaka: [15, 14, 'start'], bangkok: [15, -1, 'start'], 'ho-chi-minh-city': [15, 19, 'start'],
     manila: [24, -16], jakarta: [-6, -18],
   };
   function mapRoutes(points){
@@ -922,7 +1000,7 @@ window.PandemicGame=(()=>{
       const position=boardPositions[id];
       return [id,position?{x:position[0],y:position[1]}:pin(id)];
     }));
-    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="${document.body.classList.contains('phone-device')?'none':'xMidYMid meet'}" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><rect data-checklist-anchor x="18" y="448" width="316" height="196" fill="none" pointer-events="none" aria-hidden="true"/><g class="pandemic-routes">${mapRoutes(points)}</g>${data.cities.map(c=>{
+    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="none" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><rect data-checklist-anchor x="18" y="448" width="316" height="196" fill="none" pointer-events="none" aria-hidden="true"/><g class="pandemic-routes">${mapRoutes(points)}</g>${data.cities.map(c=>{
       const {x,y}=points.get(c.id),eligible=destinations?.has(c.id);
       const [labelX,labelY,anchor='middle']=labelPositions[c.id]||[0,-18];
       const occupants=g.showPawns===false?[]:g.players.filter(p=>p.city===c.id),cubes=Object.keys(colors).flatMap(color=>Array.from({length:g.cubes[c.id][color]},(_,index)=>({color,index})));
@@ -1016,7 +1094,7 @@ window.PandemicGame=(()=>{
   }
   async function send(move){
     if(busy||!move)return;busy=true;
-    try{selectedCard=null;travelSelecting=false;inspectedCard=null;mapAction=null;actionPanel=null;if(move.city&&move.pawnId===ctx.state.selfId)city=move.city;await ctx.request('move',move);ctx?.sound(move.type==='discard'?'discard':move.type==='continue'?'deal':'play');ctx?.closeModal();}catch(error){if(ctx){render(ctx);ctx.toast(error.message);}}finally{busy=false;}
+    try{selectedCard=null;travelSelecting=false;inspectedCard=null;mapAction=null;actionPanel=null;expandedHandId=null;if(move.city&&move.pawnId===ctx.state.selfId)city=move.city;await ctx.request('move',move);ctx?.sound(move.type==='discard'?'discard':move.type==='continue'?'deal':'play');ctx?.closeModal();}catch(error){if(ctx){render(ctx);ctx.toast(error.message);}}finally{busy=false;}
   }
   document.addEventListener('click',event=>{
     if(!ctx||ctx.state.gameId!=='pandemic')return;
@@ -1028,8 +1106,11 @@ window.PandemicGame=(()=>{
       return;
     }
     if(travelSelecting&&destination)return send(travelDestinations(ctx.state.game).get(destination.dataset.city));
-    if((selectedCard||rolePreview||inspectedCard)&&!event.target.closest('.pandemic-card-preview,[data-p-action=card],[data-p-action=role],[data-p-action=inspect-card],[data-p-action=inspect-discard]')){
-      selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;
+    const dismissHand=expandedHandId&&!event.target.closest('.pandemic-expanded-hand,.pandemic-card-preview,[data-p-action=player]');
+    const dismissCard=(selectedCard||rolePreview||inspectedCard)&&!event.target.closest('.pandemic-card-preview,[data-p-action=card],[data-p-action=role],[data-p-action=inspect-card],[data-p-action=inspect-discard]');
+    if(dismissHand||dismissCard){
+      if(dismissHand)expandedHandId=null;
+      if(dismissCard){selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;}
       render(ctx);
     }
     const button=event.target.closest('[data-p-action]');if(!button||button.disabled)return;
@@ -1045,7 +1126,7 @@ window.PandemicGame=(()=>{
     if(action==='role'){selectedCard=null;inspectedCard=null;actionPanel=null;mapAction=null;travelSelecting=false;rolePreview=!rolePreview;ctx.sound('page');return render(ctx);}
 
     if(action==='inspect-card'){
-      const owner=player(button.closest('[data-player-id]').dataset.playerId);
+      const owner=player(button.closest('[data-hand-owner]')?.dataset.handOwner||button.closest('[data-player-id]')?.dataset.playerId);
       const card=owner?.hand?.find(card=>card.id===button.dataset.cardId);
       if(card){
         ctx.sound('page');
@@ -1055,7 +1136,20 @@ window.PandemicGame=(()=>{
       return;
     }
     if(action==='player'){
-      const p=player(button.dataset.id),r=R(p.role);return showActionPanel(`<h2>${esc(p.name)} · ${r.name}</h2>${roleCard(r)}<p>${C(p.city).name}</p>${p.hand?`<div class="pandemic-public-hand">${p.hand.map(c=>cardMarkup(c,{button:false})).join('')}</div>`:'<p>Private hand</p>'}`);
+      const p=player(button.dataset.id),r=R(p.role);
+      if(p.hand){
+        expandedHandId=expandedHandId===p.id?null:p.id;
+        selectedCard=null;inspectedCard=null;rolePreview=false;actionPanel=null;mapAction=null;travelSelecting=false;
+        ctx.sound('page');
+        render(ctx);
+        if(event.detail===0){
+          const target=ctx.app.querySelector('#pandemic-expanded-hand button')||
+            ctx.app.querySelector(`[data-player-id="${CSS.escape(p.id)}"] .pandemic-player-info`);
+          target?.focus({preventScroll:true});
+        }
+        return;
+      }
+      return showActionPanel(`<h2>${esc(p.name)} · ${r.name}</h2>${roleCard(r)}<p>${C(p.city).name}</p><p>Private hand</p>`);
     }
     if(action==='disease'){const color=button.dataset.color;return showActionPanel(`<h2>${color[0].toUpperCase()+color.slice(1)} disease</h2><p>${g.eradicated[color]?'Eradicated: no new cubes will be added.':g.cures[color]?'Cured: one treatment removes this color from a city.':'Not cured yet.'}</p><p>${g.supply[color]} cubes in supply · ${24-g.supply[color]} on the map</p>`);}
     if(action==='card'){travelSelecting=false;inspectedCard=null;actionPanel=null;mapAction=null;rolePreview=false;selectedCard=selectedCard===button.dataset.cardId?null:button.dataset.cardId;ctx.sound('page');return render(ctx);}
@@ -1094,7 +1188,7 @@ window.PandemicGame=(()=>{
     }
     if(action==='forecast-confirm')return send({type:'forecast-order',order:[...forecastOrder]});
   });
-  document.addEventListener('keydown',event=>{if(ctx&&event.key==='Escape'&&(selectedCard||rolePreview||inspectedCard||mapAction||actionPanel)){selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;mapAction=null;actionPanel=null;render(ctx);}});
+  document.addEventListener('keydown',event=>{if(ctx&&event.key==='Escape'&&(selectedCard||rolePreview||inspectedCard||mapAction||actionPanel||expandedHandId)){if(!inspectedCard)expandedHandId=null;selectedCard=null;travelSelecting=false;rolePreview=false;inspectedCard=null;mapAction=null;actionPanel=null;render(ctx);}});
   document.addEventListener('input',event=>{if(event.target.id==='pandemic-action-search'){const q=event.target.value.toLowerCase(),selector='.pandemic-action-list button';document.querySelectorAll(selector).forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q));}});
   function help(){return `<h2 id="modal-title">Pandemic</h2><ul class="quick-rules"><li>Work together to discover all four cures. Eight outbreaks, exhausted cubes or an empty player deck cause a team loss.</li><li>Use up to four actions: move, treat, build a station, share a city card or discover a cure.</li><li>Drive along routes. Direct flights spend the destination card; charter flights spend your current city card. Shuttle between stations.</li><li>At a station, spend five city cards of one color for its cure; Scientists need four. A cured color treats completely in one action.</li><li>Share a matching city card with someone in your city, with their agreement. Researchers may give any city card.</li><li>After actions, draw two player cards, resolve epidemics, discard to seven, then infect cities. Use Continue to resolve each step.</li><li>Events cost no action and can be used on other turns. Epidemic intensification and each infection have separate event windows.</li><li>Select a city on the map to inspect it. Actions lists every legal move, including role abilities.</li></ul><p class="pandemic-credits">Unofficial implementation with original graphics and wording. Pandemic was designed by Matt Leacock; Pandemic and Z-Man Games are trademarks of their respective owners. Not affiliated with or sponsored by the publisher. <a href="https://cdn.svc.asmodee.net/production-zman/uploads/2024/09/Pandemic_Rulebook.pdf" target="_blank" rel="noopener">Official base-game rulebook</a>. Geography: public-domain Natural Earth data.</p><button class="button dark full" data-action="close">Close</button>`;}
   return {setupServerNotice,render,unmount,tileArt,lobbyOptions,help};
