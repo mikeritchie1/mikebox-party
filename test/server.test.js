@@ -7,7 +7,7 @@ const ask = (socket, event, data = {}) => new Promise((resolve, reject) => {
   socket.timeout(3000).emit(event, data, (err, response) => err ? reject(err) : resolve(response));
 });
 async function setup(t,options={}) {
-  const party = createPartyServer({ botDelay: 10,setupScale:.001,...options });
+  const party = createPartyServer({ botDelay: 10,...options });
   await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${party.http.address().port}`;
   const clients = [];
@@ -23,13 +23,7 @@ async function setup(t,options={}) {
 }
 async function start(socket) {
   for (const c of socket.clients.filter(c=>c.state?.code===socket.state?.code && c.state?.selfId)) await ask(c,'set-ready',{ready:true});
-  const result=await ask(socket,'start-game');
-  if(result.ok)await new Promise((resolve,reject)=>{
-    const deadline=Date.now()+3000;
-    const check=()=>{if(!socket.state?.game?.setupDeal)return resolve();if(Date.now()>deadline)return reject(new Error('Setup did not finish'));setTimeout(check,5);};
-    check();
-  });
-  return result;
+  return ask(socket,'start-game');
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 30));
 
@@ -271,7 +265,7 @@ test('readiness is enforced and spectator role changes preserve host and reconne
   assert.equal(host.state.isHost,true);assert.equal(host.state.selfId,null);assert.equal(host.state.players.length,1);
   assert.equal((await ask(host,'set-ready',{ready:true})).ok,false);
   await ask(host,'add-bot');await ask(guest,'set-ready',{ready:true});
-  assert.equal((await start(host)).ok,true);
+  assert.equal((await ask(host,'start-game')).ok,true);await tick();
   assert.equal(host.state.game.hand.length,0);assert.equal(host.state.game.players.length,2);
   assert.equal((await ask(guest,'set-spectating',{spectator:true})).ok,false);
   host.disconnect();await tick();const recovered=await connect();
@@ -329,7 +323,7 @@ test('only hosts change game options and insufficient deals cannot start',async 
   assert.match((await ask(host,'start-game')).error,/Not enough cards/);
   await ask(host,'set-options',{jokers:false,attackMode:'everyone',startingHand:18});
   await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});
-  assert.equal((await start(host)).ok,true);
+  assert.equal((await ask(host,'start-game')).ok,true);await tick();
   assert.equal(host.state.game.deckSize,36);assert.equal(host.state.game.hand.length,18);assert.equal(guest.state.game.hand.length,18);
   assert.equal((await ask(host,'set-options',options)).ok,false);
 });

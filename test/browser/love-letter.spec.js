@@ -5,7 +5,7 @@ let serial=0;
 const card=value=>({id:`ll-browser-${serial++}`,value,name:CHARACTERS.find(c=>c.value===value).name});
 
 test('classic Love Letter uses original cards, shared dimensions, private hands and mobile hand-only targeting',async({browser})=>{
- const party=createPartyServer({botDelay:60000,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+ const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
  const base=`http://127.0.0.1:${party.http.address().port}`,contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),await browser.newContext()];
  const [host,guest,tv]=await Promise.all(contexts.map(c=>c.newPage())),errors=[];
  for(const p of [host,guest,tv])p.on('pageerror',e=>errors.push(e.message));
@@ -18,7 +18,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await guest.goto(`${base}/?room=${code}`);await guest.locator('#join-name').fill('Guest');await guest.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
   await expect(guest.getByRole('button',{name:'Decrease tokens to win'})).toBeDisabled();await expect(guest.getByRole('button',{name:'Increase tokens to win'})).toBeDisabled();
   await tv.goto(`${base}/?watch=${code}`);
-  for(const p of [host,guest])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();await host.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);
+  for(const p of [host,guest])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
   await expect(host.locator('.ll-game')).toBeVisible();await expect(guest.locator('.ll-game')).toBeVisible();
   await expect(host.locator('.ll-game .avatar > .online')).toHaveCount(0);
   await expect(guest.locator('.ll-game .avatar > .online')).toHaveCount(0);
@@ -139,7 +139,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(tv.locator('.ll-result-action')).toHaveText(/Guest eliminated .* with Guard/);
   await expect(tv.locator('.opponent .ll-avatar-wrap .ll-card')).toHaveCount(0);
   await expect(tv.locator('.opponent').filter({hasText:'Guest'}).locator('.ll-discards [aria-label="View Princess (8)"]')).toBeVisible();
-  await host.getByRole('button',{name:'Next round',exact:true}).click();await expect.poll(()=>g.round).toBe(2);await host.waitForFunction(()=>!state.game.setupDeal);expect(g.players[g.actor].id).toBe(room.players[1].id);
+  await host.getByRole('button',{name:'Next round',exact:true}).click();await expect.poll(()=>g.round).toBe(2);expect(g.players[g.actor].id).toBe(room.players[1].id);
   await expect(handSkull).toHaveCount(0);
   await guest.setViewportSize({width:390,height:844});await expect(guest.locator('.hand')).toBeVisible();expect(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await guest.getByRole('button',{name:'Cards',exact:true}).click();await guest.locator('.ll-reference [data-ll-inspect]').first().click();await expect(cardPreview).toBeVisible();await expect(guest.getByRole('dialog')).toHaveCount(0);expect(await cardPreview.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})).toBe(true);await expect(cardPreview.getByRole('button')).toHaveCount(0);await guest.keyboard.press('Escape');
@@ -153,7 +153,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
 });
 
 test('Baron brings both cards together before discarding the losing card',async({page,browser})=>{
- const party=createPartyServer({botDelay:60000,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+ const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
  const base=`http://127.0.0.1:${party.http.address().port}`,watch=await browser.newContext(),tv=await watch.newPage();
  try{
   await page.goto(`${base}/?game=love-letter`);
@@ -163,7 +163,7 @@ test('Baron brings both cards together before discarding the losing card',async(
   const code=await page.locator('.room-code').innerText();
   await tv.goto(`${base}/?watch=${code}`);
   await page.getByRole('button',{name:'Ready',exact:true}).click();
-  await page.getByRole('button',{name:'Play game',exact:true}).click();await page.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);
+  await page.getByRole('button',{name:'Play game',exact:true}).click();
   await expect(page.locator('.ll-game')).toBeVisible();
   const g=party.rooms.get(code).game;
   g.actor=0;g.players[0].hand=[card(3),card(6)];g.players[1].hand=[card(4)];g.activity++;
@@ -189,11 +189,11 @@ test('Baron brings both cards together before discarding the losing card',async(
 });
 
 test('four-player Love Letter fits the desktop and phone board with the shared card sizes',async({page})=>{
- const party=createPartyServer({botDelay:60000,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+ const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
  try{
   await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{get:()=> 'iPhone'}));
   await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:'Love Letter',exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();for(let i=0;i<3;i++)await page.locator('[data-action=bot]').first().click();await expect(page.locator('.empty-seat-slot')).toHaveCount(0);
-  await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();await page.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);await expect(page.locator('.opponent')).toHaveCount(3);
+  await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();await expect(page.locator('.opponent')).toHaveCount(3);
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game;g.players[0].score=10;g.players[1].score=7;g.players[2].score=5;g.players[1].discards=[card(1),card(4),card(2)];g.players[2].discards=[card(3)];g.players[0].discards=[card(5)];g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await expect(page.locator('.ll-self-identity .ll-tokens i')).toHaveCount(10);await expect(page.locator('.opponent').first().locator('.ll-tokens i')).toHaveCount(7);expect(await page.locator('.ll-self-identity .ll-tokens i').evaluateAll(es=>new Set(es.map(e=>e.offsetTop)).size)).toBe(2);
   const rightSeat=page.locator('.opponent').last(),rightDiscards=rightSeat.locator('.ll-discard-slot');
@@ -272,10 +272,10 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
 });
 
 test('Love Letter enlarges cards with matching deck sizes and held flicks in both phone orientations',async({browser})=>{
- const party=createPartyServer({botDelay:60000,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${party.http.address().port}`,context=await browser.newContext({viewport:{width:1440,height:900},hasTouch:true,isMobile:true});
+ const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${party.http.address().port}`,context=await browser.newContext({viewport:{width:1440,height:900},hasTouch:true,isMobile:true});
  try{
   const pages=[];
-  for(const game of ['durak','love-letter']){const p=await context.newPage();pages.push(p);await p.goto(`${base}/?game=${game}`);await p.getByRole('button',{name:'Host game',exact:true}).click();await p.locator('[data-action=bot]').first().click();await p.getByRole('button',{name:'Ready',exact:true}).click();await p.getByRole('button',{name:'Play game',exact:true}).click();await p.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);await expect(p.locator('.hand .playing-card').first()).toBeVisible();}
+  for(const game of ['durak','love-letter']){const p=await context.newPage();pages.push(p);await p.goto(`${base}/?game=${game}`);await p.getByRole('button',{name:'Host game',exact:true}).click();await p.locator('[data-action=bot]').first().click();await p.getByRole('button',{name:'Ready',exact:true}).click();await p.getByRole('button',{name:'Play game',exact:true}).click();await expect(p.locator('.hand .playing-card').first()).toBeVisible();}
   for(const size of [{width:1440,height:900},{width:844,height:390},{width:390,height:844}]){const dimensions=[];for(const p of pages){await p.setViewportSize(size);dimensions.push(await p.locator('.hand .playing-card').first().evaluate(e=>({width:e.offsetWidth,height:e.offsetHeight})));}expect(dimensions[1].width).toBeGreaterThan(dimensions[0].width);expect(dimensions[1].height).toBeGreaterThan(dimensions[0].height);expect(await pages[1].locator('.draw-pile>.card-back').evaluate(e=>({width:e.offsetWidth,height:e.offsetHeight}))).toEqual(dimensions[1]);}
   const p=pages[1],room=party.rooms.get(await p.evaluate(()=>state.code)),g=room.game,cdp=await context.newCDPSession(p);
   for(const size of [{width:844,height:390},{width:390,height:844}]){

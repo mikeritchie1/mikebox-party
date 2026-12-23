@@ -33,7 +33,7 @@
     </button>`;
 
     app.innerHTML = `<section class="ct-game" aria-label="Card Table">
-      <header class="ct-title"><h1>Card Table</h1><p aria-live="polite">${game.deckCount} in the deck</p>${game.setupDeal?'<div class="ct-setup-deck card-back" aria-label="Dealing deck"></div>':''}</header>
+      <header class="ct-title"><h1>Card Table</h1><p aria-live="polite">${game.deckCount} in the deck</p></header>
       <ul class="ct-seats" aria-label="Player card counts">
         ${players.map((player, index) => `<li data-player-id="${esc(player.id)}">
           ${avatar(player, index)}

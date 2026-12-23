@@ -118,9 +118,3 @@
   .ct-title p { white-space: nowrap; }
   .ct-seats li { padding-inline: 7px; }
 }
-
-.ct-setup-deck {
-  width:54px;height:76px;flex:none;border:2px solid #bfc7d1;border-radius:6px;
-  background:linear-gradient(135deg,#576278,#222c41);
-}
-.ct-game .card-setup-notice {position:fixed;top:70px}

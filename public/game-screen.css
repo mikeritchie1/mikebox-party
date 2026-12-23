@@ -208,14 +208,3 @@ body.in-game .game-header-controls [data-action=leave]:hover{background:#359253}
   body.phone-device.in-game.tv-mode .game-page{grid-template-rows:70px minmax(0,1fr) 46px}
   body.phone-device.in-game dialog{width:min(510px,calc(100dvh - 30px));max-width:none;max-height:calc(100dvw - 30px);transform:rotate(90deg)}
 }
-
-.card-setup-active .setup-deck,.ll-game .setup-reserve {
-  width:var(--table-card-w);height:calc(var(--table-card-w) * 1.4);
-  flex:none;position:relative;
-}
-
-.card-setup-notice {
-  position:absolute;z-index:30;top:5px;left:50%;transform:translateX(-50%);
-  padding:7px 14px;border-radius:8px;background:#102b27ee;color:#fff;
-  text-align:center;white-space:nowrap;pointer-events:none;
-}
