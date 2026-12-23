@@ -937,7 +937,7 @@ function renderPandemicGame(){
     pandemicViewGameId = state.game.id;
     pandemicHandOnly = false;
   }
-  const handOnly=pandemicHandOnly&&!state.game.finished;
+  const handOnly=pandemicHandOnly&&!state.game.finished&&!state.game.setup;
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
   document.body.classList.toggle('hand-only',handOnly&&!!state.selfId&&!state.game.finished);
   gameResizeObserver?.disconnect();renderBrand(true);
@@ -945,7 +945,7 @@ function renderPandemicGame(){
   setHeaderHidden(headerHidden);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
-  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}" title="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  controls.innerHTML=gameHeaderActions(state.selfId&&!state.game.setup?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}" title="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
   window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,showBoard:()=>{pandemicHandOnly=false;render();},resultWindow,sound:cardSound});
 }
 function render() {
@@ -1048,6 +1048,7 @@ document.addEventListener('click', async event => {
       await request('move',move);modal.close();
     }
     if(action==='decks-minus'||action==='decks-plus'){const decks=(state.options.decks??1)+(action==='decks-plus'?1:-1);await request('set-options',{...state.options,decks,startingHand:state.gameId==='shithead'?null:Math.min(state.options.startingHand,54*decks)});}
+    if(action==='pandemic-difficulty')await request('set-options',{...state.options,difficulty:+button.dataset.difficulty});
     if (action === 'starting-minus' || action === 'starting-plus') await request('set-options',{...state.options,startingHand:state.options.startingHand+(action==='starting-plus'?1:-1)});
     if (action === 'bot') await request('add-bot');
     if (action === 'remove') await request('remove-player', { id: button.dataset.id });
@@ -1078,10 +1079,9 @@ document.addEventListener('click', async event => {
   finally { busy = false; }
 });
 document.addEventListener('change', async event => {
-  if(['pandemic-difficulty','pandemic-open-hands'].includes(event.target.id)){
-    const difficulty=+document.querySelector('#pandemic-difficulty').value;
-    const openHands=document.querySelector('#pandemic-open-hands').value==='shared';
-    try{await request('set-options',{difficulty,openHands});}catch(error){toast(error.message);}return;
+  if(['pandemic-shared-hands','pandemic-private-hands'].includes(event.target.id)){
+    await request('set-options',{...state.options,openHands:event.target.id==='pandemic-shared-hands'}).catch(error=>{toast(error.message);render();});
+    return;
   }
   if(['option-public','option-private'].includes(event.target.id)) {
     const isPublic=event.target.id==='option-public'?event.target.checked:!event.target.checked;

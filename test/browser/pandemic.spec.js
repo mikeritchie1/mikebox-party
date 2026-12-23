@@ -2,21 +2,34 @@ import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
 import {createGame,COLORS,DATA,infectCity} from '../../games/pandemic.js';
 
-async function setup(browser,{checkDeal=false,sharedHands=false}={}){
-  const server=createPartyServer({botDelay:60000});await new Promise(r=>server.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.http.address().port}`;
+async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSetup=false}={}){
+  const server=createPartyServer({botDelay:60000,timerScale:scale});await new Promise(r=>server.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.http.address().port}`;
   const contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),await browser.newContext()];
   const [host,phone,tv]=await Promise.all(contexts.map(c=>c.newPage())),errors=[];for(const p of [host,phone,tv])p.on('pageerror',e=>errors.push(e.message));
   await host.goto(base);await host.getByRole('button',{name:'Pandemic',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
   await expect(host.locator('.empty-seat-slot')).toHaveCount(3);await expect(host.locator('.lobby-player-range')).toHaveText('2–4 players');
   const code=await host.locator('.room-code').innerText();await phone.goto(`${base}/?room=${code}`);await phone.locator('#join-name').fill('Pixel');await phone.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
-  await expect(host.locator('#pandemic-open-hands')).toHaveValue('shared');
+  await expect(host.locator('#pandemic-shared-hands')).toBeChecked();
+  await expect(host.getByLabel('Difficulty',{exact:true})).toHaveText('Easy \u00b7 3 epidemics');
   if(!sharedHands){
-    await host.locator('#pandemic-open-hands').selectOption('private');
-    await expect(phone.locator('#pandemic-open-hands')).toHaveValue('private');
+    await host.locator('#pandemic-private-hands').check();
+    await expect(phone.locator('#pandemic-private-hands')).toBeChecked();
   }
-  await host.locator('#pandemic-difficulty').selectOption('5');
-  await expect(phone.locator('#pandemic-open-hands')).toHaveValue(sharedHands?'shared':'private');
-  await expect(phone.locator('#pandemic-difficulty')).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
+  await host.getByRole('button',{name:'Harder difficulty'}).click();
+  await expect(phone.getByLabel('Difficulty',{exact:true})).toHaveText('Medium \u00b7 4 epidemics');
+  await expect(phone.locator(sharedHands?'#pandemic-shared-hands':'#pandemic-private-hands')).toBeChecked();
+  await expect(phone.getByRole('button',{name:'Harder difficulty'})).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
+  if(trackSetup)await tv.evaluate(()=>{
+    window.setupSeen=[];window.setupMotions=new Set();
+    new MutationObserver(()=>{
+      const banner=document.querySelector('.pandemic-setup-banner');
+      if(banner){
+        const title=banner.querySelector('strong').textContent;
+        if(window.setupSeen.at(-1)!==banner.textContent.trim())window.setupSeen.push(banner.textContent.trim());
+        if(document.querySelector('.pandemic-setup-flight,.pandemic-piece-flight.cube'))window.setupMotions.add(title);
+      }
+    }).observe(document.querySelector('#app'),{childList:true,subtree:true});
+  });
   for(const p of [host,phone])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
   if(checkDeal){
     const deal=tv.locator('[data-motion=deal]');
@@ -32,11 +45,9 @@ async function setup(browser,{checkDeal=false,sharedHands=false}={}){
     expect(opening.map(card=>card.recipient)).toEqual(Array.from({length:8},(_,i)=>opening[i%2].recipient));
     expect(opening[0].recipient).not.toBe(opening[1].recipient);
     expect(opening.map(card=>card.slot)).toEqual([0,0,1,1,2,2,3,3]);
-    expect(opening.every((card,i)=>card.faceDown&&card.frames===2&&card.delay===i*300)).toBe(true);
+    expect(opening.every((card,i)=>card.faceDown&&card.frames===2&&card.delay===i*520)).toBe(true);
     await expect(tv.locator('.pandemic-opponent-count').first()).toHaveText('4');
     await expect(deal).toHaveCount(0);
-    await expect(tv.locator('.pandemic-opponent.active .avatar')).toHaveCSS('outline-style','solid');
-    await expect(tv.locator('.pandemic-opponent.active .pandemic-opponent-hand')).toHaveCSS('outline-style','solid');
   }
   for(const p of [host,tv])await expect(p.locator('.pandemic-map')).toBeVisible();
   await expect(phone.locator('.pandemic-board .pandemic-hand')).toBeVisible();
@@ -45,7 +56,7 @@ async function setup(browser,{checkDeal=false,sharedHands=false}={}){
   const room=server.rooms.get(code);
   const publish=()=>host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
   function fixture(){
-    const g=createGame(room.players,undefined,{difficulty:5,openHands:false});room.game=g;
+    const g=createGame(room.players,undefined,{difficulty:4,openHands:false});room.game=g;
     for(const c of Object.values(g.cubes))for(const color of COLORS)c[color]=0;g.supply=Object.fromEntries(COLORS.map(c=>[c,24]));
     g.actor=0;g.players[0].role='operations-expert';g.players[1].role='researcher';g.players[0].hand=['atlanta','chicago','forecast'];g.players[1].hand=['tokyo','paris'];
     return g;
@@ -135,7 +146,10 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await expect(host.locator('.pandemic-hand-area.active')).toHaveCount(0);
     await expect(phone.locator('.pandemic-hand-area.active .pandemic-card').first()).toHaveCSS('outline-style','solid');
     await host.getByRole('button',{name:'Forecast card',exact:true}).click();await host.getByRole('button',{name:'Play event',exact:true}).click();
-    await expect(host.locator('.pandemic-forecast')).toBeVisible();await expect(tv.locator('[data-pile=player-discard] strong')).toHaveText('Forecast');await expect(phone.locator('.pandemic-forecast')).toHaveCount(0);
+    await expect(host.locator('.pandemic-forecast')).toBeVisible();
+    const discardFlight=tv.locator('[data-motion=play][data-discard=player][data-card-id=forecast]');
+    await expect(discardFlight).toHaveCount(1);
+    await expect(tv.locator('[data-pile=player-discard] strong')).toHaveText('Forecast');await expect(phone.locator('.pandemic-forecast')).toHaveCount(0);
     expect(await phone.evaluate(()=>state.game.forecast.cards)).toBeUndefined();
     await host.locator('[data-p-action=forecast-down]').first().click();await host.getByRole('button',{name:'Confirm order',exact:true}).click();await expect(host.locator('.pandemic-forecast')).toHaveCount(0);
     await expect(phone.locator('.pandemic-map')).toHaveAttribute('viewBox','0 0 1280 650');
@@ -147,6 +161,32 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1)).toBe(true);
     await phone.screenshot({path:'test-results/pandemic-portrait.png'});await phone.setViewportSize({width:844,height:390});await expect(phone.locator('.pandemic-map')).toBeVisible();expect(x.errors).toEqual([]);expect(room.game.turn).toBe(2);
   }finally{await x.close();}
+});
+
+test('Pandemic presents setup in order before opening the first turn',async({browser})=>{
+  test.setTimeout(60000);
+  const {tv,host,room,errors,close}=await setup(browser,{scale:.35,trackSetup:true});
+  try{
+    await expect(tv.locator('.pandemic-setup-banner strong')).toHaveText('Deal starting hands');
+    await expect(tv.locator('[data-pile="infection-discard"]')).toHaveAttribute('data-top','');
+    await expect(host.locator('.pandemic-map-frame')).toHaveAttribute('inert','');
+    await expect(tv.locator('.pandemic-setup-banner strong')).toHaveText(/ starts$/,{timeout:30000});
+    await expect(tv.locator('[data-pile="player"] .pile-count')).toHaveText(String(room.game.playerDeck.length));
+    await expect(tv.locator('.pandemic-setup-banner')).toHaveCount(0,{timeout:5000});
+    const stages=await tv.evaluate(()=>window.setupSeen);
+    expect(stages.filter(text=>text.startsWith('Infect ')).map(text=>Number(text.match(/Place (\d)/)[1]))).toEqual([3,3,3,2,2,2,1,1,1]);
+    expect(stages.filter(text=>text.startsWith('Draw an infection card'))).toHaveLength(9);
+    expect(stages.filter(text=>text.startsWith('Discard the infection card'))).toHaveLength(9);
+    expect(stages.findIndex(text=>text.startsWith('4 Epidemic cards'))).toBeGreaterThan(stages.findLastIndex(text=>text.startsWith('Infect ')));
+    expect(stages.filter(text=>text.startsWith('Shuffle an Epidemic into pile'))).toHaveLength(4);
+    expect(stages.filter(text=>text.startsWith('Stack pile'))).toHaveLength(4);
+    const motions=await tv.evaluate(()=>[...window.setupMotions]);
+    expect(motions).toContain('Draw an infection card');
+    expect(motions.filter(title=>title.startsWith('Infect '))).toHaveLength(9);
+    expect(motions).toContain('Discard the infection card');
+    expect(motions.filter(title=>title.startsWith('Stack pile'))).toHaveLength(4);
+    expect(errors).toEqual([]);
+  }finally{await close();}
 });
 
 test('Pandemic shows shared hands and animates cubes out of and back into the supply',async({browser})=>{

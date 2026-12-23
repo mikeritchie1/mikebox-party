@@ -21,7 +21,7 @@ test('Pandemic sets up 48 symmetric cities, all decks, 18 cubes, random roles, p
   assert.equal(DATA.cities.length,48);assert.equal(DATA.roles.length,7);assert.equal(DATA.events.length,5);
   assert.equal(DATA.cities.reduce((n,c)=>n+c.neighbors.length,0),186);
   for(const c of DATA.cities){assert.equal(new Set(c.neighbors).size,c.neighbors.length);for(const id of c.neighbors)assert.ok(CITY[id].neighbors.includes(c.id));}
-  for(const n of [2,3,4])for(const difficulty of [4,5,6]){
+  for(const n of [2,3,4])for(const difficulty of [3,4,6]){
     const g=createGame(seats(n),()=>0,{difficulty,openHands:false}),size={2:4,3:3,4:2}[n];
     assert.ok(g.players.every(p=>p.hand.length===size&&p.city==='atlanta'));assert.equal(new Set(g.players.map(p=>p.role)).size,n);
     assert.equal(g.playerDeck.length,53+difficulty-size*n);assert.equal(g.playerDeck.filter(id=>id.startsWith('epidemic-')).length,difficulty);
@@ -135,7 +135,7 @@ test('Government Grant relocates a station without an action, and empty player d
 });
 
 test('complete bot games across player counts and difficulties conserve every card and cube',()=>{
-  for(let n=2;n<=4;n++)for(const difficulty of [4,5,6])for(let run=0;run<3;run++){
+  for(let n=2;n<=4;n++)for(const difficulty of [3,4,6])for(let run=0;run<3;run++){
     const g=createGame(seats(n),undefined,{difficulty,openHands:true});let actions=0;
     while(!g.finished&&actions++<1200){
       const id=g.forecast?.ownerId||g.pendingConsent?.ownerId||g.players.find(p=>p.hand.length>7&&g.phase==='discard')?.id||g.players[g.actor].id;
@@ -155,9 +155,12 @@ test('Pandemic sockets use four seats, shared readiness/options, private views, 
   const connect=async()=>{const c=io(url,{transports:['websocket']});clients.push(c);c.on('state',s=>c.state=s);await new Promise(r=>c.once('connect',r));return c;};
   const ask=(c,event,data={})=>new Promise(r=>c.emit(event,data,r));const host=await connect(),guest=await connect();
   const created=await ask(host,'create-room',{name:'Host',game:'pandemic'}),code=created.code;await ask(guest,'join-room',{name:'Guest',code});
-  assert.equal(host.state.maxPlayers,4);assert.equal((await ask(guest,'set-options',{difficulty:6,openHands:false})).ok,false);
-  await ask(host,'set-options',{difficulty:5,openHands:false});await ask(host,'add-bot');await ask(host,'add-bot');assert.equal((await ask(host,'add-bot')).ok,false);
+  assert.equal(host.state.maxPlayers,4);assert.equal(host.state.options.difficulty,3);assert.equal((await ask(guest,'set-options',{difficulty:6,openHands:false})).ok,false);
+  await ask(host,'set-options',{difficulty:4,openHands:false});await ask(host,'add-bot');await ask(host,'add-bot');assert.equal((await ask(host,'add-bot')).ok,false);
   await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});assert.equal((await ask(host,'start-game')).ok,true);
+  assert.equal(host.state.game.setup.steps.filter(step=>step.kind==='infection-cubes').length,9);
+  assert.deepEqual(host.state.game.legal,[]);
+  assert.equal((await ask(host,'move',{type:'end-turn'})).ok,false);
   assert.equal(host.state.game.players.find(p=>p.id===guest.state.selfId).hand,undefined);assert.equal(host.state.game.playerDeck,undefined);
   const watcher=await connect();assert.equal((await ask(watcher,'join-room',{name:'TV',code})).spectator,true);assert.equal(watcher.state.game.hand.length,0);
   const room=server.rooms.get(code),ids=room.players.map(p=>p.id);room.game.finished=true;room.game.phase='finished';

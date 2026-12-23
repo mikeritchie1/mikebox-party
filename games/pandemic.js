@@ -6,11 +6,11 @@ export const COLORS=['blue','yellow','black','red'];
 export const CITY=Object.fromEntries(DATA.cities.map(c=>[c.id,c]));
 export const ROLES=Object.fromEntries(DATA.roles.map(r=>[r.id,r]));
 export const EVENTS=Object.fromEntries(DATA.events.map(e=>[e.id,e]));
-export const DEFAULT_OPTIONS=Object.freeze({difficulty:4,openHands:true});
+export const DEFAULT_OPTIONS=Object.freeze({difficulty:3,openHands:true});
 export const RATES=[2,2,2,3,3,4,4];
 export const deckSizeFor=(_n,options=DEFAULT_OPTIONS)=>53+options.difficulty;
 export function validateOptions(data){
-  if(![4,5,6].includes(data.difficulty)||typeof data.openHands!=='boolean')throw new Error('Choose a difficulty and hand visibility.');
+  if(![3,4,6].includes(data.difficulty)||typeof data.openHands!=='boolean')throw new Error('Choose a difficulty and hand visibility.');
   return {difficulty:data.difficulty,openHands:data.openHands};
 }
 function shuffle(cards,random=randomInt){
@@ -63,18 +63,43 @@ export function createGame(seats,random=randomInt,settings={}){
     playerDeck:[],playerDiscard:[],removedPlayerCards:[],infectionDeck:shuffle(DATA.cities.map(c=>c.id),random),infectionDiscard:[],removedInfections:[],
     infectionRate:0,outbreaks:0,epidemicsRemaining:0,infectionsRemaining:0,infectionStarted:false,quietNight:false,
     actor:0,actionsLeft:4,phase:'actions',turn:1,operationsUsed:false,pendingConsent:null,forecast:null,resumePhase:null,log:[],finished:false,won:false,reason:null};
-  for(let i=0;i<9;i++){const city=g.infectionDeck.shift();infectCity(g,city,CITY[city].color,3-Math.floor(i/3),{setup:true});g.infectionDiscard.push(city);}
   const deck=shuffle([...DATA.cities.map(c=>c.id),...DATA.events.map(e=>e.id)],random);
   const size={2:4,3:3,4:2}[seats.length];
   for(let n=0;n<size;n++)for(const p of g.players)p.hand.push(deck.shift());
+  for(let i=0;i<9;i++){const city=g.infectionDeck.shift();infectCity(g,city,CITY[city].color,3-Math.floor(i/3),{setup:true});g.infectionDiscard.push(city);}
   const piles=[],large=Math.ceil(deck.length/options.difficulty),remainder=deck.length%options.difficulty;
   for(let i=0;i<options.difficulty;i++){
     const length=remainder===0?large:i<remainder?large:large-1;
     piles.push(shuffle([...deck.splice(0,length),`epidemic-${i+1}`],random));
   }
   g.playerDeck=piles.flat();
+  g.setupPileSizes=piles.map(pile=>pile.length-1);
   let population=-1;g.players.forEach((p,i)=>p.hand.forEach(id=>{if(CITY[id]?.population>population){population=CITY[id].population;g.actor=i;}}));
   note(g,`${g.players[g.actor].name} starts in Atlanta.`);return g;
+}
+
+// Only live rooms play the timed presentation. The engine starts with the
+// completed setup so rules, legal moves and simulations share one state.
+export function startPresentation(g,scale){
+  const dealInterval=520,splitInterval=240,cubeInterval=560;
+  const steps=[{kind:'deal',interval:dealInterval,duration:g.players.reduce((sum,p)=>sum+p.hand.length,0)*dealInterval+1050},
+    {kind:'station',duration:1050}];
+  g.infectionDiscard.forEach((city,index)=>{
+    const cubes=3-Math.floor(index/3);
+    steps.push({kind:'infection-reveal',city,cubes,duration:1450},
+      {kind:'infection-cubes',city,cubes,interval:cubeInterval,duration:cubes*cubeInterval+720},
+      {kind:'infection-discard',city,cubes,duration:1000});
+  });
+  const size=g.setupPileSizes.reduce((sum,n)=>sum+n,0);
+  steps.push({kind:'epidemics',duration:2400},{kind:'split',interval:splitInterval,duration:size*splitInterval+1050});
+  g.setupPileSizes.forEach((_,pile)=>steps.push({kind:'shuffle',pile,duration:1500}));
+  g.setupPileSizes.forEach((_,pile)=>steps.push({kind:'stack',pile,duration:850}));
+  steps.push({kind:'first-player',duration:3300});
+  const started=Date.now();
+  g.presentation={steps,scale,started,endsAt:started+Math.ceil(steps.reduce((sum,step)=>sum+step.duration,0)*scale)};
+}
+export function presentationRemaining(g){
+  return g.finished?0:Math.max(0,(g.presentation?.endsAt||0)-Date.now());
 }
 
 function overflow(g){return g.players.find(p=>p.hand.length>7);}
@@ -139,6 +164,7 @@ function eventActions(g,p){
   return result;
 }
 export function legalActions(g,id){
+  if(presentationRemaining(g))return [];
   if(g.finished)return [];
   const p=g.players.find(p=>p.id===id);if(!p)return [];
   const result=eventActions(g,p);
@@ -190,6 +216,7 @@ function matches(legal,input){
 function eventCost(g,p,id){if(p.storedEvent===id){p.storedEvent=null;g.removedPlayerCards.push(id);}else discard(g,p,id);}
 function buildStation(g,move){if(move.replaceStationId)g.stations.splice(g.stations.indexOf(move.replaceStationId),1);g.stations.push(move.city);}
 export function act(g,id,input,context={}){
+  if(presentationRemaining(g))throw new Error('Wait for the setup to finish.');
   if(!input||typeof input!=='object')throw new Error('Choose an available action.');
   const p=g.players.find(p=>p.id===id);if(!p||g.finished)throw new Error('Players can act while the game is running.');
   const action=legalActions(g,id).find(a=>matches(a,input));if(!action)throw new Error('That action is not available now.');
@@ -254,7 +281,10 @@ export function turnClock(){return null;}
 export function expireTurn(g){return g;}
 export function gameView(g,id){
   const own=g.players.find(p=>p.id===id),pending=g.pendingConsent;
-  return {id:g.id,activity:g.activity,options:g.options,players:g.players.map(p=>({id:p.id,name:p.name,role:p.role,city:p.city,count:p.hand.length,storedEvent:p.storedEvent?cardInfo(p.storedEvent):null,...(g.options.openHands||p.id===id?{hand:p.hand.map(cardInfo)}:{})})),
+  const setup=presentationRemaining(g)?{
+    steps:g.presentation.steps,scale:g.presentation.scale,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes
+  }:null;
+  return {id:g.id,activity:g.activity,options:g.options,setup,players:g.players.map(p=>({id:p.id,name:p.name,role:p.role,city:p.city,count:p.hand.length,storedEvent:p.storedEvent?cardInfo(p.storedEvent):null,...(g.options.openHands||p.id===id?{hand:p.hand.map(cardInfo)}:{})})),
     hand:own?own.hand.map(cardInfo):[],cubes:g.cubes,supply:g.supply,cures:g.cures,eradicated:Object.fromEntries(COLORS.map(c=>[c,eradicated(g,c)])),stations:g.stations,
     playerDeckCount:g.playerDeck.length,playerDiscard:g.playerDiscard.map(cardInfo),removedPlayerCards:g.removedPlayerCards.map(cardInfo),infectionDeckCount:g.infectionDeck.length,infectionDiscard:g.infectionDiscard.map(cardInfo),removedInfections:g.removedInfections,
     infectionRate:RATES[g.infectionRate],infectionRateIndex:g.infectionRate,outbreaks:g.outbreaks,quietNight:g.quietNight,epidemicsRemaining:g.epidemicsRemaining,infectionsRemaining:g.infectionsRemaining,

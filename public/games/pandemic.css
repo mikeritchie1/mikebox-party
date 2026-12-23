@@ -788,3 +788,44 @@ body.phone-device.pandemic-playing .pandemic-opponent-card.face-up img {display:
 .pandemic-piece-flight svg {display:block;width:100%;height:100%;fill:var(--piece-color);overflow:visible}
 .p-piece-arriving {visibility:hidden}
 .pandemic-hand-mode .pandemic-piece-flight {visibility:hidden}
+
+.pandemic-difficulty output{min-width:116px;text-align:center}
+.pandemic-setting-up .pandemic-turn{visibility:hidden}
+.pandemic-setting-up .pandemic-actions{visibility:hidden}
+.pandemic-setting-up .pandemic-setup-banner{
+  position:absolute;z-index:82;left:50%;bottom:calc(var(--foot) - 45px);
+  transform:translateX(-50%);min-width:min(370px,80%);padding:7px 14px;
+  border:1px solid #709da7;border-radius:9px;background:#102d40;color:#f4fbfb;text-align:center;
+  display:grid;gap:3px;pointer-events:none;
+}
+.pandemic-setup-banner strong{font-size:16px}
+.pandemic-setup-banner small{font-size:12px;color:#c4e2e6}
+.pandemic-setting-up.pandemic-spectating .pandemic-setup-banner{bottom:8px}
+.pandemic-setting-up .pandemic-setup-infection{
+  position:absolute;z-index:83;left:8px;top:calc(var(--top) + 24px);
+  width:clamp(66px,9vw,120px);aspect-ratio:5/7;pointer-events:none;
+}
+.pandemic-setup-infection .pandemic-infection-card{width:100%;height:100%;margin:0}
+.pandemic-setup-infection .pandemic-infection-card header{font-size:8cqw}
+.pandemic-setting-up .pandemic-setup-deck{
+  position:absolute;z-index:80;inset:var(--top) max(12px,10%) var(--foot);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  border:1px solid #598395;border-radius:12px;background:#0c2639f5;pointer-events:none;
+  --setup-card-width:clamp(36px,5.2vw,72px);
+}
+.pandemic-setup-epidemics,.pandemic-setup-piles{display:flex;gap:clamp(8px,2vw,26px)}
+.pandemic-setup-epidemics>div,.pandemic-setup-blue,.pandemic-setup-piles .pandemic-card-back{
+  width:var(--setup-card-width);aspect-ratio:5/7;
+}
+.pandemic-setup-deck .pandemic-epidemic-card,.pandemic-setup-blue .pandemic-card-back,
+.pandemic-setup-flight>.pandemic-card-back{width:100%;height:100%}
+.pandemic-setup-piles>div{text-align:center}
+.pandemic-setup-piles small{font-size:11px}
+.pandemic-setup-deck .used{visibility:hidden}
+body.phone-device.pandemic-playing .pandemic-setup-deck{gap:5px;--setup-card-width:clamp(32px,14vmin,54px)}
+body.phone-device.pandemic-playing .pandemic-setup-banner strong{font-size:13px}
+body.phone-device.pandemic-playing .pandemic-setup-banner small{font-size:10px}
+body.phone-device.pandemic-playing .pandemic-setting-up .pandemic-setup-banner{padding:3px 8px;bottom:calc(var(--foot) - 19px)}
+body.phone-device.pandemic-playing .pandemic-setting-up.pandemic-spectating .pandemic-setup-banner{bottom:3px}
+.pandemic-setup-blue{position:relative}
+.pandemic-setup-blue strong{position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 3px #000}

@@ -120,6 +120,12 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
     clearTimeout(room.botTimer);
     if (!room.game || room.game.finished || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
     const gameEngine = engine(room);
+    const setupWait=gameEngine.presentationRemaining?.(room.game);
+    if(setupWait){
+      room.botTimer=setTimeout(()=>broadcast(room),setupWait);
+      room.botTimer.unref();
+      return;
+    }
     const actor = room.game.players[room.game.actor]?.id;
     const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&gameEngine.legalActions(room.game,id).length);
     if (!id) return;
@@ -352,6 +358,7 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
       if (room.players.some(p => !p.ready)) throw new Error('All players must be ready before starting.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or remove them first.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
+      engine(room).startPresentation?.(room.game,timerScale);
       room.status = 'playing';
       broadcast(room);
       return {};
@@ -376,6 +383,7 @@ export function createPartyServer({ botDelay, timerScale = 1 } = {}) {
       if (!room.game?.finished) throw new Error('Finish this game first.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
+      engine(room).startPresentation?.(room.game,timerScale);
       broadcast(room); return {};
     });
     on('back-to-lobby', () => {
