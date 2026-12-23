@@ -157,7 +157,7 @@ window.PandemicGame=(()=>{
       </div>
       <div data-metric="stations" class="pandemic-track station-track" role="img" aria-label="${stationsLeft} research stations remaining">
         <div class="pandemic-station-grid" aria-hidden="true">${Array.from({length:6},(_,i)=>`<svg data-piece="station-supply-${i}" viewBox="0 0 16 16" class="${i<stationsLeft?'in-supply':''}"><path d="M2 7 8 2l6 5h-2v7H9v-4H7v4H4V7z"/></svg>`).join('')}</div>
-        <small>Research stations left <strong>${stationsLeft}</strong></small>
+        <small>Research stations</small>
       </div>
       ${g.quietNight?'<span class="pandemic-quiet" title="The next infection step is skipped">&#9789;</span>':''}
     </div>`;
@@ -622,6 +622,14 @@ window.PandemicGame=(()=>{
     for(const flight of page.querySelectorAll('.pandemic-piece-flight[data-target]')){
       arrivalPieces(page,flight.dataset.target).forEach(piece=>piece.classList.add('p-piece-arriving'));
     }
+    syncCityCubeCounts(page);
+  }
+  function syncCityCubeCounts(page){
+    for(const label of page.querySelectorAll('.city-cube-count')){
+      const count=label.parentElement.querySelectorAll('.city-cubes rect:not(.p-piece-arriving)').length;
+      const text=count?String(count):'';
+      if(label.textContent!==text)label.textContent=text;
+    }
   }
   function relativeRect(element,area){
     const r=ctx.rect(element);
@@ -908,6 +916,7 @@ window.PandemicGame=(()=>{
         flight.remove();
         if(currentPage?.isConnected&&!currentPage.querySelector(`.pandemic-piece-flight[data-target="${target}"]`)){
           arrivalPieces(currentPage,target).forEach(piece=>piece.classList.remove('p-piece-arriving'));
+          if(kind==='cube')syncCityCubeCounts(currentPage);
         }
       };
       animation.onfinish=()=>{
@@ -1051,7 +1060,8 @@ window.PandemicGame=(()=>{
         const x=(i%cubeRowSize-(count-1)/2)*7-3;
         return `<rect data-piece="cube-${c.id}-${color}-${index}" x="${x}" y="${17+row*8}" width="6" height="6" rx="1" fill="${colors[color]}"/>`;
       }).join('');
-      return `<g class="pandemic-city-node" transform="translate(${x} ${y})" role="img" data-city="${c.id}" aria-label="${c.name}, ${cubes.length} disease cubes"><circle class="city-hit" r="22"/><circle class="city-ring" r="12"/><circle class="city-dot" r="7" fill="${colors[c.color]}"/><text class="pandemic-city-name" x="${labelX}" y="${labelY}" text-anchor="${anchor}">${esc(c.name)}</text>${g.stations.includes(c.id)?`<path data-piece="station-${c.id}" class="research-station" d="M-19 10v-12l-7-6-7 6v12h14m-9-1V3h4v6"/>`:''}<g class="city-cubes">${cubeMarkup}</g>${occupants.map((p,i)=>`<g class="map-pawn" data-pawn="${p.id}" transform="translate(${i*17-(occupants.length-1)*8.5} -37)"><path data-piece="pawn-${p.id}" d="M-6 8-4 0a5 5 0 1 1 8 0l2 8Z" fill="${R(p.role).color}"/><title>${esc(p.name)} · ${R(p.role).name}</title></g>`).join('')}</g>`;
+      const cubeCount=cubes.length?`<text class="city-cube-count" text-anchor="middle" dominant-baseline="central" aria-hidden="true">${cubes.length}</text>`:'';
+      return `<g class="pandemic-city-node" transform="translate(${x} ${y})" role="img" data-city="${c.id}" aria-label="${c.name}, ${cubes.length} disease cubes"><circle class="city-hit" r="22"/><circle class="city-ring" r="12"/><circle class="city-dot" r="7" fill="${colors[c.color]}"/>${cubeCount}<text class="pandemic-city-name" x="${labelX}" y="${labelY}" text-anchor="${anchor}">${esc(c.name)}</text>${g.stations.includes(c.id)?`<path data-piece="station-${c.id}" class="research-station" d="M-19 10v-12l-7-6-7 6v12h14m-9-1V3h4v6"/>`:''}<g class="city-cubes">${cubeMarkup}</g>${occupants.map((p,i)=>`<g class="map-pawn" data-pawn="${p.id}" transform="translate(${i*17-(occupants.length-1)*8.5} -37)"><path data-piece="pawn-${p.id}" d="M-6 8-4 0a5 5 0 1 1 8 0l2 8Z" fill="${R(p.role).color}"/><title>${esc(p.name)} · ${R(p.role).name}</title></g>`).join('')}</g>`;
     }).join('')}</svg>`;
   }
   function pendingMarkup(g){

@@ -109,6 +109,9 @@ test('all city cards share the atlas template and locate each city on the map',a
     const infectedCity=map.getByRole('img',{name:'Chicago, 1 disease cubes'});
     await infectedCity.locator('.city-dot').click({timeout:5000});
     await expect(infectedCity.locator('.city-cubes rect')).toHaveCount(1);
+    await expect(infectedCity.locator('.city-cube-count')).toHaveText('1');
+    await expect(map.locator('[data-city="atlanta"] .city-cube-count')).toHaveText('8');
+    await expect(map.locator('[data-city="london"] .city-cube-count')).toHaveCount(0);
     await expect(tv.locator('.pandemic-inline-panel,.pandemic-card-preview,dialog[open]')).toHaveCount(0);
     await expect(map.locator(':scope > circle,.geo-leader')).toHaveCount(0);
     const wrapRoutes=map.locator('.pandemic-wrap-route');
@@ -254,8 +257,9 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await expect(tv.locator(`.pandemic-piece-flight.pawn[data-target="pawn-${g.players[0].id}"]`)).toHaveCount(1);
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=build]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').first().click();expect(g.stations).toContain('chicago');
     const stations=tv.locator('[data-focus-metric="stations"]');
-    await expect(stations.locator('.pandemic-focus-before small')).toHaveText('Research stations left 5');
-    await expect(stations.locator('.pandemic-focus-after small')).toHaveText('Research stations left 4');
+    await expect(stations.locator('.pandemic-focus-before small')).toHaveText('Research stations');
+    await expect(stations.locator('.pandemic-focus-before .in-supply')).toHaveCount(5);
+    await expect(stations.locator('.pandemic-focus-after .in-supply')).toHaveCount(4);
     await expect(tv.locator('.pandemic-piece-flight.station[data-target="station-chicago"]')).toHaveCount(1);
     await expect(tv.getByRole('img',{name:'4 research stations remaining'}).locator('.in-supply')).toHaveCount(4);
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list').getByRole('button',{name:/Atlanta/}).click();
@@ -418,6 +422,8 @@ test('Pandemic shows shared hands and animates cubes out of and back into the su
     expect(centered).toBe(true);
     await tv.screenshot({path:'test-results/pandemic-metric-focus.png'});
     await expect(cube).toBeVisible();
+    const cityCount=tv.locator('[data-city="atlanta"] .city-cube-count');
+    await expect(cityCount).toHaveText('1');
     await expect(blue).toHaveCount(0);
     await phone.getByRole('button',{name:'Game actions',exact:true}).click();
     await phone.locator('[data-p-action=action-group][data-type=treat]').click();
@@ -425,6 +431,7 @@ test('Pandemic shows shared hands and animates cubes out of and back into the su
     await expect(tv.locator('.pandemic-piece-flight.cube[data-target="supply-blue-23"]')).toHaveCount(1);
     await expect(tv.locator('[data-piece="supply-blue-23"].in-supply')).toBeVisible();
     await expect(cube).toHaveCount(0);
+    await expect(cityCount).toHaveCount(0);
   }finally{await close();}
 });
 
