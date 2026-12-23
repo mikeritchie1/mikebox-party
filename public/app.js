@@ -1080,7 +1080,7 @@ document.addEventListener('click', async event => {
 document.addEventListener('change', async event => {
   if(['pandemic-difficulty','pandemic-open-hands'].includes(event.target.id)){
     const difficulty=+document.querySelector('#pandemic-difficulty').value;
-    const openHands=event.target.id==='pandemic-difficulty'?difficulty===4:document.querySelector('#pandemic-open-hands').checked;
+    const openHands=document.querySelector('#pandemic-open-hands').value==='shared';
     try{await request('set-options',{difficulty,openHands});}catch(error){toast(error.message);}return;
   }
   if(['option-public','option-private'].includes(event.target.id)) {
