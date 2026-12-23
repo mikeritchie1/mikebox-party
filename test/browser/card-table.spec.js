@@ -45,7 +45,8 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     await expect(hostHand.locator('.ct-card')).toHaveCount(5);
     await expect(spectatorTable.locator(`[data-card="${id}"]`)).toBeVisible();
     await guestTable.locator(`[data-card="${id}"]`).click();
-    await expect(guest.getByRole('dialog')).toBeVisible();
+    await expect(guest.locator('.ct-preview img')).toBeVisible();
+    await expect(guest.getByRole('dialog')).toHaveCount(0);
     await expect(guest.getByRole('button', { name: 'Take back' })).toHaveCount(0);
     expect(await guest.evaluate(async cardId => {
       try {
@@ -55,7 +56,8 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
         return error.message;
       }
     }, id)).toContain('only take back a card you played');
-    await guest.getByRole('button', { name: 'Close dialog' }).click();
+    await guest.getByRole('region', { name: 'Shared table' }).getByRole('heading').click();
+    await expect(guest.locator('.ct-preview')).toHaveCount(0);
 
     await page.getByRole('region', { name: 'Shared table' }).locator(`[data-card="${id}"]`).click();
     await page.getByRole('button', { name: 'Take back' }).click();

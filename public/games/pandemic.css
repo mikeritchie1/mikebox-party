@@ -228,7 +228,7 @@ body.pandemic-playing .header-toggle { z-index:100; }
 
 .pandemic-opponent-count { inset:0; top:0; left:0; transform:none; display:grid; place-items:center; min-width:0; padding:0; border-radius:0; background:none; color:#263d2a; font-size:16px; font-weight:800; line-height:1; text-shadow:0 0 4px #fff1b5,1px 0 #fff1b5,-1px 0 #fff1b5,0 1px #fff1b5,0 -1px #fff1b5; }
 .pandemic-board-decks { position:absolute; z-index:5; left:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; }
-.pandemic-page .pandemic-board-decks button { position:relative; padding:0; min-width:0; min-height:0; border:0; background:transparent; }
+.pandemic-page .pandemic-board-decks .pandemic-deck-count { position:relative; padding:0; min-width:0; min-height:0; border:0; background:transparent; }
 .pandemic-board-decks img { display:block; width:clamp(42px,7vh,75px); height:auto; border-radius:5px; }
 .pandemic-board-decks .pile-count { position:absolute!important; inset:0; }
 .pandemic-hand-mode .pandemic-board-decks { display:none; }
@@ -371,7 +371,7 @@ body.pandemic-playing .header-toggle { z-index:100; }
 }
 .pandemic-page.pandemic-board, .pandemic-page.pandemic-spectating { --pandemic-board-card-width:125px; --pandemic-board-card-height:150px; }
 .pandemic-page .pandemic-board-decks { flex-direction:row; gap:5px; }
-.pandemic-page .pandemic-board-decks button { width:var(--pandemic-board-card-width); height:var(--pandemic-board-card-height); }
+.pandemic-page .pandemic-board-decks .pandemic-deck-count { width:var(--pandemic-board-card-width); height:var(--pandemic-board-card-height); }
 .pandemic-page .pandemic-board-decks img { width:100%; height:100%; object-fit:fill; }
 .pandemic-board .pandemic-hand { --pandemic-card-width:var(--pandemic-board-card-width); }
 .pandemic-page.pandemic-board .pandemic-hand .pandemic-card, .pandemic-page.pandemic-board .pandemic-own-role { width:var(--pandemic-board-card-width); height:var(--pandemic-board-card-height); }
@@ -395,12 +395,27 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-event-timing { position:absolute; z-index:2; top:23%; left:0; width:100%; background:#192a31; color:white; text-align:center; font:italic bold 4.2cqw/1.5 sans-serif; }
 .pandemic-event-art { position:absolute; top:28%; left:0; width:100%; height:43%; object-fit:cover; }
 .pandemic-event-rules { position:absolute; left:6%; right:6%; bottom:5%; min-height:24%; display:flex; align-items:center; justify-content:center; padding:3%; background:#fff8e9; border:1px solid #b28e56; text-align:center; font:700 4.8cqw/1.12 sans-serif; }
-.pandemic-epidemic-card { width:140px; height:196px; padding:8px; border:4px solid #2a6759; border-radius:7px; background:linear-gradient(150deg,#143b36,#2e795d); color:#fff; }
-.pandemic-epidemic-card header { padding:3px; background:#edf2df; color:#17382e; text-align:center; font-weight:900; text-transform:uppercase; }
-.pandemic-epidemic-card ol { list-style:none; margin:5px 0 0; padding:0; }
-.pandemic-epidemic-card li { display:flex; flex-direction:column; gap:1px; margin:4px 0; }
-.pandemic-epidemic-card li strong { font-size:10px; text-transform:uppercase; }
-.pandemic-epidemic-card li span { font-size:7px; line-height:1.15; color:#f0e996; }
+.pandemic-epidemic-card {
+  display:flex;flex-direction:column;width:140px;height:auto;aspect-ratio:5/7;
+  box-sizing:border-box;container-type:inline-size;overflow:hidden;
+  border:2px solid #8cca76;border-radius:7px;color:#f5ffe7;
+  background:repeating-linear-gradient(135deg,#c1ff830a 0 1px,transparent 1px 8px),
+    radial-gradient(ellipse at top right,#467d39,#102e27 78%);
+}
+.pandemic-epidemic-card header {
+  margin:5cqw 6cqw 1cqw;padding:3cqw 2cqw;border-block:1px solid #d9ff9b;
+  color:#edffce;text-align:center;text-transform:uppercase;
+  font:700 13cqw/.95 "Barlow Condensed", sans-serif;
+  letter-spacing:.07em;
+}
+.pandemic-epidemic-card ol {
+  flex:1;display:flex;flex-direction:column;justify-content:space-evenly;
+  list-style:none;margin:0;padding:2cqw 7cqw 5cqw;
+}
+.pandemic-epidemic-card li {display:grid;gap:1cqw}
+.pandemic-epidemic-card li strong {color:#e2f690;font-size:8cqw;line-height:1;text-transform:uppercase}
+.pandemic-epidemic-card li span {font-size:6.7cqw;line-height:1.13}
+
 .pandemic-infection-card { width:196px; height:140px; position:relative; overflow:hidden; border:4px solid #43835e; border-radius:7px; background:#153b2f; color:white; text-align:left; }
 .pandemic-infection-card header { position:absolute; z-index:1; inset:0 0 auto; display:flex; justify-content:space-between; align-items:center; padding:4px 7px; background:#122d25e8; font:bold 10px sans-serif; text-transform:uppercase; letter-spacing:.1em; }
 .pandemic-infection-card header span { width:10px; height:10px; border-radius:50%; background:var(--disease); }
@@ -414,8 +429,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-card-back.infection::after { content:'+'; color:#9fe196; }
 .pandemic-epidemic-display { position:absolute; z-index:12; left:12px; top:50%; transform:translateY(-50%); }
 .pandemic-epidemic-display .pandemic-epidemic-card { width:175px; height:245px; }
-.pandemic-epidemic-display .pandemic-epidemic-card li strong { font-size:13px; }
-.pandemic-epidemic-display .pandemic-epidemic-card li span { font-size:9px; }
 
 /* Two consistently sized cards per row in the deck gallery. */
 dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-width:none; }
@@ -428,11 +441,6 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-gallery-roles .pandemic-character-card header { font-size:7cqw; padding:3cqw; }
 .pandemic-gallery-roles .pandemic-character-card img { height:43%; margin:2% 0; }
 .pandemic-gallery-roles .pandemic-character-card ul { font-size:4.5cqw; line-height:1.25; padding:4cqw 3cqw 4cqw 9cqw; }
-.pandemic-deck-gallery .pandemic-epidemic-card { padding:5cqw; }
-.pandemic-deck-gallery .pandemic-epidemic-card header { font-size:8cqw; }
-.pandemic-deck-gallery .pandemic-epidemic-card li { gap:1cqw; margin:4cqw 0; }
-.pandemic-deck-gallery .pandemic-epidemic-card li strong { font-size:6cqw; }
-.pandemic-deck-gallery .pandemic-epidemic-card li span { font-size:4.5cqw; line-height:1.2; }
 .pandemic-deck-gallery .pandemic-infection-card header { font-size:5cqw; }
 .pandemic-deck-gallery .pandemic-infection-card strong { font-size:8cqw; }
 @media (orientation:portrait) and (max-width:1100px) {
@@ -457,11 +465,6 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-card-back::after { font-size:85cqw; }
 .pandemic-card-back.infection::after { content:'\2623'; font-size:70cqw; }
 .pandemic-deck-gallery .pandemic-epidemic-card { display:flex; flex-direction:column; text-align:left; }
-.pandemic-deck-gallery .pandemic-epidemic-card header { font-size:9cqw; }
-.pandemic-deck-gallery .pandemic-epidemic-card ol { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; margin:3cqw 0 0; }
-.pandemic-deck-gallery .pandemic-epidemic-card li { margin:0; gap:1.5cqw; }
-.pandemic-deck-gallery .pandemic-epidemic-card li strong { font-size:8cqw; line-height:1; }
-.pandemic-deck-gallery .pandemic-epidemic-card li span { font-size:5.5cqw; line-height:1.18; }
 
 /* One aspect ratio for the table, hand, gallery and travelling cards. */
 .pandemic-atlas-map {background:radial-gradient(ellipse,#c2e0ed,#a9cddd)}
@@ -501,7 +504,7 @@ body.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) :is(.pandemic-acti
 }
 body.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-actions{right:14px;left:auto;bottom:auto}
 body.pandemic-playing .pandemic-page .pandemic-board-decks{display:flex;left:12px;flex-direction:column;gap:8px}
-body.pandemic-playing .pandemic-page .pandemic-board-decks button{width:var(--deck-w);height:calc(var(--deck-w)*1.4)}
+body.pandemic-playing .pandemic-page .pandemic-board-decks .pandemic-deck-count{width:var(--deck-w);height:calc(var(--deck-w)*1.4)}
 .p-discards {left:calc(16px + var(--deck-w));display:flex;flex-direction:column;gap:8px;z-index:6}
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area{height:calc(var(--hand-h) + 14px);inset:auto 8px 0;padding:4px 0 4px 12px;gap:12px;flex-direction:row}
 body.pandemic-playing .pandemic-page .pandemic-hand{--pandemic-card-width:var(--hand-w)!important;flex:1 1 0;width:auto;justify-content:center;padding:0}
@@ -521,9 +524,6 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn{inset:5px
 .pandemic-page .pandemic-card-preview{z-index:80;max-height:98%;overflow-y:auto}
 .pandemic-page .pandemic-card-preview .pandemic-card{flex:none}
 .pandemic-page .pandemic-epidemic-display{pointer-events:none}
-.pandemic-epidemic-card {position:relative;overflow:hidden;padding:0!important;border:0;aspect-ratio:5/7}
-.pandemic-epidemic-card{background:#194230 url('/games/pandemic/epidemic-card.png') 65% 50% / 108% auto no-repeat}
-.pandemic-epidemic-card :is(header,ol){position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .pandemic-infection-card {aspect-ratio:5/7;width:155px;height:auto;container-type:inline-size}
 .pandemic-infection-card svg{background:#0c282e;display:block}
 .pandemic-infection-card strong{font:700 8cqw/1.1 system-ui;overflow-wrap:anywhere}
@@ -717,7 +717,7 @@ body.pandemic-playing .pandemic-page .pandemic-opponent:nth-child(4){left:0;righ
 .pandemic-page .pandemic-discard.has-card {border-style:solid;border-color:var(--disease);background:#19435c}
 .pandemic-page .pandemic-discard.has-card.infection {border-color:#86cf9f;background:#205145}
 .pandemic-page .pandemic-discard.has-card {padding:0;border:0}
-.pandemic-page .pandemic-discard > :is(.pandemic-card,.pandemic-infection-card) {
+.pandemic-page .pandemic-discard > :is(.pandemic-card,.pandemic-infection-card,.pandemic-epidemic-card) {
   width:100%;height:100%;margin:0;container-type:inline-size;
 }
 .pandemic-discard .pandemic-infection-card header {padding:4% 5%;font-size:7cqw}
@@ -792,12 +792,15 @@ body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
 .pandemic-setup-infection .pandemic-infection-card{width:100%;height:100%;margin:0}
 .pandemic-setup-infection .pandemic-infection-card header{font-size:8cqw}
 .pandemic-setting-up .pandemic-setup-deck{
-  position:absolute;z-index:80;inset:var(--top) max(12px,10%) var(--foot);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-  border:1px solid #598395;border-radius:12px;background:#0c2639f5;pointer-events:none;
-  --setup-card-width:clamp(36px,5.2vw,72px);
+  position:absolute;z-index:80;inset:4px 8px calc(var(--foot) + 42px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  pointer-events:none;container-type:size;
+  --setup-card-width:min(160px,16cqw,calc((100cqh - 26px) / 2.8));
 }
-.pandemic-setup-epidemics,.pandemic-setup-piles{display:flex;gap:clamp(8px,2vw,26px)}
+.pandemic-setup-deck:not(:has(.pandemic-setup-stacks)) {
+  --setup-card-width:min(220px,17cqw,66cqh);
+}
+.pandemic-setup-epidemics,.pandemic-setup-piles,.pandemic-setup-stacks{display:flex;gap:clamp(4px,1.4vw,18px)}
 .pandemic-setup-epidemics>div,.pandemic-setup-blue,.pandemic-setup-piles .pandemic-card-back{
   width:var(--setup-card-width);aspect-ratio:5/7;
 }
@@ -806,7 +809,7 @@ body.pandemic-playing .pandemic-page .open-hands .pandemic-opponent-count {
 .pandemic-setup-piles>div{text-align:center}
 .pandemic-setup-piles small{font-size:11px}
 .pandemic-setup-deck .used{visibility:hidden}
-body.phone-device.pandemic-playing .pandemic-setup-deck{gap:5px;--setup-card-width:clamp(32px,14vmin,54px)}
+body.phone-device.pandemic-playing .pandemic-setup-deck{gap:4px;bottom:calc(var(--foot) + 24px)}
 body.phone-device.pandemic-playing .pandemic-setup-banner strong{font-size:13px}
 body.phone-device.pandemic-playing .pandemic-setup-banner small{font-size:10px}
 body.phone-device.pandemic-playing .pandemic-setting-up .pandemic-setup-banner{padding:3px 8px;bottom:calc(var(--foot) - 19px)}
@@ -840,7 +843,7 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
   --foot:calc(var(--hand-h) + 12px);
 }
 body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
-  inset:4px 8px auto;min-height:0;z-index:4;pointer-events:none;
+  inset:auto 8px 4px;min-height:0;z-index:4;pointer-events:none;
 }
 .pandemic-map-frame .pandemic-turn button {pointer-events:auto}
 .pandemic-map-frame .pandemic-status-text {
@@ -857,9 +860,32 @@ body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
 }
 .pandemic-inline-panel h2 {margin:0 28px 10px 0;font-size:18px}
 .pandemic-panel-close {position:absolute;top:5px;right:6px;padding:3px 8px}
-.pandemic-inline-panel .pandemic-reference-card {grid-template-columns:1fr;gap:5px}
+.pandemic-inline-panel:has(.pandemic-reference-card) {
+  inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  width:min(940px,calc(100% - 16px));overflow:visible;
+  padding:clamp(6px,2vmin,16px);
+}
+.pandemic-inline-panel .pandemic-reference-card {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(3px,1vmin,8px);
+  padding:clamp(4px,1vmin,12px);margin:0 0 4px;
+}
 .pandemic-inline-panel .pandemic-reference-card:before {display:none}
-.pandemic-inline-panel .pandemic-reference-card button {min-height:34px}
+.pandemic-inline-panel .pandemic-reference-card button {
+  min-height:0;gap:2px;padding:clamp(3px,1vmin,9px);
+}
+.pandemic-inline-panel .pandemic-reference-card strong {font-size:clamp(10px,2.5vmin,15px)}
+.pandemic-inline-panel .pandemic-reference-card button span {font-size:clamp(9px,2.2vmin,13px)}
+.pandemic-actions > button[data-p-action="actions"] {width:max-content;min-width:100%;font-size:clamp(11px,2.5vmin,16px);font-weight:800}
+body.phone-device.pandemic-playing .pandemic-actions > button[data-p-action="actions"] {
+  width:32px;min-width:32px;padding-inline:0;font-size:9px;
+}
+.pandemic-actions > .pandemic-action-ready {border-color:#a7ecb6;background-color:#42614f;box-shadow:0 0 0 2px #82d69b70}
+@media (prefers-reduced-motion:no-preference) {
+  .pandemic-actions > .pandemic-action-ready {animation:lobby-ready-glow 1.7s ease-in-out infinite}
+}
+.pandemic-card-preview > :is(.pandemic-infection-card,.pandemic-epidemic-card) {
+  width:clamp(110px, min(20vw,42vh), 260px);height:auto;
+}
 .pandemic-city-node.travel-destination .city-hit {fill:#e6f9bb20}
 .pandemic-city-node.travel-destination:focus .city-ring {stroke-width:5}
 

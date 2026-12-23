@@ -74,6 +74,45 @@ test('simultaneous socket attacks share the defender capacity and bots can attac
   assert.equal(g.table.length,2);assert.equal(g.table[1].attack.id,'spades-6');assert.equal(g.actor,1);
 });
 
+test('a bot defends consecutive cards quickly and pauses before taking', async t => {
+  const delay = 800;
+  const { connect, party } = await setup(t, { botDelay: delay });
+  const host = await connect(), defender = await connect();
+  const { code } = await ask(host, 'create-room', { name: 'Host' });
+  await ask(defender, 'join-room', { code, name: 'Defender' });
+  await start(host);
+  const room = party.rooms.get(code), game = room.game;
+  const card = (suit, rank) => ({ id: `${suit}-${rank}`, suit, rank });
+  room.players[1].bot = true;
+  game.players[0].hand = [card('clubs', 10)];
+  game.players[1].hand = [card('clubs', 7), card('diamonds', 7), card('hearts', 8)];
+  Object.assign(game, {
+    attacker: 0, refillAttacker: 0, defender: 1, actor: 1, attackers: [0],
+    phase: 'defend', trump: 'spades', limit: 4, passed: [],
+    table: ['clubs', 'diamonds', 'spades'].map(suit => ({ attack: card(suit, 6), defense: null })),
+  });
+  game.activity++;
+  const times = [];
+  const finished = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Bot did not finish defending')), 5000);
+    host.on('state', ({ game }) => {
+      const covered = game.table.filter(pair => pair.defense).length;
+      if (covered > times.length) times.push(performance.now());
+      if (game.taking) {
+        clearTimeout(timer);
+        resolve(performance.now());
+      }
+    });
+  });
+  const started = performance.now();
+  await ask(host, 'update-profile', { name: 'Host', avatar: 'fox' });
+  const took = await finished;
+  assert.equal(times.length, 2);
+  assert.ok(times[0] - started >= delay - 20);
+  assert.ok(times[1] - times[0] < delay - 100);
+  assert.ok(took - times[1] >= delay - 20);
+});
+
 test('only hosts restart or return finished games to the lobby without moving any seats', async t => {
   const {connect,party}=await setup(t);const host=await connect();const guest=await connect();const watcher=await connect();
   const {code}=await ask(host,'create-room',{name:'Host'});

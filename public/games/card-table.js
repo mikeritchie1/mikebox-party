@@ -67,14 +67,11 @@
     const card = location === 'hand' ? state.game.hand.find(entry => entry.id === id) : publicEntry?.card;
     if (!card) return '';
 
-    const owner = publicEntry && state.players.find(player => player.id === publicEntry.playerId);
     const move = location === 'hand' ? 'play' : publicEntry.playerId === state.selfId ? 'take-back' : '';
-    return `<div class="ct-preview">
-      <h2 id="modal-title">${esc(card.label)}</h2>
-      ${owner ? `<p>Played by ${esc(owner.name)}</p>` : ''}
+    return `<aside class="ct-preview" aria-label="Selected card" data-card="${esc(id)}">
       <img src="${imageUrl(card)}" alt="${esc(card.label)}" width="${card.width}" height="${card.height}">
       ${move ? `<button class="button dark full" data-action="ct-move" data-card="${esc(id)}" data-move="${move}">${move === 'play' ? 'Play to table' : 'Take back'}</button>` : ''}
-    </div>`;
+    </aside>`;
   }
 
   window.CardTableGame = { lobbyOptions, help, render, preview };

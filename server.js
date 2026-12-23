@@ -112,9 +112,13 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
       if(room.game!==game||room.status!=='playing'||game.finished||(clock.kind!=='planning'&&game.activity!==activity))return;
-      room.turnEndsAt=null;engine(room).expireTurn(game);broadcast(room);
+      room.turnEndsAt=null;engine(room).expireTurn(game);clearBotSequence(room);broadcast(room);
     },room.turnDuration);
     room.turnTimer.unref();
+  }
+  function clearBotSequence(room) {
+    room.botPlan = null;
+    room.lastBotMove = null;
   }
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
@@ -129,10 +133,30 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
     const actor = room.game.players[room.game.actor]?.id;
     const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&gameEngine.legalActions(room.game,id).length);
     if (!id) return;
+    const game = room.game;
+    const activity = game.activity;
+    try {
+      // Durak tracks visits when choosing a move, so choose only once per state.
+      if (room.botPlan?.game !== game || room.botPlan.activity !== activity || room.botPlan.id !== id) {
+        room.botPlan = { game, activity, id, move: gameEngine.botAction(game,id) };
+      }
+    } catch (error) {
+      console.error('Bot move failed:', error);
+      return;
+    }
+    const { move } = room.botPlan;
+    const type = move?.type === 'continue' ? game.phase : move?.type;
+    const last = room.lastBotMove;
+    const repeated = last?.game === game && last.activity === activity && last.id === id && last.type === type;
     room.botTimer = setTimeout(() => {
-      try { (gameEngine.submitMove||gameEngine.act)(room.game,id,gameEngine.botAction(room.game,id),context(room)); broadcast(room); }
-      catch (error) { console.error('Bot move failed:', error); }
-    }, botDelay);
+      if (room.game !== game || game.activity !== activity) return;
+      try {
+        (gameEngine.submitMove||gameEngine.act)(game,id,move,context(room));
+        room.botPlan = null;
+        room.lastBotMove = { game, activity: game.activity, id, type };
+        broadcast(room);
+      } catch (error) { console.error('Bot move failed:', error); }
+    }, repeated ? Math.min(botDelay, 300) : botDelay);
     room.botTimer.unref();
   }
   const members = room => [...room.players, ...room.spectators];
@@ -372,9 +396,10 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
     on('move', data => {
       const { room, player } = current();
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
-      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
+      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game);clearBotSequence(room);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
       const gameEngine=engine(room);
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
+      clearBotSequence(room);
       broadcast(room);
       return {};
     });

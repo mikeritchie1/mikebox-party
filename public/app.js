@@ -595,9 +595,9 @@ function animateStateCards(before,after,geometry,previousStatus){
   const freshGame=before?before.id!==after.id:previousStatus==='lobby';
   const draws=after.draw?.cards||[];
   if(!draws.length||(!freshGame&&before?.draw?.id===after.draw?.id)||(!before&&previousStatus!=='lobby'))return;
-  const stagger=Math.min(40,480/draws.length);
+  const stagger=Math.min(35,280/draws.length);
   draws.forEach((draw,index)=>{
-    const delay=drawDelay+index*(loveLetter?100:stagger);
+    const delay=drawDelay+index*stagger;
     const soundGame=after.id;setTimeout(()=>{if(state?.game?.id===soundGame)cardSound('deal');},delay);
     const own=draw.playerId===state.selfId;
     const seat=`[data-player-id="${draw.playerId}"]`;
@@ -986,10 +986,14 @@ async function copy(value, message) {
   try { await navigator.clipboard.writeText(value); toast(message); }
   catch { openModal(`<h2 id="modal-title">Pass it on.</h2><p>Copy this and send it to your people.</p><input class="copy-field" readonly value="${esc(value)}" aria-label="Invite to copy"><button class="button dark full" data-action="close">Done</button>`); document.querySelector('.copy-field').select(); }
 }
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') app.querySelector('.ct-preview')?.remove();
+});
 document.addEventListener('click', async event => {
   if(!event.target.closest('.customization-control'))setSkinMenu(false);
   if(!event.target.closest('.dashboard-avatar-control'))setAvatarMenu(false);
   if(!event.target.closest('.emoji-control'))setEmojiOpen(false);
+  if (!event.target.closest('.ct-preview,[data-action=ct-preview]')) app.querySelector('.ct-preview')?.remove();
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
   const action = button.dataset.action;
@@ -1006,7 +1010,10 @@ document.addEventListener('click', async event => {
   if (action === 'rules') return rules();
   if (action === 'ct-preview') {
     const preview = window.CardTableGame.preview(state, button, esc);
-    if (preview) openModal(preview);
+    const previous = app.querySelector('.ct-preview');
+    const sameCard = previous?.dataset.card === button.dataset.card;
+    previous?.remove();
+    if (preview && !sameCard) app.querySelector('.ct-game')?.insertAdjacentHTML('beforeend', preview);
     return;
   }
   if (action === 'how') return openModal(`<span class="eyebrow">LESS SETUP. MORE PLAY.</span><h2 id="modal-title">Game night,<br><span class="serif-word">unboxed.</span></h2><ol class="rules-list"><li><b>Host a room.</b> Pick Durak and enter your name. No accounts or downloads.</li><li><b>Gather your people.</b> Everyone uses the same Wi-Fi and opens the invite link on their phone. Join with the four-letter room code.</li><li><b>Fill the seats.</b> Mix friends and bots, up to eight players. Even one person and one bot is a party.</li><li><b>Make your move.</b> Your hand is private. The table is shared on every device. Turn your phone sideways for more card room.</li></ol><p>Want the big screen? Open the TV view from your lobby. It shows the table and keeps everyone’s hands on their phones.</p><button class="button dark full" data-action="close">Sounds like a plan ${icon('arrow')}</button>`);
@@ -1062,7 +1069,7 @@ document.addEventListener('click', async event => {
     if (action === 'ct-draw') await request('move', { type: 'draw' });
     if (action === 'ct-move') {
       await request('move', { type: button.dataset.move, cardId: button.dataset.card });
-      modal.close();
+      app.querySelector('.ct-preview')?.remove();
     }
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });

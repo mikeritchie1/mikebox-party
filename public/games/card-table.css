@@ -109,9 +109,14 @@
 .ct-empty { margin: auto; text-align: center; }
 .ct-lobby-count { font-size: 13px; }
 
-.ct-preview { display: grid; gap: 10px; justify-items: center; text-align: center; }
-#modal .ct-preview h2 { font-size: clamp(20px, 5vw, 30px); margin: 0; }
-.ct-preview img { display: block; width: auto; height: auto; max-width: 100%; max-height: 62dvh; object-fit: contain; }
+.ct-preview {
+  position:fixed;z-index:70;inset:50% auto auto clamp(8px,2vw,24px);
+  transform:translateY(-50%);display:grid;gap:8px;justify-items:center;
+  width:min(32vw,280px);
+}
+.ct-preview img {display:block;width:auto;height:auto;max-width:100%;max-height:65dvh;object-fit:contain;border-radius:5px}
+.ct-preview .button {width:auto;min-width:0;padding-inline:10px}
+
 
 @media (max-width: 600px) {
   .ct-hand { grid-row: 3; }
