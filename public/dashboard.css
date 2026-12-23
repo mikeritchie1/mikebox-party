@@ -52,3 +52,7 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 @media(max-width:900px) and (orientation:portrait){
  body:not(.in-game):not(.in-lobby):has(.simple-home) #app{--dashboard-columns:2;--dashboard-rows:4}
 }
+
+/* Keep the reaction control first in each game's action rail. */
+:is(.game-actions,.drawing-actions,.pandemic-actions) > .emoji-control{order:-1}
+body .site-header .header-join-room{margin-right:0}
