@@ -678,3 +678,17 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-travel-mode .pandemic
 .pandemic-card-preview .pandemic-atlas-stats {
   display: none;
 }
+
+.pandemic-page .p-arriving{display:none}
+.p-flight[data-recipient]>.pandemic-card-back{width:100%;height:100%}
+.pandemic-page{--pandemic-active:#74ef91}
+.pandemic-page .pandemic-opponent.active .avatar,
+.pandemic-page .pandemic-opponent.active .pandemic-opponent-hand,
+.pandemic-page .pandemic-hand-area.active :is(.pandemic-own-role,.pandemic-card){
+  outline:2px solid var(--pandemic-active);outline-offset:1px;
+  box-shadow:0 0 12px #74ef9166;
+}
+.pandemic-page .pandemic-hand-area.active .pandemic-card{outline-offset:-2px}
+body.pandemic-playing .pandemic-page .pandemic-opponent:nth-child(3){left:auto;right:0;flex-direction:row-reverse}
+body.pandemic-playing .pandemic-page .pandemic-opponent:nth-child(4){left:0;right:auto;flex-direction:row}
+.p-flight[data-recipient]{visibility:hidden}
