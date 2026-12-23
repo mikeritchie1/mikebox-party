@@ -4,12 +4,12 @@ import {createPartyServer} from '../../server.js';
 const c=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
 
 test('first out wins is the default and a final five immediately ends an ace exchange',async({page})=>{
-  const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+  const party=createPartyServer({botDelay:60000,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   try{
     await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:'Shithead',exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();
     await expect(page.locator('#shithead-first-out')).toBeChecked();
     for(let n=0;n<2;n++)await page.locator('[data-action=bot]').first().click();
-    await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();
+    await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game',exact:true}).click();await page.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);
     const code=await page.evaluate(()=>state.code),room=party.rooms.get(code),g=room.game;
     g.phase='play';g.actor=0;g.acePair=[0,1];g.pile=[c(14)];g.players[0].hand=[];g.players[0].faceUp=[c(5)];g.players[0].faceDown=[];g.activity++;
     await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
@@ -26,7 +26,7 @@ test('first out wins is the default and a final five immediately ends an ace exc
 });
 
 test('Shithead shares lobbies and private views, supports direct plays, ace returns, blind pickup and rematches',async({browser})=>{
-  const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+  const party=createPartyServer({botDelay:60000,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   const base=`http://127.0.0.1:${party.http.address().port}`;
   const contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),await browser.newContext()];
   const [host,guest,tv]=await Promise.all(contexts.map(c=>c.newPage())),errors=[];
@@ -50,7 +50,7 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     await expect(host.getByRole('button',{name:'Leave game',exact:true})).toHaveCSS('background-color','rgb(168, 61, 64)');
     await tv.goto(`${base}/?watch=${code}`);
     for(const page of [host,guest])await page.getByRole('button',{name:'Ready',exact:true}).click();
-    await host.getByRole('button',{name:'Play game',exact:true}).click();
+    await host.getByRole('button',{name:'Play game',exact:true}).click();await host.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);
     for(const page of [host,guest]){await expect(page.locator('.hand .playing-card')).toHaveCount(3);await expect(page.locator('.sh-own-table .sh-back')).toHaveCount(3);await expect(page.locator('.sh-own-table .sh-up-row .sh-card')).toHaveCount(3);}
     for(const control of ['[data-action=rules]','.site-header [data-action=fullscreen]','.emoji-toggle','.emoji-drawer'])await expect(host.locator(control)).toHaveCSS('background-color','rgb(73, 50, 85)');
     await expect(host.locator('.sh-status,.sh-stats,.sh-hand-heading,.sh-deal-note')).toHaveCount(0);
@@ -101,7 +101,7 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
 });
 
 test('Shithead maximum hand follows lobby size, hand controls stay within bounds, bots play and reconnect restores private hands',async({browser})=>{
-  const party=createPartyServer({botDelay:80});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
+  const party=createPartyServer({botDelay:80,setupScale:.001});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),page=await context.newPage();
   try{
     await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:'Shithead',exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();
@@ -109,7 +109,7 @@ test('Shithead maximum hand follows lobby size, hand controls stay within bounds
     await expect(page.locator('#shithead-starting-hand')).toHaveText('0');
     await expect(page.getByRole('button',{name:'Increase starting hand'})).toBeDisabled();
     await page.getByRole('button',{name:'Ready',exact:true}).click();
-    await page.getByRole('button',{name:'Play game',exact:true}).click();await expect(page.locator('.sh-own-table .sh-back')).toHaveCount(3);await expect(page.locator('.hand .playing-card')).toHaveCount(0);
+    await page.getByRole('button',{name:'Play game',exact:true}).click();await page.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal);await expect(page.locator('.sh-own-table .sh-back')).toHaveCount(3);await expect(page.locator('.hand .playing-card')).toHaveCount(0);
     const code=await page.evaluate(()=>state.code),room=party.rooms.get(code),g=room.game;
     g.phase='play';g.actor=1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await expect.poll(()=>g.activity).toBeGreaterThan(1);

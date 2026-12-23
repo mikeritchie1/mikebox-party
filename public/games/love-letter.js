@@ -99,13 +99,13 @@ window.LoveLetterGame=(()=>{
   const subStatus=move?.stage==='effect'
    ? move.card.value===3?`${name(move.playerId)} and ${name(move.targetId)} compare cards`:`${name(move.playerId)} looks at ${name(move.targetId)}’s card`
    : recipient?`Target: ${recipient} · ${name(move.playerId)} played ${names[move.card.value]}${move.guess?` · Guess: ${names[move.guess]}`:''}`:move?`${name(move.playerId)} played ${names[move.card.value]}${move.stage==='choose'&&move.playerId!==state.selfId?' · Choosing a target':''}`:lastText;
-  const opponents=g.players.filter(p=>p.id!==state.selfId),columns=1+g.setAside.length+opponents.length*1.8;
+  const opponents=g.players.filter(p=>p.id!==state.selfId),asideCount=g.setAside.length+g.reservedCount,columns=1+asideCount+opponents.length*1.8;
   const hand=watch?'':self.out
    ? `<div class="hand-section"><div class="hand"><span class="ll-hand-skull" role="img" aria-label="You have been eliminated">${ctx.icon('skull',128)}</span></div></div>`
    : ctx.renderCardHand(g.hand,c=>g.legal.some(a=>a.cardId===c.id),move?.targetId===state.selfId?'ll-targeted':'',card);
-  app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${g.setAside.length?3:2};--opponent-count:${Math.max(1,opponents.length)}"><i class="table-size-probe" aria-hidden="true"></i>
-   <div class="ll-top-area" style="--ll-aside-width:${g.setAside.length?'calc(var(--ll-card-w)*3 + 12px)':'0px'}">
-    <div class="game-table"><div class="table-center"><div class="piles-group"><div class="pile-area deck-pile"><span class="pile-caption">Draw pile</span><div class="draw-pile">${g.deckCount?`<div class="card-back"><span class="pile-count">${g.deckCount}</span></div>`:'<div class="empty-pile"><span class="pile-count">0</span></div>'}</div></div></div><div class="battlefield ll-table ${g.setAside.length?'has-aside':''}">${g.setAside.map(c=>card(c,{tabletop:true})).join('')}</div></div></div>
+  app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${asideCount?3:2};--opponent-count:${Math.max(1,opponents.length)}"><i class="table-size-probe" aria-hidden="true"></i>
+   <div class="ll-top-area" style="--ll-aside-width:${asideCount?`calc(var(--ll-card-w)*${asideCount} + ${(asideCount-1)*6}px)`:'0px'}">
+    <div class="game-table"><div class="table-center"><div class="piles-group"><div class="pile-area deck-pile"><span class="pile-caption">Draw pile</span><div class="draw-pile">${g.deckCount?`<div class="card-back"><span class="pile-count">${g.deckCount}</span></div>`:'<div class="empty-pile"><span class="pile-count">0</span></div>'}</div></div></div><div class="battlefield ll-table ${asideCount?'has-aside':''}">${g.reservedCount?'<div class="setup-reserve card-back" aria-label="Reserved card"></div>':''}${g.setAside.map(c=>card(c,{tabletop:true})).join('')}</div></div></div>
     <div class="opponents player-roster">${opponents.map(opponent).join('')}</div>
    </div>
    <div class="game-status" role="status">${self?.protected?badge('shield','You are protected'):''}${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>

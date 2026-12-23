@@ -8,11 +8,12 @@ import { readFileSync, statSync } from 'node:fs';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { getGame, catalog } from './games/index.js';
+import { beginCardSetup, advanceCardSetup, setupView } from './games/card-setup.js';
 const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
 const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
 
-export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
+export function createPartyServer({ botDelay = 2500, timerScale = 1, setupScale = timerScale } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, {
@@ -79,10 +80,12 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
 
   const publicSeat = p => ({ id: p.id, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
-    const clock=room.game&&engine(room).turnClock(room.game);
+    const clock=room.game&&!room.cardSetup&&engine(room).turnClock(room.game);
+    const gameView=room.game?engine(room).gameView(room.game,playerId):null;
+    if(room.cardSetup&&gameView)setupView(room.gameId,room.game,playerId,room.cardSetup,gameView);
     return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
-      selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
+      selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...gameView,timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
   }
   function socketState(room, socket) {
     return { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null };
@@ -93,6 +96,7 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
       room.optionPlayerCount=room.players.length;
     }
     room.touched = Date.now();
+    if(room.cardSetup&&advanceCardSetup(room.cardSetup))room.cardSetup=null;
     scheduleTurnClock(room);
     for (const socket of io.sockets.sockets.values()) {
       if (socket.data.code === room.code) socket.emit('state', socketState(room, socket));
@@ -101,7 +105,7 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
     publishRooms();
   }
   function scheduleTurnClock(room) {
-    const game=room.game,clock=game&&engine(room).turnClock(game);
+    const game=room.game,clock=game&&!room.cardSetup&&engine(room).turnClock(game);
     if(!clock||room.status!=='playing'||![...io.sockets.sockets.values()].some(s=>s.data.code===room.code)){
       clearTimeout(room.turnTimer);room.turnEndsAt=null;return;
     }
@@ -120,6 +124,12 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
     clearTimeout(room.botTimer);
     if (!room.game || room.game.finished || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
     const gameEngine = engine(room);
+    if(room.cardSetup){
+      const setup=room.cardSetup;
+      room.botTimer=setTimeout(()=>broadcast(room),Math.max(1,setup.nextAt-Date.now()));
+      room.botTimer.unref();
+      return;
+    }
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
       room.botTimer=setTimeout(()=>broadcast(room),setupWait);
@@ -359,6 +369,7 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or remove them first.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
       engine(room).startPresentation?.(room.game,timerScale);
+      room.cardSetup=beginCardSetup(room.gameId,room.game,setupScale);
       room.status = 'playing';
       broadcast(room);
       return {};
@@ -374,7 +385,10 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
       const gameEngine=engine(room);
+      if(room.cardSetup)throw new Error('Wait until the cards have been dealt.');
+      const previousRound=room.game.round;
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
+      if(room.gameId==='love-letter'&&room.game.round!==previousRound)room.cardSetup=beginCardSetup(room.gameId,room.game,setupScale);
       broadcast(room);
       return {};
     });
@@ -384,11 +398,13 @@ export function createPartyServer({ botDelay = 2500, timerScale = 1 } = {}) {
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
       engine(room).startPresentation?.(room.game,timerScale);
+      room.cardSetup=beginCardSetup(room.gameId,room.game,setupScale);
       broadcast(room); return {};
     });
     on('back-to-lobby', () => {
       const { room } = current(true);
       room.game = null;
+      room.cardSetup=null;
       room.players.forEach(p => { p.ready = p.bot; });
       room.status = 'lobby';
       broadcast(room);

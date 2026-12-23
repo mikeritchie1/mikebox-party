@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+test.describe.configure({timeout:90000});
 async function setSpectating(page,spectator) {
   const role=page.locator('[data-action=toggle-role]');const label=spectator?'Spectating':'Playing';
   if((await role.textContent()).trim()!==label) await role.click();
@@ -21,6 +22,7 @@ async function startGame(host, others=[]) {
   for(const p of [host,...others]) await readyPlayer(p);
   await expect(host.getByRole('button',{name:'Play game',exact:true})).toBeEnabled();
   await host.getByRole('button',{name:'Play game',exact:true}).click();
+  await host.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal,null,{timeout:60000});
 }
 
 
@@ -331,6 +333,7 @@ test('lobby starts directly, readiness gates play, and members can switch specta
     await page.reload();await expect(page.getByRole('button',{name:'Spectating',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Play game'})).toBeEnabled();
     await page.getByRole('button',{name:'Play game'}).click();
+    await page.waitForFunction(()=>state?.status==='playing'&&!state.game?.setupDeal,null,{timeout:60000});
     await expect(guest.locator('.hand .playing-card')).toHaveCount(6);
     await expect(page.locator('.hand')).toHaveCount(0);
   }finally{await context.close();}
