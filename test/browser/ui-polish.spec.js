@@ -45,6 +45,7 @@ test('drawing keeps dashboard colors, shared header alignment, readable seats, r
   await page.getByRole('button',{name:'Host game',exact:true}).click();await page.locator('[data-action=bot]').first().click();
   await expect(page.locator('.seat strong').first()).toHaveCSS('color','rgb(41, 36, 60)');
   await page.locator('[data-action=ready]').click();await page.locator('[data-action=start]').click();await page.locator('#drawing-phrase').fill('A flying cat');await page.locator('#drawing-ready').click();
+  await page.locator('[data-turn]').click();
   await expect(page.locator('.drawing-canvas')).toBeVisible();await expect(page.locator('.drawing-opponents .opponent')).toHaveCount(1);
   await expect(page.locator('.drawing-opponents .avatar').first()).toBeVisible();await expect(page.locator('.drawing-opponents .opponent').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const header=await page.evaluate(()=>{const a=document.querySelector('.game-header-controls').getBoundingClientRect(),b=document.querySelector('.dashboard-profile').getBoundingClientRect();return{sameRow:Math.abs(a.top-b.top)<10,right:b.right<=innerWidth&&b.right>innerWidth-40};});expect(header).toEqual({sameRow:true,right:true});

@@ -34,6 +34,9 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
       assert.throws(()=>drawing.act(g,seats[(b+1)%n].id,{type:'start-book'}),/table is free/);
       assert.throws(()=>drawing.act(g,seats[(b+1)%n].id,{type:'next'}),/owner/);
       assert.throws(()=>drawing.act(g,seats[b].id,{type:'finish-book'}),/unavailable/);
+      assert.equal(drawing.gameView(g,'spectator').reveal.cover,true);
+      assert.equal(drawing.gameView(g,'spectator').reveal.page,null);
+      drawing.act(g,seats[b].id,{type:'next'});
       const opening=drawing.gameView(g,'spectator').reveal;
       assert.equal(opening.pageIndex,0);assert.equal(opening.page.text,`book ${b}`);assert.equal(opening.number,n-b);
       drawing.act(g,seats[b].id,{type:'next'});drawing.act(g,seats[b].id,{type:'back'});assert.equal(g.revealPage,0);
@@ -67,8 +70,8 @@ test('autosaved drafts survive deadlines, readiness keeps a fixed clock, and sta
   drawing.expireTurn(g);
   drawing.expireTurn(g);
   assert.throws(()=>drawing.act(g,'host-spectator',{type:'start-book',ownerId:'p0'},{hostId:'host-spectator',connectedIds:['p0']}),/own booklet/);
-  drawing.act(g,'host-spectator',{type:'start-book',ownerId:'p0'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,0);
-  drawing.act(g,'host-spectator',{type:'next'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,1);
+  drawing.act(g,'host-spectator',{type:'start-book',ownerId:'p0'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,-1);
+  drawing.act(g,'host-spectator',{type:'next'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,0);
 });
 
 test('drawing rooms share discovery, ready checks, private drafts, spectators, server deadlines and lobby return',async t=>{
@@ -97,9 +100,9 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   const claims=await Promise.all([ask(guest,'move',{type:'start-book'}),ask(host,'move',{type:'start-book'})]);
   assert.equal(claims.filter(result=>result.ok).length,1);
   const [first,second]=claims[0].ok?[guest,host]:[host,guest];
-  await ask(first,'move',{type:'next'});await ask(first,'move',{type:'finish-book'});
+  await ask(first,'move',{type:'next'});await ask(first,'move',{type:'next'});await ask(first,'move',{type:'finish-book'});
   await until(()=>second.state.game.phase==='reveal-ready');
-  await ask(second,'move',{type:'start-book'});await ask(second,'move',{type:'next'});await ask(second,'move',{type:'finish-book'});
+  await ask(second,'move',{type:'start-book'});await ask(second,'move',{type:'next'});await ask(second,'move',{type:'next'});await ask(second,'move',{type:'finish-book'});
   await until(()=>room.game.finished);
   assert.equal(room.game.finished,true);assert.equal((await ask(guest,'back-to-lobby')).ok,false);
   await ask(host,'back-to-lobby');assert.equal(room.status,'lobby');assert.equal(room.players.length,2);assert.equal(room.spectators.length,1);

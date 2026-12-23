@@ -218,8 +218,8 @@ body.drawing-theme .drawing-game .result-announcement h1{color:#382e25}
 
 /* The roster is the table edge. Each player's current booklet sits beside their avatar. */
 body.drawing-theme .drawing-game {
-  --book-roster-height: 85px;
-  --book-avatar-size: 41px;
+  --book-roster-height: 94px;
+  --book-avatar-size: var(--roster-avatar-size);
 }
 body.drawing-theme .drawing-game .drawing-opponents {
   display: grid;
@@ -263,8 +263,8 @@ body.drawing-theme .drawing-game .drawing-seat-avatar > .avatar > i { display: n
 .drawing-booklet {
   display: block;
   flex: 0 0 auto;
-  width: calc(var(--book-avatar-size) * .58);
-  aspect-ratio: 4 / 5;
+  width: calc(var(--book-avatar-size) * .78);
+  aspect-ratio: 1.55;
   border: 1px solid #45372e;
   border-radius: 3px 5px 5px 3px;
   background: linear-gradient(90deg, #29190d58 0 18%, transparent 18%), var(--book-color);
@@ -275,7 +275,7 @@ body.drawing-theme .drawing-game .drawing-seat-avatar > .avatar > i { display: n
   display: block;
   width: 45%;
   height: 25%;
-  margin: 28% auto 0;
+  margin: 17% auto 0;
   border-block: 1px solid #fff2ce;
 }
 .drawing-booklet-flight { position: absolute; z-index: 70; pointer-events: none; }
@@ -399,13 +399,6 @@ body.drawing-theme .drawing-game .drawing-page .revealed-phrase {
 }
 .revealed-phrase span { font: 600 clamp(13px, 2vw, 22px) 'Segoe UI', sans-serif; }
 .revealed-phrase strong { font: inherit; overflow-wrap: anywhere; max-width: 100%; }
-.booklet-flipping-leaf {
-  z-index: 3;
-  background: #fffefb;
-  box-shadow: 2px 0 8px #59473542;
-  pointer-events: none;
-  backface-visibility: hidden;
-}
 .booklet-turning .reveal-controls { pointer-events: none; }
 body.drawing-theme .drawing-game .drawing-page .reveal-controls button[data-book="finish-book"] {
   width: auto;
@@ -441,8 +434,8 @@ body.drawing-theme .drawing-game .drawing-task + .drawing-canvas {
   top: 25px;
   height: calc(100% - 25px);
 }
-body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-content { bottom: 68px; }
-body.drawing-theme .drawing-game.phase-text.has-previous .drawing-page-footer { height: 44px; bottom: 18px; }
+
+
 body.drawing-theme .drawing-game .drawing-page .drawing-page-footer .drawing-word-form {
   position: absolute;
   inset: 0 42px;
@@ -483,7 +476,7 @@ body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--dra
 }
 
 @media (pointer:coarse), (max-width:700px), (max-height:540px) {
-  body.drawing-theme .drawing-game { --book-roster-height: 64px; --book-avatar-size: 29px; }
+  body.drawing-theme .drawing-game { --book-roster-height: 64px; --book-avatar-size: var(--roster-avatar-size); }
   body.drawing-theme .drawing-game .drawing-opponents { padding: 3px 4px; gap: 3px; }
   body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items { gap: 3px; }
   body.drawing-theme .drawing-game.has-open-book .drawing-page-content { bottom: 48px; }
@@ -556,10 +549,55 @@ body.drawing-theme .drawing-game .drawing-opponents .drawing-seat-items {
   left: calc(100% + 4px);
 }
 body.drawing-theme .drawing-game .drawing-opponents {
-  padding-inline: calc(var(--book-avatar-size) * .58 + 6px);
+  padding-inline: calc(var(--book-avatar-size) * .78 + 6px);
 }
 body.drawing-theme .drawing-game .drawing-opponents strong { text-align: center; }
 .drawing-game .drawing-page[style*="--book-color"] {
   outline: 3px solid var(--book-color);
   outline-offset: -3px;
 }
+
+/* Paper, saddle leather and burnt orange */
+body.drawing-theme {
+  --drawing-ink:#412817; --drawing-muted:#785239; --drawing-accent:#ae4616;
+  --chrome-bg:#fff2da; --chrome-edge:#bd8452; --chrome-ink:var(--drawing-ink);
+}
+body.drawing-theme .drawing-game :is(.drawing-page,.drawing-page-number,.drawing-prompt,.revealed-phrase,.phrase-entry label,.booklet-heading h2,.opponent strong,.result-announcement h1) {color:var(--drawing-ink)!important}
+body.drawing-theme .drawing-game .drawing-tools {background:#f6dfba;border-color:var(--chrome-edge)}
+body.drawing-theme .drawing-game :is(.drawing-tools button[data-draw],.drawing-actions>.rail-button,.draft-turn,.reveal-controls button,.emoji-drawer) {
+  border:1px solid var(--chrome-edge);background:var(--chrome-bg);color:var(--drawing-ink);border-radius:10px;
+}
+body.drawing-theme .drawing-game :is(.drawing-tools button[aria-pressed=true],.drawing-actions>#drawing-ready,.draft-turn,.reveal-controls button:not([data-book=back])) {
+  background:var(--drawing-accent);color:#fff9eb;border-color:#863911;
+}
+body.drawing-theme .drawing-game .drawing-page .drawing-word-form input {border-color:var(--chrome-edge);color:var(--drawing-ink)}
+body.drawing-theme .drawing-game .drawing-page-timer i {background:var(--drawing-accent)}
+.draft-turn {padding:4px 20px;font-weight:700;min-height:32px}
+.drawing-game.is-focused .draft-turn {display:none}
+body.drawing-theme .drawing-game .drawing-page:has(.drawing-page-content > .book-cover) .drawing-page-content {inset:0}
+.book-cover,.arrival-cover {position:absolute;inset:0;border-radius:inherit}
+.arrival-cover {z-index:8}
+.book-cover {
+  display:grid;place-items:center;container-type:size;
+  background:linear-gradient(90deg,#32180860 0 3%,#fff4 3.3%,transparent 4%,#421b1238 5%,transparent 6%),
+    repeating-linear-gradient(120deg,#fff1 0 1px,transparent 1px 5px),var(--book-color);
+  box-shadow:inset 0 -5px #35140930,inset 0 2px #fff6;
+}
+.book-cover:before {content:'';position:absolute;inset:5% 4% 5% 9%;border:2px dashed #fff9;border-radius:8px}
+.cover-label {
+  display:grid;justify-items:center;gap:3cqh;padding:5cqh 6cqw;max-width:76%;text-align:center;
+  background:#fffae9;border:5px double #995f39;border-radius:10px;transform:rotate(-2deg);
+  box-shadow:0 5px 0 #3f1c1730,0 12px 22px #4d221322;
+}
+.cover-label h2 {font:italic bold clamp(16px,6cqw,52px)/1.1 Georgia,serif;overflow-wrap:anywhere;max-width:100%}
+.cover-label .avatar {width:23cqh;height:23cqh;font-size:15cqh;box-shadow:0 0 0 3px white,0 0 0 5px var(--book-color)}
+.drawing-game .drawing-page:has(.book-cover) .drawing-page-number {display:none}
+.drawing-game .drawing-page:has(.book-cover) .reveal-controls {margin:auto}
+.drawing-game.arriving :is(.drawing-actions,.drawing-tools),.drawing-game.booklet-turning :is(.drawing-tools,.drawing-actions) {visibility:hidden}
+.drawing-game:is(.arriving,.booklet-turning) .drawing-workspace {pointer-events:none}
+body.drawing-theme .drawing-game>.turn-sheet {
+  position:absolute;pointer-events:none;z-index:74;transform-origin:left center;backface-visibility:hidden;
+  border-radius:3px 12px 12px 3px;
+}
+.turn-sheet:after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,#3d1d122b,transparent 6%,transparent 68%,#48201014 88%,#fff6 98%,#572c1d40)}
+.drawing-game.booklet-turning .drawing-page:not(.turn-sheet) {box-shadow:inset 12px 0 26px #43241c30}

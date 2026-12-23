@@ -85,11 +85,18 @@ body .opponent .turn-timer:not(.own-timer){left:0;right:0;margin-inline:auto;wid
 body.in-game .game-page .opponent-identity > strong { order: 1; text-align: center; }
 .pandemic-player-info > .avatar { order: -1; }
 .pandemic-player-info > strong { text-align: center; }
-@media(max-height:540px), (pointer:coarse){
-  body.in-game .game-page.sh-game .opponent-identity {
-    flex-direction: column;
-    height: auto;
-    gap: 1px;
-    --roster-avatar-size: 24px;
-  }
+/* All games share the same avatar and caption metrics. */
+body :is(.player-roster,.pandemic-opponents,.ct-seats) [data-player-id] .avatar {
+  width:var(--roster-avatar-size)!important;height:var(--roster-avatar-size)!important;
+  min-width:var(--roster-avatar-size)!important;font-size:calc(var(--roster-avatar-size)*.67)!important;
+}
+body :is(.player-roster,.pandemic-opponents,.ct-seats) [data-player-id] strong {
+  font-size:var(--roster-name-size)!important;line-height:1.2!important;font-weight:650;
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+body :is(.player-roster .opponent-identity,.pandemic-player-info,.ct-seats li) {
+  display:flex;flex-direction:column;align-items:center;gap:3px!important;
+}
+body.in-game .game-page.ll-game {
+  --ll-identity-h:calc(var(--roster-avatar-size) + var(--roster-name-size)*1.2 + 4px);
 }

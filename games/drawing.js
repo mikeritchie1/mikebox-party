@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export const PAGE_SIZE = 4096;
 export const PHRASE_LIMIT = 64;
-const BOOKLET_PAUSES = { returning: 1400, closing: 850 };
+const BOOKLET_PAUSES = { returning: 1900, closing: 1550 };
 export const DEFAULT_OPTIONS=Object.freeze({turnSeconds:60});
 export function validateOptions(data={}){const turnSeconds=data.turnSeconds===undefined?60:data.turnSeconds;if(![30,60,90,120,null].includes(turnSeconds))throw new Error('Choose 30 seconds, 1 minute, 1.5 minutes, 2 minutes or no time limit.');return {turnSeconds};}
 export function createGame(players,_random,settings={}) {
@@ -53,7 +53,7 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
     if(id!==ownerId&&!(id===hostId&&!connectedIds.includes(ownerId)))throw new Error('Choose your own booklet.');
     const index=seat(g,ownerId);
     if(g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
-    g.revealBook=index;g.revealPage=0;g.phase='reveal';g.activity++;
+    g.revealBook=index;g.revealPage=-1;g.phase='reveal';g.activity++;
     return;
   }
   if(g.phase!=='reveal')throw new Error('Wait for someone to show a booklet.');
@@ -61,7 +61,7 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   if(id!==owner&&!(id===hostId&&!connectedIds.includes(owner)))throw new Error('The booklet owner turns the pages.');
   const last=g.books[g.revealBook].pages.length-1;
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
-  else if(data.type==='back'&&g.revealPage>0)g.revealPage--;
+  else if(data.type==='back'&&g.revealPage>=0)g.revealPage--;
   else if(data.type==='finish-book'&&g.revealPage===last){
     g.phase='closing';
   }else throw new Error('That page is unavailable.');
@@ -91,7 +91,7 @@ export function gameView(g,id) {
   }
   if(g.phase==='reveal'||g.phase==='closing'||g.finished){
     const book=g.books[g.revealBook];
-    view.reveal={ownerId:book.ownerId,number:Math.min(g.shownIds.length+1,g.books.length),pageIndex:g.revealPage,pageCount:book.pages.length,page:book.pages[g.revealPage]};
+    view.reveal={ownerId:book.ownerId,number:Math.min(g.shownIds.length+1,g.books.length),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};
   }
   return view;
 }
