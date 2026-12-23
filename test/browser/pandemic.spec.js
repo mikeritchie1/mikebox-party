@@ -89,6 +89,46 @@ test('all city cards share the atlas template and locate each city on the map',a
   const {host,fixture,publish}=x;
   try{
     const game=fixture();
+    await publish();
+    const map=host.locator('.pandemic-map');
+    await expect(map.locator(':scope > circle,.geo-leader')).toHaveCount(0);
+    const wrapRoutes=map.locator('.pandemic-wrap-route');
+    await expect(wrapRoutes).toHaveCount(3);
+    for(const [left,right] of [['San Francisco','Tokyo'],['San Francisco','Manila'],['Los Angeles','Sydney']]){
+      const route=wrapRoutes.filter({has:host.getByText(`To ${right}`,{exact:true})});
+      await expect(route.locator('text')).toHaveText([`To ${right}`,`From ${left}`,`To ${left}`,`From ${right}`]);
+    }
+    await host.screenshot({path:'test-results/pandemic-city-map.png'});
+    const {positions,collisions}=await map.locator('.pandemic-city-node').evaluateAll(nodes=>{
+      const cities=nodes.map(node=>{
+        const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
+        const label=node.querySelector('.pandemic-city-name').getBBox();
+        return {id:node.dataset.city,x,y,label:{left:x+label.x,top:y+label.y,right:x+label.x+label.width,bottom:y+label.y+label.height}};
+      });
+      const collisions=[];
+      for(const [index,a] of cities.entries())for(const b of cities.slice(index+1)){
+        if(Math.hypot(a.x-b.x,a.y-b.y)<25)collisions.push(`${a.id} and ${b.id} markers`);
+        if(a.label.left<b.label.right&&b.label.left<a.label.right&&a.label.top<b.label.bottom&&b.label.top<a.label.bottom){
+          collisions.push(`${a.id} and ${b.id} names`);
+        }
+      }
+      for(const a of cities)for(const b of cities){
+        const {left,top,right,bottom}=a.label;
+        if(Math.hypot(Math.max(left-b.x,0,b.x-right),Math.max(top-b.y,0,b.y-bottom))<12){
+          collisions.push(`${a.id} name and ${b.id} marker`);
+        }
+      }
+      return {positions:cities,collisions};
+    });
+    expect(collisions).toEqual([]);
+    for(const {id,x,y} of positions){
+      const {latitude,longitude}=DATA.atlas.locations[id];
+      const pinX=640+longitude*1280/360;
+      const pinY=380-800/Math.PI*Math.asinh(Math.tan(latitude*Math.PI/225));
+      const displacement=Math.hypot(x-pinX,y-pinY);
+      expect(displacement,id).toBeLessThan(11);
+      if(id==='sydney')expect(displacement).toBeLessThan(.001);
+    }
     game.players[0].role='medic';
     const cities=DATA.cities;
     game.players[0].hand=[...cities.map(city=>city.id),'forecast'];
@@ -129,7 +169,7 @@ test('all city cards share the atlas template and locate each city on the map',a
     await host.getByRole('button',{name:'Use for travel'}).click();
     await expect(host.locator('.travel-destination')).toHaveCount(1);
     await expect(host.locator('.pandemic-travel-destinations').getByRole('button',{name:'London'})).toBeVisible();
-    await host.locator('.travel-destination[data-city="london"]').click();
+    await host.locator('.travel-destination[data-city="london"] .city-hit').click();
     await expect.poll(()=>game.players[0].city).toBe('london');
     await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
     game.players[0].role='operations-expert';
@@ -167,13 +207,13 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await host.screenshot({path:'test-results/pandemic-actions.png'});
     await host.locator('[data-p-action=action-group][data-type=drive]').click();await expect(host.locator('.pandemic-map-frame .pandemic-turn')).toContainText('Select a highlighted destination on the map.');
     await expect(host.getByRole('dialog')).toHaveCount(0);
-    await host.locator('.travel-destination[data-city="chicago"]').click();
+    await host.locator('.travel-destination[data-city="chicago"] .city-hit').click();
     expect(g.players[0].city).toBe('chicago');expect(g.actionsLeft).toBe(3);
     await expect(tv.locator(`.pandemic-piece-flight.pawn[data-target="pawn-${g.players[0].id}"]`)).toHaveCount(1);
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=build]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').first().click();expect(g.stations).toContain('chicago');
     await expect(tv.locator('.pandemic-piece-flight.station[data-target="station-chicago"]')).toHaveCount(1);
     await expect(tv.getByRole('img',{name:'4 research stations remaining'}).locator('.in-supply')).toHaveCount(4);
-    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.travel-destination[data-city="atlanta"]').click();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.travel-destination[data-city="atlanta"] .city-hit').click();
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').filter({hasText:'Request'}).click();
     await expect(phone.locator('.pandemic-pending')).toBeVisible();await phone.getByRole('button',{name:'Share Tokyo',exact:true}).click();
     expect(g.players[0].hand).toContain('tokyo');expect(g.phase).toBe('draw');

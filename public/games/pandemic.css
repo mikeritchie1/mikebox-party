@@ -470,7 +470,10 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-atlas-map {background:radial-gradient(ellipse,#c2e0ed,#a9cddd)}
 .pandemic-atlas-marker image {opacity:.9}
 .pandemic-atlas-marker .pandemic-atlas-current {stroke:#fff;stroke-width:5;filter:drop-shadow(0 0 5px #031727)}
-.pandemic-map .geo-leader {stroke:#e0f2fc70;stroke-width:1;pointer-events:none}
+.pandemic-wrap-route text {
+  font:700 12px 'DM Sans','Segoe UI',sans-serif;
+  fill:#c9e9f4;stroke:#0b2134;stroke-width:3px;paint-order:stroke fill;pointer-events:none;
+}
 .pandemic-map .city-hit {r:19px}
 body.pandemic-playing .pandemic-page {
   --side:150px;--deck-w:88px;--hand-w:106px;--hand-h:calc(var(--hand-w)*1.4);

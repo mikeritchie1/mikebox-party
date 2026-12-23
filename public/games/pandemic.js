@@ -44,8 +44,7 @@ window.PandemicGame=(()=>{
         <span><small>People / km²</small><b>${country.density.toLocaleString('en-US')}</b></span>
       </span>`;
   }
-  // Match world.svg's Miller projection. Board pieces use spaced callouts,
-  // while card pins and the ends of the leader lines use geographic points.
+  // Match world.svg's Miller projection for both the board and card maps.
   function pin(id){
     const {longitude,latitude}=data.atlas.locations[id];
     return {x:640+longitude*1280/360,y:380-800/Math.PI*Math.asinh(Math.tan(latitude*Math.PI/225))};
@@ -682,13 +681,66 @@ window.PandemicGame=(()=>{
     if(inspectedCard.kind)return g[`${inspectedCard.kind}Discard`].find(card=>card.id===inspectedCard.id);
     return g.players.find(p=>p.id===inspectedCard.ownerId)?.hand?.find(card=>card.id===inspectedCard.id);
   }
+  // Keep the geographic pins except in clusters where marker rings would touch.
+  const markerOffsets = {
+    'san-francisco': [-3, -3], 'los-angeles': [3, 3],
+    montreal: [0, -6], 'new-york': [10, 3], washington: [-8, 1], atlanta: [-2, 2],
+    london: [-4, -6], paris: [-1, 9], essen: [2, -3], milan: [3, 1],
+    madrid: [-1, 0], algiers: [1, 0], baghdad: [-2, 1], tehran: [2, -1],
+    seoul: [-1, -1], tokyo: [8, -2], osaka: [-6, 3], shanghai: [0, -3],
+    'hong-kong': [-1, 0], taipei: [1, 3], bangkok: [-2, -1], 'ho-chi-minh-city': [2, 1],
+  };
+  // Move crowded names independently so their circles stay close to the pin.
+  const labelPositions = {
+    'los-angeles': [15, 4, 'start'],
+    'new-york': [14, -18, 'start'], washington: [15, 24, 'start'],
+    atlanta: [-19, -12, 'end'], miami: [15, 4, 'start'],
+    london: [-22, -18], madrid: [-14, -18], paris: [-25, -12, 'end'],
+    milan: [14, -18, 'start'], algiers: [14, -5, 'start'], moscow: [14, -18],
+    'buenos-aires': [14, -12, 'start'],
+    baghdad: [-6, -29], tehran: [20, -18], riyadh: [0, 31],
+    karachi: [-8, -18], mumbai: [-14, 4, 'end'], chennai: [-14, 4, 'end'],
+    beijing: [-8, -18], osaka: [15, 18, 'start'],
+    shanghai: [-14, -5, 'end'], 'hong-kong': [-22, -18], taipei: [14, -12, 'start'],
+    bangkok: [8, -18], 'ho-chi-minh-city': [0, 31], manila: [19, -18, 'start'],
+    jakarta: [-14, -12, 'end'],
+  };
+  function mapRoutes(points){
+    const width=1280, edgeLabelWidth=120, routes=[];
+    for(const from of data.cities){
+      for(const id of from.neighbors){
+        if(from.id>=id)continue;
+        const to=C(id), a=points.get(from.id), b=points.get(id);
+        if(Math.abs(a.x-b.x)<=width/2){
+          routes.push(`<path d="M${a.x},${a.y}L${b.x},${b.y}"/>`);
+          continue;
+        }
+        const [left,right]=a.x<b.x?[a,b]:[b,a];
+        const [leftCity,rightCity]=a.x<b.x?[from,to]:[to,from];
+        // Interpolate where the shortest route crosses the shared map edge.
+        const y=left.y+(right.y-left.y)*left.x/(left.x+width-right.x);
+        routes.push(`<g class="pandemic-wrap-route" role="img" aria-label="${esc(leftCity.name)} to ${esc(rightCity.name)} across the Pacific">
+          <path class="sea-route" d="M${left.x},${left.y}L${edgeLabelWidth},${y}H0M${width},${y}H${width-edgeLabelWidth}L${right.x},${right.y}"/>
+          <text x="8" y="${y-6}">To ${esc(rightCity.name)}</text>
+          <text x="8" y="${y+14}">From ${esc(leftCity.name)}</text>
+          <text x="${width-8}" y="${y-6}" text-anchor="end">To ${esc(leftCity.name)}</text>
+          <text x="${width-8}" y="${y+14}" text-anchor="end">From ${esc(rightCity.name)}</text>
+        </g>`);
+      }
+    }
+    return routes.join('');
+  }
   function mapMarkup(g){
     const destinations=mapAction?new Set(mapMoves(g).map(move=>move.city)):travelSelecting?travelDestinations(g):null;
-    const edges=[];for(const c of data.cities)for(const id of c.neighbors)if(c.id<id){const to=C(id);if(Math.abs(c.x-to.x)>700){const y=(c.y+to.y)/2;edges.push(`<path class="sea-route" d="M${c.x},${c.y}L${c.x<to.x?0:1280},${y}M${c.x<to.x?1280:0},${y}L${to.x},${to.y}"/>`);}else edges.push(`<path d="M${c.x},${c.y}L${to.x},${to.y}"/>`);}
-    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="${document.body.classList.contains('phone-device')?'none':'xMidYMid meet'}" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><g class="pandemic-routes">${edges.join('')}</g>${data.cities.map(c=>{
-      const point=pin(c.id),eligible=destinations?.has(c.id);
+    const points=new Map(data.cities.map(({id})=>{
+      const {x,y}=pin(id),[dx,dy]=markerOffsets[id]||[0,0];
+      return [id,{x:x+dx,y:y+dy}];
+    }));
+    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="${document.body.classList.contains('phone-device')?'none':'xMidYMid meet'}" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><g class="pandemic-routes">${mapRoutes(points)}</g>${data.cities.map(c=>{
+      const {x,y}=points.get(c.id),eligible=destinations?.has(c.id);
+      const [labelX,labelY,anchor='middle']=labelPositions[c.id]||[0,-18];
       const occupants=g.showPawns===false?[]:g.players.filter(p=>p.city===c.id),cubes=Object.keys(colors).flatMap(color=>Array.from({length:g.cubes[c.id][color]},(_,index)=>({color,index})));
-      return `<path class="geo-leader" d="M${point.x} ${point.y}L${c.x} ${c.y}"/><circle cx="${point.x}" cy="${point.y}" r="2.5" fill="#bee7ee"/><g class="pandemic-city-node ${c.id===city?'selected':''} ${eligible?'travel-destination':''}" transform="translate(${c.x} ${c.y})" ${destinations&&!eligible?'aria-hidden="true"':'role="button" tabindex="0"'} data-p-action="city" data-city="${c.id}" aria-label="${c.name}, ${cubes.length} disease cubes"><circle class="city-hit" r="22"/><circle class="city-ring" r="12"/><circle class="city-dot" r="7" fill="${colors[c.color]}"/><text y="-17" text-anchor="${c.x>1190?'end':c.x<130?'start':'middle'}">${c.name}</text>${g.stations.includes(c.id)?`<path data-piece="station-${c.id}" class="research-station" d="M-19 10v-12l-7-6-7 6v12h14m-9-1V3h4v6"/>`:''}<g class="city-cubes">${cubes.map(({color,index},i)=>`<rect data-piece="cube-${c.id}-${color}-${index}" x="${(i%6)*7-17}" y="${17+Math.floor(i/6)*8}" width="6" height="6" rx="1" fill="${colors[color]}"/>`).join('')}</g>${occupants.map((p,i)=>`<g class="map-pawn" data-pawn="${p.id}" transform="translate(${i*17-(occupants.length-1)*8.5} -37)"><path data-piece="pawn-${p.id}" d="M-6 8-4 0a5 5 0 1 1 8 0l2 8Z" fill="${R(p.role).color}"/><title>${esc(p.name)} · ${R(p.role).name}</title></g>`).join('')}</g>`;
+      return `<g class="pandemic-city-node ${c.id===city?'selected':''} ${eligible?'travel-destination':''}" transform="translate(${x} ${y})" ${destinations&&!eligible?'aria-hidden="true"':'role="button" tabindex="0"'} data-p-action="city" data-city="${c.id}" aria-label="${c.name}, ${cubes.length} disease cubes"><circle class="city-hit" r="22"/><circle class="city-ring" r="12"/><circle class="city-dot" r="7" fill="${colors[c.color]}"/><text class="pandemic-city-name" x="${labelX}" y="${labelY}" text-anchor="${anchor}">${esc(c.name)}</text>${g.stations.includes(c.id)?`<path data-piece="station-${c.id}" class="research-station" d="M-19 10v-12l-7-6-7 6v12h14m-9-1V3h4v6"/>`:''}<g class="city-cubes">${cubes.map(({color,index},i)=>`<rect data-piece="cube-${c.id}-${color}-${index}" x="${(i%6)*7-17}" y="${17+Math.floor(i/6)*8}" width="6" height="6" rx="1" fill="${colors[color]}"/>`).join('')}</g>${occupants.map((p,i)=>`<g class="map-pawn" data-pawn="${p.id}" transform="translate(${i*17-(occupants.length-1)*8.5} -37)"><path data-piece="pawn-${p.id}" d="M-6 8-4 0a5 5 0 1 1 8 0l2 8Z" fill="${R(p.role).color}"/><title>${esc(p.name)} · ${R(p.role).name}</title></g>`).join('')}</g>`;
     }).join('')}</svg>`;
   }
   function bindMap(){
