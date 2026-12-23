@@ -368,6 +368,16 @@ window.PandemicGame=(()=>{
     const page=ctx.app.querySelector('.pandemic-page');
     if(!newGame)page.append(...flights.filter(flight=>frame||!flight.classList.contains('pandemic-setup-flight')));
     syncDiscards(page);
+    const setupFocus=page.querySelector('[data-setup-focus]');
+    if(setupFocus){
+      const area=ctx.rect(page),deck=relativeRect(page.querySelector('[data-pile="infection"]'),area);
+      if(deck){
+        setupFocus.style.width=`${deck.w}px`;
+        setupFocus.style.height=`${deck.h}px`;
+        setupFocus.style.left=`${deck.x-deck.w/2}px`;
+        setupFocus.style.top=`${Math.max(0,deck.y-deck.h/2-deck.h-8)}px`;
+      }
+    }
     bindMap();resizeObserver?.disconnect();resizeObserver=new ResizeObserver(fitHand);resizeObserver.observe(page);
     syncArrivals(page);
     if(frame){

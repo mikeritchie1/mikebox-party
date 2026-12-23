@@ -204,6 +204,17 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
     await expect(tv.locator('.pandemic-setup-banner strong')).toHaveText('Deal starting hands');
     await expect(tv.locator('[data-pile="infection-discard"]')).toHaveAttribute('data-top','');
     await expect(host.locator('.pandemic-map-frame')).toHaveAttribute('inert','');
+    await expect(host.locator('.pandemic-setup-banner strong')).toHaveText('Draw an infection card',{timeout:10000});
+    for(const page of [host,tv]){
+      const positions=await page.locator('.pandemic-page').evaluate(root=>{
+        const deck=root.querySelector('[data-pile="infection"]').getBoundingClientRect();
+        const card=root.querySelector('[data-setup-focus]').getBoundingClientRect();
+        return {deck:deck.toJSON(),card:card.toJSON()};
+      });
+      expect(Math.abs((positions.card.left+positions.card.right-positions.deck.left-positions.deck.right)/2)).toBeLessThan(2);
+      expect(positions.card.bottom).toBeLessThanOrEqual(positions.deck.top);
+      expect(positions.deck.top-positions.card.bottom).toBeLessThanOrEqual(10);
+    }
     await expect(tv.locator('.pandemic-setup-banner strong')).toHaveText(/ starts$/,{timeout:30000});
     await expect(tv.locator('[data-pile="player"] .pile-count')).toHaveText(String(room.game.playerDeck.length));
     await expect(tv.locator('.pandemic-setup-banner')).toHaveCount(0,{timeout:5000});
