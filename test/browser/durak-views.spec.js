@@ -17,6 +17,19 @@ test('Durak spectators sit around the table while a phone animates its private h
     }
     const code = await phone.locator('.room-code').innerText();
     await tv.goto(`${base}/?watch=${code}`);
+    const trackDeal=page=>page.evaluate(()=>{
+      window.dealCounts=[];
+      const observer=new MutationObserver(()=>{
+        const hand=app.querySelector('.durak-page .hand');
+        const backs=app.querySelector('.durak-page .opponent-count');
+        if(!hand&&!backs)return;
+        const count=hand?hand.querySelectorAll('.playing-card:not([hidden])').length:Number(backs.textContent);
+        if(window.dealCounts.at(-1)!==count)window.dealCounts.push(count);
+        if(count===6)observer.disconnect();
+      });
+      observer.observe(app,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+    });
+    await Promise.all([trackDeal(phone),trackDeal(tv)]);
     await phone.getByRole('button',{name:'Ready',exact:true}).click();
     await phone.getByRole('button',{name:'Play game',exact:true}).click();
     await expect(phone.locator('body')).toHaveClass(/hand-only/);
@@ -50,6 +63,9 @@ test('Durak spectators sit around the table while a phone animates its private h
       await tv.getByRole('button',{name:'Show top bar',exact:true}).click();
     }
     await expect(phone.locator('.flying-card')).toHaveCount(0);
+    for(const page of [phone,tv]){
+      await expect.poll(()=>page.evaluate(()=>window.dealCounts)).toEqual([0,1,2,3,4,5,6]);
+    }
 
     const game = party.rooms.get(code).game;
     const card = (suit, rank) => ({id:`${suit}-${rank}`,suit,rank});
@@ -85,8 +101,33 @@ test('Durak spectators sit around the table while a phone animates its private h
     await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await phone.getByRole('button',{name:'Pass',exact:true}).click();
     await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toBeAttached();
-    expect(await phone.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>
-      card.getAnimations().some(animation=>animation.effect.getTiming().duration===240)))).toBe(true);
+    await expect(phone.locator('.hand .playing-card:visible')).toHaveCount(23);
+    await expect.poll(()=>phone.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>
+      card.getAnimations().some(animation=>animation.id==='card-reflow')))).toBe(true);
+    await expect(phone.locator('.hand .playing-card:visible')).toHaveCount(24);
+
+    Object.assign(game,{actor:0,attacker:0,refillAttacker:0,defender:1,attackers:[0],taking:true,phase:'attack',passed:[],
+      table:[{attack:card('clubs',6),defense:card('spades',6)},{attack:card('clubs',7),defense:null}],deck:[]});
+    game.players[1].hand=[card('spades',8),card('spades',9)];
+    game.activity++;
+    const [hostId,defenderId]=game.players.map(player=>player.id);
+    const defenderCount=tv.locator(`[data-player-id="${defenderId}"] .opponent-count`);
+    await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+    await expect(defenderCount).toHaveText('2');
+    await tv.evaluate(()=>{
+      window.passCues=0;
+      const play=playReadySound;
+      playReadySound=()=>{window.passCues++;return play();};
+    });
+    await phone.getByRole('button',{name:'Done',exact:true}).click();
+    await expect(tv.locator(`[data-player-id="${hostId}"] .passed-badge`)).toBeVisible();
+    await expect.poll(()=>tv.evaluate(()=>window.passCues)).toBe(1);
+    await expect(tv.locator('.battlefield .card-pair')).toHaveCount(2);
+    await expect(tv.locator('.flying-card[data-flight-kind="collect"]')).toHaveCount(0);
+    const pickup=tv.locator('.flying-card[data-flight-kind="collect"]').first();
+    await expect(pickup).toHaveClass(/card-back/);
+    await expect(defenderCount).toHaveText('2');
+    await expect(defenderCount).toHaveText('5');
 
     await tv.getByRole('button',{name:'Hide top bar',exact:true}).click();
     game.winners=[game.players[0].id,game.players[2].id];

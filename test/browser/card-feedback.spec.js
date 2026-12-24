@@ -7,7 +7,8 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:game,exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();
   await page.locator('[data-action=bot]').first().click();await page.locator('[data-action=ready]').click();await page.locator('[data-action=start]').click();await expect(page.locator('.hand')).toBeVisible();
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game,sh=game==='Shithead';
-  await page.evaluate(()=>{window.feedback=[];const fly=flyTableCard,sound=cardSound;flyTableCard=(c,from,to,kind,...rest)=>{if(from&&to)feedback.push({kind,id:c.id,from,to});return fly(c,from,to,kind,...rest);};cardSound=kind=>{feedback.push({sound:kind});sound(kind);};});
+  if(game==='Durak')await expect(page.locator('.hand .playing-card:visible')).toHaveCount(6);
+  await page.evaluate(()=>{window.feedback=[];const fly=flyTableCard,sound=cardSound;flyTableCard=(c,from,to,kind,...rest)=>{const flight=fly(c,from,to,kind,...rest);if(flight)feedback.push({kind,id:c?.id,from,to,faceUp:flight.node.classList.contains('playing-card')});return flight;};cardSound=kind=>{feedback.push({sound:kind});sound(kind);};});
   const publish=async()=>{g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect.poll(()=>page.evaluate(()=>state.game.activity)).toBe(g.activity);await page.evaluate(()=>{clearCardFlights();feedback=[];});};
   g.players[0].hand=[c(8),c(10),c(12)];g.players[1].hand=[c(9),c(11)];g.actor=0;
   if(sh){g.pile=[];g.acePair=null;g.lastPlay=null;g.phase='play';}else Object.assign(g,{table:[],actor:0,attacker:0,defender:1,refillAttacker:0,phase:'attack',passed:[],attackers:[0],taking:false,limit:6});
@@ -31,6 +32,7 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   if(!sh){g.actor=1;g.passed=[];await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));const {act}=await import('../../game.js');act(g,g.players[1].id,{type:'pass'});await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));}
   await expect.poll(()=>page.evaluate(()=>feedback.some(f=>f.kind==='collect'&&f.id==='clubs-8'))).toBe(true);
   expect(await page.evaluate(()=>feedback.some(f=>f.sound==='collect'))).toBe(true);
+  if(!sh)expect(await page.evaluate(()=>feedback.find(f=>f.kind==='collect'&&f.id==='clubs-8')?.faceUp)).toBe(true);
   // Resolve a burn / successful defense into the discard pile.
   if(sh){g.actor=0;g.pile=[c(8)];g.players[0].hand=[c(10),c(12)];g.lastPlay=null;await publish();await page.evaluate(()=>request('move',{type:'play',cardIds:['clubs-10']}));}
   else {Object.assign(g,{actor:0,attacker:0,defender:1,refillAttacker:0,phase:'attack',table:[{attack:c(8),defense:c(9)}],passed:[],attackers:[0],taking:false,limit:6});await publish();await page.evaluate(()=>request('move',{type:'pass'}));}

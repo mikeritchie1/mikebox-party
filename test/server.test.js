@@ -80,10 +80,20 @@ test('server clocks expire openings and defenses, reset on cards, and keep the s
   await ask(defender,'move',{type:'defend',cardId:'spades-7'});assert.equal(host.state.game.timer.duration,600);
   const addingDeadline=room.turnEndsAt;await ask(host,'move',{type:'pass'});assert.equal(room.turnEndsAt,addingDeadline);
   await until(()=>right.state.game.passedIds.length===1);assert.deepEqual(right.state.game.passedIds,[room.players[0].id]);
-  const round=g.round;await ask(right,'move',{type:'pass'});assert.equal(g.round,round+1);assert.equal(g.discard.length,4);
+  const round=g.round;await ask(right,'move',{type:'pass'});
+  assert.equal(g.round,round);assert.equal(g.discard.length,0);
+  assert.equal(right.state.game.resolvingPass,true);
+  assert.deepEqual(right.state.game.passedIds,[room.players[0].id,room.players[2].id]);
+  assert.equal(right.state.game.timer.duration,40);
+  assert.deepEqual(right.state.game.legal,[]);
+  await until(()=>g.round===round+1);assert.equal(g.discard.length,4);
   await reset();await ask(host,'move',{type:'attack',cardId:'clubs-6'});const beforeTimeout=g.round;
   await until(()=>g.round>beforeTimeout);
   assert.equal(g.players[1].hand.length,4);assert.equal(g.attacker,2);assert.equal(g.discard.length,0);
+  await until(()=>defender.state.game.pickup&&host.state.game.pickup);
+  assert.deepEqual(defender.state.game.pickup.cards.map(card=>card.id),['clubs-6']);
+  assert.equal(host.state.game.pickup.count,1);
+  assert.equal(host.state.game.pickup.cards,undefined);
 });
 
 test('simultaneous socket attacks share the defender capacity and bots can attack a waiting human',async t=>{

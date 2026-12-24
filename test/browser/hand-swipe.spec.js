@@ -3,7 +3,7 @@ import {createPartyServer} from '../../server.js';
 const card=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
 async function host(p,base){
   await p.goto(base);await p.getByRole('button',{name:'Durak',exact:true}).click();await p.getByRole('button',{name:'Host game',exact:true}).click();
-  await p.locator('[data-action=bot]').first().click();await p.locator('[data-action=ready]').click();await p.locator('[data-action=start]').click();await expect(p.locator('.hand')).toBeVisible();
+  await p.locator('[data-action=bot]').first().click();await p.locator('[data-action=ready]').click();await p.locator('[data-action=start]').click();await expect(p.locator('.hand .playing-card:visible')).toHaveCount(6);
 }
 const publish=async p=>{await p.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));await p.evaluate(()=>Promise.all(document.querySelector('.hand').getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{}))));};
 async function point(p,id){return p.locator(`.hand [data-card="${id}"]`).evaluate(e=>{const r=e.getBoundingClientRect(),next=e.nextElementSibling?.getBoundingClientRect(),sideways=document.body.classList.contains('phone-device')&&innerHeight>innerWidth;return {x:sideways?r.left+r.width/2:r.left+Math.min(r.width/2,next?(next.left-r.left)/2:r.width/2),y:sideways?r.top+Math.min(r.height/2,next?(next.top-r.top)/2:r.height/2):r.top+r.height/2,sideways};});}

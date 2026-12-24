@@ -60,13 +60,16 @@ export function createGame(seats, random = randomInt, settings = {}) {
   return game;
 }
 
-export function startPresentation(game, timerScale) {
+export function startPresentation(game, timerScale = 1) {
+  game.presentationScale = timerScale;
   const { interval, flight } = game.openingDeal;
   game.openingDealEndsAt = Date.now() + Math.round(((game.drawEvents.length - 1) * interval + flight) * timerScale);
 }
 
 export function presentationRemaining(game) {
-  return game.activity === 1 ? Math.max(0, (game.openingDealEndsAt ?? 0) - Date.now()) : 0;
+  const endsAt = game.activity === 1 ? game.openingDealEndsAt
+    : game.activity === game.cardArrivalActivity ? game.cardArrivalEndsAt : 0;
+  return Math.max(0, (endsAt ?? 0) - Date.now());
 }
 
 function note(g, text) { g.log = [text, ...g.log].slice(0, 8); }
@@ -107,6 +110,7 @@ function finishBout(g) {
   g.transfers = []; g.leadJokers = [];
   if (took) {
     g.players[defender].hand.push(...cards);
+    g.lastPickup = {id:(g.lastPickup?.id ?? 0)+1, playerId:g.players[defender].id, cards};
     note(g, `${g.players[defender].name} picks up ${cards.length} cards.`);
   } else {
     g.discard.push(...cards);
@@ -119,7 +123,17 @@ function finishBout(g) {
     const p = g.players[index];
     while (p.hand.length < g.options.startingHand && g.deck.length) {const card=g.deck.shift();p.hand.push(card);draws.push({playerId:p.id,cardId:card.id});}
   }
-  if(draws.length){g.drawSequence=(g.drawSequence||0)+1;g.drawEvents=draws;}
+  const pickupCount = took ? cards.length : 0;
+  const drawDelay = pickupCount && draws.length ? 240 : 0;
+  if(draws.length){
+    g.drawSequence=(g.drawSequence||0)+1;g.drawEvents=draws;
+    g.refillDeal = {interval:Math.min(95,Math.floor(1400/draws.length)),flight:610,delay:drawDelay};
+  }
+  if (g.presentationScale !== undefined && (pickupCount || draws.length)) {
+    const pickupTime = pickupCount ? (pickupCount-1)*70+540 : 0;
+    const drawTime = draws.length ? drawDelay+(draws.length-1)*g.refillDeal.interval+g.refillDeal.flight : 0;
+    g.cardArrivalEndsAt = Date.now()+Math.round(Math.max(pickupTime,drawTime)*g.presentationScale);
+  }
   // Confirm after refills, in the order the final cards were played.
   if (!g.deck.length) {
     const cleared = g.players.filter(p => !p.out && !p.hand.length);
@@ -142,12 +156,21 @@ function finishBout(g) {
   const attacker = g.jokerLeader !== null ? !g.players[g.jokerLeader].out ? g.jokerLeader : nextActive(g, g.jokerLeader)
     : !took && !g.players[defender].out ? defender : nextActive(g, defender);
   beginBout(g, attacker);
+  if(pickupCount||draws.length)g.cardArrivalActivity=g.activity;
 }
 
-function giveAttackPriority(g) {
+function resolveAfterPass(g) {
+  if (g.presentationScale !== undefined) {
+    g.resolvingPass = true;
+    return;
+  }
+  finishBout(g);
+}
+
+function giveAttackPriority(g, passed = false) {
   const pending=g.table.some(pair=>!pair.defense);
   const next=g.attackers.find(i=>!g.players[i].out&&g.players[i].hand.length&&!g.passed.includes(i));
-  if((g.taking||!pending)&&(next===undefined||g.table.length>=g.limit))return finishBout(g);
+  if((g.taking||!pending)&&(next===undefined||g.table.length>=g.limit))return passed?resolveAfterPass(g):finishBout(g);
   if(pending&&!g.taking){g.actor=g.defender;g.phase='defend';}
   else{g.actor=next;g.phase='attack';}
 }
@@ -166,7 +189,7 @@ function redirectAttack(g, defender) {
 
 export function legalActions(g, playerId) {
   const index=g.players.findIndex(p=>p.id===playerId);
-  if(g.finished||index<0||g.players[index].out)return [];
+  if(g.finished||g.resolvingPass||index<0||g.players[index].out)return [];
   const hand=g.players[index].hand;
   if(g.phase==='joker-lead'||(!g.table.length&&g.phase==='attack')){
     if(index!==g.actor)return [];
@@ -234,9 +257,9 @@ export function act(g, playerId, action) {
     note(g, `${player.name} is taking. Attackers may throw in matching ranks.`);
     giveAttackPriority(g);
   } else if (legal.type === 'pass') {
-    if (g.phase === 'joker-lead') { finishBout(g); return g; }
     g.passed.push(playerIndex);
-    giveAttackPriority(g);
+    if (g.phase === 'joker-lead') resolveAfterPass(g);
+    else giveAttackPriority(g, true);
   } else {
     const index = player.hand.findIndex(c => c.id === legal.cardId);
     const [card] = player.hand.splice(index, 1);
@@ -258,6 +281,7 @@ export function act(g, playerId, action) {
 
 export function turnClock(g) {
   if(g.finished)return null;
+  if(g.resolvingPass)return {duration:1000,playerIds:[],kind:'pass-pause'};
   const defending=!g.taking&&g.table.some(pair=>!pair.defense);
   const playerIds=defending?[g.players[g.defender].id]:!g.table.length?[g.players[g.actor].id]:g.attackers.filter(i=>!g.players[i].out&&g.players[i].hand.length&&!g.passed.includes(i)).map(i=>g.players[i].id);
   return {duration:defending?25000:15000,playerIds,kind:defending?'defend':'attack'};
@@ -265,6 +289,7 @@ export function turnClock(g) {
 
 export function expireTurn(g) {
   if(g.finished)return g;
+  if(g.resolvingPass){g.resolvingPass=false;finishBout(g);return g;}
   if(g.phase==='joker-lead'){finishBout(g);return g;}
   if(!g.table.length){note(g,`${g.players[g.attacker].name} misses the attack.`);beginBout(g,nextActive(g,g.attacker));return g;}
   if(g.table.some(pair=>!pair.defense)){g.taking=true;note(g,`${g.players[g.defender].name} runs out of time.`);}
@@ -295,8 +320,10 @@ export function botAction(g, playerId = g.players[g.actor]?.id) {
 export function gameView(g, playerId) {
   const own = g.players.find(p => p.id === playerId);
   return {
-    id:g.id, activity:g.activity, passedIds:g.passed.map(i=>g.players[i].id), lastCardPlay:g.lastCardPlay,
-    draw:{id:g.drawSequence,opening:g.drawSequence===1?g.openingDeal:null,cards:(g.drawEvents||[]).map(d=>({playerId:d.playerId,...(d.playerId===playerId?{cardId:d.cardId}:{}),faceUp:d.cardId===g.trumpCard.id}))},
+    id:g.id, activity:g.activity, passedIds:g.passed.map(i=>g.players[i].id), lastCardPlay:g.lastCardPlay, resolvingPass:!!g.resolvingPass,
+    pickup:g.lastPickup?{id:g.lastPickup.id,playerId:g.lastPickup.playerId,count:g.lastPickup.cards.length,
+      ...(playerId===g.lastPickup.playerId?{cards:g.lastPickup.cards}:{})}:null,
+    draw:{id:g.drawSequence,opening:g.drawSequence===1?g.openingDeal:null,refill:g.refillDeal,cards:(g.drawEvents||[]).map(d=>({playerId:d.playerId,...(d.playerId===playerId?{cardId:d.cardId}:{}),faceUp:d.cardId===g.trumpCard.id}))},
     players: g.players.map(({ hand, ...p }) => ({ ...p, count: hand.length })),
     hand: own ? [...own.hand].sort((a, b) => (a.suit === g.trump) - (b.suit === g.trump) || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || a.rank - b.rank) : [],
     trump: g.trump, trumpCard: g.trumpCard, deckCount: g.deck.length, deckSize: g.deckSize, options: g.options,
