@@ -26,14 +26,27 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   }
   await expect(page.locator('#drawing-phrase')).toHaveAttribute('maxlength','64');
   await expect(page.locator('#drawing-phrase')).toBeVisible();await expect(page.locator('.word-splash')).toHaveCount(0);expect(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage)).not.toBe('none');await expect(page.locator('.drawing-page #drawing-phrase')).toBeVisible();await expect(page.locator('#drawing-phrase')).not.toHaveAttribute('placeholder',/.+/);await expect(page.locator('.drawing-progress,.drawing-round')).toHaveCount(0);await expect(page.locator('form #drawing-ready')).toBeVisible();await expect(page.locator('.drawing-actions #drawing-ready,.booklet-nav')).toHaveCount(0);await expect(page.locator('.drawing-workspace .drawing-page-number')).toHaveText('1 / 2');
+  const square=async locator=>{
+   const box=await layoutBox(locator);
+   expect(box.width).toBeCloseTo(box.height,0);
+   return box.width;
+  };
+  const buttonSize=await square(page.locator('form #drawing-ready'));
+  expect(await square(page.locator('.drawing-actions .emoji-control'))).toBeCloseTo(buttonSize,0);
   const order=await page.locator('.game-header-controls').evaluate(e=>[...e.children].slice(0,2).map(c=>c.className));expect(order[0]).toBe('header-room');expect(order[1]).toContain('spectator-control');
-  await expect(page.locator('.drawing-page-timer')).toBeHidden();expect(await page.evaluate(()=>state.game.timer)).toBeNull();
-  await expect(page.locator('.drawing-game.arriving')).toHaveCount(0);
+  await expect(page.locator('.drawing-workspace .drawing-page-timer')).toBeHidden();expect(await page.evaluate(()=>state.game.timer)).toBeNull();
+  await expect(page.locator('.booklet-opening,.turn-sheet')).toHaveCount(0);
   const pageSize=await layoutBox(page.locator('.drawing-workspace > .drawing-page'));await page.evaluate(()=>{window.pageSounds=[];const sound=drawingSound;drawingSound=kind=>{pageSounds.push(kind);sound(kind);};});
   await page.screenshot({path:`test-results/sketchbook-word-${initialViewport.width}.png`});
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game,self=g.players[0].id,bot=g.players[1].id;
   act(g,bot,{type:'submit',round:0,text:'A kite in the clouds'});const phrase=portrait?'Three cheerful ducks carry a red umbrella through the forest.':'A sleepy fox';await page.locator('#drawing-phrase').fill(phrase);await page.locator('#drawing-ready').click();await expect(page.locator('.booklet-exchange')).toHaveCount(2);await expect(page.locator('.booklet-exchange')).toHaveCount(0);await expect(page.locator('.drawing-workspace .revealed-phrase strong')).toHaveText('A kite in the clouds');await page.locator('[data-turn]:enabled').click();await expect(page.locator('.turn-sheet')).toHaveCount(0);const scale=()=>page.locator('.drawing-page-timer i').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);const initial=await scale();await expect.poll(scale).toBeLessThan(initial-.002);
   const drawingPage=await layoutBox(page.locator('.drawing-workspace > .drawing-page'));expect(drawingPage.width).toBe(pageSize.width);expect(drawingPage.height).toBe(pageSize.height);const preview=await layoutBox(page.locator('canvas'));
+  await expect(page.locator('.booklet-next')).toHaveText('Ready');
+  expect(await square(page.locator('.booklet-next'))).toBeCloseTo(buttonSize,0);
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(page.locator('.booklet-next')).toHaveText('Next');
+  expect(await square(page.locator('.booklet-next'))).toBeCloseTo(buttonSize,0);
+  await page.getByRole('button',{name:'Next',exact:true}).click();
   if(!mobile){
    const tray=await page.locator('.drawing-tools').boundingBox();
    expect(Math.abs(tray.x+tray.width/2-(drawingPage.x+drawingPage.width/2))).toBeLessThan(2);
@@ -49,7 +62,7 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await expect(page.locator('body')).toHaveClass(/drawing-focus/);
   await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeVisible();
   expect(await permanentControls()).toEqual(controlPositions);
-  await expect(page.locator('.booklet-nav:visible')).toHaveCount(0);
+  await expect(page.locator('.booklet-nav:not(.drawing-ready):visible')).toHaveCount(0);
   await expect(page.locator('.drawing-workspace > #drawing-ready')).toBeVisible();
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const canvas=await layoutBox(page.locator('canvas')),tools=await layoutBox(page.locator('.drawing-tools'));
   if(mobile){expect(await page.locator('.drawing-tools').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);expect(canvas.height).toBeGreaterThan(viewport.height-70);expect(canvas.width).toBeGreaterThan(viewport.width-250);expect(tools.x+tools.width).toBeLessThanOrEqual(canvas.x);const brushTarget=await page.getByRole('button',{name:'Brush',exact:true}).boundingBox();expect(brushTarget.width).toBeGreaterThanOrEqual(44);expect(brushTarget.height).toBeGreaterThanOrEqual(44);}else {expect(canvas.height).toBeGreaterThan(preview.height);expect(tools.y).toBeGreaterThanOrEqual(canvas.y+canvas.height);}
@@ -61,12 +74,17 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   const ink=await page.locator('canvas').evaluate(c=>{const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}return{x0,y0,x1,y1,w:c.width,h:c.height};});
   expect(ink.x0).toBeGreaterThan(5);expect(ink.y0).toBeGreaterThan(5);expect(ink.x1).toBeLessThan(ink.w-5);expect(ink.y1).toBeLessThan(ink.h-5);expect(ink.x1).toBeGreaterThan(ink.x0);
   await page.screenshot({path:`test-results/sketchbook-preview-${initialViewport.width}.png`});await page.locator('#drawing-ready').click();act(g,bot,{type:'submit',round:1,strokes:saved});await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await expect(page.locator('.booklet-exchange[data-exchange="incoming"] .book-cover')).toHaveAttribute('data-book-owner',self);
+  await expect(page.locator('.drawing-workspace')).toHaveCount(0);
   const booklet=page.locator('.drawing-workspace > .drawing-page');
   const content=booklet.locator('.drawing-page-content:not(.booklet-flipping-leaf)');
   await expect(page.getByRole('button',{name:'Volunteer',exact:true})).toBeVisible();
   const held=page.locator('.held-booklet');
   await expect(held).toContainText("Player's booklet");
   const heldBounds=await layoutBox(held);
+  const volunteerBounds=await layoutBox(page.getByRole('button',{name:'Volunteer',exact:true}));
+  expect(volunteerBounds.y+volunteerBounds.height).toBeLessThan(heldBounds.y);
+  expect(volunteerBounds.x+volunteerBounds.width/2).toBeCloseTo(heldBounds.x+heldBounds.width/2,0);
   expect(heldBounds.y).toBeLessThan(viewport.height);
   expect(heldBounds.y+heldBounds.height).toBeGreaterThan(viewport.height);
   await expect(page.locator('[data-booklet-station]')).toHaveCount(1);

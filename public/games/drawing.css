@@ -257,44 +257,18 @@ body.drawing-theme .drawing-game .drawing-seat-avatar > .avatar > i { display: n
   border-block: 1px solid #fff2ce;
 }
 .drawing-booklet-flight { position: absolute; z-index: 70; pointer-events: none; }
-.booklets-in-transit [data-booklet-station] { visibility: hidden; }
-.booklet-exchanging > .drawing-workspace,
+.booklet-exchanging > .held-booklet,
 .booklet-exchanging [data-booklet-station] { visibility: hidden; }
-.booklet-exchanging > .drawing-actions,
-.booklet-exchanging > .drawing-tools { pointer-events: none; }
-.booklet-exchange {
-  position: absolute;
-  pointer-events: none;
-  transform-style: preserve-3d;
-  z-index: 71;
-}
-.booklet-exchange[data-exchange="incoming"] { z-index: 72; }
-body.drawing-theme .drawing-game .booklet-exchange > .booklet-exchange-front,
-.booklet-exchange > .booklet-exchange-back {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  backface-visibility: hidden;
-}
-.booklet-exchange > .booklet-exchange-back {
-  border-radius: 4px;
-  transform: rotateY(180deg);
-}
-.booklet-exchange-back::after {
-  width: 45%;
-  height: 18%;
-  border-width: 3px;
-}
 .phase-reveal .is-presenting [data-booklet-station],
 .booklet-landing .is-presenting [data-booklet-station] { opacity: .22; }
 .booklet-opening .drawing-page,.booklet-landing .drawing-page,
-.booklet-closing .held-booklet {visibility:hidden}
+.booklet-closing :is(.held-booklet,.held-booklet-action) {visibility:hidden}
 .booklet-cover-flight {
   position:absolute;
   z-index:74;
   border-radius:5px 12px 12px 5px;
   pointer-events:none;
+  overflow:hidden;
   box-shadow:0 6px 24px #5b493355;
 }
 
@@ -308,9 +282,7 @@ body.drawing-theme .drawing-game:not(.is-focused) .drawing-page {
   aspect-ratio: 1.55;
 }
 body.drawing-theme .drawing-game.phase-reveal > .drawing-workspace,
-body.drawing-theme .drawing-game.phase-closing > .drawing-workspace,
-body.drawing-theme .drawing-game.phase-returning > .drawing-workspace,
-body.drawing-theme .drawing-game.phase-reveal-ready > .drawing-workspace {
+body.drawing-theme .drawing-game.phase-closing > .drawing-workspace {
   inset: var(--book-roster-height) 14px 14px;
 }
 body.drawing-theme .drawing-game > .game-result {
@@ -554,8 +526,8 @@ body.drawing-theme .drawing-game .drawing-page:has(.drawing-page-content > .book
 .cover-label h2 {font:italic bold clamp(16px,6cqw,52px)/1.1 Georgia,serif;overflow-wrap:anywhere;max-width:100%}
 .cover-label .avatar {width:23cqh;height:23cqh;font-size:15cqh;box-shadow:0 0 0 3px white,0 0 0 5px var(--book-color)}
 .drawing-game .drawing-page:has(.book-cover) .drawing-page-number {display:none}
-.drawing-game.arriving .drawing-tools,.drawing-game.booklet-turning .drawing-tools {visibility:hidden}
-.drawing-game:is(.arriving,.booklet-turning) .drawing-workspace {pointer-events:none}
+.drawing-game.booklet-turning .drawing-tools {visibility:hidden}
+.drawing-game.booklet-turning .drawing-workspace {pointer-events:none}
 body.drawing-theme .drawing-game>.turn-sheet {
   position:absolute;pointer-events:none;z-index:74;transform-origin:left center;backface-visibility:hidden;
   border-radius:3px 12px 12px 3px;
@@ -564,26 +536,26 @@ body.drawing-theme .drawing-game>.turn-sheet {
 .drawing-game.booklet-turning .drawing-page:not(.turn-sheet) {box-shadow:inset 12px 0 26px #43241c30}
 
 body.drawing-theme .drawing-game {
-  --book-rail-width:76px;
-  --book-rail-height:68px;
+  --book-rail-size:68px;
   --book-rail-gap:12px;
+  --held-peek:clamp(72px, 27dvh, 160px);
 }
 body.drawing-theme .drawing-game > .drawing-actions {
-  --rail-height:calc(2 * var(--book-rail-height) + var(--book-rail-gap));
+  --rail-height:calc(2 * var(--book-rail-size) + var(--book-rail-gap));
   inset:auto 16px max(8px, calc((var(--drawing-screen-height) - var(--rail-height)) / 2 - 30px)) auto;
   height:var(--rail-height);
   transform:none;
   display:grid;
-  grid-template-rows:repeat(2, var(--book-rail-height));
+  grid-template-rows:repeat(2, var(--book-rail-size));
   gap:var(--book-rail-gap);
   align-items:start;
   z-index:65;
 }
 .drawing-actions > .emoji-control {grid-row:1}
 .drawing-actions > .rail-button {grid-row:2}
-body.drawing-theme .drawing-game :is(.drawing-actions > .rail-button,.booklet-nav) {
-  width:var(--book-rail-width);
-  height:var(--book-rail-height);
+body.drawing-theme .drawing-game :is(:where(.drawing-actions) > .rail-button,.booklet-nav,.drawing-ready,.held-booklet-action) {
+  width:var(--book-rail-size);
+  height:var(--book-rail-size);
   min-width:0;
   min-height:0;
   padding:4px;
@@ -595,18 +567,25 @@ body.drawing-theme .drawing-game :is(.drawing-actions > .rail-button,.booklet-na
   color:var(--drawing-ink);
   box-shadow:0 3px 9px #5b493320;
 }
+body.drawing-theme .drawing-actions .emoji-control {
+  width:var(--book-rail-size);
+  height:var(--book-rail-size);
+}
+body.drawing-theme .drawing-actions .emoji-control:not(.expanded) .emoji-drawer {width:var(--book-rail-size)}
+body.drawing-theme .drawing-actions .emoji-drawer {height:var(--book-rail-size)}
+body.drawing-theme .drawing-actions .emoji-toggle {
+  --toggle-size:calc(var(--book-rail-size) - 2px);
+  width:var(--toggle-size);
+  height:var(--toggle-size);
+  min-width:var(--toggle-size);
+  min-height:var(--toggle-size);
+  flex-basis:var(--toggle-size);
+}
 body.drawing-theme .drawing-game :is(.drawing-ready,[data-book="finish-book"]) {
   background:var(--drawing-accent);
   border-color:#863911;
   color:#fff9eb;
 }
-body.drawing-theme .drawing-game .drawing-ready {
-  width:max-content;
-  min-width:80px;
-  min-height:38px;
-  padding:6px 12px;
-}
-.drawing-ready-position {position:absolute;left:12px;bottom:10px;z-index:8}
 body.drawing-theme .drawing-game .drawing-ready[aria-pressed="true"] {
   background:#396843;
   border-color:#2e5737;
@@ -617,7 +596,7 @@ body.drawing-theme .drawing-game .drawing-ready[aria-pressed="true"] {
   }
 }
 body.drawing-theme .drawing-game:not(.is-focused) > .drawing-workspace.has-booklet-nav {
-  --nav-column:calc(var(--book-rail-width) + var(--book-rail-gap));
+  --nav-column:calc(var(--book-rail-size) + var(--book-rail-gap));
   grid-template-columns:minmax(var(--nav-column),1fr) auto minmax(var(--nav-column),1fr);
   grid-template-rows:max-content;
 }
@@ -630,26 +609,37 @@ body.drawing-theme .drawing-game:not(.is-focused) .has-booklet-nav > .drawing-pa
 .booklet-nav {grid-row:1;align-self:center}
 .booklet-back {grid-column:1;justify-self:end;margin-inline-end:var(--book-rail-gap)}
 .booklet-next {grid-column:3;justify-self:start;margin-inline-start:var(--book-rail-gap)}
-.drawing-game.is-focused .booklet-nav {display:none}
-.drawing-game:is(.arriving,.booklet-turning,.booklet-opening) .booklet-nav {pointer-events:none}
-.drawing-game:is(.arriving,.booklet-turning) .drawing-actions > .rail-button {pointer-events:none}
-.drawing-game:is(.arriving,.booklet-turning,.booklet-opening,.booklet-closing,.booklet-exchanging) .drawing-ready {pointer-events:none}
+.drawing-game.is-focused .booklet-nav:not(.drawing-ready) {display:none}
+.drawing-game.is-focused .drawing-ready {position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:8}
+.drawing-game:is(.booklet-turning,.booklet-opening) :is(.booklet-nav,.drawing-actions > .rail-button) {pointer-events:none}
+.drawing-game:is(.booklet-turning,.booklet-opening,.booklet-closing) .drawing-ready {pointer-events:none}
 .held-booklet {
   position:absolute;
   inset:auto auto 0 50%;
   width:min(54%, 510px);
   aspect-ratio:1.55;
   border-radius:5px 12px 12px 5px;
-  transform:translate(-50%, calc(100% - clamp(72px, 27dvh, 160px)));
+  transform:translate(-50%, calc(100% - var(--held-peek)));
   box-shadow:0 6px 24px #5b493355;
 }
+body.drawing-theme .drawing-game .held-booklet-action {
+  position:absolute;
+  bottom:calc(var(--held-peek) + 12px);
+  left:50%;
+  transform:translateX(-50%);
+  z-index:5;
+}
+body.drawing-theme .drawing-game .held-booklet-action[data-book="start-book"] {width:max(76px,var(--book-rail-size))}
 .held-cover .book-cover {align-items:start;padding-top:clamp(7px, 2cqh, 16px)}
 .held-cover .cover-label {gap:5px;padding:4px 20px 6px;border-width:3px}
 .held-cover .cover-label .avatar {width:clamp(24px, 13cqh, 48px);height:clamp(24px, 13cqh, 48px);font-size:clamp(16px, 9cqh, 32px)}
 .held-cover .cover-label h2 {font-size:clamp(14px, 5cqw, 27px)}
+@container (max-width:90px) {
+  .booklet-exchange .cover-label {display:none}
+}
 .drawing-volunteer-prompt {
   position:absolute;
-  inset:calc(var(--book-roster-height) + 10%) var(--book-rail-width) auto;
+  inset:calc(var(--book-roster-height) + 10%) var(--book-rail-size) auto;
   margin:0;
   text-align:center;
   font-size:clamp(16px,3vmin,25px);
@@ -680,7 +670,10 @@ body.drawing-theme .drawing-game .drawing-choose-volunteer:focus-visible {outlin
   font-size:clamp(13px, 3.2vmin, 21px);
 }
 @media (pointer:coarse), (max-width:700px), (max-height:540px) {
-  body.drawing-theme .drawing-game {--book-rail-width:52px;--book-rail-height:48px;--book-rail-gap:8px}
+  body.drawing-theme .drawing-game {
+    --book-rail-size:48px;
+    --book-rail-gap:8px;
+    --held-peek:clamp(62px, calc(var(--drawing-screen-height) * .24), 104px);
+  }
   body.drawing-theme .drawing-game > .drawing-actions {right:12px}
-  .held-booklet {transform:translate(-50%, calc(100% - clamp(62px, calc(var(--drawing-screen-height) * .24), 104px)))}
 }

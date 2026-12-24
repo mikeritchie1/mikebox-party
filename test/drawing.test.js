@@ -19,6 +19,17 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
       }
       assert.equal(drawing.gameView(g,'spectator').previous,undefined);
       for(const p of seats)drawing.act(g,p.id,{type:'submit',round,...round%2?{strokes:ink}:{text:round?`guess ${round}`:`book ${seats.indexOf(p)}`}});
+      const held=drawing.gameView(g,seats[0].id);
+      assert.equal(held.phase,'settling');
+      assert.equal(held.round,round);
+      assert.equal(held.submitted,true);
+      assert.equal(held.bookletOwners[seats[0].id],seats[(n-round)%n].id);
+      drawing.expireTurn(g);
+      if(round<n-1){
+        assert.equal(g.phase,'passing');
+        assert.equal(drawing.gameView(g,seats[0].id).previous,undefined);
+        drawing.expireTurn(g);
+      }
     }
     assert.equal(g.phase,'returning');assert.equal(g.books.length,n);
     assert.deepEqual(drawing.gameView(g,'spectator').bookletOwners,Object.fromEntries(seats.map(p=>[p.id,p.id])));
@@ -68,12 +79,16 @@ test('autosaved drafts survive deadlines, readiness keeps a fixed clock, and sta
   assert.equal(g.activity,0);assert.equal(drawing.gameView(g,'p2').draft,null);
   assert.throws(()=>drawing.saveDraft(g,'p1',{round:0,text:'changed'}),/closed/);
   assert.throws(()=>drawing.saveDraft(g,'stranger',{round:0,text:'bad'}),/Players/);
-  drawing.expireTurn(g);assert.equal(g.round,0);drawing.act(g,'p0',{type:'submit',round:0,text:'unfinished thought'});drawing.act(g,'p2',{type:'submit',round:0,text:'last phrase'});assert.equal(g.books[0].pages[0].text,'unfinished thought');assert.equal(g.books[2].pages[0].text,'last phrase');
+  drawing.expireTurn(g);assert.equal(g.round,0);drawing.act(g,'p0',{type:'submit',round:0,text:'unfinished thought'});drawing.act(g,'p2',{type:'submit',round:0,text:'last phrase'});
+  drawing.expireTurn(g);drawing.expireTurn(g);
+  assert.equal(g.books[0].pages[0].text,'unfinished thought');assert.equal(g.books[2].pages[0].text,'last phrase');
   assert.throws(()=>drawing.saveDraft(g,'p0',{round:0,text:'late'}),/closed/);
   assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],points:[[NaN,2]]}]}),/inside/);
   assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],color:'url(bad)'}]}),/brush/);
-  drawing.saveDraft(g,'p0',{round:1,strokes:ink});drawing.expireTurn(g);
+  drawing.saveDraft(g,'p0',{round:1,strokes:ink});drawing.expireTurn(g);drawing.expireTurn(g);
   assert.deepEqual(g.books[2].pages[1].strokes,ink);
+  drawing.expireTurn(g);
+  drawing.expireTurn(g);
   drawing.expireTurn(g);
   drawing.expireTurn(g);
   assert.throws(()=>drawing.act(g,'p1',{type:'start-book',ownerId:'p0'},{hostId:'host-spectator'}),/own booklet/);
@@ -96,6 +111,8 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   const rooms=await(await fetch(url+'/api/rooms')).json();assert.equal(rooms[0].game,'drawing');
   assert.equal((await ask(host,'start-game')).ok,false);
   await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});await ask(host,'start-game');
+  const until=async pred=>{const end=Date.now()+4000;while(!pred()){assert.ok(Date.now()<end);await new Promise(r=>setTimeout(r,10));}};
+  await until(()=>host.state.game.phase==='text');
   const room=party.rooms.get(code),initialDeadline=room.turnEndsAt;
   await ask(host,'game-draft',{round:0,text:'saved before timeout'});
   await ask(guest,'move',{type:'submit',round:0,text:'guest phrase'});
@@ -106,7 +123,6 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   assert.equal(guest.state.game.submitted,false);
   assert.equal(guest.state.game.draft.text,'revised phrase');
   await ask(guest,'move',{type:'submit',round:0,text:'revised phrase'});
-  const until=async pred=>{const end=Date.now()+4000;while(!pred()){assert.ok(Date.now()<end);await new Promise(r=>setTimeout(r,10));}};
   assert.equal(initialDeadline,null);assert.equal(room.game.round,0);await ask(host,'move',{type:'submit',round:0,text:'saved before timeout'});
   await until(()=>host.state.game.phase==='drawing'&&guest.state.game.phase==='drawing');assert.equal(guest.state.game.previous.text,'saved before timeout');
   await ask(host,'game-draft',{round:1,strokes:ink});
@@ -136,9 +152,12 @@ test('drawing turn duration options leave the opening untimed and apply equally 
  for(const turnSeconds of [30,60,90,120,null]){
   const g=drawing.createGame(players(3),undefined,{turnSeconds});assert.equal(drawing.turnClock(g),null);drawing.expireTurn(g);assert.equal(g.round,0);
   for(const p of g.players)drawing.act(g,p.id,{type:'submit',round:0,text:'Opening'});
+  drawing.expireTurn(g);drawing.expireTurn(g);
   assert.equal(drawing.turnClock(g)?.duration??null,turnSeconds===null?null:turnSeconds*1000);
   if(turnSeconds===null){drawing.expireTurn(g);assert.equal(g.round,1);for(const p of g.players)drawing.act(g,p.id,{type:'submit',round:1,strokes:ink});}
-  else {drawing.saveDraft(g,'p0',{round:1,strokes:ink});drawing.expireTurn(g);assert.deepEqual(g.books[2].pages[1].strokes,ink);}
+  else {drawing.saveDraft(g,'p0',{round:1,strokes:ink});drawing.expireTurn(g);}
+  drawing.expireTurn(g);drawing.expireTurn(g);
+  if(turnSeconds!==null)assert.deepEqual(g.books[2].pages[1].strokes,ink);
   assert.equal(g.phase,'text');assert.equal(drawing.turnClock(g)?.duration??null,turnSeconds===null?null:turnSeconds*1000);
  }
  for(const turnSeconds of [0,15,45,'60',-1])assert.throws(()=>drawing.validateOptions({turnSeconds}));

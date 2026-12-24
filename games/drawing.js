@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export const PAGE_SIZE = 4096;
 export const PHRASE_LIMIT = 64;
-const BOOKLET_PAUSES = { returning: 1900, volunteering: 1000, closing: 1550 };
+const BOOKLET_PAUSES = { opening: 1000, settling: 2450, passing: 1150, returning: 1150, volunteering: 1000, closing: 1550 };
 export const DEFAULT_OPTIONS=Object.freeze({turnSeconds:60});
 export function validateOptions(data={}){const turnSeconds=data.turnSeconds===undefined?60:data.turnSeconds;if(![30,60,90,120,null].includes(turnSeconds))throw new Error('Choose 30 seconds, 1 minute, 1.5 minutes, 2 minutes or no time limit.');return {turnSeconds};}
 export function createGame(players,_random,settings={}) {
@@ -12,7 +12,9 @@ export function createGame(players,_random,settings={}) {
 }
 function seat(g,id) { const i=g.players.findIndex(p=>p.id===id); if(i<0) throw new Error('Players only.'); return i; }
 function bookAtSeat(g,index) { return g.books[(index-g.round+g.players.length)%g.players.length]; }
+function roundPhase(g) { return g.round%2?'drawing':'text'; }
 function composing(g) { return g.phase==='text'||g.phase==='drawing'; }
+export function startPresentation(g) { g.phase='opening'; }
 function page(g,data) {
   if(g.phase==='text') {
     if(typeof data.text!=='string'||data.text.length>PHRASE_LIMIT) throw new Error(`Use up to ${PHRASE_LIMIT} characters.`);
@@ -42,16 +44,20 @@ export function saveDraft(g,id,data,{allowTextRevision=false}={}) {
   return ready;
 }
 function advance(g) {
-  g.players.forEach((p,index)=>bookAtSeat(g,index).pages.push({...g.drafts[p.id]||{kind:g.phase, ...(g.phase==='text'?{text:''}:{strokes:[]})},authorId:p.id}));
+  const kind=roundPhase(g);
+  g.players.forEach((p,index)=>bookAtSeat(g,index).pages.push({...g.drafts[p.id]||{kind, ...(kind==='text'?{text:''}:{strokes:[]})},authorId:p.id}));
   g.round++;g.activity++;g.drafts={};g.ready=[];
-  if(g.round===g.players.length)g.phase='returning';
-  else g.phase=g.round%2?'drawing':'text';
+  g.phase=g.round===g.players.length?'returning':'passing';
+}
+function settle(g) {
+  g.ready=g.players.map(p=>p.id);
+  g.phase='settling';g.activity++;
 }
 export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   if(data.type==='submit') {
     saveDraft(g,id,data);
     if(g.phase==='text'&&!g.drafts[id].text)throw new Error('Write a word or phrase first.');
-    g.ready.push(id);if(g.ready.length===g.players.length)advance(g);return;
+    g.ready.push(id);if(g.ready.length===g.players.length)settle(g);return;
   }
   if(data.type==='unready') {
     seat(g,id);
@@ -81,14 +87,18 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   g.activity++;
 }
 export function expireTurn(g) {
-  if(g.phase==='returning'){
+  if(g.phase==='opening'||g.phase==='passing'){
+    g.phase=roundPhase(g);g.activity++;
+  }else if(g.phase==='settling'){
+    advance(g);
+  }else if(g.phase==='returning'){
     g.phase='reveal-ready';g.activity++;
   }else if(g.phase==='volunteering'){
     g.phase='reveal';g.activity++;
   }else if(g.phase==='closing'){
     g.finished=g.shownIds.length===g.books.length;
     g.phase=g.finished?'finished':'reveal-ready';g.activity++;
-  }else if(g.round>0&&g.options?.turnSeconds!==null&&composing(g))advance(g);
+  }else if(g.round>0&&g.options?.turnSeconds!==null&&composing(g))settle(g);
 }
 export function turnClock(g) {
   if(BOOKLET_PAUSES[g.phase])return {kind:g.phase,duration:BOOKLET_PAUSES[g.phase],playerIds:[]};
@@ -103,6 +113,7 @@ export function gameView(g,id) {
     const book=bookAtSeat(g,seat(g,id));view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);
   }
+  if(g.phase==='settling'&&player)view.submitted=true;
   if(g.phase==='volunteering')view.volunteerId=g.books[g.revealBook].ownerId;
   if(g.phase==='reveal'||g.phase==='closing'||g.finished){
     const book=g.books[g.revealBook];

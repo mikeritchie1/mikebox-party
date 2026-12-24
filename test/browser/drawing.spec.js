@@ -26,7 +26,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     for(let i=0;i<3;i++){
       const input=pages[i].locator('#drawing-phrase');
       await expect(input).toBeVisible();
-      await expect(pages[i].locator('.drawing-page')).toHaveCSS('outline-color',seatColors[i]);
+      await expect(pages[i].locator('.drawing-workspace > .drawing-page')).toHaveCSS('outline-color',seatColors[i]);
       openingWidths.push(await input.evaluate(element=>element.offsetWidth));
       await input.fill(`Secret ${i}`);
       await pages[i].locator('#drawing-ready').click();
@@ -72,6 +72,11 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     await expect.poll(()=>pages[0].locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v))).toBe(true);
     // A remote readiness update must leave the other person's live ink intact.
     await pages[0].locator('#drawing-ready').click();
+    const holder=pages[0].locator('.held-booklet .book-cover');
+    const originalOwner=await pages[2].evaluate(()=>state.selfId);
+    await expect(holder).toHaveAttribute('data-book-owner',originalOwner);
+    await expect(holder).toContainText("Guesser's booklet");
+    await expect(holder).toHaveCSS('background-color',seatColors[2]);
     const inkCount=await pages[1].evaluate(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v>0).length;});expect(inkCount).toBeGreaterThan(100);
     await pages[1].getByRole('button',{name:'Eraser',exact:true}).click();await expect(pages[1].getByRole('slider',{name:'Eraser size'})).toBeVisible();
     // The browser can reconnect and recover the same private page from autosaved ink.
