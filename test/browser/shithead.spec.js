@@ -15,6 +15,7 @@ test('first out wins is the default and a final five immediately ends an ace exc
     await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await page.locator('.sh-own-table [data-card="clubs-5"]').click();
     await expect(page.locator('.game-result h1')).toContainText('wins!');expect(g.winner).toBe(room.players[0].id);expect(g.players.filter(p=>!p.out)).toHaveLength(2);expect(g.loser).toBeNull();
+    await expect(page.locator('.result-person .finish-crown')).toBeVisible();
     await expect(page.locator('.dashboard-avatar-control .finish-badge')).toHaveCount(0);
     await expect(page.locator('.opponent .finish-loss')).toHaveCount(2);
     await page.evaluate(()=>render());
@@ -55,6 +56,8 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     for(const control of ['[data-action=rules]','.site-header [data-action=fullscreen]','.emoji-toggle','.emoji-drawer'])await expect(host.locator(control)).toHaveCSS('background-color','rgb(73, 50, 85)');
     await expect(host.locator('.sh-status,.sh-stats,.sh-hand-heading,.sh-deal-note')).toHaveCount(0);
     await expect(host.locator('.opponent-cards')).toHaveCount(1);
+    expect(await host.locator('.discard-area').evaluate(area=>
+      area.querySelector('.pile-caption').getBoundingClientRect().bottom<=area.querySelector('.discard-pile').getBoundingClientRect().top)).toBe(true);
     expect(await host.evaluate(()=>state.game.timer.duration)).toBe(45000);
     const headerOrder=await host.locator('.game-header-controls').evaluate(el=>[...el.children].map(child=>child.classList.contains('customization-control')?'customization':child.classList.contains('spectator-control')?'spectators':child.dataset.action||'room'));
     expect(headerOrder.slice(0,2)).toEqual(['room','spectators']);expect(headerOrder.slice(-2)).toEqual(['customization','leave']);
@@ -63,22 +66,31 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     await expect(host.locator('.hand')).toBeVisible();
     await expect(host.locator('.sh-own-table-area')).toBeHidden();
     await expect(host.locator('.game-table')).toBeHidden();
-    await expect(host.locator('.opponents')).toBeHidden();
+    await expect(host.locator('.opponents .avatar')).toBeVisible();
+    await expect(host.locator('.opponent-cards i').first()).toBeVisible();
     await host.getByRole('button',{name:'Show table',exact:true}).click();
     await expect(host.locator('.sh-own-table-area')).toBeVisible();
     await expect(host.locator('.game-table')).toBeVisible();
     await expect(tv.locator('.hand')).toHaveCount(0);expect(await tv.evaluate(()=>state.game.hand)).toEqual([]);
     expect(await guest.evaluate(()=>state.game.players.some(p=>'hand'in p||'faceDown'in p))).toBe(false);
     await host.getByRole('button',{name:'How to play',exact:true}).click();await expect(host.getByRole('dialog')).toContainText('Only A, 2, 5 or 10');await host.getByRole('button',{name:'Got it',exact:true}).click();
+    const permanentRail=()=>host.locator('.game-actions>[data-action=sort],.game-actions .emoji-toggle').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().toJSON()));
+    const positions=await permanentRail();
     const room=party.rooms.get(code),g=room.game;
     g.phase='play';
     const publish=async()=>{g.activity++;await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));};
     g.actor=0;g.pile=[];g.acePair=null;g.players[0].hand=[c(8),c(8,'hearts'),c(5)];g.players[1].hand=[c(14,'hearts'),c(10),c(3)];await publish();
     await host.locator('.hand [data-card="clubs-8"]').click();
     await expect(guest.locator('.sh-pile-stack .table-card')).toHaveCount(1);
+    await guest.getByRole('button',{name:'Hand only',exact:true}).click();
     await guest.locator('.hand [data-card="hearts-14"]').click();
-    await expect(guest.locator('.sh-targets button')).toHaveCount(1);await guest.locator('.sh-targets button').click();
-    await expect(host.locator('.game-status')).toContainText('ace exchange');
+    await expect(guest.locator('.game-status')).toHaveText('Choose a player');
+    await expect(guest.locator('.opponent.player-choice-seat .avatar')).toHaveCSS('outline-style','solid');
+    await expect(guest.locator('[data-player-choice]')).toHaveCount(1);await guest.locator('[data-player-choice]').click();
+    await guest.getByRole('button',{name:'Show table',exact:true}).click();
+    await expect(host.locator('.game-status')).toHaveText('Your turn · play matching cards or pick up the pile');
+    await expect(host.getByRole('button',{name:'Take',exact:true})).toBeVisible();
+    expect(await permanentRail()).toEqual(positions);
     const five=await host.locator('.hand [data-card="clubs-5"]').boundingBox();
     await host.mouse.move(five.x+five.width/2,five.y+five.height/2);await host.mouse.down();await host.waitForTimeout(280);
     await host.mouse.move(five.x+five.width/2,five.y+five.height/2-60,{steps:6});await host.mouse.up();
@@ -91,6 +103,7 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     // Finishing with a blind ten burns the pile, closes play, and enables shared host controls.
     g.actor=0;g.players[0].hand=[];g.pile=[c(13)];await publish();
     await host.getByRole('button',{name:'Flip face-down card 1',exact:true}).click();await expect(host.locator('.game-result')).toBeVisible();
+    await expect(host.locator('.result-person .avatar')).toBeVisible();
     expect(g.loser).toBe(room.players[1].id);
     await host.getByRole('button',{name:'Play again',exact:true}).click();await expect(host.locator('.game-result')).toHaveCount(0);await expect(host.locator('.hand .playing-card')).toHaveCount(3);
     await guest.setViewportSize({width:390,height:844});await expect(guest.locator('.sh-game')).toBeVisible();
@@ -117,5 +130,7 @@ test('Shithead maximum hand follows lobby size, hand controls stay within bounds
     await expect(page.getByRole('button',{name:'Leave game',exact:true})).toBeVisible();
     await expect(page.locator('.hand-section')).toBeVisible();
     await page.screenshot({path:'test-results/shithead-eight-players.png'});
+    await page.getByRole('button',{name:'Hand only',exact:true}).click();
+    await expect(page.locator('.opponents .avatar:visible')).toHaveCount(7);
   }finally{await context.close();await party.close();}
 });

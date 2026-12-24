@@ -29,13 +29,13 @@ body.in-game.hand-only .game-page>.game-actions{
 }
 body.in-game.header-hidden .game-page .opponents.player-roster:not(.opponents-bottom){padding-block-start:var(--board-seat-inset)}
 body.in-game.header-hidden .game-page:not(:has(.opponents-bottom)) .opponents.player-roster{overflow:visible}
-body.in-game:not(.tv-mode) .durak-page>.game-actions{
-  --durak-action-gap:clamp(7px,1.6dvmin,15px);
-  height:calc(3 * var(--action-height) + 2 * var(--durak-action-gap));
-  gap:var(--durak-action-gap);
+body.in-game:not(.tv-mode) .card-action-rail{
+  --card-action-gap:clamp(7px,1.6dvmin,15px);
+  height:calc(3 * var(--action-height) + 2 * var(--card-action-gap));
+  gap:var(--card-action-gap);
   justify-content:flex-start;
 }
-body.in-game .durak-page .turn-actions{gap:var(--durak-action-gap)}
+body.in-game .card-action-rail .turn-actions{gap:var(--card-action-gap)}
 body.in-game.tv-mode .game-page.durak-page{
   --spectator-seat-height:136px;
   --spectator-row-height:calc(var(--spectator-seat-height) + var(--board-seat-inset) + 4px);
@@ -96,6 +96,26 @@ body.in-game.hand-only .durak-page>.hand-section{
   clip-path:inset(-60px 0);
 }
 body.in-game.hand-only .durak-page .hand{justify-content:center;width:100%}
+body.in-game.hand-only .game-page:is(.durak-page,.sh-game,.ll-game) .opponents.player-roster{
+  display:grid!important;
+  grid-row:1;
+  height:auto;
+  padding:10px calc(var(--action-width) + 24px) 8px 12px;
+  overflow:visible;
+}
+body.in-game.hand-only .game-page:is(.durak-page,.sh-game){
+  grid-template-rows:auto minmax(26px,1fr) minmax(0,4fr) minmax(0,.3fr)!important;
+}
+body.in-game.hand-only .ll-game .ll-top-area{display:block;width:100%}
+body.in-game.hand-only .ll-game .ll-seat-cards{display:none}
+body.in-game.hand-only .ll-game .opponent-identity{height:auto}
+body.in-game.hand-only .ll-game .opponent-cards{width:36px;min-width:0;height:28px}
+body.in-game.hand-only .ll-game .opponent-cards i{width:24px;height:28px}
+body.in-game.hand-only .sh-game .sh-opponent .sh-table-cards{--sh-card-w:16px}
+body.in-game.hand-only .game-page:is(.sh-game,.ll-game)>.hand-section{
+  width:auto;
+  margin-inline-end:calc(var(--action-width) + 20px);
+}
 body.in-game.hand-only .game-stage:has(.durak-page){overflow:clip}
 @media(orientation:landscape) and (max-height:540px){
   body.in-game.hand-only .durak-page{--durak-rail-inset:12px}
@@ -118,7 +138,7 @@ body.in-game .game-finished>.opponents,body.in-game .game-finished>.game-table,b
 body.in-game .game-finished>.game-status{visibility:hidden}
 body.in-game .game-finished .opponent.player-out{opacity:1;filter:none}
 body.in-game .game-page>.game-result{inset:auto;left:calc(var(--pile-rail-width,130px) + 10px);right:116px;padding:0;display:grid;place-items:center;background:none;backdrop-filter:none;pointer-events:none;z-index:20}
-body.in-game .game-result-content{width:min(100%,430px);max-width:100%;padding:14px 18px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;transform-origin:center;pointer-events:auto}
+body.in-game .game-result-content{width:min(100%,590px);max-width:100%;padding:20px 24px;border-radius:18px;display:flex;flex-direction:column;gap:14px;animation:none;transform-origin:center;pointer-events:auto}
 body.in-game .result-announcement{flex-direction:row;justify-content:center;gap:12px}
 body.in-game .result-announcement .avatar{width:56px;height:56px;flex:0 0 56px;font-size:37px;box-shadow:none;border-width:2px}
 body.in-game .result-announcement h1{font-size:28px;line-height:1.15}
@@ -128,6 +148,21 @@ body.in-game .result-actions .button{min-height:36px;padding:8px 12px;font-size:
 .floating-reaction,.spectator-reaction{z-index:100}
 @media(orientation:landscape) and (max-height:540px){body.in-game .game-page>.game-result{right:80px}body.in-game .result-announcement .avatar{width:40px;height:40px;flex-basis:40px;font-size:27px}body.in-game .result-announcement h1{font-size:23px}body.in-game .game-result-content{padding:9px 12px;gap:8px}}
 @media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .game-page>.game-result{right:80px}body.phone-device.in-game .result-announcement .avatar{width:40px;height:40px;flex-basis:40px;font-size:27px}body.phone-device.in-game .result-announcement h1{font-size:23px}body.phone-device.in-game .game-result-content{padding:9px 12px;gap:8px}}
+.result-announcement h1.result-with-players>.result-people{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px;font-size:1em;color:inherit}
+.result-person{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.result-person>.avatar{flex-shrink:0}
+.result-announcement:has(.result-person:nth-child(3)) .result-person{font-size:clamp(13px,2.4vmin,18px)}
+.result-announcement:has(.result-person:nth-child(3)) .result-person>.avatar{width:38px;height:38px;flex-basis:38px;font-size:25px}
+.player-choice-seat{position:relative;cursor:pointer}
+.choosing-player .opponents{overflow:visible!important}
+.player-choice-seat .avatar,.player-choice-self .avatar{outline:3px solid #ffe28c;box-shadow:0 0 14px 5px #ffd45c80!important}
+.player-choice-hit{position:absolute;inset:0;z-index:8;width:100%;min-height:0;border-radius:12px}
+.player-choice-prompt{position:absolute;inset:auto 10% 40%;z-index:66;display:flex;gap:12px;justify-content:center;align-items:center;pointer-events:none;color:#fff4c8}
+.player-choice-prompt>[role=status]{background:#203834;border-radius:8px;padding:6px 12px;font-weight:700}
+.player-choice-prompt button{pointer-events:auto}
+.player-choice-self{display:flex;align-items:center;gap:8px;background:#203834;border-radius:8px;padding:5px 10px}
+.player-choice-self>.avatar{width:32px;height:32px;min-width:32px;font-size:21px}
+.game-status>.player-choice-prompt{position:static}
 body.in-game .game-page .opponent .avatar .passed-badge{width:22px;height:22px;font-size:16px;right:-6px;top:-6px}
 @media(min-height:541px){
  body.in-game .piles-group .pile-caption{font-size:15px;line-height:19px}

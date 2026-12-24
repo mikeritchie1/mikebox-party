@@ -334,7 +334,7 @@ window.DrawingGame=(()=>{
     const spectator=!ctx.state.selfId;
     const owner=g.bookletOwners[ctx.state.selfId];
     let body,actions='';
-    if(g.finished)body=revealedPage(reveal,g)+ctx.resultWindow('<h1>Booklets complete!</h1>');
+    if(g.finished)body=revealedPage(reveal,g)+ctx.resultWindow(ctx.resultPeople(g.players.map(p=>p.id),'Booklets complete!'));
     else if(reveal)body=revealedPage(reveal,g);
     else if(g.phase==='returning'||g.phase==='reveal-ready')body=waitingPage(g);
     else if(spectator){body='<div class="drawing-wait"><h2>Booklets in the making</h2></div>';}

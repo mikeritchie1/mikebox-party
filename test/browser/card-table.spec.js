@@ -32,6 +32,10 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     const spectatorTable = spectator.getByRole('region', { name: 'Shared table' });
     await expect(hostHand.locator('.ct-card')).toHaveCount(6);
     await expect(guestHand.locator('.ct-card')).toHaveCount(6);
+    await guest.getByRole('button',{name:'Hand only',exact:true}).click();
+    await expect(guest.locator('.ct-seat-backs .card-back')).toHaveCount(6);
+    await expect(guestTable).toHaveCount(0);
+    await guest.getByRole('button',{name:'Show table',exact:true}).click();
     await expect(spectatorTable).toBeVisible();
     await expect(spectator.getByRole('region', { name: /^Your hand/ })).toHaveCount(0);
 

@@ -1,5 +1,6 @@
 import {randomInt,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import { CARD_MOTION_SCALE } from '../game.js';
 
 export const DATA=JSON.parse(readFileSync(new URL('../public/games/pandemic/data.json',import.meta.url),'utf8'));
 export const COLORS=['blue','yellow','black','red'];
@@ -81,13 +82,13 @@ export function createGame(seats,random=randomInt,settings={}){
 // Only live rooms play the timed presentation. The engine starts with the
 // completed setup so rules, legal moves and simulations share one state.
 export function startPresentation(g,scale){
-  const dealInterval=230,splitInterval=95,cubeInterval=560;
+  const dealInterval=Math.round(230*CARD_MOTION_SCALE),splitInterval=Math.round(95*CARD_MOTION_SCALE),cubeInterval=560;
   const steps=[{kind:'prepare',duration:2200},{kind:'deal',interval:dealInterval,duration:g.players.reduce((sum,p)=>sum+p.hand.length,0)*dealInterval+1050},
     {kind:'pawns',duration:g.players.length*560+650},{kind:'station',duration:1050},
     {kind:'outbreak-marker',duration:1350},{kind:'infection-marker',duration:1350}];
   g.infectionDiscard.forEach((city,index)=>{
     const cubes=3-Math.floor(index/3);
-    steps.push({kind:'infection-reveal',city,cubes,duration:850},
+    steps.push({kind:'infection-reveal',city,cubes,duration:Math.round(850*CARD_MOTION_SCALE)},
       {kind:'infection-cubes',city,cubes,interval:cubeInterval,duration:cubes*cubeInterval+720});
   });
   const size=g.setupPileSizes.reduce((sum,n)=>sum+n,0);

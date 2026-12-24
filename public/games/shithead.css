@@ -23,7 +23,7 @@ body.shithead-theme .game-actions .emoji-picker,
 body.shithead-theme .game-actions .emoji-drawer{background:#493255!important;color:#fff0df!important;border-color:#b89ac8!important}
 body.shithead-theme .site-header .game-header-controls>[data-action=leave]{background:#a83d40!important}
 body.shithead-theme .game-actions .take-button{background:#e0c5ed!important;color:#34213f!important}
-body.shithead-theme.in-lobby .lobby-add-bot:hover,body.shithead-theme.in-lobby button.empty-seat-slot:hover{background:#815d9a;color:#fff0df}
+body.shithead-theme.in-lobby .empty-seat-slot>button:hover{background:#815d9a;color:#fff0df}
 .sh-win-options{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 body.shithead-theme input[type=checkbox]{accent-color:#b89ac8}
 
@@ -44,15 +44,15 @@ body.in-game .sh-game .battlefield{display:grid;grid-template-columns:minmax(0,3
 .sh-pile-stack>.table-card{position:absolute;inset:0;transform:rotate(-7deg)}
 .sh-pile-stack>.table-card:nth-child(2){transform:rotate(6deg)}
 .sh-pile-stack>.table-card:last-child{transform:none}
-body.in-game .sh-game .piles-group{justify-content:center}
+body.in-game .sh-game .piles-group{justify-content:flex-start}
 body.in-game .game-page.sh-game .opponents{overflow:hidden;height:100%;padding-left:var(--pile-rail-width,120px);align-items:start}
 body.in-game .game-page.sh-game .opponent{position:relative;padding:0;gap:4px}
 .sh-opponent .sh-table-cards{--sh-card-w:24px;height:44px;margin:0}
 .sh-opponent .sh-down-row,.sh-opponent .sh-up-row{gap:3px}
 .sh-opponent .sh-table-cards{width:calc(var(--sh-card-w)*3 + 6px)}
 .sh-opponent .turn-timer{bottom:0}
+.sh-opponent.current-player .avatar{box-shadow:0 0 0 3px #cda3f4,0 0 12px #cda3f477}
 .sh-ready-badge{position:absolute;right:8%;top:16px;font-size:20px;z-index:2}
-.sh-game .sh-targets{position:absolute;top:40%;left:30%;right:100px;display:flex;gap:8px;justify-content:center;z-index:5}
 .sh-table-hand-section .sh-hand-table{display:none}
 body.in-game.hand-only .sh-table-hand-section{display:flex;justify-content:center;padding:0 100px}
 body.in-game.hand-only .sh-table-hand-section .sh-hand-table{display:block;--table-card-w:var(--hand-card-w)}
@@ -108,7 +108,7 @@ body.in-game .sh-game .sh-table-cards .sh-back{
 body.in-game .sh-game .sh-table-cards .sh-back::before{
   inset:clamp(1px,calc(var(--sh-card-w)*.09),5px);
 }
-body.in-game .sh-game :is(.discard-pile > .card-back,.discard-pile > .empty-pile,.sh-pile-stack > .empty-pile){
+body.in-game .sh-game .sh-pile-stack > .empty-pile{
   width:var(--table-card-w);
   height:calc(var(--table-card-w)*1.43);
   border-radius:7px;

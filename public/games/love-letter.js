@@ -11,10 +11,6 @@ window.LoveLetterGame=(()=>{
  }
  function lobbyOptions(state,host){const index=tokenTargets.indexOf(state.options.targetScore??5);return `<div class="starting-hand ll-token-options"><span>Tokens to win</span><button data-ll-tokens="-1" aria-label="Decrease tokens to win" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Tokens to win">${tokenTargets[index]}</output><button data-ll-tokens="1" aria-label="Increase tokens to win" ${!host||index===tokenTargets.length-1?'disabled':''}>&#8250;</button></div>`;}
  function tokens(p){const index=ctx.state.players.findIndex(s=>s.id===p.id);return `<span class="ll-tokens ll-token-color-${index%8}" role="img" aria-label="${p.score} ${p.score===1?'token':'tokens'}" title="${p.score} ${p.score===1?'token':'tokens'}">${Array.from({length:p.score},()=>'<i aria-hidden="true"></i>').join('')}</span>`;}
- function playerAvatar(id){
-  const players=ctx.state.players,index=players.findIndex(p=>p.id===id);
-  return index<0?'':`<span class="ll-player-avatar" aria-hidden="true">${ctx.avatar(players[index],index)}</span>`;
- }
  function discards(p){
   const intervals=p.discards.length-1,step=Math.min(40,80/Math.max(1,intervals));
   return `<div class="ll-discards">${p.discards.map((c,i)=>`<div class="ll-discard-slot" style="--offset:${(i-intervals/2)*step}%">${card(c,{tabletop:true})}</div>`).join('')}</div>`;
@@ -42,6 +38,7 @@ window.LoveLetterGame=(()=>{
  function refresh(){render(ctx);ctx.bindHandBrowsing();ctx.fit();}
  function cancelPreview(restoreFocus=false){
   const id=selected?.id||legacyCard;
+  ctx.clearPlayerPicker();
   selected=null;legacyCard=null;target=null;refresh();
   if(restoreFocus&&id){
    const selector=CSS.escape(id);
@@ -54,18 +51,14 @@ window.LoveLetterGame=(()=>{
   return g.pendingPlay?.stage==='choose'?g.legal:[];
  }
  function choices(moves){
-  if(!moves.length)return '';
-  const {esc,state}=ctx,playerName=id=>esc(state.game.players.find(p=>p.id===id).name);
-  const content=target
-   ? `${moves.filter(a=>a.targetId===target).map(a=>`<button data-ll-guess="${a.guess}"><span class="ll-choice-label">${a.guess} ${names[a.guess]}</span></button>`).join('')}<button data-ll-back><span class="ll-choice-label">Back</span></button>`
-   : [...new Set(moves.map(a=>a.targetId))].map(id=>{
-    const label=`${playerName(id)}${id===state.selfId?' (you)':''}`;
-    return `<button data-ll-target="${id}" title="${label}">${playerAvatar(id)}<span class="ll-choice-label">${label}</span></button>`;
-   }).join('');
-  return `<div class="ll-choices" role="group" aria-label="${target?`Guess ${playerName(target)}’s card`:'Choose a player'}">${content}</div>`;
+  if(!moves.length||!target)return '';
+  const player=ctx.state.game.players.find(p=>p.id===target);
+  const guesses=moves.filter(a=>a.targetId===target);
+  return `<div class="ll-choices" role="group" aria-label="Guess ${ctx.esc(player.name)}’s card">${guesses.map(a=>`<button data-ll-guess="${a.guess}"><span class="ll-choice-label">${a.guess} ${names[a.guess]}</span></button>`).join('')}<button data-ll-back><span class="ll-choice-label">Back</span></button></div>`;
  }
  function preview(g){
   const moves=choiceMoves(g),pending=g.pendingPlay;
+  if(!target&&moves.some(a=>a.targetId))return '';
   const localCard=legacyCard?g.hand.find(c=>c.id===legacyCard):null;
   const inspecting=selected&&!localCard&&(!pending||pending.stage==='choose'&&pending.playerId!==ctx.state.selfId);
   const c=inspecting?selected:localCard||pending?.card;
@@ -112,11 +105,20 @@ window.LoveLetterGame=(()=>{
    <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button></aside>
    ${hand}
    ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${preview(g)}
-   ${g.finished?ctx.resultWindow(`<h1>${g.winners.map(id=>esc(g.players.find(p=>p.id===id).name)).join(' & ')}<span>win${g.winners.length===1?'s':''}</span></h1>`):roundOver?ctx.resultWindow(`${g.roundWinners.length===1?ctx.avatar(state.players.find(p=>p.id===g.roundWinners[0]),state.players.findIndex(p=>p.id===g.roundWinners[0])):''}<h1>${g.roundWinners.map(id=>esc(g.players.find(p=>p.id===id).name)).join(' & ')}<span>won the round</span></h1>${outcome}`,'<button class="button result-restart" data-ll-next>Next round</button>'):''}
+   ${g.finished?ctx.resultWindow(ctx.resultPeople(g.winners,g.winners.length===1?'wins':'win')):roundOver?ctx.resultWindow(ctx.resultPeople(g.roundWinners,'won the round')+outcome,'<button class="button result-restart" data-ll-next>Next round</button>'):''}
   </section>`;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   if((move?.stage==='target'||move?.stage==='effect')&&!reduced)positionTargetCard(move.targetId);
   if(move?.stage==='effect')showEffect(g,reduced);
+  if(!target){
+   const moves=choiceMoves(g).filter(a=>a.targetId);
+   if(moves.length)ctx.choosePlayers(moves.map(a=>a.targetId),id=>{
+    target=id;
+    const choices=choiceMoves(ctx.state.game).filter(a=>a.targetId===id);
+    if(choices.length===1)return send(choices[0]);
+    refresh();
+   },{required:!legacyCard});
+  }
  }
  async function send(move){if(!move)return;try{await ctx.request('move',move);}catch(error){ctx?.toast(error.message);} }
  function resolveCard(id){
@@ -147,7 +149,6 @@ window.LoveLetterGame=(()=>{
   if(!button||button.disabled)return;
   if(button.dataset.llDiscard){resolveCard(button.dataset.llDiscard);return;}
   if(button.hasAttribute('data-ll-back')){target=null;refresh();}
-  if(button.dataset.llTarget){target=button.dataset.llTarget;const moves=choiceMoves(ctx.state.game).filter(a=>a.targetId===target);if(moves.length===1)send(moves[0]);else refresh();}
   if(button.dataset.llGuess!==undefined)send(choiceMoves(ctx.state.game).find(a=>a.targetId===target&&a.guess===Number(button.dataset.llGuess)));
   if(button.hasAttribute('data-ll-next'))send({type:'next-round'});
   if(button.hasAttribute('data-ll-reference'))ctx.openModal(help());

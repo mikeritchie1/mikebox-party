@@ -1,4 +1,5 @@
 import {randomInt,randomUUID} from 'node:crypto';
+import { CARD_MOTION_SCALE } from '../game.js';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 const TARGETED_CARDS=[1,2,3,5,6];
@@ -117,7 +118,7 @@ export function submitMove(g,id,action,context){
 export function turnClock(g){
  const stage=g.pendingPlay?.stage;
  if(stage==='reveal')return {kind:'reveal',duration:850,playerIds:[]};
- if(stage==='target')return {kind:'target',duration:1100,playerIds:[]};
+ if(stage==='target')return {kind:'target',duration:Math.round(1100*CARD_MOTION_SCALE),playerIds:[]};
  if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
  return null;
 }

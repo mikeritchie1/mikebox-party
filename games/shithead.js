@@ -110,6 +110,7 @@ export function act(g,id,action){
   if(zone==='faceDown')p.faceDown.splice(action.slot,1);
   else p[zone]=p[zone].filter(c=>!action.cardIds.includes(c.id));
   g.activity++;g.lastPlay={playerId:id,type:action.type,cards};
+  if(action.type==='flip')g.lastPlay.slot=action.slot;
   if(!valid){
     p.hand.push(...g.pile,...cards);g.pile=[];g.lastPlay.failed=true;
     note(g,`${p.name} flips ${rankLabel(cards[0].rank)} and picks up the pile, including the flipped card.`);

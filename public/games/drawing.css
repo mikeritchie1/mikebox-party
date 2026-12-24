@@ -191,7 +191,7 @@ body.drawing-theme .drawing-game.phase-finished>.drawing-actions{display:flex}
 body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
 /* Keep the final page and seats in place beneath the shared result window. */
 body.drawing-theme .drawing-game>.game-result{inset:clamp(136px,calc(var(--drawing-screen-height)*.21),190px) 110px 16px 24px;background:none;backdrop-filter:none;padding:0;pointer-events:none;z-index:30}
-body.drawing-theme .drawing-game .game-result-content{width:min(100%,430px);padding:14px 18px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;pointer-events:auto;background:linear-gradient(145deg,#fcf7ef,#eee1cc);border:2px solid #b69b7f;box-shadow:0 8px 24px #5b49332b;color:#382e25}
+body.drawing-theme .drawing-game .game-result-content{width:min(100%,590px);padding:20px 24px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;pointer-events:auto;background:linear-gradient(145deg,#fcf7ef,#eee1cc);border:2px solid #b69b7f;box-shadow:0 8px 24px #5b49332b;color:#382e25}
 body.drawing-theme .drawing-game .result-announcement h1{font-size:28px;line-height:1.15}
 body.drawing-theme .drawing-game .result-actions{margin:0;gap:10px;flex-wrap:nowrap}
 body.drawing-theme .drawing-game .result-actions button{min-height:36px;padding:8px 12px;font-size:13px}

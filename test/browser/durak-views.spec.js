@@ -91,7 +91,7 @@ test('Durak spectators sit around the table while a phone animates its private h
       parseFloat(card.style.top)+card.offsetHeight<0)).toBe(true);
     await expect(tv.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
     expect(await tv.locator('.battlefield [data-visible-card="clubs-6"]').evaluate(card=>
-      card.getAnimations().some(animation=>animation.effect.getTiming().duration===300))).toBe(true);
+      card.getAnimations().some(animation=>animation.effect.getTiming().duration===450))).toBe(true);
 
     Object.assign(game,{actor:0,refillAttacker:0,taking:false,phase:'attack',passed:[],
       table:[{attack:card('clubs',6),defense:card('spades',6)}],

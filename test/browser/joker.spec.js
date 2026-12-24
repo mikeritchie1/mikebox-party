@@ -28,12 +28,12 @@ test('players choose valid transfer targets and a chained joker returns the next
     await pages[0].evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
     const ids=room.players.map(p=>p.id);
     await pages[1].locator('[data-card=joker-black]').click();
-    await expect(pages[1].locator('.joker-targets button')).toHaveCount(2);
-    await expect(pages[1].locator(`[data-action=joker-target][data-target="${ids[0]}"]`)).toHaveCount(0);
-    await pages[1].locator(`[data-action=joker-target][data-target="${ids[2]}"]`).click();
+    await expect(pages[1].locator('[data-player-choice]')).toHaveCount(2);
+    await expect(pages[1].locator(`[data-player-choice="${ids[0]}"]`)).toHaveCount(0);
+    await pages[1].locator(`[data-player-choice="${ids[2]}"]`).click();
     await expect(pages[2].locator('.game-status')).toHaveText("You're being attacked");
-    await pages[2].locator('[data-card=joker-red]').click();await expect(pages[2].locator('.joker-targets button')).toHaveCount(1);
-    await pages[2].locator(`[data-action=joker-target][data-target="${ids[3]}"]`).click();
+    await pages[2].locator('[data-card=joker-red]').click();await expect(pages[2].locator('[data-player-choice]')).toHaveCount(1);
+    await pages[2].locator(`[data-player-choice="${ids[3]}"]`).click();
     await pages[3].locator('[data-card=clubs-8]').click();await pages[3].locator('[data-card=clubs-9]').click();
     await expect.poll(()=>pages[1].evaluate(()=>state.game.actorId)).toBe(ids[1]);
     await expect(pages[1].locator('.game-status')).toContainText('You can attack');

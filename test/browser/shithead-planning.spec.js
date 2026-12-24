@@ -29,10 +29,11 @@ test('planning swaps visible cards, shares Ready badges, preserves deadline and 
   const playOutline=await host.locator('.sh-pile-stack > .empty-pile').boundingBox();
   const discardOutline=await host.locator('.discard-pile > .empty-pile').boundingBox();
   const tableCard=await host.locator('.sh-own-table .sh-card').first().boundingBox();
-  for(const outline of [playOutline,discardOutline]){
-    expect(outline.width).toBeCloseTo(tableCard.width);
-    expect(outline.height).toBeCloseTo(tableCard.height);
-  }
+  expect(playOutline.width).toBeCloseTo(tableCard.width);
+  expect(playOutline.height).toBeCloseTo(tableCard.height);
+  const discardWidth=await host.locator('.piles-group').evaluate(piles=>parseFloat(piles.style.getPropertyValue('--pile-card-w')));
+  expect(Math.abs(discardOutline.width-discardWidth)).toBeLessThan(.1);
+  expect(Math.abs(discardOutline.height-discardWidth*1.43)).toBeLessThan(.1);
   const positions=await host.evaluate(()=>({own:cardRect(app.querySelector('.sh-own-table')),pile:cardRect(app.querySelector('.sh-pile-stack'))}));expect(positions.own.x+positions.own.w).toBeLessThan(positions.pile.x);
   await host.getByRole('button',{name:'Leave game',exact:true}).click();await expect(host.getByRole('button',{name:'Stay here',exact:true})).toBeVisible();await host.getByRole('button',{name:'Return to lobby',exact:true}).click();await expect(host.locator('.simple-lobby')).toBeVisible();await expect(guest.locator('.simple-lobby')).toBeVisible();expect(room.game).toBeNull();
  }finally{for(const ctx of contexts)await ctx.close();await party.close();}
@@ -49,6 +50,8 @@ test('eight phone seats stay above play and hand-only mode switches between hand
   await page.setViewportSize({width:844,height:390});await page.screenshot({path:'test-results/shithead-eight-seats.png'});await page.getByRole('button',{name:'Hand only',exact:true}).click();await expect(page.locator('.hand')).toBeVisible();
   g.players[0].hand=[];g.players[0].faceUp=[c(9),c(10)];await publish();await expect(page.locator('.sh-hand-table')).toBeVisible();await expect(page.locator('.sh-hand-table [data-card="clubs-9"]')).toBeVisible();await expect(page.locator('.hand')).toHaveCount(0);
   await page.screenshot({path:'test-results/shithead-table-hand.png'});
-  await page.locator('.sh-hand-table [data-card="clubs-9"]').click();await expect.poll(()=>g.pile.length).toBe(1);g.actor=0;await publish();await page.locator('[data-s-action=take]').click();await expect(page.locator('.hand [data-card="clubs-9"]')).toBeVisible();await expect(page.locator('.sh-hand-table')).toHaveCount(0);
+  await page.locator('.sh-hand-table [data-card="clubs-9"]').click();
+  await expect(page.locator('.flying-card[data-flight-kind="play"][data-visible-card="clubs-9"]')).toBeVisible();
+  await expect.poll(()=>g.pile.length).toBe(1);g.actor=0;await publish();await page.locator('[data-s-action=take]').click();await expect(page.locator('.hand [data-card="clubs-9"]')).toBeVisible();await expect(page.locator('.sh-hand-table')).toHaveCount(0);
  }finally{await context.close();await party.close();}
 });

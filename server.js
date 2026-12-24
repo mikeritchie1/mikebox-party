@@ -8,6 +8,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { getGame, catalog } from './games/index.js';
+import { CARD_MOTION_SCALE } from './game.js';
 const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
 const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
@@ -75,7 +76,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const html = readFileSync(resolve(publicDirectory, 'index.html'), 'utf8')
       .replaceAll('v=table-controls-4', `v=${version}`)
       .replace('<!--GAME_CATALOG-->', `<script id="game-catalog" type="application/json">${JSON.stringify(catalog)}</script>`)
-      .replace('<body>', `<body data-client-version="${version}">`);
+      .replace('<body>', `<body data-client-version="${version}" data-card-motion-scale="${CARD_MOTION_SCALE}">`);
     res.type('html').send(html);
   });
   app.use(express.static(publicDirectory, { cacheControl: false, etag: false, lastModified: false }));

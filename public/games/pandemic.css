@@ -934,6 +934,9 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
   border-color:#9dd7c0;
   background:#1a4450;
 }
+.pandemic-page .pandemic-hand-seat.active .avatar{outline:3px solid var(--pandemic-active)}
+.pandemic-hand-seat .pandemic-card-back.player{width:20px;height:28px;flex:0 0 20px}
+.pandemic-hand-seat .pandemic-card-back.player+.pandemic-card-back.player{margin-inline-start:-12px}
 .pandemic-hand-seat .avatar {
   width:32px;
   height:32px;

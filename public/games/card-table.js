@@ -1,5 +1,6 @@
 ﻿(() => {
   const imageUrl = card => '/games/card-table/cards/' + card.id + '.webp';
+  let previous;
 
   function lobbyOptions(state, host) {
     const count = state.options.startingHand;
@@ -22,9 +23,11 @@
       <button class="button dark full" data-action="close">Close</button>`;
   }
 
-  function render({ app, state, esc, avatar }) {
+  function render({ app, state, esc, avatar, rect, fly, handOnly }) {
     const { game, selfId, players } = state;
     const scroll = [...app.querySelectorAll('.ct-strip')].map(strip => strip.scrollLeft);
+    const positions = new Map([...app.querySelectorAll('.ct-card')].map(card=>[card.dataset.card,rect(card)]));
+    const oldSeats = new Map([...app.querySelectorAll('.ct-seats [data-player-id]')].map(seat=>[seat.dataset.playerId,rect(seat.querySelector('.avatar'))]));
     const names = new Map(players.map(player => [player.id, player.name]));
     const cardButton = (card, location, owner) => `<button class="ct-card" data-action="ct-preview"
       data-card="${esc(card.id)}" data-location="${location}" aria-label="Inspect ${esc(card.label)}">
@@ -39,15 +42,16 @@
           ${avatar(player, index)}
           <span><strong>${esc(player.name)}${player.id === selfId ? ' (you)' : ''}</strong>
           <small>${game.handCounts[player.id]} in hand</small></span>
+          ${handOnly&&player.id!==selfId?`<span class="ct-seat-backs" aria-hidden="true">${Array.from({length:Math.min(game.handCounts[player.id],7)},()=>'<i class="card-back"></i>').join('')}</span>`:''}
         </li>`).join('')}
       </ul>
-      <section class="ct-zone" aria-labelledby="ct-table-title">
+      ${handOnly?'':`<section class="ct-zone" aria-labelledby="ct-table-title">
         <div class="ct-zone-header"><h2 id="ct-table-title">Shared table</h2><span>${game.table.length} played</span></div>
         <div class="ct-strip">
           ${game.table.map(({ card, playerId }) => cardButton(card, 'table', names.get(playerId))).join('') ||
           '<p class="ct-empty">Cards played by anyone in the room appear here.</p>'}
         </div>
-      </section>
+      </section>`}
       ${selfId ? `<section class="ct-zone ct-hand" aria-labelledby="ct-hand-title">
         <div class="ct-zone-header"><h2 id="ct-hand-title">Your hand <small>${game.hand.length}</small></h2>
         <button class="button ct-draw" data-action="ct-draw" ${game.deckCount ? '' : 'disabled'}>${game.deckCount ? 'Draw a card' : 'Deck empty'}</button></div>
@@ -59,6 +63,31 @@
     app.querySelectorAll('.ct-strip').forEach((strip, index) => {
       strip.scrollLeft = scroll[index] || 0;
     });
+    if(previous?.code===state.code&&previous.game!==game&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const deck=rect(app.querySelector('.ct-title p'));
+      const oldHand=new Set(previous.game.hand.map(c=>c.id));
+      const oldTable=new Set(previous.game.table.map(entry=>entry.card.id));
+      const tableOwners=new Map(game.table.map(entry=>[entry.card.id,entry.playerId]));
+      for(const card of app.querySelectorAll('.ct-card')){
+        const id=card.dataset.card,from=positions.get(id);
+        const moved=card.dataset.location==='hand'?!oldHand.has(id):!oldTable.has(id);
+        const to=rect(card);
+        if(!to)continue;
+        if(!moved&&!from)continue;
+        if(moved){
+          const origin=from??oldSeats.get(tableOwners.get(id))??deck;
+          const copy=card.cloneNode(true);
+          copy.removeAttribute('data-card');
+          copy.removeAttribute('data-action');
+          fly(null,origin,to,'card-table',0,card,()=>copy.outerHTML,600);
+          continue;
+        }
+        const dx=from.x-to.x,dy=from.y-to.y;
+        if(Math.abs(dx)+Math.abs(dy)>1)card.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],
+          {duration:cardMotionDuration(240),easing:'cubic-bezier(.35,.05,.3,1)'});
+      }
+    }
+    previous={code:state.code,game};
   }
 
   function preview(state, button, esc) {

@@ -598,6 +598,7 @@ function renderLobby() {
 let serverClockOffset=0;
 let cardFlights=[];
 let durakArrivals=[];
+function cardMotionDuration(ms) { return Math.round(ms * (Number(document.body.dataset.cardMotionScale) || 1.5)); }
 function cardRect(element){
   if(!element||!element.getClientRects().length)return null;
   const r=element.getBoundingClientRect(),stage=gameStage.getBoundingClientRect();
@@ -610,8 +611,9 @@ function captureHandLayout() {
 function captureCardLayout(){
   const table = new Map([...app.querySelectorAll('.battlefield [data-visible-card]')].map(c => [c.dataset.visibleCard, {rect:cardRect(c)}]));
   const hand = captureHandLayout();
-  const handView = state?.gameId === 'durak' && document.body.classList.contains('hand-only');
-  if (state?.gameId === 'durak') {
+  const cardTableGame = ['durak','shithead'].includes(state?.gameId);
+  const handView = cardTableGame && document.body.classList.contains('hand-only');
+  if (cardTableGame) {
     for (const {node, animation, target} of cardFlights) {
       const timing = animation.effect.getComputedTiming();
       const tableId = target?.dataset.visibleCard;
@@ -620,7 +622,11 @@ function captureCardLayout(){
       }
     }
   }
-  return {table,hand,handView,players:new Map([...app.querySelectorAll('[data-player-id]')].map(p=>[p.dataset.playerId,cardRect(p.querySelector('.opponent-cards i:last-of-type')||p.querySelector('.opponent-cards')||p)])),faceUp:new Map([...app.querySelectorAll('.sh-table-cards [data-visible-card]')].map(c=>[c.dataset.visibleCard,cardRect(c)])),pile:cardRect(app.querySelector('.sh-pile-stack,.battlefield')),discard:cardRect(app.querySelector('.discard-pile>.card-back,.discard-pile>.empty-pile')),deck:cardRect(app.querySelector('.draw-pile>.card-back,.draw-pile>.empty-pile')),trump:cardRect(app.querySelector('.trump-under'))};
+  const faceUp=new Map([...app.querySelectorAll('.sh-up-row :is([data-visible-card],[data-card])')].map(c=>[c.dataset.visibleCard||c.dataset.card,cardRect(c)]));
+  const faceDown = new Map([...app.querySelectorAll('[data-player-id] .sh-down-row,.sh-own-table .sh-down-row')]
+    .filter(row=>row.getClientRects().length)
+    .map(row=>[row.closest('[data-player-id]')?.dataset.playerId||state.selfId,[...row.children].map(cardRect)]));
+  return {table,hand,handView,players:new Map([...app.querySelectorAll('[data-player-id]')].map(p=>[p.dataset.playerId,cardRect(p.querySelector('.opponent-cards i:last-of-type')||p.querySelector('.opponent-cards')||p)])),faceUp,faceDown,pile:cardRect(app.querySelector('.sh-pile-stack,.battlefield')),discard:cardRect(app.querySelector('.discard-pile>.card-back,.discard-pile>.empty-pile')),deck:cardRect(app.querySelector('.draw-pile>.card-back,.draw-pile>.empty-pile')),trump:cardRect(app.querySelector('.trump-under'))};
 }
 function clearCardFlights(handGameId=null, arrivalGameId=null){
   cardFlights=cardFlights.filter(flight=>{
@@ -643,7 +649,7 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   Object.assign(node.style,{left:`${to.x}px`,top:`${to.y}px`,width:`${to.w}px`,height:`${to.h}px`});node.style.setProperty('--flight-width',`${to.w}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
   const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/to.w},${from.h/to.h})`;
-  const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1)',opacity:1}],{duration,delay,easing:kind==='target'?'cubic-bezier(.55,.05,.75,.45)':'cubic-bezier(.2,.7,.3,1)',fill:'both'});
+  const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
   const flight={node,animation,target,leavingHandOf};cardFlights.push(flight);
   const finish=()=>{node.remove();target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
@@ -657,7 +663,7 @@ function queueDurakArrivals(data,before,geometry,previousStatus) {
   const sameGame=before?.id===game.id;
   const now=performance.now();
   function enqueue(kind,playerId,cardId,face,from,delay,duration) {
-    const entry={gameId:game.id,kind,playerId,cardId,face,from,duration,landsAt:now+delay+duration};
+    const entry={gameId:game.id,kind,playerId,cardId,face,from,duration,landsAt:now+delay+cardMotionDuration(duration)};
     durakArrivals.push(entry);
     entry.timer=setTimeout(()=>startDurakArrival(entry),delay);
   }
@@ -767,13 +773,22 @@ function animateTableMoves(before,after,geometry){
   const removed=oldCards.filter(c=>!newIds.has(c.id));
   const collector=sh?last?.playerId:before.defenderId;
   const collecting=(removed.length||played.length&&last?.failed)&&!discarded;
+  const flipOrigin=last?.type==='flip'?geometry.faceDown.get(last.playerId)?.[last.slot]:null;
   if(played.length)cardSound('play');
   if(discarded)cardSound('discard');else if(collecting)cardSound('collect');
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  if (geometry.handView && !sh) {
+  if (geometry.handView) {
     for (const c of played) {
-      const from = geometry.hand.get(c.id);
+      const from = geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin;
       if (from) flyTableCard(c, from, beyondHand(from), 'play', 0, null, card, 520);
+    }
+    if(sh&&collecting&&collector===state.selfId){
+      const pickedUp=[...new Map([...removed,...played].map(c=>[c.id,c])).values()];
+      pickedUp.forEach((c,index)=>{
+        const target=app.querySelector(`.hand [data-card="${c.id}"]`);
+        const to=cardRect(target);
+        if(to)flyTableCard(c,beyondHand(to),to,'collect',index*35,target);
+      });
     }
     return;
   }
@@ -784,10 +799,10 @@ function animateTableMoves(before,after,geometry){
     ? {x:pile.x+(pile.w-cardWidth)/2,y:pile.y+pile.h-cardWidth*1.43-8,w:cardWidth,h:cardWidth*1.43}
     : pile;
   const playDuration=sh?380:600;
-  const clearDelay=sh?400:playDuration;
+  const clearDelay=cardMotionDuration(playDuration);
   played.forEach((c,i)=>{
-    const owner=sh?last.playerId:durakPlay?.playerId||before.actorId;
-    const from=geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||geometry.players.get(owner)||(owner===state.selfId?cardRect(app.querySelector('.sh-own-table,.hand')):null);
+    const owner=sh?last?.playerId||before.actorId:durakPlay?.playerId||before.actorId;
+    const from=geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin||geometry.players.get(owner)||(owner===state.selfId?cardRect(app.querySelector('.sh-own-table,.hand')):null);
     const target=app.querySelector(`.battlefield [data-visible-card="${c.id}"]`);
     const fromCovered=durakPlay?.coveredId&&geometry.table.get(durakPlay.coveredId)?.rect;
     const to=cardRect(target)||(fromCovered?{...fromCovered,y:fromCovered.y+fromCovered.h*.2}:landing);
@@ -812,7 +827,7 @@ function animateStateCards(before,after,geometry,previousStatus){
   const drawDelay=loveLetter?window.LoveLetterGame.animate(before,after,geometry,previousStatus,reducedMotion):0;
   if(!loveLetter)animateTableMoves(before,after,geometry);
   if(!after||reducedMotion)return;
-  if (state.gameId === 'durak' && before?.id === after.id) {
+  if (['durak','shithead'].includes(state.gameId) && before?.id === after.id) {
     for (const node of app.querySelectorAll('.battlefield [data-visible-card]')) {
       const from = geometry.table.get(node.dataset.visibleCard)?.rect;
       if (from) animateCardReflow(node, from, 300);
@@ -835,7 +850,7 @@ function animateCardReflow(node, from, duration) {
   const sx = from.w/to.w, sy = from.h/to.h;
   if (Math.abs(dx)+Math.abs(dy)<1 && Math.abs(sx-1)+Math.abs(sy-1)<.02) return;
   const base = getComputedStyle(node).transform;
-  node.animate([{transform:`translate(${dx}px,${dy}px) scale(${sx},${sy}) ${base==='none'?'':base}`},{transform:base}],{duration,easing:'cubic-bezier(.2,.8,.2,1)'}).id='card-reflow';
+  node.animate([{transform:`translate(${dx}px,${dy}px) scale(${sx},${sy}) ${base==='none'?'':base}`},{transform:base}],{duration:cardMotionDuration(duration),easing:'cubic-bezier(.35,.05,.3,1)'}).id='card-reflow';
 }
 function animateDraws(before,after,geometry,previousStatus,drawDelay) {
   const loveLetter=state.gameId==='love-letter';
@@ -867,7 +882,7 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:height)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration:320,delay,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'});
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:height)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration:cardMotionDuration(320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
     const flight={node,animation,target:own||loveLetter?target:null};cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
     animation.finished.then(finish,finish);
@@ -891,6 +906,90 @@ function renderCardHand(hand,playable,classes='',renderCard=card){
 return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>renderCard(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
 }
 function reactionPicker(){return `<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
+function cardActionRail(actions=''){
+  return `<aside class="game-actions card-action-rail">${reactionPicker()}
+    ${state.selfId?`<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode==='rank'?'Numbers':'Suits'}">${sortMode==='rank'?'123':symbols.spades+symbols.hearts}<small>${sortMode==='rank'?'Numbers':'Suits'}</small></button>`:''}
+    <div class="turn-actions">${actions}</div></aside>`;
+}
+function discardPile(count){
+  const empty=count===0;
+  return `<div class="pile-area discard-area"><span class="pile-caption">Discard Pile</span><div class="discard-pile"><div class="${empty?'empty-pile':'card-back discarded'}"><span class="pile-count" aria-label="${count} discarded cards">${count}</span></div></div></div>`;
+}
+let playerPicker;
+function clearPlayerPicker(){
+  const previous=playerPicker?.status;
+  if(previous?.node.isConnected)previous.node.replaceChildren(...previous.children);
+  playerPicker=null;
+  app.querySelector('.choosing-player')?.classList.remove('choosing-player');
+  app.querySelectorAll('[data-player-choice]').forEach(button=>{
+    if(button.dataset.oldAriaLabel!==undefined) {
+      button.setAttribute('aria-label',button.dataset.oldAriaLabel);
+      delete button.dataset.oldAriaLabel;
+    }
+    delete button.dataset.playerChoice;
+  });
+  app.querySelectorAll('.player-choice-hit,.player-choice-prompt').forEach(node=>node.remove());
+  app.querySelectorAll('.player-choice-seat').forEach(node=>node.classList.remove('player-choice-seat'));
+}
+function choosePlayers(ids, select, {required=false, extra=''}={}){
+  clearPlayerPicker();
+  const uniqueIds=[...new Set(ids)];
+  if(!uniqueIds.length)return;
+  playerPicker={ids:uniqueIds,select,required,extra,id:state.game.id,activity:state.game.activity};
+  renderPlayerPicker();
+}
+function renderPlayerPicker(){
+  const picker=playerPicker;
+  if(!picker)return;
+  if(state?.status!=='playing'||state.game.id!==picker.id||state.game.activity!==picker.activity||state.game.finished){
+    clearPlayerPicker();
+    return;
+  }
+  const page=app.firstElementChild;
+  if(page.classList.contains('choosing-player'))return;
+  page.classList.add('choosing-player');
+  const prompt=document.createElement('div');
+  prompt.className='player-choice-prompt';
+  const status=page.querySelector('.game-status');
+  prompt.innerHTML=`<span ${status?'':'role="status"'}>Choose a player</span>${picker.extra}`;
+  for(const id of picker.ids){
+    const index=state.players.findIndex(p=>p.id===id);
+    const player=state.players[index];
+    if(!player)continue;
+    const seat=page.querySelector(`[data-player-id="${CSS.escape(id)}"]`);
+    const label=id===state.selfId?'Choose yourself':`Choose ${player.name}`;
+    if(seat?.matches('button')){
+      seat.dataset.oldAriaLabel=seat.getAttribute('aria-label')||'';
+      seat.dataset.playerChoice=id;
+      seat.classList.add('player-choice-seat');
+      seat.setAttribute('aria-label',label);
+    }else{
+      const button=document.createElement('button');
+      button.className=seat?'player-choice-hit':'player-choice-self';
+      button.dataset.playerChoice=id;
+      button.setAttribute('aria-label',label);
+      if(!seat)button.innerHTML=`${avatar(player,index)}<span>${esc(player.name)} (you)</span>`;
+      seat?.classList.add('player-choice-seat');
+      (seat||prompt).append(button);
+    }
+  }
+  if(status){
+    picker.status={node:status,children:[...status.childNodes]};
+    status.replaceChildren(prompt);
+  }else page.append(prompt);
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-player-choice]');
+  const picker=playerPicker;
+  if(!button||!picker||!picker.ids.includes(button.dataset.playerChoice))return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const id=button.dataset.playerChoice;
+  clearPlayerPicker();
+  Promise.resolve().then(()=>picker.select(id)).catch(error=>toast(error.message));
+},true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&playerPicker&&!playerPicker.required)clearPlayerPicker();
+});
 function renderGame() {
   const g = state.game;
   const watch = !state.selfId;
@@ -933,15 +1032,12 @@ function renderGame() {
     ${roster(visiblePlayers.slice(0,rowSize))}
     <div class="game-table">
       <div class="table-center"><div class="piles-group">
-        <div class="pile-area discard-area"><span class="pile-caption">Discard Pile</span><div class="discard-pile">${g.discardCount ? `<div class="card-back discarded"><span class="pile-count" aria-label="${g.discardCount} discarded cards">${g.discardCount}</span></div>` : '<div class="empty-pile"><span class="pile-count" aria-label="0 discarded cards">0</span></div>'}</div></div>
+        ${discardPile(g.discardCount)}
         <div class="pile-area deck-pile"><span class="trump-label" aria-label="Trump: ${esc(g.trump)}"><b class="${['hearts','diamonds'].includes(g.trump) ? 'warm-suit' : ''}">${symbols[g.trump]}</b></span><div class="draw-pile ${deckCount===1?'last-trump':''}">${durakDeckContents(g,deckCount)}</div><span class="pile-caption">Deck</span></div>
       </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map(pair => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true})}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
     </div>
-    <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div><aside class="game-actions">
-      ${reactionPicker()}
-      ${!watch ? `<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode === 'rank' ? 'Numbers' : 'Suits'}" title="Change card order">${sortMode === 'rank' ? '123' : symbols.spades + symbols.hearts}<small>${sortMode === 'rank' ? 'Numbers' : 'Suits'}</small></button>` : ''}
-      <div class="turn-actions">${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}</div>
-    </aside>
+    <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div>
+    ${cardActionRail(`${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}`)}
     ${watch ? roster(visiblePlayers.slice(rowSize), true) : renderCardHand(hand,c=>g.legal.some(a=>a.cardId===c.id),!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':'')}
     ${gameResult(g)}
   </section>`;
@@ -1072,10 +1168,15 @@ function observeGameLayout(){
   fitGameLayout();gameResizeObserver??=new ResizeObserver(fitGameLayout);gameResizeObserver.observe(page);
 }
 function resultWindow(announcement,actions='<button class="button result-restart" data-action="restart">Play again</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'){return `<div class="game-result"><div class="game-result-content"><div class="result-announcement" role="status">${announcement}</div>${host()&&actions?`<div class="result-actions">${actions}</div>`:''}</div></div>`;}
+function resultPeople(ids,message){
+  const players=ids.map(id=>state.players.find(p=>p.id===id)).filter(Boolean);
+  const names=players.map(p=>`<span class="result-person">${avatar(p,state.players.indexOf(p))}<span>${esc(p.name)}</span></span>`).join('');
+  return players.length?`<h1 class="result-with-players"><span class="result-people">${names}</span> <span class="result-message">${message}</span></h1>`:`<h1>${message}</h1>`;
+}
 function gameResult(g) {
   if(!g.finished || pendingDurakResult === g.id)return '';
   const loser=state.players.find(p=>p.id===g.loser);
-  return resultWindow(`${loser?avatar(loser,state.players.indexOf(loser)):''}<h1>${loser?`${esc(loser.name)}<span>is the <em class="game-script">Durak</em></span>`:'Draw'}</h1>`);
+  return resultWindow(loser?resultPeople([loser.id],'is the <em class="game-script">Durak</em>'):resultPeople(g.winners,'Draw'));
 }
 function setHeaderHidden(hidden) {
   headerHidden = hidden;
@@ -1161,8 +1262,8 @@ function renderCardTableGame() {
     controls.className = 'game-header-controls';
     siteHeader.insertBefore(controls, document.querySelector('.dashboard-profile'));
   }
-  controls.innerHTML = gameHeaderActions();
-  window.CardTableGame.render({ app, state, esc, avatar });
+  controls.innerHTML = gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  window.CardTableGame.render({ app, state, esc, avatar, rect:cardRect, fly:flyTableCard, handOnly:handOnly&&!!state.selfId });
 }
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only','header-hidden');
@@ -1171,7 +1272,7 @@ function renderDrawingGame() {
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.DrawingGame.render({app,state,request,esc,avatar,seatColor,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,rect:cardRect,sideways:sidewaysStage});
+  window.DrawingGame.render({app,state,request,esc,avatar,seatColor,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,resultPeople,rect:cardRect,sideways:sidewaysStage});
 }
 function renderShitheadGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
@@ -1182,7 +1283,7 @@ function renderShitheadGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.ShitheadGame.render({app,state,request,esc,avatar,reactionPicker,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,fit:fitGameLayout});
+  window.ShitheadGame.render({app,state,request,esc,avatar,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,fit:fitGameLayout});
   bindHandBrowsing();observeGameLayout();
 }
 function renderLoveLetterGame(){
@@ -1197,7 +1298,7 @@ function renderLoveLetterGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId&&!roundEnded&&!showingEffect?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing,openModal,closeModal:()=>modal.close(),resultWindow,rect:cardRect,fly:flyTableCard,offset:serverClockOffset});
+  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing,openModal,closeModal:()=>modal.close(),resultWindow,resultPeople,rect:cardRect,fly:flyTableCard,offset:serverClockOffset});
   bindHandBrowsing();observeGameLayout();
 }
 function renderPandemicGame(){
@@ -1210,7 +1311,7 @@ function renderPandemicGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,resultWindow,bindHandBrowsing,sound:cardSound});
+  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
@@ -1224,7 +1325,7 @@ function render() {
   const nextScreen=state?.status==='playing'?gameScreen(state.gameId):null;
   if(activeScreen&&!nextScreen)screen.orientation?.unlock?.();
   if(activeScreen!==nextScreen)activeScreen?.unmount?.();activeScreen=nextScreen;
-  const handGameId = state?.gameId==='durak'&&state.status==='playing'&&state.selfId&&handOnly&&!state.game.finished?state.game.id:null;
+  const handGameId = ['durak','shithead'].includes(state?.gameId)&&state.status==='playing'&&state.selfId&&handOnly&&!state.game.finished?state.game.id:null;
   const arrivalGameId = state?.gameId==='durak'&&state.status==='playing'?state.game?.id:null;
   durakArrivals=durakArrivals.filter(entry=>{
     if(entry.gameId===arrivalGameId)return true;
@@ -1239,6 +1340,7 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else activeScreen.render();
+  renderPlayerPicker();
   updateOrientation();
   const hand = document.querySelector('.hand');
   if (hand) hand.scrollLeft = scroll;
@@ -1324,7 +1426,6 @@ document.addEventListener('click', async event => {
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
     if (action === 'confirm-leave') { await request('leave-room'); clearSession(); modal.close(); home(); }
     if (action === 'toggle-role') await request('set-spectating',{spectator:!state.spectating});
-    if (action === 'joker-target') { await request('move',{type:'transfer',cardId:button.dataset.card,targetId:button.dataset.target}); modal.close(); }
     if(action==='choose-card-action'){
       const move=state.game.legal.find(a=>a.type===button.dataset.move&&a.cardId===button.dataset.card);
       if(!move)throw new Error('That move is no longer available.');
@@ -1353,13 +1454,14 @@ document.addEventListener('click', async event => {
     if (action === 'play') {
       if(state.gameId==='love-letter'){window.LoveLetterGame.selectCard(button.dataset.card);return;}
       if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
+      clearPlayerPicker();
       const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
       const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
       if(defend&&passOn){
         openModal(`<h2 id="modal-title">Defend or pass on?</h2><div class="card-action-choices"><button class="button defend-choice" data-action="choose-card-action" data-move="defend" data-card="${button.dataset.card}">Defend</button><button class="button pass-on-choice" data-action="choose-card-action" data-move="pass-on" data-card="${button.dataset.card}">Pass on</button></div>`);
       }else if (move?.type==='transfer') {
-        const targets=state.game.legal.filter(a=>a.type==='transfer'&&a.cardId===move.cardId);
-        openModal(`<h2 id="modal-title">Pass the attack</h2><div class="joker-targets">${targets.map(a=>{const p=state.players.find(p=>p.id===a.targetId);return `<button data-action="joker-target" data-card="${move.cardId}" data-target="${p.id}">${avatar(p,state.players.indexOf(p))}<span>${esc(p.name)}</span></button>`;}).join('')}</div>`);
+        const targets=moves.filter(a=>a.type==='transfer');
+        choosePlayers(targets.map(a=>a.targetId),id=>request('move',targets.find(a=>a.targetId===id)));
       } else if (move) await request('move', move);
     }
   } catch (error) { toast(error.message); }

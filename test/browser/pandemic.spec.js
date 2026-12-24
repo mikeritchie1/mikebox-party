@@ -212,11 +212,19 @@ test('all city cards share the atlas template and locate each city on the map',a
     game.players[0].hand.push('airlift');
     await publish();
     await host.getByRole('button',{name:'Airlift card',exact:true}).click();
-    await host.locator('.pandemic-action-list').getByRole('button',{name:/Madrid/}).click();
+    await expect(host.locator('.player-choice-seat')).toHaveCount(1);
+    await host.getByRole('button',{name:'Choose yourself'}).click();
     await host.getByRole('textbox',{name:'Filter actions'}).fill('Tokyo');
     await host.locator('.pandemic-action-list').getByRole('button',{name:/Tokyo$/}).click();
     await expect.poll(()=>game.players[0].city).toBe('tokyo');
     await expect(host.locator('.pandemic-map')).toHaveCount(0);
+    game.players[0].role='dispatcher';
+    await publish();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();
+    await host.locator('[data-p-action=action-group][data-type=drive]').click();
+    await host.locator(`[data-player-choice="${game.players[1].id}"]`).click();
+    await expect(host.locator('.pandemic-action-list').getByRole('button',{name:/→ Chicago$/})).toBeVisible();
+    await host.keyboard.press('Escape');
     game.players[1].hand.push('one-quiet-night');
     await publish();
     const quietNight=phone.getByRole('button',{name:'One Quiet Night card',exact:true});
@@ -277,7 +285,8 @@ test('Pandemic shares its four-seat lobby, role actions, card consent, private h
     await expect(tv.locator('.pandemic-piece-flight.station[data-target="station-chicago"]')).toHaveCount(1);
     await expect(tv.getByRole('img',{name:'4 research stations remaining'}).locator('.in-supply')).toHaveCount(4);
     await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=drive]').click();await host.locator('.pandemic-action-list').getByRole('button',{name:/Atlanta/}).click();
-    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share]').click();await host.locator('.pandemic-action-list [data-p-action=execute]').filter({hasText:'Request'}).click();
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();await host.locator('[data-p-action=action-group][data-type=share]').click();await host.locator('[data-player-choice]').click();
+    await host.locator('.pandemic-action-list [data-p-action=execute]').filter({hasText:'Request'}).click();
     await expect(phone.locator('.pandemic-pending')).toBeVisible();await phone.getByRole('button',{name:'Share Tokyo',exact:true}).click();
     expect(g.players[0].hand).toContain('tokyo');expect(g.phase).toBe('draw');
     const actionHistory=tv.getByRole('list',{name:'Actions taken'});
@@ -401,6 +410,7 @@ test('Pandemic shows shared hands and animates cubes out of and back into the su
     game.options.openHands=true;
     game.phase='infection';
     game.infectionsRemaining=1;
+    game.infectionDiscard=game.infectionDiscard.filter(id=>id!=='atlanta');
     game.infectionDeck=['atlanta',...game.infectionDeck.filter(id=>id!=='atlanta')];
     await publish();
     const seat=phone.locator('.pandemic-hand-seat').first();
@@ -680,8 +690,8 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     await expect(decks.locator('.pandemic-gallery-events')).toHaveCSS('grid-template-columns', /\S+px \S+px/);
     await host.keyboard.press('Escape');
 
-    await expect(host.locator('.pandemic-hand-roster')).toHaveCount(0);
-    await expect(phone.locator('.pandemic-hand-roster')).toHaveCount(0);
+    await expect(host.locator('.pandemic-hand-roster .pandemic-card-back')).not.toHaveCount(0);
+    await expect(phone.locator('.pandemic-hand-roster .pandemic-card-back')).not.toHaveCount(0);
     await expect(host.getByRole('button',{name:'Game actions',exact:true})).toHaveText('Action');
     await expect(host.locator('.pandemic-action-ready')).toBeVisible();
     await expect(tv.locator('.pandemic-opponent-count').first()).toHaveText('3');

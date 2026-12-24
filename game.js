@@ -60,10 +60,12 @@ export function createGame(seats, random = randomInt, settings = {}) {
   return game;
 }
 
+export const CARD_MOTION_SCALE = 1.5;
+
 export function startPresentation(game, timerScale = 1) {
   game.presentationScale = timerScale;
   const { interval, flight } = game.openingDeal;
-  game.openingDealEndsAt = Date.now() + Math.round(((game.drawEvents.length - 1) * interval + flight) * timerScale);
+  game.openingDealEndsAt = Date.now() + Math.round(((game.drawEvents.length - 1) * interval + flight * CARD_MOTION_SCALE) * timerScale);
 }
 
 export function presentationRemaining(game) {
@@ -130,8 +132,8 @@ function finishBout(g) {
     g.refillDeal = {interval:Math.min(95,Math.floor(1400/draws.length)),flight:610,delay:drawDelay};
   }
   if (g.presentationScale !== undefined && (pickupCount || draws.length)) {
-    const pickupTime = pickupCount ? (pickupCount-1)*70+540 : 0;
-    const drawTime = draws.length ? drawDelay+(draws.length-1)*g.refillDeal.interval+g.refillDeal.flight : 0;
+    const pickupTime = pickupCount ? (pickupCount-1)*70+540*CARD_MOTION_SCALE : 0;
+    const drawTime = draws.length ? drawDelay+(draws.length-1)*g.refillDeal.interval+g.refillDeal.flight*CARD_MOTION_SCALE : 0;
     g.cardArrivalEndsAt = Date.now()+Math.round(Math.max(pickupTime,drawTime)*g.presentationScale);
   }
   // Confirm after refills, in the order the final cards were played.

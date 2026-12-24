@@ -104,7 +104,10 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
       await owner.getByRole('button',{name:'Finish showing',exact:true}).click();
     }
-    for(const p of pages)await expect(p.locator('.game-result')).toBeVisible();
+    for(const p of pages){
+      await expect(p.locator('.game-result')).toBeVisible();
+      await expect(p.locator('.result-person .avatar')).toHaveCount(3);
+    }
     await page.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of pages)await expect(p.locator('.seat')).toHaveCount(3);
     expect(errors).toEqual([]);await page.screenshot({path:'test-results/drawing-lobby.png'});
   }finally{for(const c of contexts)await c.close();}

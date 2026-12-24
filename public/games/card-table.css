@@ -59,6 +59,9 @@
 
 .ct-seats .avatar { width: 32px; height: 32px; font-size: 16px; }
 .ct-seats strong, .ct-seats small { display: block; }
+.ct-seat-backs{display:flex;flex-shrink:0;margin-inline-start:auto}
+.ct-seat-backs>.card-back{position:relative;width:15px;height:21px;border-radius:3px}
+.ct-seat-backs>.card-back+.card-back{margin-inline-start:-8px}
 .ct-seats strong { font-size: 13px; }
 
 .ct-zone {
