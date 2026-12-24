@@ -5,7 +5,7 @@ window.DrawingGame=(()=>{
   let frame=null, bookPending=false,wheel={time:0,delta:0,turned:false};
   const SIZE=4096, colors=['#202124','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#a855f7'];
   const motions=new Set();
-  function unmount(){focused=false;document.body.classList.remove('drawing-focus');const header=document.querySelector('.site-header');if(header)header.inert=false;clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';frame=null;surface=null;cursorPoint=null;active=null;gesture=null;pointers.clear();motions.forEach(animation=>animation.cancel());}
+  function unmount(){focused=false;document.body.classList.remove('drawing-focus');const header=document.querySelector('.site-header');if(header)header.inert=document.body.classList.contains('header-hidden');clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';frame=null;surface=null;cursorPoint=null;active=null;gesture=null;pointers.clear();motions.forEach(animation=>animation.cancel());}
   function local(e,element=surface){
     const r=element.getBoundingClientRect();
     return ctx.sideways()?{x:e.clientY-r.top,y:r.right-e.clientX}:{x:e.clientX-r.left,y:e.clientY-r.top};
@@ -75,7 +75,7 @@ window.DrawingGame=(()=>{
     active=null;gesture=null;pointers.clear();cursorPoint=null;focused=value;
     document.body.classList.toggle('drawing-focus',focused);
     ctx.app.querySelector('.drawing-game')?.classList.toggle('is-focused',focused);
-    const header=document.querySelector('.site-header');if(header)header.inert=focused;
+    const header=document.querySelector('.site-header');if(header)header.inert=focused||document.body.classList.contains('header-hidden');
     const button=ctx.app.querySelector('[data-draw-focus]');if(button){button.textContent=focused?'Exit draw mode':'Draw mode';button.setAttribute('aria-pressed',String(focused));}
     if(!focused&&!locked&&frame?.round===ctx.state.game.round)save();
     requestAnimationFrame(()=>{fit();updateCursor();});
@@ -134,6 +134,15 @@ window.DrawingGame=(()=>{
   function shownBadge(id){
     return ctx.state.game.shownIds.includes(id)?greenTick('Booklet shown'):'';
   }
+  function queueBadge(id){
+    const position=(ctx.state.game.volunteerQueue||[]).indexOf(id)+1;
+    return position?`<span class="drawing-queue-badge" role="img" aria-label="Queue position ${position}">${position}</span>`:'';
+  }
+  function volunteerButton(position=''){
+    const {selfId,game:g}=ctx.state;
+    if(!selfId||selfId===(g.reveal?.ownerId||g.volunteerId))return '';
+    return `<button class="rail-button ${position}" data-book="start-book" aria-label="Volunteer">Volunteer</button>`;
+  }
   function cover(id){
     const owner=ctx.state.players.find(p=>p.id===id);
     const mark=ctx.state.game.submitted?greenTick('Ready'):shownBadge(id);
@@ -155,11 +164,12 @@ window.DrawingGame=(()=>{
   }
   function waitingPage(g){
     const self=ctx.state.selfId;
-    const canChoose=ctx.host&&!g.finished&&g.phase==='reveal-ready'&&g.players.some(p=>p.id!==self&&!g.shownIds.includes(p.id));
-    const volunteer=['reveal-ready','volunteering'].includes(g.phase)
-      ?`<button class="rail-button held-booklet-action" data-book="start-book" ${g.phase!=='reveal-ready'||!g.finished&&g.shownIds.includes(self)?'disabled':''}>Volunteer</button>`:'';
-    return `${canChoose?'<p class="drawing-volunteer-prompt" role="status">Select someone to volunteer next</p>':''}
-      ${self?heldBooklet(g.bookletOwners[self],volunteer):''}`;
+    if(!self){
+      if(g.phase!=='reveal-ready')return '';
+      return g.finished?'<h1 class="drawing-volunteer-prompt">Game complete</h1>':'<p class="drawing-volunteer-prompt" role="status">Waiting for someone to volunteer next</p>';
+    }
+    const volunteer=['reveal-ready','volunteering'].includes(g.phase)?volunteerButton('held-booklet-action'):'';
+    return heldBooklet(g.bookletOwners[self],volunteer);
   }
   function drawingView(game){
     if(game.bookletOwners)return game;
@@ -339,7 +349,7 @@ window.DrawingGame=(()=>{
       draft={text:g.draft?.text||'',strokes:structuredClone(g.draft?.strokes||[]),redo:[]};
     }
     if(g.submitted)reading=false;
-    const nextKey=`${g.id}:${g.submitted?'held':g.phase}:${g.round}:${reveal?.ownerId}:${reveal?.pageIndex}:${ctx.state.selfId}:${ctx.host}:${canRevealControl()}:${reading}`;
+    const nextKey=`${g.id}:${g.submitted?'held':g.phase}:${g.round}:${g.volunteerId}:${reveal?.ownerId}:${reveal?.pageIndex}:${ctx.state.selfId}:${ctx.state.isHost}:${reading}`;
     locked=!!g.submitted||!ctx.state.selfId;deadline=g.timer?.endsAt??Infinity;
     if(key===nextKey&&ctx.app.querySelector('.drawing-game')){frame=g;updateStatus();tick();return;}
     const changingRound=before&&before.round!==g.round;
@@ -350,7 +360,7 @@ window.DrawingGame=(()=>{
     const direction=localTurn||(closing||ready?-1:before?.phase==='reveal'&&g.phase==='reveal'&&before.reveal.ownerId===reveal.ownerId?Math.sign(reveal.pageIndex-before.reveal.pageIndex):0);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const resultDocked=g.finished&&!!reveal;
-    const previousResult=ctx.app.querySelector('.game-result-content');
+    const previousResult=ctx.app.querySelector('.drawing-game .game-result-content');
     const resultFrom=!reduced&&previousResult&&previousResult.closest('.drawing-game').classList.contains('result-docked')!==resultDocked
       ?boardRect(previousResult):null;
     const previousPage=ctx.app.querySelector('.drawing-workspace > .drawing-page');
@@ -386,9 +396,12 @@ window.DrawingGame=(()=>{
     }
     let action='';
     if(composing&&!locked&&!reading&&g.phase==='drawing')action='<button class="rail-button" data-draw-focus aria-pressed="false">Draw mode</button>';
+    if(reveal)action=volunteerButton();
     const opponentCount=ctx.state.players.length-Number(Boolean(ctx.state.selfId));
-    const result=g.finished?ctx.resultWindow('<h1>Game complete</h1>'):'';
-    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${g.previous?'has-previous':''}${reveal?' has-open-book':''}${resultDocked?' result-docked':''}"><div class="drawing-opponents player-roster" style="--opponent-count:${opponentCount}"></div>${body}${result}<span class="brush-cursor" aria-hidden="true"></span><aside class="drawing-actions">${ctx.reactionPicker()}${action}</aside></section>`;
+    const rowSize=spectator?Math.ceil(opponentCount/2):opponentCount;
+    const roster=(bottom=false)=>`<div class="drawing-opponents player-roster ${bottom?'opponents-bottom':''}" style="--opponent-count:${rowSize}"></div>`;
+    const result=g.finished&&!spectator?ctx.resultWindow('<h1>Game complete</h1>'):'';
+    ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${spectator?'drawing-spectating':''} ${g.previous?'has-previous':''}${reveal?' has-open-book':''}${resultDocked?' result-docked':''}">${roster()}${body}${spectator?roster(true):''}${result}<span class="brush-cursor" aria-hidden="true"></span>${spectator?'':`<aside class="drawing-actions">${ctx.reactionPicker()}${action}</aside>`}</section>`;
     surface=ctx.app.querySelector('canvas');if(surface){bindCanvas();fit();}
     else if(ctx.app.querySelector('.revealed-phrase')){observer=new ResizeObserver(fitPhrase);observer.observe(ctx.app.querySelector('.drawing-page'));fitPhrase();}
     ctx.app.querySelector('[data-draw-focus]')?.addEventListener('click',()=>setFocus(!focused));
@@ -400,10 +413,6 @@ window.DrawingGame=(()=>{
       if(!reading){draft={text,strokes,redo};if(saveTimer)save();}
       reading=button.dataset.turn==='back';
       render(ctx,reading?-1:1);
-    });
-    ctx.app.querySelector('.drawing-opponents').addEventListener('click',event=>{
-      const button=event.target.closest('[data-drawing-volunteer]');
-      if(button)moveBook('start-book',button.dataset.drawingVolunteer);
     });
     bindBookControls(reveal);
     if(pageFocus){
@@ -425,7 +434,7 @@ window.DrawingGame=(()=>{
     updateStatus();tick();clockTimer=setInterval(tick,200);
     const game=ctx.app.querySelector('.drawing-game');
     const page=game.querySelector('.drawing-workspace > .drawing-page');
-    if(before?.phase==='reveal-ready'&&g.phase==='volunteering')ctx.sound?.('volunteer');
+    if(before&&before.phase!=='volunteering'&&g.phase==='volunteering')ctx.sound?.('volunteer');
     if(reduced)return;
     if(resultFrom&&g.finished)moveResultPanel(game.querySelector('.game-result-content'),resultFrom);
     if(changingRound&&['passing','returning'].includes(g.phase)){
@@ -446,17 +455,17 @@ window.DrawingGame=(()=>{
     }
   }
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&focused){event.preventDefault();setFocus(false);}});
-  async function moveBook(type,ownerId){
-    if(bookPending||ctx.app.querySelector('.booklet-turning,.booklet-opening'))return;
+  async function moveBook(type){
+    if(bookPending||(type!=='start-book'&&ctx.app.querySelector('.booklet-turning,.booklet-opening')))return;
     const snapshot=key;
     bookPending=true;
-    try{await ctx.request('move',{type,ownerId});}
+    try{await ctx.request('move',{type});}
     catch(error){ctx.toast(error.message);}
     finally{if(key===snapshot)bookPending=false;}
   }
   function bindBookControls(reveal){
     ctx.app.querySelectorAll('[data-book]').forEach(button=>{
-      button.onclick=()=>moveBook(button.dataset.book,button.dataset.owner);
+      button.onclick=()=>moveBook(button.dataset.book);
     });
     if(!canRevealControl())return;
     const page=ctx.app.querySelector('.drawing-page');
@@ -496,7 +505,7 @@ window.DrawingGame=(()=>{
       turn(Math.sign(wheel.delta));
     },{passive:false});
   }
-  function canRevealControl(){const reveal=ctx.state.game.reveal;if(!reveal||ctx.state.game.phase!=='reveal')return false;const owner=ctx.state.players.find(p=>p.id===reveal.ownerId);return ctx.state.selfId===reveal.ownerId||(ctx.host&&(owner?.bot||!owner?.connected));}
+  function canRevealControl(){return ctx.state.game.phase==='reveal'&&ctx.state.game.reveal?.ownerId===ctx.state.selfId;}
   async function submit(){
     const {round,phase,submitted}=ctx.state.game;
     if(!['text','drawing'].includes(phase)||pending||Date.now()+ctx.offset>=deadline||ctx.app.querySelector('.booklet-turning,.booklet-opening,.booklet-closing'))return;
@@ -513,20 +522,27 @@ window.DrawingGame=(()=>{
     const g=ctx.state.game;
     if(locked&&focused)setFocus(false);
 
-    const roster=ctx.app.querySelector('.drawing-opponents');
-    if(roster){
+    const rosters=[...ctx.app.querySelectorAll('.drawing-opponents')];
+    if(rosters.length){
       const players=ctx.state.players;
       const self=players.findIndex(p=>p.id===ctx.state.selfId);
-      const opponents=self<0?[...players].reverse():[...players.slice(self+1),...players.slice(0,self)];
+      const opponents=self<0?players:[...players.slice(self+1),...players.slice(0,self)];
+      const rowSize=self<0?Math.ceil(opponents.length/2):opponents.length;
       const names=Object.fromEntries(players.map(p=>[p.id,p.name]));
-      roster.innerHTML=opponents.map(p=>{
+      const playerSeat=p=>{
         const owner=g.bookletOwners[p.id],ready=g.readyIds.includes(p.id),shown=g.shownIds.includes(p.id);
         const station=p.id===g.reveal?.ownerId&&['reveal','closing'].includes(g.phase);
-        const choose=ctx.host&&!g.finished&&g.phase==='reveal-ready'&&!shown;
-        const identity=`${ctx.avatar(p,players.indexOf(p))}${ready?greenTick('Ready'):shownBadge(p.id)}${volunteerBadge(p.id)}`;
+        const identity=`${ctx.avatar(p,players.indexOf(p))}${ready?greenTick('Ready'):shownBadge(p.id)}${volunteerBadge(p.id)}${queueBadge(p.id)}`;
         return `<div class="opponent ${ready?'submitted':''} ${station?'is-presenting':''}" data-player-id="${ctx.esc(p.id)}">
-          <div class="opponent-identity"><span class="drawing-seat-items">${choose?`<button class="drawing-seat-avatar drawing-choose-volunteer" data-drawing-volunteer="${ctx.esc(p.id)}" aria-label="Choose ${ctx.esc(p.name)} to present">${identity}</button>`:`<span class="drawing-seat-avatar">${identity}</span>`}<span class="drawing-booklet" data-booklet-station="${ctx.esc(p.id)}" data-owner="${ctx.esc(owner)}" role="img" aria-label="${ctx.esc(names[owner])}'s booklet${shown?', shown':''}" style="--book-color:${bookColor(owner)}"></span></span><strong>${ctx.esc(p.name)}</strong></div></div>`;
-      }).join('');
+          <div class="opponent-identity"><span class="drawing-seat-items"><span class="drawing-seat-avatar">${identity}</span><span class="drawing-booklet" data-booklet-station="${ctx.esc(p.id)}" data-owner="${ctx.esc(owner)}" role="img" aria-label="${ctx.esc(names[owner])}'s booklet${shown?', shown':''}" style="--book-color:${bookColor(owner)}"></span></span><strong>${ctx.esc(p.name)}</strong></div></div>`;
+      };
+      rosters.forEach((roster,index)=>{roster.innerHTML=opponents.slice(index*rowSize,(index+1)*rowSize).map(playerSeat).join('');});
+    }
+    const volunteer=ctx.app.querySelector('[data-book="start-book"]');
+    if(volunteer){
+      const self=ctx.state.selfId;
+      volunteer.disabled=(!g.finished&&g.shownIds.includes(self))||!!g.volunteerQueue?.includes(self);
+      volunteer.innerHTML=`Volunteer${queueBadge(self)}`;
     }
     const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=locked||pending;
     const focusButton=ctx.app.querySelector('[data-draw-focus]');if(focusButton)focusButton.disabled=locked;
@@ -536,6 +552,6 @@ window.DrawingGame=(()=>{
   const turnChoices=[30,60,90,120,null],turnLabels=['30 seconds','1 minute','1.5 minutes','2 minutes','No time limit'];
   function lobbyOptions(state,host){const index=turnChoices.indexOf(state.options.turnSeconds);return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-drawing-time="-1" aria-label="Previous turn duration" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${turnLabels[index<0?1:index]}</output><button data-drawing-time="1" aria-label="Next turn duration" ${!host||index===turnChoices.length-1?'disabled':''}>&#8250;</button></div>`;}
   document.addEventListener('click',async event=>{const button=event.target.closest('[data-drawing-time]');if(!button||button.disabled)return;const index=turnChoices.indexOf(state.options.turnSeconds),next=Math.max(0,Math.min(turnChoices.length-1,index+Number(button.dataset.drawingTime)));try{await request('set-options',{turnSeconds:turnChoices[next]});}catch(error){toast(error.message);}});
-  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet until everyone is done. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Draw right on the booklet or select Draw mode for a larger canvas. Exit draw mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>When booklets return, press Volunteer to show yours. The host can also choose a highlighted player. The presenter uses Back and Next or swipes to turn pages, then presses Finish on the final page. After everyone has shared, you can volunteer again until the host starts a new game or returns to the lobby.</li></ul><button class="button dark full" data-action="close">Close</button>';}
+  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet until everyone is done. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Draw right on the booklet or select Draw mode for a larger canvas. Exit draw mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
   return {render,unmount,help,lobbyOptions};
 })();

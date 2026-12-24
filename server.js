@@ -11,7 +11,7 @@ import { getGame, catalog } from './games/index.js';
 import { CARD_MOTION_SCALE } from './game.js';
 const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
-const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id)});
+const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id),botIds:room.players.filter(p=>p.bot).map(p=>p.id)});
 
 function openSlot(room, requested) {
   const occupied = new Set(room.players.map(p => p.slot));
@@ -98,7 +98,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
 
   const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
-    const clock=room.game&&engine(room).turnClock(room.game);
+    const clock=room.game&&engine(room).turnClock(room.game,context(room));
     return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
@@ -120,7 +120,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     publishRooms();
   }
   function scheduleTurnClock(room) {
-    const game=room.game,clock=game&&engine(room).turnClock(game);
+    const game=room.game,clock=game&&engine(room).turnClock(game,context(room));
     if(!clock||room.status!=='playing'||![...io.sockets.sockets.values()].some(s=>s.data.code===room.code)){
       clearTimeout(room.turnTimer);room.turnEndsAt=null;return;
     }
@@ -131,7 +131,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
       if(room.game!==game||room.status!=='playing'||(game.finished&&!clock.afterFinish)||(clock.kind!=='planning'&&game.activity!==activity))return;
-      room.turnEndsAt=null;engine(room).expireTurn(game);clearBotSequence(room);broadcast(room);
+      room.turnEndsAt=null;engine(room).expireTurn(game,context(room));clearBotSequence(room);broadcast(room);
     },room.turnDuration);
     room.turnTimer.unref();
   }
@@ -261,6 +261,9 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if (host && player.id !== room.hostId) throw new Error('Only the host can do that.');
       return { room, player };
     }
+    function drawingParticipant(room,player) {
+      if(room.gameId==='drawing'&&room.status==='playing'&&!room.players.includes(player))throw new Error('Spectators can only watch the game.');
+    }
     on('update-profile', data => {
       const { room, player } = current();
       const updatedName = room.players.some(p => p.id === player.id) ? availableName(room, data.name, player.id) : name(data.name);
@@ -291,6 +294,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('reaction', data => {
       const { room, player } = current();
+      drawingParticipant(room,player);
       const allowed = ['smile', 'laugh', 'love', 'wow', 'sad', 'angry', 'cool', 'think', 'clap', 'party'];
       if (room.status !== 'playing' || !room.game || !allowed.includes(data.emoji)) throw new Error('Choose an available reaction.');
       if (Date.now() - (socket.data.lastReaction || 0) < 900) throw new Error('Wait a moment before another reaction.');
@@ -403,7 +407,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       return {};
     });
     on('replace-bot', data => {
-      const { room } = current(true);
+      const { room, player:hostPlayer } = current(true);
+      drawingParticipant(room,hostPlayer);
       const player = room.players.find(p => p.id === data.id);
       if (!player || player.bot || player.socketId || room.status !== 'playing') throw new Error('Only an offline player in a game can be replaced.');
       player.bot = true;
@@ -435,7 +440,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('move', data => {
       const { room, player } = current();
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
-      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game);clearBotSequence(room);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
+      drawingParticipant(room,player);
+      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game,context(room));clearBotSequence(room);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
       const gameEngine=engine(room);
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
       clearBotSequence(room);
@@ -443,7 +449,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       return {};
     });
     on('restart-game', () => {
-      const { room } = current(true);
+      const { room, player } = current(true);
+      drawingParticipant(room,player);
       if (!room.game?.finished) throw new Error('Finish this game first.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
@@ -451,7 +458,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       broadcast(room); return {};
     });
     on('back-to-lobby', () => {
-      const { room } = current(true);
+      const { room, player } = current(true);
+      drawingParticipant(room,player);
       room.game = null;
       room.players.forEach(p => { p.ready = p.bot; });
       room.status = 'lobby';

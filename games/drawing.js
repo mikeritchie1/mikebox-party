@@ -8,7 +8,7 @@ export function validateOptions(data={}){const turnSeconds=data.turnSeconds===un
 export function createGame(players,_random,settings={}) {
   const options=validateOptions(settings);
   if (players.length < 2 || players.length > 8) throw new Error('Drawing Game needs 2–8 players.');
-  return { id: randomUUID(), options, players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:null, revealPage:0, shownIds:[], finished:false };
+  return { id: randomUUID(), options, players: players.map(({id,name}) => ({id,name})), books: players.map(p => ({ownerId:p.id,pages:[]})), round:0, phase:'text', activity:0, drafts:{}, ready:[], revealBook:null, revealPage:0, volunteerQueue:[], shownIds:[], finished:false };
 }
 function seat(g,id) { const i=g.players.findIndex(p=>p.id===id); if(i<0) throw new Error('Players only.'); return i; }
 function bookAtSeat(g,index) { return g.books[(index-g.round+g.players.length)%g.players.length]; }
@@ -53,7 +53,14 @@ function settle(g) {
   g.ready=g.players.map(p=>p.id);
   g.phase='settling';g.activity++;
 }
-export function act(g,id,data,{hostId,connectedIds=[]}={}) {
+function startBook(g,id){
+  g.revealBook=seat(g,id);g.revealPage=0;g.phase='volunteering';g.activity++;
+}
+function nextBotBook(g,botIds){
+  if(g.finished||g.players.some(p=>!botIds.includes(p.id)&&!g.shownIds.includes(p.id)))return;
+  return g.players.find(p=>botIds.includes(p.id)&&!g.shownIds.includes(p.id))?.id;
+}
+export function act(g,id,data) {
   if(data.type==='submit') {
     saveDraft(g,id,data);
     if(g.phase==='text'&&!g.drafts[id].text)throw new Error('Write a word or phrase first.');
@@ -66,17 +73,19 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
     return;
   }
   if(data.type==='start-book') {
-    if(g.phase!=='reveal-ready') throw new Error('Wait until the table is free.');
-    const ownerId=data.ownerId??id;
-    if(id!==ownerId&&id!==hostId)throw new Error('Choose your own booklet.');
-    const index=seat(g,ownerId);
-    if(!g.finished&&g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
-    g.revealBook=index;g.revealPage=0;g.phase='volunteering';g.activity++;
+    seat(g,id);
+    if(data.ownerId&&data.ownerId!==id)throw new Error('Choose your own booklet.');
+    if(!['reveal-ready','volunteering','reveal','closing'].includes(g.phase))throw new Error('Wait for the booklets to return.');
+    if(g.phase!=='reveal-ready'&&g.books[g.revealBook]?.ownerId===id)throw new Error('You are already presenting.');
+    if(!g.finished&&g.shownIds.includes(id))throw new Error('That booklet has already been shown.');
+    if(g.volunteerQueue.includes(id))throw new Error('You are already in the queue.');
+    if(g.phase==='reveal-ready')startBook(g,id);
+    else g.volunteerQueue.unshift(id);
     return;
   }
   if(g.phase!=='reveal')throw new Error('Wait for someone to show a booklet.');
   const owner=g.books[g.revealBook].ownerId;
-  if(id!==owner&&!(id===hostId&&!connectedIds.includes(owner)))throw new Error('The booklet owner turns the pages.');
+  if(id!==owner)throw new Error('The booklet owner turns the pages.');
   const last=g.books[g.revealBook].pages.length-1;
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
   else if(data.type==='back'&&g.revealPage>=0)g.revealPage--;
@@ -86,7 +95,7 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   }else throw new Error('That page is unavailable.');
   g.activity++;
 }
-export function expireTurn(g) {
+export function expireTurn(g,{botIds=[]}={}) {
   if(g.phase==='opening'||g.phase==='passing'){
     g.phase=roundPhase(g);g.activity++;
   }else if(g.phase==='settling'){
@@ -97,18 +106,28 @@ export function expireTurn(g) {
     g.phase='reveal';g.activity++;
   }else if(g.phase==='closing'){
     g.finished=g.shownIds.length===g.books.length;
-    g.phase='reveal-ready';g.activity++;
+    const next=g.volunteerQueue.shift();
+    if(next)startBook(g,next);
+    else {g.phase='reveal-ready';g.activity++;}
+  }else if(g.phase==='reveal-ready'){
+    const next=nextBotBook(g,botIds);
+    if(next)startBook(g,next);
+  }else if(g.phase==='reveal'){
+    const book=g.books[g.revealBook];
+    if(botIds.includes(book.ownerId))act(g,book.ownerId,{type:g.revealPage===book.pages.length-1?'finish-book':'next'});
   }else if(g.round>0&&g.options?.turnSeconds!==null&&composing(g))settle(g);
 }
-export function turnClock(g) {
+export function turnClock(g,{botIds=[]}={}) {
   if(BOOKLET_PAUSES[g.phase])return {kind:g.phase,duration:BOOKLET_PAUSES[g.phase],playerIds:[],...(g.finished?{afterFinish:true}:{})};
+  if(g.phase==='reveal-ready'&&nextBotBook(g,botIds))return {kind:'bot-volunteer',duration:500,playerIds:[]};
+  if(g.phase==='reveal'&&botIds.includes(g.books[g.revealBook].ownerId))return {kind:'bot-page',duration:2500,playerIds:[],afterFinish:g.finished};
   const duration=g.options?.turnSeconds===undefined?60:g.options.turnSeconds;
   return g.round>0&&duration!==null&&composing(g)?{kind:`${g.phase}-${g.round}`,duration:duration*1000,playerIds:g.players.filter(p=>!g.ready.includes(p.id)).map(p=>p.id)}:null;
 }
 export function gameView(g,id) {
   const player=g.players.some(p=>p.id===id);
   const view={id:g.id,phase:g.phase,round:g.round,totalRounds:g.players.length,players:g.players,readyIds:[...g.ready],finished:g.finished,pageSize:PAGE_SIZE,phraseLimit:PHRASE_LIMIT,
-    bookletOwners:Object.fromEntries(g.players.map((p,index)=>[p.id,bookAtSeat(g,index).ownerId])),shownIds:[...g.shownIds]};
+    bookletOwners:Object.fromEntries(g.players.map((p,index)=>[p.id,bookAtSeat(g,index).ownerId])),shownIds:[...g.shownIds],volunteerQueue:[...g.volunteerQueue]};
   if(composing(g)&&player){
     const book=bookAtSeat(g,seat(g,id));view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);

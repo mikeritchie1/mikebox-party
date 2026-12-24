@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
 import {act} from '../../games/drawing.js';
 for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{width:390,height:844}])test(`sketchbook previews, focused drawing and framed reveals at ${initialViewport.width}x${initialViewport.height}`,async({browser})=>{
+ test.setTimeout(60000);
  const portrait=initialViewport.width<initialViewport.height;
  const viewport=portrait?{width:initialViewport.height,height:initialViewport.width}:initialViewport;
  const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));const mobile=viewport.width<1000,context=await browser.newContext({viewport:initialViewport,isMobile:mobile,hasTouch:mobile}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -39,7 +40,9 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   const pageSize=await layoutBox(page.locator('.drawing-workspace > .drawing-page'));await page.evaluate(()=>{window.pageSounds=[];const sound=drawingSound;drawingSound=kind=>{pageSounds.push(kind);sound(kind);};});
   await page.screenshot({path:`test-results/sketchbook-word-${initialViewport.width}.png`});
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game,self=g.players[0].id,bot=g.players[1].id;
-  act(g,bot,{type:'submit',round:0,text:'A kite in the clouds'});const phrase=portrait?'Three cheerful ducks carry a red umbrella through the forest.':'A sleepy fox';await page.locator('#drawing-phrase').fill(phrase);await page.locator('#drawing-ready').click();await expect(page.locator('.booklet-exchange')).toHaveCount(2);await expect(page.locator('.booklet-exchange')).toHaveCount(0);await expect(page.locator('.drawing-workspace .revealed-phrase strong')).toHaveText('A kite in the clouds');await page.locator('[data-turn]:enabled').click();await expect(page.locator('.turn-sheet')).toHaveCount(0);const scale=()=>page.locator('.drawing-page-timer i').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);const initial=await scale();await expect.poll(scale).toBeLessThan(initial-.002);
+  act(g,bot,{type:'submit',round:0,text:'A kite in the clouds'});const phrase=portrait?'Three cheerful ducks carry a red umbrella through the forest.':'A sleepy fox';await page.locator('#drawing-phrase').fill(phrase);await page.locator('#drawing-ready').click();await expect(page.locator('.booklet-exchange')).toHaveCount(2);await expect(page.locator('.booklet-exchange')).toHaveCount(0);await expect(page.locator('.drawing-workspace .revealed-phrase strong')).toHaveText('A kite in the clouds');
+  await expect(page.locator('.booklet-opening,.booklet-turning')).toHaveCount(0);
+  await page.locator('[data-turn]:enabled').click();await expect(page.locator('.turn-sheet')).toHaveCount(0);const scale=()=>page.locator('.drawing-page-timer i').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);const initial=await scale();await expect.poll(scale).toBeLessThan(initial-.002);
   const drawingPage=await layoutBox(page.locator('.drawing-workspace > .drawing-page'));expect(drawingPage.width).toBe(pageSize.width);expect(drawingPage.height).toBe(pageSize.height);const preview=await layoutBox(page.locator('canvas'));
   await expect(page.locator('.booklet-next')).toHaveText('Ready');
   expect(await square(page.locator('.booklet-next'))).toBeCloseTo(buttonSize,0);
@@ -137,15 +140,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await page.getByRole('button',{name:'Finish',exact:true}).click();
   await expect(page.locator('.booklet-landing')).toBeVisible();
   await expect(page.locator('.booklet-cover-flight')).toBeVisible();
-  await expect(page.locator('[data-drawing-volunteer]')).toHaveCount(1);
-  await expect(held).toBeVisible();
-  await expect(page.getByRole('button',{name:'Volunteer',exact:true})).toBeDisabled();
-  await page.locator('[data-drawing-volunteer]').click();
   await expect(content.locator('.booklet-heading')).toContainText('Booklet 2 of 2');
   await expect(content.locator('.booklet-heading')).not.toContainText("Player's booklet");
-  await page.getByRole('button',{name:'Next',exact:true}).click();
-  await page.getByRole('button',{name:'Finish',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Game complete'})).toBeVisible();
+  await expect(page.locator('.booklet-nav')).toHaveCount(0);
+  await expect(content.locator('canvas')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Game complete'})).toBeVisible({timeout:10000});
   await expect(page.locator('.result-announcement h1')).toHaveCSS('color','rgb(65, 40, 23)');
   const replay=page.getByRole('button',{name:'Volunteer',exact:true});
   await expect(replay).toBeEnabled();

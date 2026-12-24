@@ -25,6 +25,10 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     await page.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect(guest.getByText('Turn your phone sideways')).toBeVisible();
     await guest.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole('button', { name: 'Hide top bar' }).click();
+    await expect(page.locator('.site-header')).toHaveAttribute('inert', '');
+    await page.getByRole('button', { name: 'Show top bar' }).click();
+    await expect(page.locator('.site-header')).not.toHaveAttribute('inert', '');
 
     const hostHand = page.getByRole('region', { name: /^Your hand/ });
     const guestHand = guest.getByRole('region', { name: /^Your hand/ });

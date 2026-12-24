@@ -16,7 +16,22 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await p.goto(`/?room=${code}`);await p.locator('#join-name').fill(name);await p.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
     }
     for(const p of pages)await p.getByRole('button',{name:'Ready',exact:true}).click();
+    const spectatorContext=await browser.newContext({viewport:{width:1100,height:760}});
+    contexts.push(spectatorContext);
+    const spectator=await spectatorContext.newPage();spectator.on('pageerror',e=>errors.push(e.message));
+    await spectator.goto(`/?watch=${code}`);
     await page.getByRole('button',{name:'Play game',exact:true}).click();
+    await expect(spectator.locator('.drawing-spectating .drawing-opponents:not(.opponents-bottom) .opponent')).toHaveCount(2);
+    await expect(spectator.locator('.drawing-spectating .opponents-bottom .opponent')).toHaveCount(1);
+    await spectator.getByRole('button',{name:'Hide top bar'}).click();
+    await expect(spectator.locator('.site-header')).toHaveAttribute('inert','');
+    await expect(spectator.locator('.site-header')).toHaveCSS('height','0px');
+    await spectator.getByRole('button',{name:'Show top bar'}).click();
+    await expect(spectator.locator('.site-header')).not.toHaveAttribute('inert','');
+    await expect(spectator.locator('.site-header')).toHaveCSS('height','64px');
+    const toggle=await spectator.getByRole('button',{name:'Hide top bar'}).boundingBox();
+    const brand=await spectator.locator('.brand').boundingBox();
+    expect(brand.x).toBeGreaterThanOrEqual(toggle.x+toggle.width);
     await expect(pages[2].getByText('Turn your phone sideways')).toBeHidden();
     await expect(pages[2].locator('#drawing-phrase')).toBeVisible();
     await expect(pages[2].locator('.game-stage')).toHaveCSS('transform','matrix(0, 1, -1, 0, 0, 0)');
@@ -100,18 +115,26 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await expect(p.getByRole('button',{name:'Volunteer',exact:true})).toBeVisible();
       await expect(p.locator('.held-booklet')).toBeVisible();
     }
-    for(const book of [2,0,1]){
+    await expect(spectator.getByText('Waiting for someone to volunteer next')).toBeVisible();
+    await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
+    await pages[2].getByRole('button',{name:'Volunteer',exact:true}).click();
+    await expect(pages[2].locator('.drawing-workspace .revealed-phrase strong')).toHaveText('Secret 2');
+    await pages[0].getByRole('button',{name:'Volunteer',exact:true}).click();
+    await pages[1].getByRole('button',{name:'Volunteer',exact:true}).click();
+    await expect(spectator.getByRole('img',{name:'Queue position 1'})).toBeVisible();
+    await expect(spectator.getByRole('img',{name:'Queue position 2'})).toBeVisible();
+    await expect(pages[0].getByRole('button',{name:'Volunteer',exact:true})).toBeDisabled();
+    const upper=await spectator.locator('.drawing-opponents:not(.opponents-bottom)').boundingBox();
+    const lower=await spectator.locator('.opponents-bottom').boundingBox();
+    const table=await spectator.locator('.drawing-workspace .drawing-page').boundingBox();
+    expect(table.y).toBeGreaterThanOrEqual(upper.y+upper.height);
+    expect(table.y+table.height).toBeLessThanOrEqual(lower.y+1);
+    for(const book of [2,1,0]){
       const owner=pages[book];
-      if(book===1){
-        const ownerId=await owner.evaluate(()=>state.selfId);
-        await expect(pages[0].getByText('Select someone to volunteer next')).toBeVisible();
-        await expect(pages[0].locator('[data-drawing-volunteer]')).toHaveCount(1);
-        await pages[0].locator(`[data-drawing-volunteer="${ownerId}"]`).click();
-        await expect(pages[0].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Volunteering'})).toBeVisible();
-      }else await owner.getByRole('button',{name:'Volunteer',exact:true}).click();
       await expect(owner.locator('.drawing-workspace .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       for(const p of pages)await expect(p.locator('.held-booklet')).toHaveCount(0);
       await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
+      await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
       await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content canvas')).toBeVisible();
       await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
@@ -126,6 +149,8 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await expect(p.locator('.held-booklet').getByRole('img',{name:'Booklet shown'})).toBeVisible();
       await expect(p.getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
     }
+    await expect(spectator.getByRole('heading',{name:'Game complete'})).toBeVisible();
+    await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
     const panel=page.locator('.game-result-content');
     const center=await panel.boundingBox();
     for(const book of [0,1]){
@@ -136,11 +161,11 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       expect((await panel.boundingBox()).y).toBeGreaterThan(center.y+20);
       await expect(page.getByRole('button',{name:'Play again',exact:true})).toBeEnabled();
       await expect(pages[2].getByRole('button',{name:'Play again',exact:true})).toHaveCount(0);
-      await expect(pages[2].getByRole('button',{name:'Volunteer',exact:true})).toHaveCount(0);
+      await expect(pages[2].getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
       await owner.getByRole('button',{name:'Next',exact:true}).click();
       await owner.getByRole('button',{name:'Next',exact:true}).click();
       await owner.getByRole('button',{name:'Finish',exact:true}).click();
-      await expect(page.getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
+      await expect(page.locator('.phase-reveal-ready').getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
       await expect(panel).toHaveCSS('transform','none');
       expect((await panel.boundingBox()).y).toBeCloseTo(center.y,0);
       expect(await page.evaluate(()=>state.game.shownIds.length)).toBe(3);

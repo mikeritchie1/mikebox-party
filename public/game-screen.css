@@ -158,7 +158,11 @@ body.in-game .game-header-controls{flex-shrink:0}
 .header-toggle{position:fixed;top:10px;left:16px;z-index:30;width:44px;height:44px;min-height:44px;color:#e3ebd3;background:#214d4040}
 .header-toggle:hover{background:#ffffff12}
 body.in-game .game-page{transition:height .3s ease}
-body.in-game.header-hidden .site-header{height:0!important;transform:translateY(-100%);padding-top:0;padding-bottom:0;pointer-events:none}
+body.header-hidden .site-header{height:0!important;min-height:0;flex-basis:0;transform:translateY(-100%);padding-top:0;padding-bottom:0;border-block:0!important;pointer-events:none;overflow:hidden}
+body:not(.in-game):has(.header-toggle) .site-header{padding-inline-start:72px}
+@media (max-width:650px), (max-height:540px) {
+  body:not(.in-game):has(.header-toggle) .site-header{padding-inline-start:58px}
+}
 body.in-game.header-hidden .game-page{height:100dvh}
 body.in-game.header-hidden .landscape-prompt{inset:0}
 @media(max-width:650px){body.in-game .site-header{padding-left:54px}.header-toggle{left:7px;top:7px;width:36px;height:38px;min-height:38px}body.in-game .brand{font-size:13px}body.in-game .opponent{min-width:90px;gap:5px}body.in-game .opponent-cards{min-height:26px}body.in-game .opponent-cards .opponent-count{font-size:14px}body.in-game .pile-count{font-size:17px}body.in-game .trump-label b{font-size:33px}body.in-game .game-page{grid-template-rows:76px minmax(0,1fr) 56px 180px}}

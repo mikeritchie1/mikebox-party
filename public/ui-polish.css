@@ -20,7 +20,7 @@ body.in-game .battlefield{align-items:flex-end;padding-top:0;padding-bottom:var(
 body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{height:var(--battle-pair-height,calc(var(--table-card-w)*1.97))}
 body.in-game .battlefield .card-pair>.table-card:not(.cover-card){transform:rotate(var(--attack-angle,-5deg))}
 body.in-game .battlefield .cover-card{top:var(--defense-offset,calc(var(--table-card-w)*.44));transform:rotate(var(--defense-angle,6deg))}
-body.in-game{--board-seat-inset:clamp(18px,2.7dvmin,24px)}
+body:is(.in-game,.drawing-playing){--board-seat-inset:clamp(18px,2.7dvmin,24px)}
 body.in-game .game-page>.game-actions,
 body.in-game.hand-only .game-page>.game-actions{
   position:fixed;
@@ -36,10 +36,11 @@ body.in-game:not(.tv-mode) .card-action-rail{
   justify-content:flex-start;
 }
 body.in-game .card-action-rail .turn-actions{gap:var(--card-action-gap)}
-body.in-game.tv-mode .game-page.durak-page{
+body.in-game.tv-mode .game-page.durak-page,
+body.drawing-playing .drawing-game.drawing-spectating{
   --spectator-seat-height:136px;
   --spectator-row-height:calc(var(--spectator-seat-height) + var(--board-seat-inset) + 4px);
-  --spectator-gutter:max(calc(var(--pile-rail-width,150px) + 14px),calc(var(--action-width) + 25px));
+  --spectator-gutter:max(calc(var(--pile-rail-width,150px) + 14px),calc(var(--action-width,84px) + 25px));
   --spectator-seat-gap:clamp(4px,1vw,18px);
   grid-template-rows:var(--spectator-row-height) minmax(0,1fr) var(--spectator-row-height);
   padding-inline:0;
@@ -119,11 +120,13 @@ body.in-game.hand-only .game-page:is(.sh-game,.ll-game)>.hand-section{
 body.in-game.hand-only .game-stage:has(.durak-page){overflow:clip}
 @media(orientation:landscape) and (max-height:540px){
   body.in-game.hand-only .durak-page{--durak-rail-inset:12px}
-  body.in-game.tv-mode .game-page.durak-page{--spectator-seat-height:86px}
+  body.in-game.tv-mode .game-page.durak-page,
+  body.drawing-playing .drawing-game.drawing-spectating{--spectator-seat-height:86px}
 }
 @media(orientation:portrait) and (max-width:1100px){
   body.in-game.phone-device.hand-only .durak-page{--durak-rail-inset:12px}
-  body.in-game.phone-device.tv-mode .game-page.durak-page{--spectator-seat-height:86px}
+  body.in-game.phone-device.tv-mode .game-page.durak-page,
+  body.drawing-playing.phone-device .drawing-game.drawing-spectating{--spectator-seat-height:86px}
 }
 body.in-game.phone-device .durak-page .avatar>.finish-crown,
 body.in-game.phone-device:has(.durak-page) .dashboard-avatar-control>.finish-crown{
@@ -179,7 +182,7 @@ body.in-game .game-page .opponent .avatar .passed-badge{width:22px;height:22px;f
 }
 
 /* Drawing uses the same single-row, right-aligned header as Durak. */
-body.drawing-theme:has(.drawing-game) .site-header{display:flex!important;height:64px!important;min-height:64px!important;padding:0 20px!important;gap:10px!important}
+body.drawing-playing:not(.header-hidden) .site-header{height:64px!important;min-height:64px;padding:0 20px 0 72px;gap:10px}
 body.drawing-theme:has(.drawing-game) .site-header .brand{flex:1 1 auto;font-size:24px!important;min-width:0;overflow:hidden}
 body.drawing-theme:has(.drawing-game) .site-header .game-header-controls{width:auto;justify-content:flex-end;gap:6px;flex:0 0 auto}
 body.drawing-theme:has(.drawing-game) .site-header .dashboard-profile{flex:0 0 auto;margin:0}
@@ -210,7 +213,7 @@ body.drawing-theme .seat-ready.is-ready{color:#14803c!important}
 .brush-cursor{position:absolute;display:none;pointer-events:none;border:1px solid #202124;border-radius:50%;box-shadow:0 0 0 1px #fff9;transform:translate(-50%,-50%);z-index:4}
 .drawing-canvas.is-brush{cursor:none}.drawing-canvas.is-pan{cursor:grab}.drawing-canvas.is-pan:active{cursor:grabbing}
 @media(max-width:700px),(max-height:540px){
- body.drawing-theme:has(.drawing-game) .site-header{height:44px!important;min-height:44px!important;padding:0 10px!important;gap:5px!important}
+ body.drawing-playing:not(.header-hidden) .site-header{height:44px!important;min-height:44px;padding:0 10px 0 62px;gap:5px}
  body.drawing-theme:has(.drawing-game) .site-header .brand{font-size:18px!important}
  body.drawing-theme:has(.drawing-game) .site-header .game-header-controls{gap:3px}
  body.drawing-theme:has(.drawing-game) .site-header .profile-name{max-width:55px}
@@ -228,7 +231,7 @@ body.drawing-theme .seat-ready.is-ready{color:#14803c!important}
  .drawing-game .drawing-actions .emoji-picker{height:46px}
 }
 @media(max-width:650px) and (orientation:portrait){
- body.drawing-theme:has(.drawing-game) .site-header{padding:0 6px!important;gap:3px!important}
+ body.drawing-playing:not(.header-hidden) .site-header{padding:0 6px 0 52px;gap:3px}
  body.drawing-theme:has(.drawing-game) .site-header .brand{font-size:14px!important;gap:3px;letter-spacing:-.6px}
  body.drawing-theme:has(.drawing-game) .site-header .game-header-controls{gap:2px}
  body.drawing-theme:has(.drawing-game) .site-header .header-room{font-size:9px;letter-spacing:1px}
