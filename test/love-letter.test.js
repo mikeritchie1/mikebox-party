@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CHARACTERS,makeDeck,createGame,legalActions,act,gameView,botAction,validateOptions,TOKEN_TARGETS,submitMove,expireTurn,turnClock} from '../games/love-letter.js';
+import {CHARACTERS,makeDeck,createGame,legalActions,act,gameView,botAction,validateOptions,TOKEN_TARGETS,submitMove,expireTurn,turnClock,startPresentation} from '../games/love-letter.js';
 const seats=n=>Array.from({length:n},(_,i)=>({id:`p${i}`,name:`Player ${i}`}));
 let serial=0;
 const card=value=>({id:`fixture-${serial++}`,value,name:CHARACTERS.find(c=>c.value===value).name});
@@ -30,6 +30,26 @@ test('token targets support 1, 3, 5 and 10 with five by default, and reject unsu
 test('each turn draws one card, discards one and resolves only the discarded character',()=>{
  const g=fixture([4,8]),previous=g.players[1].hand[0],next=g.deck[0];play(g,4);
  assert.equal(g.players[0].out,false);assert.equal(g.players[0].protected,true);assert.deepEqual(g.players[0].hand.map(c=>c.value),[8]);assert.equal(g.actor,1);assert.deepEqual(g.players[1].hand,[previous,next]);assert.equal(g.players[2].hand.length,1);
+});
+test('the deal and Handmaid presentation finish before the next player can act',()=>{
+ const g=fixture([4,8]),handmaid=g.players[0].hand[0];
+ startPresentation(g);
+ assert.equal(turnClock(g).kind,'deal');
+ assert.deepEqual(legalActions(g,'p0'),[]);
+ expireTurn(g);
+ submitMove(g,'p0',{type:'reveal-card',cardId:handmaid.id});
+ assert.equal(turnClock(g).kind,'reveal');
+ assert.equal(g.players[0].protected,false);
+ expireTurn(g);
+ assert.equal(turnClock(g).kind,'effect');
+ assert.equal(gameView(g,null).pendingPlay.card.id,handmaid.id);
+ assert.equal(g.players[0].protected,false);
+ expireTurn(g);
+ assert.equal(g.players[0].protected,true);
+ assert.equal(turnClock(g).kind,'settle');
+ assert.deepEqual(legalActions(g,'p1'),[]);
+ expireTurn(g);
+ assert.ok(legalActions(g,'p1').length);
 });
 test('drawing the last card still allows that turn and its effect before scoring the held characters',()=>{
  const g=fixture([4,8],2);g.deck=[card(5)];g.players[2].hand=[card(8)];play(g,4);assert.equal(g.deck.length,0);assert.equal(g.phase,'play');assert.equal(g.players[1].hand.length,2);

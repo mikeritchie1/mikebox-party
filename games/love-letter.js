@@ -3,7 +3,7 @@ import { CARD_MOTION_SCALE } from '../game.js';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 const TARGETED_CARDS=[1,2,3,5,6];
-const EFFECT_DURATION={2:3100,3:2900,6:1500};
+const EFFECT_DURATION={2:5200,3:4200,4:1900,6:2700};
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},
@@ -22,7 +22,7 @@ const draw=(g,p,c)=>{if(c){p.hand.push(c);g.drawEvents.push({playerId:p.id,cardI
 function beginTurn(g,index){g.actor=index;g.phase='play';const p=g.players[index];p.protected=false;draw(g,p,g.deck.shift());}
 function startRound(g,starter,random=randomInt){
  g.round++;g.activity++;g.deck=makeDeck();for(let i=g.deck.length-1;i>0;i--){const j=random(i+1);[g.deck[i],g.deck[j]]=[g.deck[j],g.deck[i]];}
- g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.drawEvents=[];g.lastPlay=null;g.pendingPlay=null;g.roundWinners=[];
+ g.reserved=g.deck.shift();g.setAside=g.players.length===2?g.deck.splice(0,3):[];g.drawEvents=[];g.lastPlay=null;g.pendingPlay=null;g.roundWinners=[];g.presentation=null;
  for(const p of g.players){p.hand=[];p.discards=[];p.out=false;p.protected=false;draw(g,p,g.deck.shift());}
  beginTurn(g,starter);note(g,`Round ${g.round}: ${g.players[starter].name} leads.`);
 }
@@ -47,7 +47,7 @@ function finishTurn(g,index){
  for(let step=1;step<=g.players.length;step++){const next=(index+step)%g.players.length;if(!g.players[next].out){beginTurn(g,next);return;}}
 }
 export function legalActions(g,id){
- if(g.finished||g.phase==='round-over'||g.players[g.actor]?.id!==id)return [];
+ if(g.finished||g.presentation||g.phase==='round-over'||g.players[g.actor]?.id!==id)return [];
  const pending=g.pendingPlay;
  if(pending&&!['choose','guess'].includes(pending.stage))return [];
  const p=g.players[g.actor];
@@ -97,7 +97,11 @@ export function botAction(g,id=g.players[g.actor]?.id){
  })[0];
 }
 export function submitMove(g,id,action,context){
- if(!g.pendingPlay&&action?.type==='next-round')return act(g,id,action,context);
+ if(!g.pendingPlay&&action?.type==='next-round'){
+  act(g,id,action,context);
+  startPresentation(g);
+  return g;
+ }
  const pending=g.pendingPlay;
  if(pending){
   if(action?.type==='select-target'){
@@ -121,15 +125,19 @@ export function submitMove(g,id,action,context){
  g.drawEvents=[];
  return g;
 }
+export function startPresentation(g){g.presentation='deal';}
 export function turnClock(g){
  const stage=g.pendingPlay?.stage;
- if(stage==='reveal')return {kind:'reveal',duration:850,playerIds:[]};
- if(stage==='target')return {kind:'target',duration:g.pendingPlay.move?.guess?1500:Math.round(900*CARD_MOTION_SCALE),playerIds:[]};
+ if(g.presentation==='deal')return {kind:'deal',duration:1400+g.drawEvents.length*260+(g.setAside.length?1490:0),playerIds:[]};
+ if(g.presentation==='settle')return {kind:'settle',duration:3100,playerIds:[]};
+ if(stage==='reveal')return {kind:'reveal',duration:2200,playerIds:[]};
+ if(stage==='target')return {kind:'target',duration:g.pendingPlay.move?.guess?2400:Math.round(1100*CARD_MOTION_SCALE),playerIds:[]};
  if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
- if(stage==='verdict')return {kind:'verdict',duration:1100,playerIds:[]};
+ if(stage==='verdict')return {kind:'verdict',duration:1750,playerIds:[]};
  return null;
 }
 export function expireTurn(g){
+ if(g.presentation){g.presentation=null;g.activity++;return g;}
  const pending=g.pendingPlay;
  if(!pending){
   const move=botAction(g);if(move)act(g,g.players[g.actor].id,move);
@@ -137,6 +145,7 @@ export function expireTurn(g){
  }
  if(pending.stage==='reveal'){
   if(!pending.move){pending.stage='choose';g.activity++;return g;}
+  if(pending.card.value===4){pending.stage='effect';g.activity++;return g;}
   if(pending.move.targetId){pending.stage='target';g.activity++;return g;}
  }
  if(pending.stage==='target'){
@@ -151,7 +160,9 @@ export function expireTurn(g){
  }
  if(pending.move){
   g.pendingPlay=null;
-  return act(g,pending.playerId,pending.move);
+  act(g,pending.playerId,pending.move);
+  if(g.phase==='play')g.presentation='settle';
+  return g;
  }
  return g;
 }
@@ -166,5 +177,5 @@ export function gameView(g,id){
   const shown=otherId&&g.players.find(p=>p.id===otherId)?.hand.find(c=>c.id!==play.card.id);
   if(shown)privateInfo={kind:play.card.value===2?'priest':'baron',playerId:otherId,cards:[shown]};
  }
- return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards})),privateInfo,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
+ return {id:g.id,activity:g.activity,round:g.round,phase:g.phase,presentation:g.presentation,finished:g.finished,winners:g.winners,roundWinners:g.roundWinners,targetScore:g.targetScore,actorId:g.players[g.actor]?.id||null,deckCount:g.deck.length,deckSize:16,reservedCount:g.reserved?1:0,setAside:g.setAside,hand:own?own.hand.filter(c=>c.id!==pending?.card.id):[],players:g.players.map(p=>({id:p.id,name:p.name,score:p.score,out:p.out,protected:p.protected,count:p.hand.length-Number(p.id===pending?.playerId),discards:p.discards})),privateInfo,legal:legalActions(g,id),log:g.log,lastPlay:g.lastPlay,pendingPlay:play,draw:{id:g.drawSequence,cards:g.drawEvents.map(d=>({playerId:d.playerId,...d.playerId===id?{cardId:d.cardId}:{}}))}};
 }
