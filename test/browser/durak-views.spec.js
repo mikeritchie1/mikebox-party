@@ -1,0 +1,89 @@
+import {test, expect} from '@playwright/test';
+import {createPartyServer} from '../../server.js';
+
+test('Durak spectators sit around the table while a phone animates its private hand', async ({browser}) => {
+  const party = createPartyServer({botDelay: 60000});
+  await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${party.http.address().port}`;
+  const mobile = await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+  const desktop = await browser.newContext({viewport:{width:1280,height:720}});
+  try {
+    await mobile.addInitScript(() => sessionStorage.setItem('mikebox-hand-only','true'));
+    const phone = await mobile.newPage(), tv = await desktop.newPage();
+    await phone.goto(`${base}/?game=durak`);
+    await phone.getByRole('button',{name:'Host game',exact:true}).click();
+    for (let slot = 2; slot <= 4; slot++) {
+      await phone.getByRole('button',{name:`Add bot to empty slot ${slot}`,exact:true}).click();
+    }
+    const code = await phone.locator('.room-code').innerText();
+    await tv.goto(`${base}/?watch=${code}`);
+    await phone.getByRole('button',{name:'Ready',exact:true}).click();
+    await phone.getByRole('button',{name:'Play game',exact:true}).click();
+    await expect(phone.locator('body')).toHaveClass(/hand-only/);
+    const dealt = phone.locator('.flying-card[data-draw-card]').first();
+    await expect(dealt).toBeAttached();
+    expect(await dealt.evaluate(card => {
+      const animation = card.getAnimations()[0];
+      const y = new DOMMatrix(animation.effect.getKeyframes()[0].transform).m42;
+      return parseFloat(card.style.top) + y + card.offsetHeight <= 0;
+    })).toBe(true);
+    await expect(tv.locator('.opponents:not(.opponents-bottom) .opponent')).toHaveCount(2);
+    await expect(tv.locator('.opponents-bottom .opponent')).toHaveCount(2);
+    await expect(tv.locator('.hand')).toHaveCount(0);
+    for (const viewport of [{width:720,height:380},{width:1280,height:720}]) {
+      await tv.setViewportSize(viewport);
+      await expect.poll(()=>tv.locator('.durak-page').evaluate(element => {
+        const [top,bottom] = [...element.querySelectorAll('.opponents')];
+        const topRow = top.getBoundingClientRect(), bottomRow = bottom.getBoundingClientRect();
+        const avatars = [top,bottom].map(row => [...row.querySelectorAll('.avatar')].map(a=>a.getBoundingClientRect()));
+        const field = element.querySelector('.battlefield').getBoundingClientRect();
+        return avatars[0][0].left < avatars[0][1].left && avatars[1][0].left > avatars[1][1].left
+          && field.top>=topRow.bottom-1 && field.bottom<=bottomRow.top+1
+          && avatars[1].every(a=>a.top>=bottomRow.top&&a.bottom<=bottomRow.bottom)
+          && Math.abs(avatars[0][0].left-avatars[1][1].left)<1;
+      })).toBe(true);
+    }
+    await expect(phone.locator('.flying-card')).toHaveCount(0);
+
+    const game = party.rooms.get(code).game;
+    const card = (suit, rank) => ({id:`${suit}-${rank}`,suit,rank});
+    game.players[0].hand = Array.from({length:24},(_,i)=>card(i<12?'diamonds':'hearts',i%12+2));
+    Object.assign(game,{actor:0,attacker:0,defender:1,attackers:[0],phase:'attack',taking:true,
+      table:[{attack:card('clubs',6),defense:null}],passed:[],limit:6});
+    game.activity++;
+    await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+    for (const viewport of [{width:568,height:320},{width:390,height:844}]) {
+      await phone.setViewportSize(viewport);
+      await expect.poll(()=>phone.evaluate(()=>{
+        const cards=[...document.querySelectorAll('.hand .playing-card')].map(cardRect);
+        const rail=cardRect(document.querySelector('.game-actions'));
+        const left=Math.min(...cards.map(c=>c.x)),right=Math.max(...cards.map(c=>c.x+c.w));
+        return left>=0&&right<rail.x&&Math.abs((left+right)/2-rail.x/2)<9;
+      })).toBe(true);
+    }
+    await phone.setViewportSize({width:844,height:390});
+    await expect(tv.locator('.battlefield [data-visible-card="clubs-6"]')).toBeVisible();
+    await phone.evaluate(()=>document.querySelector('[data-card="diamonds-6"]').click());
+    await expect(phone.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
+    expect(await phone.locator('.flying-card[data-flight-kind="play"]').evaluate(card=>
+      parseFloat(card.style.top)+card.offsetHeight<0)).toBe(true);
+    await expect(tv.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
+    expect(await tv.locator('.battlefield [data-visible-card="clubs-6"]').evaluate(card=>
+      card.getAnimations().some(animation=>animation.effect.getTiming().duration===300))).toBe(true);
+
+    Object.assign(game,{actor:0,refillAttacker:0,taking:false,phase:'attack',passed:[],
+      table:[{attack:card('clubs',6),defense:card('spades',6)}],
+      deck:[card('clubs',14),card('spades',14)]});
+    game.options.startingHand=24;
+    game.activity++;
+    await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+    await phone.getByRole('button',{name:'Pass',exact:true}).click();
+    await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toBeAttached();
+    expect(await phone.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>
+      card.getAnimations().some(animation=>animation.effect.getTiming().duration===240)))).toBe(true);
+  } finally {
+    await mobile.close();
+    await desktop.close();
+    await party.close();
+  }
+});
