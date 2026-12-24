@@ -145,9 +145,12 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await expect(content.locator('.booklet-heading')).not.toContainText("Player's booklet");
   await page.getByRole('button',{name:'Next',exact:true}).click();
   await page.getByRole('button',{name:'Finish',exact:true}).click();
-  await expect(page.locator('.game-result')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Game complete'})).toBeVisible();
   await expect(page.locator('.result-announcement h1')).toHaveCSS('color','rgb(65, 40, 23)');
-  await expect(page.locator('.result-announcement .result-message')).toHaveCSS('color','rgb(120, 82, 57)');
+  const replay=page.getByRole('button',{name:'Volunteer',exact:true});
+  await expect(replay).toBeEnabled();
+  const resultBounds=await layoutBox(page.locator('.game-result-content'));
+  expect(resultBounds.y+resultBounds.height).toBeLessThan((await layoutBox(replay)).y);
   await expect(page.locator('.drawing-opponents')).toBeVisible();
   await expect(booklet).toHaveCount(0);
   await page.screenshot({path:`test-results/drawing-result-room-${initialViewport.width}.png`});

@@ -169,10 +169,7 @@ body.drawing-theme .drawing-game.is-focused .drawing-task+.drawing-canvas{top:0;
 body{--roster-avatar-size:56px;--roster-name-size:15px}
 body .player-roster .opponent .avatar{width:var(--roster-avatar-size)!important;height:var(--roster-avatar-size)!important;min-width:var(--roster-avatar-size)!important;font-size:calc(var(--roster-avatar-size)*.67)!important}
 body .player-roster .opponent strong{font-size:var(--roster-name-size)!important;line-height:1.2}
-body.drawing-theme .drawing-game.phase-finished>.drawing-opponents{display:grid}
 body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
-/* Keep the final page and seats in place beneath the shared result window. */
-body.drawing-theme .drawing-game>.game-result{inset:clamp(136px,calc(var(--drawing-screen-height)*.21),190px) 110px 16px 24px;background:none;backdrop-filter:none;padding:0;pointer-events:none;z-index:30}
 body.drawing-theme .drawing-game .game-result-content{width:min(100%,590px);padding:20px 24px;border-radius:18px;display:flex;flex-direction:column;gap:12px;animation:none;pointer-events:auto;background:linear-gradient(145deg,#fcf7ef,#eee1cc);border:2px solid #b69b7f;box-shadow:0 8px 24px #5b49332b;color:#382e25}
 body.drawing-theme .drawing-game .result-announcement h1{font-size:28px;line-height:1.15}
 body.drawing-theme .drawing-game .result-actions{margin:0;gap:10px;flex-wrap:nowrap}
@@ -187,7 +184,6 @@ body.drawing-theme .drawing-turn-options{color:#382e25;font-size:14px}
 @media(pointer:coarse), (max-width:700px), (max-height:540px){
  body{--roster-avatar-size:34px;--roster-name-size:10px}
  body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}
- body.drawing-theme .drawing-game>.game-result{inset:90px 76px 12px 12px}
  body.drawing-theme .drawing-game .result-announcement h1{font-size:23px}
  body.drawing-theme .drawing-game .drawing-page-number{font-size:14px}
  body.in-game .sh-game .player-roster .opponent-identity{height:auto;min-height:34px}
@@ -286,12 +282,29 @@ body.drawing-theme .drawing-game.phase-closing > .drawing-workspace {
   inset: var(--book-roster-height) 14px 14px;
 }
 body.drawing-theme .drawing-game > .game-result {
-  inset: var(--book-roster-height) 0 12px;
+  inset: var(--book-roster-height) 0 calc(var(--held-peek) + var(--book-rail-size) + 24px);
   background: none;
   backdrop-filter: none;
   padding: 0;
   pointer-events: none;
   z-index: 30;
+}
+body.drawing-theme .drawing-game.result-docked > .drawing-workspace {
+  bottom:62px;
+}
+body.drawing-theme .drawing-game.result-docked > .game-result {
+  inset:auto 0 8px;
+}
+body.drawing-theme .drawing-game.result-docked .game-result-content {
+  width:max-content;
+  max-width:calc(100% - 24px);
+  flex-direction:row;
+  align-items:center;
+  gap:clamp(8px,2vw,20px);
+  padding:5px 12px;
+}
+body.drawing-theme .drawing-game.result-docked .result-announcement h1 {
+  font-size:clamp(15px,2.5vmin,22px);
 }
 body.drawing-theme .drawing-game .drawing-page .phrase-entry {
   inset: 0;
@@ -498,7 +511,6 @@ body.drawing-theme {
   --chrome-bg:#fff2da; --chrome-edge:#bd8452; --chrome-ink:var(--drawing-ink);
 }
 body.drawing-theme .drawing-game :is(.drawing-page,.drawing-page-number,.drawing-prompt,.revealed-phrase,.phrase-entry label,.booklet-heading h2,.opponent strong,.result-announcement h1) {color:var(--drawing-ink)!important}
-body.drawing-theme .drawing-game .result-announcement .result-message {color:var(--drawing-muted)}
 body.drawing-theme .drawing-game .drawing-tools {background:#f6dfba;border-color:var(--chrome-edge)}
 body.drawing-theme .drawing-game :is(.drawing-tools button[data-draw],.emoji-drawer) {
   border:1px solid var(--chrome-edge);background:var(--chrome-bg);color:var(--drawing-ink);border-radius:10px;
@@ -586,12 +598,13 @@ body.drawing-theme .drawing-game :is(.drawing-ready,[data-book="finish-book"]) {
   border-color:#863911;
   color:#fff9eb;
 }
-body.drawing-theme .drawing-game .drawing-ready[aria-pressed="true"] {
-  background:#396843;
-  border-color:#2e5737;
+body.drawing-theme .drawing-game .drawing-unready {
+  background:var(--chrome-bg);
+  color:var(--drawing-ink);
+  border-color:var(--chrome-edge);
 }
 @media(prefers-reduced-motion:no-preference) {
-  body.drawing-theme .drawing-game .drawing-ready:not([aria-pressed="true"]):enabled {
+  body.drawing-theme .drawing-game .drawing-ready:not(.drawing-unready):enabled {
     animation:lobby-ready-glow 1.7s ease-in-out infinite;
   }
 }
@@ -669,6 +682,7 @@ body.drawing-theme .drawing-game .drawing-choose-volunteer:focus-visible {outlin
   background:#fff4cc;
   font-size:clamp(13px, 3.2vmin, 21px);
 }
+.drawing-ready-badge + .drawing-volunteer-badge {left:-8px;right:auto}
 @media (pointer:coarse), (max-width:700px), (max-height:540px) {
   body.drawing-theme .drawing-game {
     --book-rail-size:48px;

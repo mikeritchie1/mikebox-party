@@ -120,9 +120,30 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await expect(pages[(book+1)%3].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Booklet shown'})).toBeVisible();
     }
     for(const p of pages){
-      await expect(p.locator('.game-result')).toBeVisible();
-      await expect(p.locator('.result-person .avatar')).toHaveCount(3);
-      await expect(p.locator('.drawing-workspace,.held-booklet')).toHaveCount(0);
+      await expect(p.getByRole('heading',{name:'Game complete'})).toBeVisible();
+      await expect(p.locator('.game-result .avatar')).toHaveCount(0);
+      await expect(p.locator('.drawing-workspace')).toHaveCount(0);
+      await expect(p.locator('.held-booklet').getByRole('img',{name:'Booklet shown'})).toBeVisible();
+      await expect(p.getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
+    }
+    const panel=page.locator('.game-result-content');
+    const center=await panel.boundingBox();
+    for(const book of [0,1]){
+      const owner=pages[book];
+      await owner.getByRole('button',{name:'Volunteer',exact:true}).click();
+      await expect(owner.locator('.drawing-workspace .revealed-phrase strong')).toHaveText(`Secret ${book}`);
+      await expect(panel).toHaveCSS('transform','none');
+      expect((await panel.boundingBox()).y).toBeGreaterThan(center.y+20);
+      await expect(page.getByRole('button',{name:'Play again',exact:true})).toBeEnabled();
+      await expect(pages[2].getByRole('button',{name:'Play again',exact:true})).toHaveCount(0);
+      await expect(pages[2].getByRole('button',{name:'Volunteer',exact:true})).toHaveCount(0);
+      await owner.getByRole('button',{name:'Next',exact:true}).click();
+      await owner.getByRole('button',{name:'Next',exact:true}).click();
+      await owner.getByRole('button',{name:'Finish',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
+      await expect(panel).toHaveCSS('transform','none');
+      expect((await panel.boundingBox()).y).toBeCloseTo(center.y,0);
+      expect(await page.evaluate(()=>state.game.shownIds.length)).toBe(3);
     }
     await page.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of pages)await expect(p.locator('.seat')).toHaveCount(3);
     expect(errors).toEqual([]);await page.screenshot({path:'test-results/drawing-lobby.png'});

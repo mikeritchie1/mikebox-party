@@ -145,6 +145,25 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   await ask(second,'move',{type:'next'});await ask(second,'move',{type:'finish-book'});
   await until(()=>room.game.finished);
   assert.equal(room.game.finished,true);assert.equal((await ask(guest,'back-to-lobby')).ok,false);
+  const completed=room.game;
+  const shown=[...completed.shownIds];
+  for(let repeat=0;repeat<2;repeat++){
+    assert.equal((await ask(first,'move',{type:'start-book'})).ok,true);
+    assert.equal((await ask(second,'move',{type:'start-book'})).ok,false);
+    await until(()=>first.state.game.phase==='reveal');
+    assert.equal(first.state.game.finished,true);
+    assert.equal(first.state.game.reveal.pageIndex,0);
+    await ask(first,'move',{type:'next'});
+    assert.equal((await ask(first,'move',{type:'finish-book'})).ok,true);
+    await until(()=>first.state.game.phase==='reveal-ready');
+    assert.deepEqual(completed.shownIds,shown);
+    assert.equal(first.state.game.reveal,undefined);
+  }
+  await ask(guest,'move',{type:'start-book'});
+  await until(()=>guest.state.game.phase==='reveal');
+  assert.equal((await ask(guest,'restart-game')).ok,false);
+  assert.equal((await ask(host,'restart-game')).ok,true);
+  assert.notEqual(room.game.id,completed.id);
   await ask(host,'back-to-lobby');assert.equal(room.status,'lobby');assert.equal(room.players.length,2);assert.equal(room.spectators.length,1);
 });
 

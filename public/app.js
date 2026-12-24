@@ -1273,7 +1273,7 @@ function renderDrawingGame() {
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions();
-  window.DrawingGame.render({app,state,request,esc,avatar,seatColor,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,resultPeople,rect:cardRect,sideways:sidewaysStage});
+  window.DrawingGame.render({app,state,request,esc,avatar,seatColor,reactionPicker,host:host(),offset:serverClockOffset,toast,sound:drawingSound,resultWindow,rect:cardRect,sideways:sidewaysStage});
 }
 function renderShitheadGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);

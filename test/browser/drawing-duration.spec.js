@@ -17,6 +17,9 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   await expect(guest.locator('.drawing-seat-avatar').getByRole('img',{name:'Ready'})).toHaveText('✓');
   await expect(host.locator('.booklet-cover-flight')).toBeVisible();
   await expect(host.locator('.held-booklet')).toBeVisible();
+  const unready=host.getByRole('button',{name:'Unready',exact:true});
+  await expect(unready).toHaveText('Unready');
+  await expect(host.locator('.held-booklet .drawing-seat-avatar').getByRole('img',{name:'Ready'})).toHaveCSS('color','rgb(36, 115, 70)');
   await expect(host.locator('#drawing-phrase')).toHaveCount(0);
   await host.getByRole('button',{name:'Unready',exact:true}).click();
   await expect(host.locator('.booklet-cover-flight')).toBeVisible();
@@ -38,6 +41,7 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   await expect(host.locator('body')).not.toHaveClass(/drawing-focus/);
   await expect(host.locator('.booklet-cover-flight')).toBeVisible();
   await expect(host.locator('canvas')).toHaveCount(0);
+  await expect(host.locator('.held-booklet .drawing-seat-avatar').getByRole('img',{name:'Ready'})).toBeVisible();
   await host.getByRole('button',{name:'Unready',exact:true}).click();
   await expect(drawingReady).toBeVisible();
   const draft=await host.evaluate(()=>state.game.draft.strokes);

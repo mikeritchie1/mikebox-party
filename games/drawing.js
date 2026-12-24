@@ -70,7 +70,7 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
     const ownerId=data.ownerId??id;
     if(id!==ownerId&&id!==hostId)throw new Error('Choose your own booklet.');
     const index=seat(g,ownerId);
-    if(g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
+    if(!g.finished&&g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
     g.revealBook=index;g.revealPage=0;g.phase='volunteering';g.activity++;
     return;
   }
@@ -81,7 +81,7 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
   else if(data.type==='back'&&g.revealPage>=0)g.revealPage--;
   else if(data.type==='finish-book'&&g.revealPage===last){
-    g.shownIds.push(owner);
+    if(!g.finished)g.shownIds.push(owner);
     g.phase='closing';
   }else throw new Error('That page is unavailable.');
   g.activity++;
@@ -97,11 +97,11 @@ export function expireTurn(g) {
     g.phase='reveal';g.activity++;
   }else if(g.phase==='closing'){
     g.finished=g.shownIds.length===g.books.length;
-    g.phase=g.finished?'finished':'reveal-ready';g.activity++;
+    g.phase='reveal-ready';g.activity++;
   }else if(g.round>0&&g.options?.turnSeconds!==null&&composing(g))settle(g);
 }
 export function turnClock(g) {
-  if(BOOKLET_PAUSES[g.phase])return {kind:g.phase,duration:BOOKLET_PAUSES[g.phase],playerIds:[]};
+  if(BOOKLET_PAUSES[g.phase])return {kind:g.phase,duration:BOOKLET_PAUSES[g.phase],playerIds:[],...(g.finished?{afterFinish:true}:{})};
   const duration=g.options?.turnSeconds===undefined?60:g.options.turnSeconds;
   return g.round>0&&duration!==null&&composing(g)?{kind:`${g.phase}-${g.round}`,duration:duration*1000,playerIds:g.players.filter(p=>!g.ready.includes(p.id)).map(p=>p.id)}:null;
 }
@@ -115,9 +115,9 @@ export function gameView(g,id) {
   }
   if(g.phase==='settling'&&player)view.submitted=true;
   if(g.phase==='volunteering')view.volunteerId=g.books[g.revealBook].ownerId;
-  if(g.phase==='reveal'||g.phase==='closing'||g.finished){
+  if(g.phase==='reveal'||g.phase==='closing'){
     const book=g.books[g.revealBook];
-    view.reveal={ownerId:book.ownerId,number:g.shownIds.length+(g.phase==='reveal'?1:0),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};
+    view.reveal={ownerId:book.ownerId,number:g.finished?null:g.shownIds.length+(g.phase==='reveal'?1:0),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};
   }
   return view;
 }

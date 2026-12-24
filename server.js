@@ -130,7 +130,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     room.turnDuration=Math.max(1,Math.round(clock.duration*timerScale));room.turnEndsAt=Date.now()+room.turnDuration;
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
-      if(room.game!==game||room.status!=='playing'||game.finished||(clock.kind!=='planning'&&game.activity!==activity))return;
+      if(room.game!==game||room.status!=='playing'||(game.finished&&!clock.afterFinish)||(clock.kind!=='planning'&&game.activity!==activity))return;
       room.turnEndsAt=null;engine(room).expireTurn(game);clearBotSequence(room);broadcast(room);
     },room.turnDuration);
     room.turnTimer.unref();
