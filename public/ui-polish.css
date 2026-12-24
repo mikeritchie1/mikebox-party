@@ -21,6 +21,18 @@ body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{heigh
 body.in-game .battlefield .card-pair>.table-card:not(.cover-card){transform:rotate(var(--attack-angle,-5deg))}
 body.in-game .battlefield .cover-card{top:var(--defense-offset,calc(var(--table-card-w)*.44));transform:rotate(var(--defense-angle,6deg))}
 body.in-game .game-page>.game-actions{z-index:65!important}
+body.in-game:not(.tv-mode) .durak-page>.game-actions{
+  --durak-action-gap:clamp(7px,1.6dvmin,15px);
+  height:calc(3 * var(--action-height) + 2 * var(--durak-action-gap));
+  gap:var(--durak-action-gap);
+  justify-content:flex-start;
+}
+body.in-game.header-hidden .durak-page>.game-actions{top:50%}
+body.in-game .durak-page .turn-actions{gap:var(--durak-action-gap)}
+body.in-game.phone-device .durak-page .avatar>.finish-crown,
+body.in-game.phone-device:has(.durak-page) .dashboard-avatar-control>.finish-crown{
+  width:19px;height:17px;right:-5px;top:-3px;padding-top:4px;font-size:9px;
+}
 body.in-game .game-result{z-index:90}
 .card-action-choices{display:flex;justify-content:center;gap:12px;margin-top:24px}
 .card-action-choices .defend-choice{background:#39894f;color:#fff4da}

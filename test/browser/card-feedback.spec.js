@@ -11,9 +11,20 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   const publish=async()=>{g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect.poll(()=>page.evaluate(()=>state.game.activity)).toBe(g.activity);await page.evaluate(()=>{clearCardFlights();feedback=[];});};
   g.players[0].hand=[c(8),c(10),c(12)];g.players[1].hand=[c(9),c(11)];g.actor=0;
   if(sh){g.pile=[];g.acePair=null;g.lastPlay=null;g.phase='play';}else Object.assign(g,{table:[],actor:0,attacker:0,defender:1,refillAttacker:0,phase:'attack',passed:[],attackers:[0],taking:false,limit:6});
+  if(!sh){
+   g.trump='spades';
+   g.players[0].hand.push(c(6,'spades'));
+   await page.evaluate(()=>{sortMode='suit';});
+  }
   await publish();await page.evaluate(sh=>request('move',sh?{type:'play',cardIds:['clubs-8']}:{type:'attack',cardId:'clubs-8'}),sh);
   await expect.poll(()=>page.evaluate(()=>feedback.some(f=>f.kind==='play'&&f.id==='clubs-8'))).toBe(true);
   expect(await page.evaluate(()=>feedback.some(f=>f.sound==='play'))).toBe(true);
+  if(!sh){
+   expect(await page.locator('.flying-card[data-flight-kind="play"]').evaluate(node=>node.getAnimations()[0].effect.getTiming().duration)).toBe(600);
+   await page.getByRole('button',{name:'Sort cards: Suits'}).click();
+   await expect(page.locator('.hand .playing-card').first()).toHaveAttribute('data-card','spades-6');
+   expect(await page.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>card.getAnimations().some(animation=>animation.effect.getTiming().duration===440)))).toBe(true);
+  }
   // Make this client the receiver of the visible pile.
   if(sh){g.actor=0;}else {g.defender=0;g.actor=0;g.phase='defend';g.attacker=1;g.attackers=[1];}
   await publish();await page.evaluate(()=>request('move',{type:'take'}));

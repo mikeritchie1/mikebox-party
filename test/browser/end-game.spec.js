@@ -26,7 +26,37 @@ test('the Durak result syncs to phones and spectators, with host-only restart an
       game.players[0].hand=held.filter(c=>c.id==='clubs-6');game.players[1].hand=held.filter(c=>c.id!=='clubs-6');
       Object.assign(game,{deck:[],discard:cards.filter(c=>!held.includes(c)),attacker:0,refillAttacker:0,defender:1,actor:0,phase:'attack',table:[],attackers:[0],passed:[],limit:2});
       await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
-      await host.locator('[data-card=clubs-6]').click();await guest.locator('[data-card=clubs-7]').click();
+      await host.locator('[data-card=clubs-6]').click();
+      const decodedDuration=await guest.evaluate(async()=>{
+        window.originalPlaySound??=playSound;
+        window.gameOverCueCount=0;
+        playSound=buffer=>{
+          if(buffer===gameOverSoundBuffer)window.gameOverCueCount++;
+          return window.originalPlaySound(buffer);
+        };
+        window.finishReveal = new Promise(resolve => {
+          const onState = ({game}) => {
+            if (!game?.finished) return;
+            socket.off('state',onState);
+            const start=performance.now(), crown=app.querySelector('.opponent .finish-crown');
+            const initiallyVisible=!!app.querySelector('.game-result');
+            const observer=new MutationObserver(()=>{
+              if(!app.querySelector('.game-result'))return;
+              observer.disconnect();
+              resolve({delay:performance.now()-start, place:crown?.dataset.place, crownWidth:crown?.offsetWidth, initiallyVisible});
+            });
+            observer.observe(app,{childList:true,subtree:true});
+          };
+          socket.on('state',onState);
+        });
+        return (await gameOverSoundBuffer)?.duration;
+      });
+      expect(decodedDuration).toBeGreaterThan(0);
+      await guest.locator('[data-card=clubs-7]').click();
+      const reveal=await guest.evaluate(()=>window.finishReveal);
+      expect(reveal).toMatchObject({place:'1',crownWidth:19,initiallyVisible:false});
+      expect(reveal.delay).toBeGreaterThan(900);
+      expect(await guest.evaluate(()=>window.gameOverCueCount)).toBe(1);
       for(const page of [host,guest,watch]){await expect(page.locator('.game-result h1')).toContainText('Pixel');await expect(page.locator('.game-result h1')).toContainText('is the Durak');await expect(page.locator('.result-announcement .avatar')).toHaveText('🐱');}
     }
     await finishGame();

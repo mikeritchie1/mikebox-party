@@ -215,13 +215,16 @@ test('status identifies the defender, highlights player actions, and fullscreen 
     await expect(attacker.locator('.opponent.is-defending .avatar')).toHaveCSS('box-shadow',/121, 216, 152/);
     await expect(defender.locator('.opponent.is-attacking .avatar')).toHaveCSS('box-shadow',/240, 125, 114/);
     await expect(attacker.locator('.game-status')).toContainText('You can attack');
+    const railPositions=()=>defender.locator('.game-actions .rail-button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,bottom:r.bottom};}));
+    const permanentPositions=await railPositions();
     await attacker.locator('.hand .playable').first().click();
     await expect(defender.locator('.game-status')).toHaveText("You're being attacked");
     await expect(defender.locator('.game-status')).toHaveClass(/needs-defense-action/);
     await expect(attacker.locator('.game-status')).toContainText('is defending');
-    const rail=await defender.locator('.game-actions .rail-button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,bottom:r.bottom};}));
+    const rail=await railPositions();
     expect(rail.length).toBe(3);
-    expect(await defender.locator('.game-actions .rail-button').evaluateAll(bs=>bs.map(b=>b.dataset.action))).toEqual(['sort','emoji-toggle','take']);
+    expect(await defender.locator('.game-actions .rail-button').evaluateAll(bs=>bs.map(b=>b.dataset.action))).toEqual(['emoji-toggle','sort','take']);
+    expect(rail.slice(0,2)).toEqual(permanentPositions);
     await expect(defender.getByRole('button',{name:'Take',exact:true})).toHaveCSS('background-color','rgb(185, 65, 57)');
     expect(rail[2].bottom).toBeLessThanOrEqual(await defender.evaluate(()=>innerHeight));
     expect(rail[1].y).toBeGreaterThan(rail[0].y);

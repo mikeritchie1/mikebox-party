@@ -49,7 +49,7 @@ export function createGame(seats, random = randomInt, settings = {}) {
   players.forEach((p, index) => p.hand.forEach(c => {
     if (c.suit === trumpCard.suit && c.rank < lowest) { lowest = c.rank; attacker = index; }
   }));
-  const openingDeal = { interval: Math.min(110, Math.floor(2200 / initialDraws.length)), flight: 420 };
+  const openingDeal = { interval: Math.min(110, Math.floor(2200 / initialDraws.length)), flight: 620 };
   const game = {
     id:randomUUID(), activity:0, lastPlayAt:{}, winners:[], drawSequence:1, drawEvents:initialDraws, openingDeal,
     players, deck, trump: trumpCard.suit, trumpCard, options, deckSize: deckSizeFor(seats.length, options),
@@ -203,7 +203,14 @@ export function act(g, playerId, action) {
   if (!legal) throw new Error('That move is not available. Wait for your turn or choose a highlighted card.');
   const playerIndex=g.players.findIndex(p=>p.id===playerId);
   const player = g.players[playerIndex];
-  if(legal.cardId)g.lastPlayAt[playerId]=++g.activity;
+  if (legal.cardId) {
+    g.lastPlayAt[playerId] = ++g.activity;
+    g.lastCardPlay = {
+      playerId, activity: g.activity,
+      card: player.hand.find(card => card.id === legal.cardId),
+      coveredId: legal.type === 'defend' ? g.table[legal.target].attack.id : null,
+    };
+  }
   if (legal.type === 'lead-joker') {
     const [joker] = player.hand.splice(player.hand.findIndex(c => c.id === legal.cardId), 1);
     g.leadJokers.push(joker); g.phase = 'joker-lead';
@@ -288,7 +295,7 @@ export function botAction(g, playerId = g.players[g.actor]?.id) {
 export function gameView(g, playerId) {
   const own = g.players.find(p => p.id === playerId);
   return {
-    id:g.id, activity:g.activity, passedIds:g.passed.map(i=>g.players[i].id),
+    id:g.id, activity:g.activity, passedIds:g.passed.map(i=>g.players[i].id), lastCardPlay:g.lastCardPlay,
     draw:{id:g.drawSequence,opening:g.drawSequence===1?g.openingDeal:null,cards:(g.drawEvents||[]).map(d=>({playerId:d.playerId,...(d.playerId===playerId?{cardId:d.cardId}:{}),faceUp:d.cardId===g.trumpCard.id}))},
     players: g.players.map(({ hand, ...p }) => ({ ...p, count: hand.length })),
     hand: own ? [...own.hand].sort((a, b) => (a.suit === g.trump) - (b.suit === g.trump) || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || a.rank - b.rank) : [],

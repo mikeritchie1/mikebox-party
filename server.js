@@ -29,7 +29,7 @@ function placePlayer(room, player, slot) {
   room.players.sort((a, b) => a.slot - b.slot);
 }
 
-export function createPartyServer({ botDelay = 1200, timerScale = 1 } = {}) {
+export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, {
@@ -66,7 +66,7 @@ export function createPartyServer({ botDelay = 1200, timerScale = 1 } = {}) {
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
-  clientAssets.push('sounds/ready.mp3');
+  clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3');
   const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
   app.get('/api/games', (_req,res)=>res.json(catalog));
   app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));
@@ -174,7 +174,7 @@ export function createPartyServer({ botDelay = 1200, timerScale = 1 } = {}) {
         room.lastBotMove = { game, activity: game.activity, id, type };
         broadcast(room);
       } catch (error) { console.error('Bot move failed:', error); }
-    }, repeated ? Math.min(botDelay, 300) : botDelay);
+    }, repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay);
     room.botTimer.unref();
   }
   const members = room => [...room.players, ...room.spectators];
