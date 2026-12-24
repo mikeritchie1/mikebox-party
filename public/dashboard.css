@@ -63,13 +63,15 @@ body.in-game .opponent.player-out{opacity:1}
 body .opponent-cards[aria-label="0 cards"] .opponent-count,
 body .pandemic-opponent-hand[aria-label="0 cards"] .pandemic-opponent-count{display:none}
 .finish-badge{position:absolute;right:-8px;top:-6px;z-index:20;display:grid;place-items:center;width:21px;height:21px;pointer-events:none;font:900 13px/1 system-ui;color:#241b12;isolation:isolate;filter:drop-shadow(0 2px 2px #0009)}
-.finish-badge:before{content:"";position:absolute;inset:0;background:#eee7d3;border-radius:50%;z-index:-1}
+.finish-number{color:#fff0ce;text-shadow:0 1px 3px #241b12}
+.finish-crown:before{content:"";position:absolute;inset:0;z-index:-1}
 .finish-crown{width:28px;height:25px;right:-11px;top:-10px;padding-top:6px;--metal:#ffbf26}
 .finish-crown[data-place="2"]{--metal:#b7c8da}
 .finish-crown[data-place="3"]{--metal:#dc894b}
 .finish-crown:before{background:linear-gradient(155deg,white,var(--metal) 45%,var(--metal) 80%,white);border-radius:0;clip-path:polygon(0 12%,28% 33%,50% 0,72% 33%,100% 12%,87% 100%,13% 100%)}
 .finish-loss{width:30px;height:27px;right:-12px;top:-11px;transform:rotate(14deg)}
-.finish-loss:before{display:none}
+.finish-badge.ll-skull{width:25px;height:25px;color:#fff0ce}
+body .opponent .avatar .finish-badge.ll-skull svg{width:100%;height:100%}
 body .opponent .avatar .finish-loss svg{width:100%;height:100%}
 body .opponent .turn-timer:not(.own-timer){left:0;right:0;margin-inline:auto;width:min(90%,clamp(60px,10vw,108px))}
 .finish-confetti{position:fixed;z-index:9999;width:7px;height:10px;border-radius:2px;pointer-events:none;animation:finish-burst 1.1s forwards}

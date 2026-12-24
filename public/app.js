@@ -42,7 +42,7 @@ const icon = (name, size = 20) => {
     book: '<path d="M12 5c-4-3-7-2-10-1v15c3-1 6-2 10 1 4-3 7-2 10-1V4c-3-1-6-2-10 1v15"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     skull: '<path d="M8 20v-3a8 8 0 1 1 8 0v3zM12 17v3"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/>',
-    shield: '<path d="M12 22S4 18 4 11V5l8-3 8 3v6c0 7-8 11-8 11z"/><path d="m9 12 2 2 4-4"/>',
+    shield: '<path fill="currentColor" d="M12 22S4 18 4 11V5l8-3 8 3v6c0 7-8 11-8 11z"/>',
     rotate: '<rect x="6" y="3" width="12" height="18" rx="2" transform="rotate(30 12 12)"/><path d="M2 6V2h4m16 16v4h-4"/>',
     wifi: '<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-10 4a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r=".5"/>',
   };
@@ -380,6 +380,9 @@ const jesterHat = `<svg viewBox="0 0 36 32" aria-hidden="true">
 function finishBadge(id) {
   const place = finishPlace(state?.game,id);
   if (!place) return '';
+  if(place<0&&state.gameId==='love-letter'&&state.game.players.find(p=>p.id===id)?.out){
+    return `<span role="img" aria-label="Eliminated" class="finish-badge ll-skull" data-place="-1">${icon('skull',24)}</span>`;
+  }
   const label = place < 0 ? 'Lost' : 'Finished in position ' + place;
   const style = place < 0 ? 'finish-loss' : place <= 3 ? 'finish-crown' : 'finish-number';
   return `<span role="img" aria-label="${label}" class="finish-badge ${style}" data-place="${place}">${place < 0 ? jesterHat : place}</span>`;
@@ -1119,6 +1122,7 @@ function fitCardRows(page) {
 }
 function fitGameLayout() {
   const page=app.querySelector('.game-page');if(!page)return;
+  if(page.classList.contains('ll-game'))window.LoveLetterGame.fitStatus(page);
   const status=page.querySelector('.game-status'),piles=page.querySelector('.piles-group');
   const bottomRoster=page.querySelector('.opponents-bottom');
   const space=bottomRoster ? page.querySelector('.game-table').clientHeight : Math.max(100,status.offsetTop+status.offsetHeight-18);

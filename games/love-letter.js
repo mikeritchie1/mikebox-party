@@ -3,7 +3,7 @@ import { CARD_MOTION_SCALE } from '../game.js';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 const TARGETED_CARDS=[1,2,3,5,6];
-const EFFECT_DURATION={2:3100,3:2400,6:1500};
+const EFFECT_DURATION={2:3100,3:2900,6:1500};
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},

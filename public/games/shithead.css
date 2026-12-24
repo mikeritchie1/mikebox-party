@@ -87,8 +87,8 @@ body.in-game .sh-game .battlefield>:not(:first-child){margin-left:0}
 body.in-game .sh-spectating .battlefield{grid-template-columns:minmax(0,1fr)}
 
 .sh-avatar{position:relative;display:inline-flex;flex-shrink:0}
-.sh-avatar .sh-ready-badge{right:-6px;top:-4px;font-size:17px}
-@media(max-height:540px), (pointer:coarse){.sh-avatar .sh-ready-badge{right:-4px;top:-3px;font-size:12px}}
+.sh-avatar .sh-ready-badge{right:-6px;top:-6px;font-size:23px;filter:drop-shadow(0 2px 2px #0009)}
+@media(max-height:540px), (pointer:coarse){.sh-avatar .sh-ready-badge{right:-5px;top:-5px;font-size:19px}}
 body.in-game .sh-game .opponent-identity .sh-avatar{display:inline-flex}
 
 /* Keep the face-up row above a single back at each seat. */

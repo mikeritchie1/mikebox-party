@@ -228,13 +228,11 @@ body.drawing-theme .drawing-game .drawing-seat-avatar > .avatar > i { display: n
   right: -5px;
   display: grid;
   place-items: center;
-  width: 17px;
-  height: 17px;
-  border: 1px solid #4b8555;
-  border-radius: 50%;
-  background: #edf7e8;
+  width: 24px;
+  height: 24px;
   color: #247346;
-  font: 900 12px/1 'Segoe UI', sans-serif;
+  font: 900 22px/1 'Segoe UI', sans-serif;
+  filter:drop-shadow(0 1px 1px #fff8e7);
 }
 .drawing-booklet {
   display: block;
@@ -678,10 +676,8 @@ body.drawing-theme .drawing-game .held-booklet-action[data-book="start-book"] {w
   place-items:center;
   width:clamp(20px, 4vmin, 30px);
   aspect-ratio:1;
-  border:1px solid #c68121;
-  border-radius:50%;
-  background:#fff4cc;
-  font-size:clamp(13px, 3.2vmin, 21px);
+  font-size:clamp(18px, 3.2vmin, 25px);
+  filter:drop-shadow(0 2px 2px #0006);
 }
 .drawing-ready-badge + .drawing-volunteer-badge {left:-8px;right:auto}
 @media (pointer:coarse), (max-width:700px), (max-height:540px) {
