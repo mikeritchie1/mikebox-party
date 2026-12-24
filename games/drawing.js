@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export const PAGE_SIZE = 4096;
 export const PHRASE_LIMIT = 64;
-const BOOKLET_PAUSES = { returning: 1900, closing: 1550 };
+const BOOKLET_PAUSES = { returning: 1900, volunteering: 1000, closing: 1550 };
 export const DEFAULT_OPTIONS=Object.freeze({turnSeconds:60});
 export function validateOptions(data={}){const turnSeconds=data.turnSeconds===undefined?60:data.turnSeconds;if(![30,60,90,120,null].includes(turnSeconds))throw new Error('Choose 30 seconds, 1 minute, 1.5 minutes, 2 minutes or no time limit.');return {turnSeconds};}
 export function createGame(players,_random,settings={}) {
@@ -50,10 +50,10 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   if(data.type==='start-book') {
     if(g.phase!=='reveal-ready') throw new Error('Wait until the table is free.');
     const ownerId=data.ownerId??id;
-    if(id!==ownerId&&!(id===hostId&&!connectedIds.includes(ownerId)))throw new Error('Choose your own booklet.');
+    if(id!==ownerId&&id!==hostId)throw new Error('Choose your own booklet.');
     const index=seat(g,ownerId);
     if(g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
-    g.revealBook=index;g.revealPage=-1;g.phase='reveal';g.activity++;
+    g.revealBook=index;g.revealPage=-1;g.phase='volunteering';g.activity++;
     return;
   }
   if(g.phase!=='reveal')throw new Error('Wait for someone to show a booklet.');
@@ -70,6 +70,8 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
 export function expireTurn(g) {
   if(g.phase==='returning'){
     g.phase='reveal-ready';g.activity++;
+  }else if(g.phase==='volunteering'){
+    g.phase='reveal';g.activity++;
   }else if(g.phase==='closing'){
     g.shownIds.push(g.books[g.revealBook].ownerId);
     g.finished=g.shownIds.length===g.books.length;
@@ -89,6 +91,7 @@ export function gameView(g,id) {
     const book=bookAtSeat(g,seat(g,id));view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);
   }
+  if(g.phase==='volunteering')view.volunteerId=g.books[g.revealBook].ownerId;
   if(g.phase==='reveal'||g.phase==='closing'||g.finished){
     const book=g.books[g.revealBook];
     view.reveal={ownerId:book.ownerId,number:Math.min(g.shownIds.length+1,g.books.length),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};

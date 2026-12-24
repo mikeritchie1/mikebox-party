@@ -140,6 +140,7 @@ function cardSound(kind) {
 }
 function drawingSound(kind){
   if(kind==='page'||kind==='handoff')return cardSound(kind==='page'?'page':'collect');
+  if(kind==='volunteer')return playSound(readySoundBuffer);
   if(!audioContext||audioContext.state!=='running')return;
   const now=audioContext.currentTime,notes=[659.25,880];
   notes.forEach((frequency,index)=>{const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+index*.075;oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.19);oscillator.connect(gain).connect(audioContext.destination);oscillator.start(start);oscillator.stop(start+.2);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};});
