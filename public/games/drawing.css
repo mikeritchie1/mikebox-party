@@ -258,7 +258,8 @@ body.drawing-theme .drawing-game .drawing-seat-avatar > .avatar > i { display: n
 .booklet-exchanging > .held-booklet,
 .booklet-exchanging [data-booklet-station] { visibility: hidden; }
 .phase-reveal .is-presenting [data-booklet-station],
-.booklet-landing .is-presenting [data-booklet-station] { opacity: .22; }
+.booklet-closing .is-presenting [data-booklet-station],
+.booklet-closing > .held-booklet { visibility:hidden; }
 .booklet-opening .drawing-page,.booklet-landing .drawing-page,
 .booklet-closing :is(.held-booklet,.held-booklet-action) {visibility:hidden}
 .booklet-cover-flight {
@@ -715,3 +716,5 @@ body.drawing-theme .drawing-game.drawing-spectating > :is(.drawing-workspace,.ga
   align-content:center;
 }
 body.drawing-theme .drawing-game.drawing-spectating > .drawing-volunteer-prompt {display:grid;place-items:center}
+.drawing-spectating.has-open-book > .game-result {visibility:hidden}
+.drawing-spectating.has-open-book > .game-result .game-result-content {pointer-events:none}

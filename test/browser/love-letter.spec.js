@@ -34,7 +34,9 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   const handWidth=await priest.evaluate(c=>c.offsetWidth);
   await priest.click();
   const cardPreview=guest.locator('.ll-preview');
-  await expect(cardPreview).toHaveText('Play');
+  const play=guest.locator('.game-actions').getByRole('button',{name:'Play',exact:true});
+  await expect(play).toBeVisible();
+  await expect(cardPreview.getByRole('button')).toHaveCount(0);
   await expect(cardPreview.getByRole('img')).toHaveCSS('animation-name','ll-preview-glow');
   await guest.emulateMedia({reducedMotion:'reduce'});
   await expect(cardPreview.getByRole('img')).toHaveCSS('animation-name','none');
@@ -49,7 +51,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(cardPreview).toHaveCount(0);
   await expect(priest).toHaveAttribute('aria-pressed','false');
   expect(g.players[1].hand.map(c=>c.value)).toEqual([2,8]);
-  await priest.click();await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await priest.click();await play.click();
   await expect(tv.locator('.ll-preview[data-phase=reveal] [aria-label="Priest (2)"]')).toHaveCount(1);
   await expect(tv.locator('.ll-preview')).toHaveText('');
   await expect(guest.locator('[data-player-choice]')).toHaveCount(1);
@@ -57,7 +59,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await guest.locator('[data-player-choice]').click();
   await expect(tv.locator('.game-status')).toContainText('Target:');
   const privatePreview=guest.locator('[data-effect="priest"]');
-  await expect(privatePreview.getByRole('img',{name:'King (6)'})).toBeVisible();
+  await expect(privatePreview.getByRole('button',{name:'King (6)'})).toBeVisible();
   await expect(host.locator('[data-effect="priest"]')).toHaveCount(0);
   await expect(tv.locator('[data-effect="priest"]')).toHaveCount(0);
   expect(await privatePreview.locator('.ll-effect-card').evaluate(e=>{
@@ -76,7 +78,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(host.getByRole('img',{name:'You are protected',exact:true})).toBeVisible();
   await expect(tv.locator('.ll-avatar-wrap').getByRole('img',{name:'Protected',exact:true})).toBeVisible();
   await guest.locator('.hand [aria-label="View Prince (5)"]').click();
-  await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await play.click();
   await expect(guest.locator('[data-player-choice]')).toHaveCount(1);
   await expect(guest.locator('[data-player-choice]')).toHaveAccessibleName('Choose yourself');
   await guest.getByRole('button',{name:'Choose yourself',exact:true}).click();
@@ -87,7 +89,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
 
   g.actor=1;g.players[1].hand=[card(1),card(8)];g.players[0].protected=true;g.deck=[card(3),card(4)];await publish();
   await guest.locator('.hand [aria-label="View Guard (1)"]').click();
-  await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await play.click();
   await expect(tv.locator('.ll-avatar-wrap .ll-shield-burst')).toBeVisible();
   await expect(tv.locator('.ll-last-action')).toContainText('played Guard · Blocked by');
   await expect(host.getByRole('img',{name:'You are protected',exact:true})).toHaveCount(0);
@@ -95,7 +97,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
 
   g.actor=1;g.players[1].hand=[card(6),card(8)];g.players[0].hand=[card(2)];g.deck=[card(1),card(3)];await publish();
   await host.emulateMedia({reducedMotion:'reduce'});
-  await guest.locator('.hand [aria-label="View King (6)"]').click();await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await guest.locator('.hand [aria-label="View King (6)"]').click();await play.click();
   await guest.locator('[data-player-choice]').click();
   await expect(tv.locator('[data-flight-kind="swap"].card-back')).toHaveCount(2);
   await expect(host.locator('.flying-card')).toHaveCount(0);
@@ -109,7 +111,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    cardSound=kind=>{knockoutEffects.push(kind);playSound(kind);};
   });
   await guest.getByRole('button',{name:'Hand only',exact:true}).click();await guest.locator('.hand [aria-label="View Guard (1)"]').click();
-  await cardPreview.getByRole('button',{name:'Play',exact:true}).click();
+  await play.click();
   await expect(host.locator('.ll-preview[data-phase=reveal] [aria-label="Guard (1)"]')).toHaveCount(1);
   await expect(tv.locator('.game-status')).toContainText('Choosing a target');
   await expect(guest.locator('.player-choice-seat .avatar')).toBeVisible();
@@ -168,11 +170,11 @@ test('Baron brings both cards together before discarding the losing card',async(
   g.actor=0;g.players[0].hand=[card(3),card(6)];g.players[1].hand=[card(4)];g.activity++;
   await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await page.locator('.hand [aria-label="View Baron (3)"]').click();
-  await page.locator('.ll-preview [data-ll-discard]').click();
+  await page.locator('.game-actions [data-ll-discard]').click();
   await page.locator('[data-player-choice]').click();
   const comparison=page.locator('[data-effect="baron"]');
-  await expect(comparison.getByRole('img',{name:'King (6)'})).toBeVisible();
-  await expect(comparison.getByRole('img',{name:'Handmaid (4)'})).toBeVisible();
+  await expect(comparison.getByRole('button',{name:'King (6)'})).toBeVisible();
+  await expect(comparison.getByRole('button',{name:'Handmaid (4)'})).toBeVisible();
   await expect(tv.locator('[data-effect="baron"] .ll-effect-card .card-back')).toHaveCount(2);
   expect(g.players[1].out).toBe(false);
   const clash=await comparison.locator('.ll-effect-card').evaluateAll(nodes=>nodes.map(node=>{
@@ -252,13 +254,15 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
   g.actor=0;g.players[0].hand=[card(5),card(4)];g.players[3].out=false;g.players[3].hand=[card(2)];
   g.players.slice(1).forEach((p,i)=>{p.name=`Long display name ${i+1}`;p.protected=false;});
   g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  const seatCards=page.locator('.opponent').last();
+  expect((await seatCards.locator('.opponent-cards').boundingBox()).x).toBeGreaterThan((await seatCards.locator('.avatar').boundingBox()).x);
   await page.locator('.opponent [data-ll-inspect]').first().press('Enter');
   const preview=page.locator('.ll-preview'),previewSize=()=>preview.getByRole('img').evaluate(e=>[e.offsetWidth,e.offsetHeight,e.getBoundingClientRect().top]);
   const readOnlySize=await previewSize();
   await expect(preview.getByRole('button')).toHaveCount(0);
   await page.locator('.hand [aria-label="View Prince (5)"]').click();
   expect(await previewSize()).toEqual(readOnlySize);
-  await preview.getByRole('button',{name:'Play',exact:true}).click();
+  await page.locator('.game-actions').getByRole('button',{name:'Play',exact:true}).click();
   await expect(page.locator('[data-player-choice]')).toHaveCount(4);
   await expect(preview).toHaveCount(0);
   await expect(page.locator('.player-choice-seat .avatar')).toHaveCount(3);
@@ -267,7 +271,7 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
  }finally{await page.goto('about:blank');await party.close();}
 });
 
-test('Love Letter enlarges cards with matching deck sizes and held flicks in both phone orientations',async({browser})=>{
+test('Love Letter enlarges cards with matching deck sizes and confirms play in both phone orientations',async({browser})=>{
  const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${party.http.address().port}`,context=await browser.newContext({viewport:{width:1440,height:900},hasTouch:true,isMobile:true});
  try{
   const pages=[];
@@ -281,6 +285,10 @@ test('Love Letter enlarges cards with matching deck sizes and held flicks in bot
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from.x,y:from.y,id:1}]});
    if(from.sideways)await expect(p.locator('.hand-preview')).toHaveAttribute('data-card',id);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:from.x+(from.sideways?52:0),y:from.y-(from.sideways?0:52),id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   expect(g.players[0].discards).toHaveLength(0);
+   await p.locator(`.hand [data-card="${id}"]`).tap();
+   await expect(p.locator(`.hand [data-card="${id}"]`)).toHaveAttribute('aria-pressed','true');
+   await p.locator('.game-actions [data-ll-discard]').tap();
    await expect.poll(()=>g.players[0].discards.length).toBe(1);expect(g.players[0].discards[0].value).toBe(4);expect(g.players[0].hand[0].value).toBe(8);expect(g.players[0].protected).toBe(true);await expect(p.locator('.ll-preview')).toHaveCount(0);
   }
  }finally{await context.close();await party.close();}

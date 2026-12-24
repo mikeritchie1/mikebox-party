@@ -449,8 +449,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       return {};
     });
     on('restart-game', () => {
-      const { room, player } = current(true);
-      drawingParticipant(room,player);
+      const { room } = current(true);
       if (!room.game?.finished) throw new Error('Finish this game first.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
@@ -459,7 +458,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('back-to-lobby', () => {
       const { room, player } = current(true);
-      drawingParticipant(room,player);
+      if(!room.game?.finished)drawingParticipant(room,player);
       room.game = null;
       room.players.forEach(p => { p.ready = p.bot; });
       room.status = 'lobby';

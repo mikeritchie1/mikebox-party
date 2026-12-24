@@ -132,6 +132,9 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     for(const book of [2,1,0]){
       const owner=pages[book];
       await expect(owner.locator('.drawing-workspace .revealed-phrase strong')).toHaveText(`Secret ${book}`);
+      const ownerId=await owner.evaluate(()=>state.selfId);
+      const station=spectator.locator(`[data-booklet-station="${ownerId}"]`);
+      await expect(station).toBeHidden();
       for(const p of pages)await expect(p.locator('.held-booklet')).toHaveCount(0);
       await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
       await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
@@ -139,17 +142,17 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
       await owner.getByRole('button',{name:'Finish',exact:true}).click();
-      const ownerId=await owner.evaluate(()=>state.selfId);
       await expect(pages[(book+1)%3].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Booklet shown'})).toBeVisible();
+      await expect(station).toBeVisible();
     }
     for(const p of pages){
-      await expect(p.getByRole('heading',{name:'Game complete'})).toBeVisible();
+      await expect(p.getByRole('heading',{name:'Game complete'})).toHaveCount(p===page?1:0);
       await expect(p.locator('.game-result .avatar')).toHaveCount(0);
       await expect(p.locator('.drawing-workspace')).toHaveCount(0);
       await expect(p.locator('.held-booklet').getByRole('img',{name:'Booklet shown'})).toBeVisible();
       await expect(p.getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
     }
-    await expect(spectator.getByRole('heading',{name:'Game complete'})).toBeVisible();
+    await expect(spectator.getByRole('heading',{name:'Game complete'})).toHaveCount(0);
     await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
     const panel=page.locator('.game-result-content');
     const center=await panel.boundingBox();

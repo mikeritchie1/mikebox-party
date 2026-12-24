@@ -533,10 +533,17 @@ body.in-game.pandemic-playing .pandemic-page>.pandemic-actions{position:fixed;to
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn{inset:5px 6px auto;justify-content:center}
 .pandemic-page .pandemic-card-preview{z-index:80;max-height:98%;overflow-y:auto}
 .pandemic-page .pandemic-card-preview .pandemic-card{flex:none}
+.pandemic-spectating:has(.pandemic-side-rail.left [aria-pressed="true"]) .pandemic-card-preview{left:155px}
 .pandemic-page .pandemic-epidemic-display{pointer-events:none}
 .p-discard-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .p-discard-list .pandemic-card{width:100%;height:auto;aspect-ratio:5/7;container-type:inline-size}
 .p-discard-list .pandemic-infection-card{width:100%}
+.pandemic-gallery-layout:has(.pandemic-gallery-preview){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
+.pandemic-gallery-preview{min-width:0;max-height:72dvh;overflow:auto}
+.pandemic-gallery-layout>.pandemic-gallery-preview>:is(.pandemic-card,.pandemic-infection-card,.pandemic-epidemic-card,.pandemic-character-card){box-sizing:border-box;width:100%;height:auto;margin:0;container-type:inline-size}
+.pandemic-gallery-preview>.pandemic-card{aspect-ratio:5/7}
+.pandemic-deck-gallery [role="button"]{cursor:pointer}
+.pandemic-deck-gallery [aria-pressed="true"]{outline:3px solid #b2751d;outline-offset:-3px;z-index:1}
 .p-flight{position:absolute;inset:0 auto auto 0;z-index:95;pointer-events:none;aspect-ratio:5/7;filter:drop-shadow(0 12px 10px #0006)}
 .p-flight,.pandemic-piece-flight {visibility:hidden}
 .pandemic-page .p-flight>:is(.pandemic-card,.pandemic-infection-card,.pandemic-epidemic-card){width:100%;height:100%;container-type:inline-size;overflow:hidden}
@@ -563,6 +570,7 @@ body.phone-device.pandemic-playing .pandemic-page .pandemic-cure small{font-size
 body.phone-device.pandemic-playing .pandemic-page .pandemic-track{min-width:38px}
 body.phone-device.pandemic-playing .pandemic-page .pandemic-track b{font-size:12px;line-height:14px}
 body.phone-device.pandemic-playing .pandemic-side-rail {width:98px;gap:6px}
+body.phone-device.pandemic-playing .pandemic-spectating:has(.pandemic-side-rail.left [aria-pressed="true"]) .pandemic-card-preview{left:101px}
 body.phone-device.pandemic-playing .pandemic-empty-seat {min-height:86px}
 body.phone-device.pandemic-playing dialog:has(.pandemic-reference-card){width:min(780px,94%);padding:8px 14px}
 body.phone-device.pandemic-playing .pandemic-reference-card{padding:5px;gap:3px 16px;margin:3px}
@@ -930,7 +938,7 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
   border-radius:9px;
   background:#143448;
 }
-.pandemic-page .pandemic-hand-seat[aria-pressed="true"] {
+.pandemic-page .pandemic-hand-seat:has([aria-pressed="true"][data-p-action="player"]) {
   border-color:#9dd7c0;
   background:#1a4450;
 }
@@ -969,7 +977,13 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
   margin:0;
   min-height:calc(var(--mini-width) * 1.4);
 }
-.pandemic-hand-seat .pandemic-opponent-card { pointer-events:none; }
+.pandemic-page .pandemic-hand-identity[data-p-action="player"] {padding:0;border:0;background:transparent}
+.pandemic-page [data-inspect-source] {cursor:pointer;pointer-events:auto}
+.pandemic-page :is([data-inspect-source],[data-p-action="role"])[aria-pressed="true"] {outline:3px solid #ffd589;outline-offset:2px;z-index:3}
+.pandemic-page .pandemic-epidemic-display[aria-pressed="true"] {z-index:12}
+.pandemic-page .pandemic-epidemic-display {left:50%;transform:translate(-50%,-50%)}
+.pandemic-page .pandemic-card-preview :is(.pandemic-infection-card,.pandemic-epidemic-card) {width:clamp(150px,24vmin,280px);height:auto}
+.pandemic-page .pandemic-actions [data-p-action="play-card"] {font-size:clamp(11px,2.5vmin,16px);font-weight:800}
 .pandemic-hand-seat .pandemic-opponent-count { display:none; }
 .pandemic-hand,.pandemic-hand .pandemic-card {touch-action:none}
 .pandemic-page .pandemic-hand .pandemic-card.hand-preview {transform:translateY(-12px)}

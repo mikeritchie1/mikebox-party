@@ -207,8 +207,10 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   await ask(guest,'move',{type:'start-book'});
   await until(()=>guest.state.game.phase==='reveal');
   assert.equal((await ask(guest,'restart-game')).ok,false);
-  assert.equal((await ask(host,'restart-game')).ok,true);
+  room.hostId=watch.state.selfMemberId;
+  assert.equal((await ask(watch,'restart-game')).ok,true);
   assert.notEqual(room.game.id,completed.id);
+  room.hostId=host.state.selfId;
   await ask(host,'back-to-lobby');assert.equal(room.status,'lobby');assert.equal(room.players.length,2);assert.equal(room.spectators.length,1);
 });
 

@@ -165,8 +165,7 @@ window.DrawingGame=(()=>{
   function waitingPage(g){
     const self=ctx.state.selfId;
     if(!self){
-      if(g.phase!=='reveal-ready')return '';
-      return g.finished?'<h1 class="drawing-volunteer-prompt">Game complete</h1>':'<p class="drawing-volunteer-prompt" role="status">Waiting for someone to volunteer next</p>';
+      return g.phase==='reveal-ready'&&!g.finished?'<p class="drawing-volunteer-prompt" role="status">Waiting for someone to volunteer next</p>':'';
     }
     const volunteer=['reveal-ready','volunteering'].includes(g.phase)?volunteerButton('held-booklet-action'):'';
     return heldBooklet(g.bookletOwners[self],volunteer);
@@ -359,9 +358,10 @@ window.DrawingGame=(()=>{
     if(reopening&&g.phase==='text')draft.text=g.draft?.text||'';
     const direction=localTurn||(closing||ready?-1:before?.phase==='reveal'&&g.phase==='reveal'&&before.reveal.ownerId===reveal.ownerId?Math.sign(reveal.pageIndex-before.reveal.pageIndex):0);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const resultDocked=g.finished&&!!reveal;
+    const showResult=g.finished&&ctx.state.isHost;
+    const resultDocked=showResult&&!!ctx.state.selfId&&!!reveal;
     const previousResult=ctx.app.querySelector('.drawing-game .game-result-content');
-    const resultFrom=!reduced&&previousResult&&previousResult.closest('.drawing-game').classList.contains('result-docked')!==resultDocked
+    const resultFrom=!reduced&&showResult&&previousResult&&previousResult.closest('.drawing-game').classList.contains('result-docked')!==resultDocked
       ?boardRect(previousResult):null;
     const previousPage=ctx.app.querySelector('.drawing-workspace > .drawing-page');
     const expanded=focused&&ready&&!reduced?boardRect(previousPage):null;
@@ -376,7 +376,7 @@ window.DrawingGame=(()=>{
     const spectator=!ctx.state.selfId;
     const owner=g.bookletOwners[ctx.state.selfId];
     let body;
-    if(g.phase==='closing'&&reveal.ownerId===ctx.state.selfId)body=(closing&&!reduced?revealedPage(reveal,g):'')+heldBooklet(reveal.ownerId);
+    if(g.phase==='closing')body=(closing&&!reduced?revealedPage(reveal,g):'')+(reveal.ownerId===ctx.state.selfId?heldBooklet(reveal.ownerId):'');
     else if(reveal)body=revealedPage(reveal,g);
     else if(['opening','passing','returning','reveal-ready','volunteering'].includes(g.phase))body=waitingPage(g);
     else if(spectator){body='<div class="drawing-wait"><h2>Booklets in the making</h2></div>';}
@@ -400,7 +400,7 @@ window.DrawingGame=(()=>{
     const opponentCount=ctx.state.players.length-Number(Boolean(ctx.state.selfId));
     const rowSize=spectator?Math.ceil(opponentCount/2):opponentCount;
     const roster=(bottom=false)=>`<div class="drawing-opponents player-roster ${bottom?'opponents-bottom':''}" style="--opponent-count:${rowSize}"></div>`;
-    const result=g.finished&&!spectator?ctx.resultWindow('<h1>Game complete</h1>'):'';
+    const result=showResult?ctx.resultWindow('<h1>Game complete</h1>'):'';
     ctx.app.innerHTML=`<section class="drawing-game phase-${g.phase} ${spectator?'drawing-spectating':''} ${g.previous?'has-previous':''}${reveal?' has-open-book':''}${resultDocked?' result-docked':''}">${roster()}${body}${spectator?roster(true):''}${result}<span class="brush-cursor" aria-hidden="true"></span>${spectator?'':`<aside class="drawing-actions">${ctx.reactionPicker()}${action}</aside>`}</section>`;
     surface=ctx.app.querySelector('canvas');if(surface){bindCanvas();fit();}
     else if(ctx.app.querySelector('.revealed-phrase')){observer=new ResizeObserver(fitPhrase);observer.observe(ctx.app.querySelector('.drawing-page'));fitPhrase();}

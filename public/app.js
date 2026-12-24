@@ -1049,7 +1049,7 @@ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e
 document.addEventListener('click',event=>{
   if(event.isTrusted&&(handSwipePointer!==null||Date.now()<handSwipeSuppressUntil)&&event.target.closest('.hand .playing-card,.pandemic-page')){event.preventDefault();event.stopImmediatePropagation();}
 },true);
-function bindHandBrowsing({handSelector='.hand',cardSelector='.playing-card',canFlick,tapToPlay=false}={}){
+function bindHandBrowsing({handSelector='.hand',cardSelector='.playing-card',canFlick,touchTap=false}={}){
   const hand=app.querySelector(handSelector);if(!hand||state?.game?.phase==='planning')return;
   const handLabel=hand.getAttribute('aria-label')||'Your cards';
   const canPlay=canFlick||(card=>state?.game?.legal.some(a=>a.cardId===card.dataset.card||a.cardIds?.includes(card.dataset.card)));
@@ -1080,14 +1080,13 @@ function bindHandBrowsing({handSelector='.hand',cardSelector='.playing-card',can
       const p=point(event),up=anchor.y-p.y;
       if(up>=36&&up>Math.abs(p.x-anchor.x)*.8&&!busy&&selected&&!selected.disabled&&canPlay(selected)){
         swiped=true;handSwipePointer=event.pointerId;handSwipeSuppressUntil=Date.now()+1500;
-        if(state.gameId==='love-letter')window.LoveLetterGame.flickCard(selected.dataset.card);
-        else selected.click();
+        selected.click();
       }
     }
   },{passive:false});
   const end=event=>{
     if(event.pointerId!==pointer)return;clearTimeout(holdTimer);
-    const tapped=tapToPlay&&event.type==='pointerup'&&event.pointerType==='touch'&&!held
+    const tapped=touchTap&&event.type==='pointerup'&&event.pointerType==='touch'&&!held
       ? start.target.closest(cardSelector):null;
     if(held){suppressUntil=Date.now()+700;event.preventDefault();}
     pointer=null;held=false;hand.querySelectorAll('.hand-preview').forEach(c=>c.classList.remove('hand-preview'));hand.setAttribute('aria-label',handLabel);
@@ -1299,8 +1298,9 @@ function renderLoveLetterGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId&&!roundEnded&&!showingEffect?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing,openModal,closeModal:()=>modal.close(),resultWindow,resultPeople,rect:cardRect,fly:flyTableCard,offset:serverClockOffset});
-  bindHandBrowsing();observeGameLayout();
+  const browseHand=()=>bindHandBrowsing({canFlick:()=>false,touchTap:true});
+  window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing:browseHand,openModal,closeModal:()=>modal.close(),resultWindow,resultPeople,rect:cardRect,fly:flyTableCard,offset:serverClockOffset});
+  browseHand();observeGameLayout();
 }
 function renderPandemicGame(){
   const handOnly=!!state.selfId;

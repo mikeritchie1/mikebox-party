@@ -153,6 +153,18 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await expect(page.locator('.drawing-opponents')).toBeVisible();
   await expect(booklet).toHaveCount(0);
   await page.screenshot({path:`test-results/drawing-result-room-${initialViewport.width}.png`});
+  if(!mobile){
+   const spectator=await context.newPage();
+   await spectator.goto(`http://127.0.0.1:${party.http.address().port}/?watch=${room.code}`);
+   await expect(spectator.locator('.drawing-spectating')).toBeVisible();
+   room.hostId=await spectator.evaluate(()=>state.selfMemberId);
+   await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+   await expect(page.locator('.game-result')).toHaveCount(0);
+   await expect(spectator.getByRole('button',{name:'Play again',exact:true})).toBeVisible();
+   await expect(spectator.getByRole('button',{name:'Volunteer',exact:true})).toHaveCount(0);
+   await spectator.getByRole('button',{name:'Go to lobby',exact:true}).click();
+   await expect(page.locator('.simple-lobby')).toBeVisible();
+  }
   expect(errors).toEqual([]);
  }finally{await context.close();await party.close();}
 });
