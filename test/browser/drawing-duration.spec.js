@@ -11,8 +11,27 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   await expect(host.getByRole('button',{name:'Next turn duration'})).toBeDisabled();
   await host.locator('[data-action=ready]').click();await guest.locator('[data-action=ready]').click();await host.locator('[data-action=start]').click();await host.locator('#drawing-phrase').fill('A cozy cottage');await host.locator('#drawing-ready').click();
   await expect(guest.locator('.drawing-seat-avatar').getByRole('img',{name:'Ready'})).toHaveText('✓');
+  await expect(host.locator('.booklet-cover-flight')).toBeVisible();
+  await expect(host.locator('.held-booklet')).toBeVisible();
+  await expect(host.locator('#drawing-phrase')).toHaveCount(0);
+  await host.getByRole('button',{name:'Unready',exact:true}).click();
+  await expect(host.locator('.booklet-cover-flight')).toBeVisible();
+  await expect(host.locator('#drawing-phrase')).toHaveValue('A cozy cottage');
+  await expect(guest.locator('.drawing-seat-avatar').getByRole('img',{name:'Ready'})).toHaveCount(0);
+  await host.locator('#drawing-phrase').fill('A brighter cottage');
+  await host.locator('form #drawing-ready').click();
   await expect(guest.locator('.drawing-seat-items .avatar i').first()).toBeHidden();
   await guest.waitForTimeout(400);expect(party.rooms.get(code).game.round).toBe(0);await expect(guest.locator('#drawing-phrase')).toBeEnabled();await expect(guest.locator('.drawing-workspace .drawing-page-timer')).toBeHidden();
   await guest.locator('#drawing-phrase').fill('A little boat');await guest.locator('#drawing-ready').click();await host.locator('[data-turn]:enabled').click();await expect(host.locator('canvas')).toBeVisible();await host.waitForTimeout(400);expect(party.rooms.get(code).game.round).toBe(1);expect(await host.evaluate(()=>state.game.timer)).toBeNull();await host.getByRole('button',{name:'Draw mode',exact:true}).click();await expect(host.locator('body')).toHaveClass(/drawing-focus/);
+  await host.locator('canvas').click();
+  const drawingReady=host.locator('.drawing-workspace > #drawing-ready');
+  await drawingReady.click();
+  await expect(host.locator('body')).not.toHaveClass(/drawing-focus/);
+  await expect(host.locator('.booklet-cover-flight')).toBeVisible();
+  await expect(host.locator('canvas')).toHaveCount(0);
+  await host.getByRole('button',{name:'Unready',exact:true}).click();
+  await expect(drawingReady).toBeVisible();
+  const draft=await host.evaluate(()=>state.game.draft.strokes);
+  expect(draft).toHaveLength(1);
  }finally{for(const context of contexts)await context.close();await party.close();}
 });

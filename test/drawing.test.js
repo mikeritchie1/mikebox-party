@@ -39,7 +39,8 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
       drawing.expireTurn(g);
       assert.throws(()=>drawing.act(g,seats[(b+1)%n].id,{type:'next'}),/owner/);
       assert.throws(()=>drawing.act(g,seats[b].id,{type:'finish-book'}),/unavailable/);
-      assert.equal(drawing.gameView(g,'spectator').reveal.cover,true);
+      assert.equal(drawing.gameView(g,'spectator').reveal.cover,false);
+      drawing.act(g,seats[b].id,{type:'back'});
       assert.equal(drawing.gameView(g,'spectator').reveal.page,null);
       drawing.act(g,seats[b].id,{type:'next'});
       const opening=drawing.gameView(g,'spectator').reveal;
@@ -49,6 +50,7 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
       drawing.act(g,seats[b].id,{type:'back'});assert.equal(g.revealPage,n-2);
       drawing.act(g,seats[b].id,{type:'next'});drawing.act(g,seats[b].id,{type:'finish-book'});
       assert.equal(g.phase,'closing');
+      assert.ok(drawing.gameView(g,'spectator').shownIds.includes(seats[b].id));
       drawing.expireTurn(g);
       if(b)assert.throws(()=>drawing.act(g,seats[b].id,{type:'start-book'}),/already been shown/);
     }
@@ -77,9 +79,9 @@ test('autosaved drafts survive deadlines, readiness keeps a fixed clock, and sta
   assert.throws(()=>drawing.act(g,'p1',{type:'start-book',ownerId:'p0'},{hostId:'host-spectator'}),/own booklet/);
   drawing.act(g,'host-spectator',{type:'start-book',ownerId:'p0'},{hostId:'host-spectator',connectedIds:['p0']});
   drawing.expireTurn(g);
-  assert.equal(g.revealPage,-1);
+  assert.equal(g.revealPage,0);
   assert.throws(()=>drawing.act(g,'host-spectator',{type:'next'},{hostId:'host-spectator',connectedIds:['p0']}),/owner/);
-  drawing.act(g,'host-spectator',{type:'next'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,0);
+  drawing.act(g,'host-spectator',{type:'next'},{hostId:'host-spectator',connectedIds:[]});assert.equal(g.revealPage,1);
 });
 
 test('drawing rooms share discovery, ready checks, private drafts, spectators, server deadlines and lobby return',async t=>{
@@ -98,10 +100,22 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   await ask(host,'game-draft',{round:0,text:'saved before timeout'});
   await ask(guest,'move',{type:'submit',round:0,text:'guest phrase'});
   assert.equal(room.turnEndsAt,initialDeadline);assert.equal(watch.state.game.draft,undefined);assert.equal(guest.state.game.draft.text,'guest phrase');
+  assert.equal((await ask(guest,'game-draft',{round:0,text:'guest phrase'})).ok,true);
+  assert.ok(room.game.ready.includes(guest.state.selfId));
+  assert.equal((await ask(guest,'game-draft',{round:0,text:'revised phrase'})).ok,true);
+  assert.equal(guest.state.game.submitted,false);
+  assert.equal(guest.state.game.draft.text,'revised phrase');
+  await ask(guest,'move',{type:'submit',round:0,text:'revised phrase'});
   const until=async pred=>{const end=Date.now()+4000;while(!pred()){assert.ok(Date.now()<end);await new Promise(r=>setTimeout(r,10));}};
   assert.equal(initialDeadline,null);assert.equal(room.game.round,0);await ask(host,'move',{type:'submit',round:0,text:'saved before timeout'});
   await until(()=>host.state.game.phase==='drawing'&&guest.state.game.phase==='drawing');assert.equal(guest.state.game.previous.text,'saved before timeout');
   await ask(host,'game-draft',{round:1,strokes:ink});
+  await ask(host,'move',{type:'submit',round:1,strokes:ink});
+  const drawingDeadline=room.turnEndsAt;
+  assert.equal((await ask(host,'move',{type:'unready',round:0})).ok,false);
+  assert.equal((await ask(host,'move',{type:'unready',round:1})).ok,true);
+  assert.equal(room.turnEndsAt,drawingDeadline);
+  assert.deepEqual(host.state.game.draft.strokes,ink);
   await until(()=>host.state.game.phase==='reveal-ready');
   assert.equal((await ask(watch,'move',{type:'start-book',ownerId:host.state.selfId})).ok,false);
   assert.equal((await ask(watch,'move',{type:'next'})).ok,false);
@@ -109,10 +123,10 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   assert.equal(claims.filter(result=>result.ok).length,1);
   const [first,second]=claims[0].ok?[guest,host]:[host,guest];
   await until(()=>first.state.game.phase==='reveal');
-  await ask(first,'move',{type:'next'});await ask(first,'move',{type:'next'});await ask(first,'move',{type:'finish-book'});
+  await ask(first,'move',{type:'next'});await ask(first,'move',{type:'finish-book'});
   await until(()=>second.state.game.phase==='reveal-ready');
   await ask(second,'move',{type:'start-book'});await until(()=>second.state.game.phase==='reveal');
-  await ask(second,'move',{type:'next'});await ask(second,'move',{type:'next'});await ask(second,'move',{type:'finish-book'});
+  await ask(second,'move',{type:'next'});await ask(second,'move',{type:'finish-book'});
   await until(()=>room.game.finished);
   assert.equal(room.game.finished,true);assert.equal((await ask(guest,'back-to-lobby')).ok,false);
   await ask(host,'back-to-lobby');assert.equal(room.status,'lobby');assert.equal(room.players.length,2);assert.equal(room.spectators.length,1);

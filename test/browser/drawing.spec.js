@@ -104,19 +104,20 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
         await pages[0].locator(`[data-drawing-volunteer="${ownerId}"]`).click();
         await expect(pages[0].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Volunteering'})).toBeVisible();
       }else await owner.getByRole('button',{name:'Volunteer',exact:true}).click();
-      await expect(owner.locator('.drawing-workspace .book-cover')).toBeVisible();
+      await expect(owner.locator('.drawing-workspace .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       for(const p of pages)await expect(p.locator('.held-booklet')).toHaveCount(0);
-      await owner.getByRole('button',{name:'Next',exact:true}).click();
-      for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content .revealed-phrase strong')).toHaveText(`Secret ${book}`);
-      await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toBeDisabled();
+      await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
       await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content canvas')).toBeVisible();
       await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
-      await owner.getByRole('button',{name:'Finish showing',exact:true}).click();
+      await owner.getByRole('button',{name:'Finish',exact:true}).click();
+      const ownerId=await owner.evaluate(()=>state.selfId);
+      await expect(pages[(book+1)%3].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Booklet shown'})).toBeVisible();
     }
     for(const p of pages){
       await expect(p.locator('.game-result')).toBeVisible();
       await expect(p.locator('.result-person .avatar')).toHaveCount(3);
+      await expect(p.locator('.drawing-workspace,.held-booklet')).toHaveCount(0);
     }
     await page.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of pages)await expect(p.locator('.seat')).toHaveCount(3);
     expect(errors).toEqual([]);await page.screenshot({path:'test-results/drawing-lobby.png'});

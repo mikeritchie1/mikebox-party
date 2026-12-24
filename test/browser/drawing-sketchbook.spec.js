@@ -25,7 +25,7 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
    await expect(page.locator('[data-booklet-station]')).toHaveCount(1);
   }
   await expect(page.locator('#drawing-phrase')).toHaveAttribute('maxlength','64');
-  await expect(page.locator('#drawing-phrase')).toBeVisible();await expect(page.locator('.word-splash')).toHaveCount(0);expect(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage)).not.toBe('none');await expect(page.locator('.drawing-page #drawing-phrase')).toBeVisible();await expect(page.locator('#drawing-phrase')).not.toHaveAttribute('placeholder',/.+/);await expect(page.locator('.drawing-progress,.drawing-round')).toHaveCount(0);await expect(page.locator('.drawing-actions #drawing-ready')).toBeVisible();await expect(page.locator('.drawing-workspace .drawing-page-number')).toHaveText('1 / 2');
+  await expect(page.locator('#drawing-phrase')).toBeVisible();await expect(page.locator('.word-splash')).toHaveCount(0);expect(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage)).not.toBe('none');await expect(page.locator('.drawing-page #drawing-phrase')).toBeVisible();await expect(page.locator('#drawing-phrase')).not.toHaveAttribute('placeholder',/.+/);await expect(page.locator('.drawing-progress,.drawing-round')).toHaveCount(0);await expect(page.locator('form #drawing-ready')).toBeVisible();await expect(page.locator('.drawing-actions #drawing-ready,.booklet-nav')).toHaveCount(0);await expect(page.locator('.drawing-workspace .drawing-page-number')).toHaveText('1 / 2');
   const order=await page.locator('.game-header-controls').evaluate(e=>[...e.children].slice(0,2).map(c=>c.className));expect(order[0]).toBe('header-room');expect(order[1]).toContain('spectator-control');
   await expect(page.locator('.drawing-page-timer')).toBeHidden();expect(await page.evaluate(()=>state.game.timer)).toBeNull();
   await expect(page.locator('.drawing-game.arriving')).toHaveCount(0);
@@ -41,7 +41,7 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await page.locator('canvas').click();
   await expect(page.locator('body')).not.toHaveClass(/drawing-focus/);
   await expect.poll(()=>g.drafts[self]?.strokes.length||0).toBe(1);
-  const permanentControls=()=>page.locator('.drawing-actions :is(.emoji-toggle,#drawing-ready)').evaluateAll(controls=>controls.map(button=>{
+  const permanentControls=()=>page.locator('.drawing-actions .emoji-toggle').evaluateAll(controls=>controls.map(button=>{
    const {x,y}=button.getBoundingClientRect();return [x,y];
   }));
   const controlPositions=await permanentControls();
@@ -50,6 +50,7 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeVisible();
   expect(await permanentControls()).toEqual(controlPositions);
   await expect(page.locator('.booklet-nav:visible')).toHaveCount(0);
+  await expect(page.locator('.drawing-workspace > #drawing-ready')).toBeVisible();
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const canvas=await layoutBox(page.locator('canvas')),tools=await layoutBox(page.locator('.drawing-tools'));
   if(mobile){expect(await page.locator('.drawing-tools').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);expect(canvas.height).toBeGreaterThan(viewport.height-70);expect(canvas.width).toBeGreaterThan(viewport.width-250);expect(tools.x+tools.width).toBeLessThanOrEqual(canvas.x);const brushTarget=await page.getByRole('button',{name:'Brush',exact:true}).boundingBox();expect(brushTarget.width).toBeGreaterThanOrEqual(44);expect(brushTarget.height).toBeGreaterThanOrEqual(44);}else {expect(canvas.height).toBeGreaterThan(preview.height);expect(tools.y).toBeGreaterThanOrEqual(canvas.y+canvas.height);}
   const onscreen=await page.locator('canvas').boundingBox();
@@ -76,13 +77,16 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await expect(page.locator('.booklet-opening')).toBeVisible();
   await expect(held).toHaveCount(0);
   await expect(page.locator('.booklet-opening')).toHaveCount(0);
-  await expect(content.locator('.book-cover')).toBeVisible();
+  await expect(content.locator('.revealed-phrase strong')).toHaveText(phrase);
+  await expect(page.locator('.turn-sheet')).toHaveCount(0);
   const back=page.getByRole('button',{name:'Back',exact:true}),next=page.getByRole('button',{name:'Next',exact:true});
-  await expect(back).toBeDisabled();
   const [paper,left,right]=await Promise.all([booklet,back,next].map(layoutBox));
   expect(left.x+left.width).toBeLessThan(paper.x);
   expect(right.x).toBeGreaterThan(paper.x+paper.width);
   for(const button of [left,right])expect(button.y+button.height/2).toBeCloseTo(paper.y+paper.height/2,0);
+  await back.click();
+  await expect(content.locator('.book-cover')).toBeVisible();
+  await expect(back).toHaveCount(0);
   await page.screenshot({path:`test-results/book-cover-${initialViewport.width}.png`});
   await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(content.locator('.booklet-heading')).toContainText("Player's booklet");
@@ -111,22 +115,23 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   expect(await page.evaluate(()=>pageSounds)).toEqual(expect.arrayContaining(['handoff','page','volunteer']));
   await page.screenshot({path:`test-results/sketchbook-reveal-${initialViewport.width}.png`});
   await page.getByRole('button',{name:'Next',exact:true}).click();
-  await expect(next).toBeDisabled();
-  await page.getByRole('button',{name:'Finish showing',exact:true}).click();
+  await expect(next).toHaveCount(0);
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
   await expect(page.locator('.booklet-landing')).toBeVisible();
+  await expect(page.locator('.booklet-cover-flight')).toBeVisible();
   await expect(page.locator('[data-drawing-volunteer]')).toHaveCount(1);
   await expect(held).toBeVisible();
   await expect(page.getByRole('button',{name:'Volunteer',exact:true})).toBeDisabled();
   await page.locator('[data-drawing-volunteer]').click();
-  await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(content.locator('.booklet-heading')).toContainText('Booklet 2 of 2');
   await expect(content.locator('.booklet-heading')).not.toContainText("Player's booklet");
   await page.getByRole('button',{name:'Next',exact:true}).click();
-  await page.getByRole('button',{name:'Finish showing',exact:true}).click();
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
   await expect(page.locator('.game-result')).toBeVisible();
   await expect(page.locator('.result-announcement h1')).toHaveCSS('color','rgb(65, 40, 23)');
+  await expect(page.locator('.result-announcement .result-message')).toHaveCSS('color','rgb(120, 82, 57)');
   await expect(page.locator('.drawing-opponents')).toBeVisible();
-  await expect(booklet).toBeVisible();
+  await expect(booklet).toHaveCount(0);
   await page.screenshot({path:`test-results/drawing-result-room-${initialViewport.width}.png`});
   expect(errors).toEqual([]);
  }finally{await context.close();await party.close();}

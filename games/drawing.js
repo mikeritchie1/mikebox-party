@@ -30,10 +30,16 @@ function page(g,data) {
   });
   return {kind:'drawing',strokes};
 }
-export function saveDraft(g,id,data) {
+export function saveDraft(g,id,data,{allowTextRevision=false}={}) {
   seat(g,id);
-  if(!composing(g)||data.round!==g.round||g.ready.includes(id))throw new Error('This page is closed.');
-  g.drafts[id]=page(g,data);
+  if(!composing(g)||data.round!==g.round)throw new Error('This page is closed.');
+  const ready=g.ready.includes(id);
+  if(ready&&(!allowTextRevision||g.phase!=='text'))throw new Error('This page is closed.');
+  const revision=page(g,data);
+  if(ready&&revision.text===g.drafts[id]?.text)return false;
+  g.drafts[id]=revision;
+  if(ready)g.ready=g.ready.filter(playerId=>playerId!==id);
+  return ready;
 }
 function advance(g) {
   g.players.forEach((p,index)=>bookAtSeat(g,index).pages.push({...g.drafts[p.id]||{kind:g.phase, ...(g.phase==='text'?{text:''}:{strokes:[]})},authorId:p.id}));
@@ -47,13 +53,19 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
     if(g.phase==='text'&&!g.drafts[id].text)throw new Error('Write a word or phrase first.');
     g.ready.push(id);if(g.ready.length===g.players.length)advance(g);return;
   }
+  if(data.type==='unready') {
+    seat(g,id);
+    if(!composing(g)||data.round!==g.round||!g.ready.includes(id))throw new Error('This page is closed.');
+    g.ready=g.ready.filter(playerId=>playerId!==id);
+    return;
+  }
   if(data.type==='start-book') {
     if(g.phase!=='reveal-ready') throw new Error('Wait until the table is free.');
     const ownerId=data.ownerId??id;
     if(id!==ownerId&&id!==hostId)throw new Error('Choose your own booklet.');
     const index=seat(g,ownerId);
     if(g.shownIds.includes(ownerId))throw new Error('That booklet has already been shown.');
-    g.revealBook=index;g.revealPage=-1;g.phase='volunteering';g.activity++;
+    g.revealBook=index;g.revealPage=0;g.phase='volunteering';g.activity++;
     return;
   }
   if(g.phase!=='reveal')throw new Error('Wait for someone to show a booklet.');
@@ -63,6 +75,7 @@ export function act(g,id,data,{hostId,connectedIds=[]}={}) {
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
   else if(data.type==='back'&&g.revealPage>=0)g.revealPage--;
   else if(data.type==='finish-book'&&g.revealPage===last){
+    g.shownIds.push(owner);
     g.phase='closing';
   }else throw new Error('That page is unavailable.');
   g.activity++;
@@ -73,7 +86,6 @@ export function expireTurn(g) {
   }else if(g.phase==='volunteering'){
     g.phase='reveal';g.activity++;
   }else if(g.phase==='closing'){
-    g.shownIds.push(g.books[g.revealBook].ownerId);
     g.finished=g.shownIds.length===g.books.length;
     g.phase=g.finished?'finished':'reveal-ready';g.activity++;
   }else if(g.round>0&&g.options?.turnSeconds!==null&&composing(g))advance(g);
@@ -94,7 +106,7 @@ export function gameView(g,id) {
   if(g.phase==='volunteering')view.volunteerId=g.books[g.revealBook].ownerId;
   if(g.phase==='reveal'||g.phase==='closing'||g.finished){
     const book=g.books[g.revealBook];
-    view.reveal={ownerId:book.ownerId,number:Math.min(g.shownIds.length+1,g.books.length),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};
+    view.reveal={ownerId:book.ownerId,number:g.shownIds.length+(g.phase==='reveal'?1:0),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};
   }
   return view;
 }

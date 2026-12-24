@@ -288,10 +288,15 @@ body.drawing-theme .drawing-game .booklet-exchange > .booklet-exchange-front,
 }
 .phase-reveal .is-presenting [data-booklet-station],
 .booklet-landing .is-presenting [data-booklet-station] { opacity: .22; }
-.booklet-opening .drawing-page, .booklet-landing .drawing-page { z-index: 5; }
-.booklet-opening .drawing-page { pointer-events: none; }
-.booklet-landing .drawing-page { pointer-events: none; }
-.booklet-returned .drawing-page { visibility: hidden; }
+.booklet-opening .drawing-page,.booklet-landing .drawing-page,
+.booklet-closing .held-booklet {visibility:hidden}
+.booklet-cover-flight {
+  position:absolute;
+  z-index:74;
+  border-radius:5px 12px 12px 5px;
+  pointer-events:none;
+  box-shadow:0 6px 24px #5b493355;
+}
 
 body.drawing-theme .drawing-game:not(.is-focused) > .drawing-workspace {
   top: var(--book-roster-height);
@@ -321,7 +326,7 @@ body.drawing-theme .drawing-game .drawing-page .phrase-entry {
   flex-direction: column;
   flex-wrap: nowrap;
   justify-content: center;
-  gap: clamp(12px, 8cqh, 52px);
+  gap: clamp(8px, 4cqh, 26px);
 }
 body.drawing-theme .drawing-game .drawing-page .phrase-entry label {
   position: static;
@@ -521,6 +526,7 @@ body.drawing-theme {
   --chrome-bg:#fff2da; --chrome-edge:#bd8452; --chrome-ink:var(--drawing-ink);
 }
 body.drawing-theme .drawing-game :is(.drawing-page,.drawing-page-number,.drawing-prompt,.revealed-phrase,.phrase-entry label,.booklet-heading h2,.opponent strong,.result-announcement h1) {color:var(--drawing-ink)!important}
+body.drawing-theme .drawing-game .result-announcement .result-message {color:var(--drawing-muted)}
 body.drawing-theme .drawing-game .drawing-tools {background:#f6dfba;border-color:var(--chrome-edge)}
 body.drawing-theme .drawing-game :is(.drawing-tools button[data-draw],.emoji-drawer) {
   border:1px solid var(--chrome-edge);background:var(--chrome-bg);color:var(--drawing-ink);border-radius:10px;
@@ -563,19 +569,18 @@ body.drawing-theme .drawing-game {
   --book-rail-gap:12px;
 }
 body.drawing-theme .drawing-game > .drawing-actions {
-  --rail-height:calc(3 * var(--book-rail-height) + 2 * var(--book-rail-gap));
+  --rail-height:calc(2 * var(--book-rail-height) + var(--book-rail-gap));
   inset:auto 16px max(8px, calc((var(--drawing-screen-height) - var(--rail-height)) / 2 - 30px)) auto;
   height:var(--rail-height);
   transform:none;
   display:grid;
-  grid-template-rows:repeat(3, var(--book-rail-height));
+  grid-template-rows:repeat(2, var(--book-rail-height));
   gap:var(--book-rail-gap);
   align-items:start;
   z-index:65;
 }
 .drawing-actions > .emoji-control {grid-row:1}
-.drawing-actions > #drawing-ready {grid-row:2}
-.drawing-actions > .rail-button:not(#drawing-ready) {grid-row:3}
+.drawing-actions > .rail-button {grid-row:2}
 body.drawing-theme .drawing-game :is(.drawing-actions > .rail-button,.booklet-nav) {
   width:var(--book-rail-width);
   height:var(--book-rail-height);
@@ -590,10 +595,26 @@ body.drawing-theme .drawing-game :is(.drawing-actions > .rail-button,.booklet-na
   color:var(--drawing-ink);
   box-shadow:0 3px 9px #5b493320;
 }
-body.drawing-theme .drawing-game :is(#drawing-ready,[data-book="finish-book"]) {
+body.drawing-theme .drawing-game :is(.drawing-ready,[data-book="finish-book"]) {
   background:var(--drawing-accent);
   border-color:#863911;
   color:#fff9eb;
+}
+body.drawing-theme .drawing-game .drawing-ready {
+  width:max-content;
+  min-width:80px;
+  min-height:38px;
+  padding:6px 12px;
+}
+.drawing-ready-position {position:absolute;left:12px;bottom:10px;z-index:8}
+body.drawing-theme .drawing-game .drawing-ready[aria-pressed="true"] {
+  background:#396843;
+  border-color:#2e5737;
+}
+@media(prefers-reduced-motion:no-preference) {
+  body.drawing-theme .drawing-game .drawing-ready:not([aria-pressed="true"]):enabled {
+    animation:lobby-ready-glow 1.7s ease-in-out infinite;
+  }
 }
 body.drawing-theme .drawing-game:not(.is-focused) > .drawing-workspace.has-booklet-nav {
   --nav-column:calc(var(--book-rail-width) + var(--book-rail-gap));
@@ -612,6 +633,7 @@ body.drawing-theme .drawing-game:not(.is-focused) .has-booklet-nav > .drawing-pa
 .drawing-game.is-focused .booklet-nav {display:none}
 .drawing-game:is(.arriving,.booklet-turning,.booklet-opening) .booklet-nav {pointer-events:none}
 .drawing-game:is(.arriving,.booklet-turning) .drawing-actions > .rail-button {pointer-events:none}
+.drawing-game:is(.arriving,.booklet-turning,.booklet-opening,.booklet-closing,.booklet-exchanging) .drawing-ready {pointer-events:none}
 .held-booklet {
   position:absolute;
   inset:auto auto 0 50%;
@@ -621,10 +643,10 @@ body.drawing-theme .drawing-game:not(.is-focused) .has-booklet-nav > .drawing-pa
   transform:translate(-50%, calc(100% - clamp(72px, 27dvh, 160px)));
   box-shadow:0 6px 24px #5b493355;
 }
-.held-booklet > .book-cover {align-items:start;padding-top:clamp(7px, 2cqh, 16px)}
-.held-booklet .cover-label {gap:5px;padding:4px 20px 6px;border-width:3px}
-.held-booklet .cover-label .avatar {width:clamp(24px, 13cqh, 48px);height:clamp(24px, 13cqh, 48px);font-size:clamp(16px, 9cqh, 32px)}
-.held-booklet .cover-label h2 {font-size:clamp(14px, 5cqw, 27px)}
+.held-cover .book-cover {align-items:start;padding-top:clamp(7px, 2cqh, 16px)}
+.held-cover .cover-label {gap:5px;padding:4px 20px 6px;border-width:3px}
+.held-cover .cover-label .avatar {width:clamp(24px, 13cqh, 48px);height:clamp(24px, 13cqh, 48px);font-size:clamp(16px, 9cqh, 32px)}
+.held-cover .cover-label h2 {font-size:clamp(14px, 5cqw, 27px)}
 .drawing-volunteer-prompt {
   position:absolute;
   inset:calc(var(--book-roster-height) + 10%) var(--book-rail-width) auto;

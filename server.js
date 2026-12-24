@@ -429,7 +429,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const {room,player}=current();
       if(!room.game||!engine(room).saveDraft)throw new Error('No drawing page open.');
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
-      engine(room).saveDraft(room.game,player.id,data);return {};
+      if(engine(room).saveDraft(room.game,player.id,data,{allowTextRevision:true}))broadcast(room);
+      return {};
     });
     on('move', data => {
       const { room, player } = current();
