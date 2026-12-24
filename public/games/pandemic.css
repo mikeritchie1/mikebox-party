@@ -986,7 +986,7 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
 .pandemic-page .pandemic-actions [data-p-action="play-card"] {font-size:clamp(11px,2.5vmin,16px);font-weight:800}
 .pandemic-hand-seat .pandemic-opponent-count { display:none; }
 .pandemic-hand,.pandemic-hand .pandemic-card {touch-action:none}
-.pandemic-page .pandemic-hand .pandemic-card.hand-preview {transform:translateY(-12px)}
+.pandemic-page .pandemic-hand .pandemic-card:is(.hand-preview,[aria-pressed="true"]) {transform:translateY(-12px);z-index:4}
 .pandemic-hand-mode .pandemic-expanded-hand {
   position:static;
   width:max-content;

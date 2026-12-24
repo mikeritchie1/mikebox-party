@@ -45,6 +45,25 @@ test('Guard rejects Guard guesses, self targets, protected targets, wrong turns 
  play(g,1,'p1',6);assert.equal(g.players[1].out,true);assert.equal(g.players[1].discards[0].value,6);assert.equal(gameView(g,null).lastPlay.guess,6);assert.equal(gameView(g,null).lastPlay.targetId,'p1');assert.equal(gameView(g,null).lastPlay.eliminatedId,'p1');
  const miss=fixture([1,8],6);play(miss,1,'p1',5);assert.equal(miss.players[1].out,false);assert.equal(gameView(miss,null).lastPlay.eliminatedId,undefined);
 });
+test('Guard publishes the target before the confirmed guess and waits before scoring a miss',()=>{
+ const g=fixture([1,8],6),id=g.players[0].hand[0].id;
+ submitMove(g,'p0',{type:'reveal-card',cardId:id});
+ expireTurn(g);
+ assert.throws(()=>submitMove(g,'p1',{type:'select-target',targetId:'p2'}));
+ submitMove(g,'p0',{type:'select-target',targetId:'p1'});
+ assert.equal(gameView(g,null).pendingPlay.targetId,'p1');
+ assert.equal(gameView(g,null).pendingPlay.guess,undefined);
+ assert.equal(turnClock(g),null);
+ assert.throws(()=>submitMove(g,'p0',{type:'play',cardId:id,targetId:'p2',guess:5}));
+ submitMove(g,'p0',{type:'play',cardId:id,targetId:'p1',guess:5});
+ assert.equal(gameView(g,null).pendingPlay.guess,5);
+ assert.equal(turnClock(g).kind,'target');
+ assert.equal(g.lastPlay,null);
+ expireTurn(g);
+ assert.equal(g.players[1].out,false);
+ assert.equal(g.lastPlay.guess,5);
+ assert.equal(g.players[0].discards[0].id,id);
+});
 test('Priest reveals only to its player; no hand, draw, reserve or legal-action leaks to spectators',()=>{
  const g=fixture([2,8],6),shown=g.players[1].hand[0];
  enterEffect(g);assert.equal(gameView(g,'p0').privateInfo.cards[0].value,6);

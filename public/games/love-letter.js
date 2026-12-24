@@ -26,7 +26,7 @@ window.LoveLetterGame=(()=>{
   </article>`;
  }
  function visibleCard(g,id){
-  return [...g.hand,...g.setAside,...g.players.flatMap(p=>p.discards),...(g.privateInfo?.cards||[]),g.pendingPlay?.card].find(c=>c?.id===id);
+  return [...g.hand,...g.setAside,...g.players.flatMap(p=>p.discards),...(g.privateInfo?.cards||[]),g.pendingPlay?.card,revealedGuess(g)].find(c=>c?.id===id);
  }
  function inspect(c){
   selected=c;refresh();
@@ -36,8 +36,9 @@ window.LoveLetterGame=(()=>{
  function refresh(){render(ctx);ctx.bindHandBrowsing();ctx.fit();}
  function cancelPreview(restoreFocus=false){
   const id=selected?.id||legacyCard;
-  ctx.clearPlayerPicker();
-  selected=null;legacyCard=null;target=null;refresh();
+  selected=null;
+  if(legacyCard){ctx.clearPlayerPicker();legacyCard=null;target=null;}
+  refresh();
   if(restoreFocus&&id){
    const selector=CSS.escape(id);
    const trigger=id.startsWith('reference-')?'[data-ll-reference]':`[data-card="${selector}"],[data-ll-inspect="${selector}"]`;
@@ -46,32 +47,37 @@ window.LoveLetterGame=(()=>{
  }
  function choiceMoves(g){
   if(legacyCard)return g.legal.filter(a=>a.cardId===legacyCard);
-  return g.pendingPlay?.stage==='choose'?g.legal:[];
+  return ['choose','guess'].includes(g.pendingPlay?.stage)?g.legal:[];
  }
- function choices(moves){
-  if(!moves.length||!target)return '';
-  const player=ctx.state.game.players.find(p=>p.id===target);
-  const guesses=moves.filter(a=>a.targetId===target);
-  return `<div class="ll-choices" role="group" aria-label="Guess ${ctx.esc(player.name)}’s card">${guesses.map(a=>`<button data-ll-guess="${a.guess}"><span class="ll-choice-label">${a.guess} ${names[a.guess]}</span></button>`).join('')}<button data-ll-back><span class="ll-choice-label">Back</span></button></div>`;
+ function guessMoves(g){
+  const targetId=g.pendingPlay?.targetId||target;
+  return choiceMoves(g).filter(move=>move.targetId===targetId&&move.guess!==undefined);
  }
- function preview(g){
-  const moves=choiceMoves(g),pending=g.pendingPlay;
-  if(!selected&&!target&&moves.some(a=>a.targetId))return '';
-  const localCard=legacyCard?g.hand.find(c=>c.id===legacyCard):null;
-  const inspecting=!!selected;
-  const c=inspecting?selected:localCard||pending?.card;
-  if(!c)return '';
-  return `<aside class="ll-preview" tabindex="-1" aria-label="${inspecting?'Selected card':'Card being played'}" data-phase="${inspecting?'inspect':localCard?'choose':pending.stage}">
-   ${card(c,{tabletop:true,inspectable:!inspecting&&!!pending,viewLabel:false})}
-  </aside>`;
+ function revealedGuess(g){
+  const value=g.pendingPlay?.guess;
+  return value?{id:`played-guess-${value}`,value}:null;
+ }
+ function playScene(g){
+  const pending=g.pendingPlay,played=pending?.card||g.hand.find(c=>c.id===legacyCard);
+  if(!played)return '';
+  const guess=revealedGuess(g),choices=guessMoves(g);
+  return `<section class="ll-play-scene" aria-label="Played cards" data-phase="${pending?.stage||'choose'}">
+    <div class="ll-played-cards">${card(played,{tabletop:true,viewLabel:false})}${guess?card(guess,{tabletop:true,viewLabel:false}):''}</div>
+    ${choices.length?`<div class="ll-choices" role="group" aria-label="Guess a character">${choices.map(({guess:value})=>`<div data-ll-guess="${value}">${card({id:`guess-${value}`,value},{tabletop:true})}</div>`).join('')}</div>`:''}
+  </section>`;
+ }
+ function preview(){
+  return selected?`<aside class="ll-preview" tabindex="-1" aria-label="Selected card" data-phase="inspect">${card(selected,{tabletop:true,inspectable:false})}</aside>`:'';
  }
  function render(context){
   ctx=context;const {state,app,esc}=ctx,g=state.game,self=g.players.find(p=>p.id===state.selfId),watch=!self;
   const round=`${g.id}:${g.round}`;
   if(round!==roundKey){selected=null;target=null;legacyCard=null;roundKey=round;}
-  if(selected&&!selected.id.startsWith('reference-')&&!visibleCard(g,selected.id))selected=null;
   if(activity!==g.activity){target=null;legacyCard=null;activity=g.activity;}
+  const guesses=guessMoves(g);
+  if(selected&&!selected.id.startsWith('reference-')&&!visibleCard(g,selected.id)&&!guesses.some(move=>`guess-${move.guess}`===selected.id))selected=null;
   const play=selected&&g.hand.some(c=>c.id===selected.id)&&g.legal.some(a=>a.cardId===selected.id);
+  const confirm=guesses.find(move=>`guess-${move.guess}`===selected?.id);
   const actor=g.players.find(p=>p.id===g.actorId),roundOver=g.phase==='round-over',last=g.lastPlay;
   const name=id=>g.players.find(p=>p.id===id)?.name;
   let lastText=last?`${name(last.playerId)} played ${names[last.card.value]}${last.targetId?` on ${name(last.targetId)}`:''}${last.guess!==null?`, guessing ${names[last.guess]}`:''}`:'';
@@ -82,9 +88,12 @@ window.LoveLetterGame=(()=>{
    else lastText=`${name(last.eliminatedId)} was eliminated by ${names[last.card.value]}`;
   }
   if(last?.blockedBy?.length)lastText+=` · Blocked by ${last.blockedBy.map(name).join(', ')}`;
-  const outcome=last?.eliminatedId||last?.blockedBy?.length?`<small class="ll-result-action">${esc(lastText)}</small>`:'';
-  const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(id=>g.players.find(p=>p.id===id).name).join(' & ')} won the round`:g.actorId===state.selfId?(g.pendingPlay?'Your turn':'You drew a card. Discard one to use its effect.'):`${actor?.name||'Someone'}'s turn`;
+  if(last?.guess)lastText+=last.eliminatedId?' · Correct guess':' · Incorrect guess';
   const move=g.pendingPlay;
+  const choosingGuess=guesses.length||move?.stage==='guess';
+  const status=g.finished?'Game complete':roundOver?`${g.roundWinners.map(name).join(' & ')} won the round`:choosingGuess
+   ?g.actorId===state.selfId?'Choose a character to guess':`Waiting for ${name(move.playerId)} to guess`
+   :g.actorId===state.selfId?(move?'Your turn':'You drew a card. Discard one to use its effect.'):`${actor?.name||'Someone'}'s turn`;
   const recipient=move?.targetId?(move.targetId===state.selfId?'You':g.players.find(p=>p.id===move.targetId)?.name):null;
   const subStatus=move?.stage==='effect'
    ? move.card.value===3?`${name(move.playerId)} and ${name(move.targetId)} compare cards`:`${name(move.playerId)} looks at ${name(move.targetId)}’s card`
@@ -93,26 +102,26 @@ window.LoveLetterGame=(()=>{
   const hand=watch?'':self.out
    ? `<div class="hand-section"><div class="hand"><span class="ll-hand-skull" role="img" aria-label="You have been eliminated">${ctx.icon('skull',128)}</span></div></div>`
    : ctx.renderCardHand(g.hand,c=>g.legal.some(a=>a.cardId===c.id),move?.targetId===state.selfId?'ll-targeted':'',card);
-  app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${g.setAside.length?3:2};--opponent-count:${Math.max(1,opponents.length)}"><i class="table-size-probe" aria-hidden="true"></i>
+  app.innerHTML=`<section class="game-page ll-game ${g.finished?'game-finished':''} ${watch?'ll-spectating':''} ${move||legacyCard?'ll-playing':''}" style="--ll-card-columns:${columns};--ll-opponent-column:${g.setAside.length?3:2};--opponent-count:${Math.max(1,opponents.length)}"><i class="table-size-probe" aria-hidden="true"></i>
    <div class="ll-top-area" style="--ll-aside-width:${g.setAside.length?'calc(var(--ll-card-w)*3 + 12px)':'0px'}">
     <div class="game-table"><div class="table-center"><div class="piles-group"><div class="pile-area deck-pile"><span class="pile-caption">Draw pile</span><div class="draw-pile">${g.deckCount?`<div class="card-back"><span class="pile-count">${g.deckCount}</span></div>`:'<div class="empty-pile"><span class="pile-count">0</span></div>'}</div></div></div><div class="battlefield ll-table ${g.setAside.length?'has-aside':''}">${g.setAside.map(c=>card(c,{tabletop:true})).join('')}</div></div></div>
     <div class="opponents player-roster">${opponents.map(opponent).join('')}</div>
    </div>
-   <div class="game-status" role="status">${self?.protected?badge('shield','You are protected'):''}${esc(status)}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
-   <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${play?`<button class="rail-button" data-ll-discard="${selected.id}">Play</button>`:''}${choices(choiceMoves(g))}</aside>
+   <div class="game-status" role="status">${self?.protected?badge('shield','You are protected'):''}${esc(status)}${self?.score?` <small class="ll-own-score">· ${self.score} ${self.score===1?'token':'tokens'}</small>`:''}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
+   <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${play?`<button class="rail-button" data-ll-discard="${selected.id}">Play</button>`:''}${confirm?'<button class="rail-button" data-ll-confirm>Select</button>':''}</aside>
    ${hand}
-   ${self?`<aside class="ll-self-strip" aria-label="Your played cards and tokens"><div class="ll-self-identity">${tokens(self)}</div>${discards(self)}</aside>`:''}${preview(g)}
-   ${g.finished?ctx.resultWindow(ctx.resultPeople(g.winners,g.winners.length===1?'wins':'win')):roundOver?ctx.resultWindow(ctx.resultPeople(g.roundWinners,'won the round')+outcome,'<button class="button result-restart" data-ll-next>Next round</button>'):''}
+   ${self?`<aside class="ll-self-strip" aria-label="Your played cards">${discards(self)}</aside>`:''}${playScene(g)}${preview()}
+   ${g.finished?ctx.resultWindow(ctx.resultPeople(g.winners,g.winners.length===1?'wins':'win')):roundOver?ctx.resultWindow(ctx.resultPeople(g.roundWinners,'won the round'),'<button class="button result-restart" data-ll-next>Next round</button><button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'):''}
   </section>`;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if((move?.stage==='target'||move?.stage==='effect')&&!reduced)positionTargetCard(move.targetId);
   if(move?.stage==='effect')showEffect(g,reduced);
-  if(!target){
+  if(!target&&move?.stage!=='guess'){
    const moves=choiceMoves(g).filter(a=>a.targetId);
    if(moves.length)ctx.choosePlayers(moves.map(a=>a.targetId),id=>{
-    target=id;
     const choices=choiceMoves(ctx.state.game).filter(a=>a.targetId===id);
     if(choices.length===1)return send(choices[0]);
+    if(!legacyCard)return send({type:'select-target',targetId:id});
+    target=id;
     refresh();
    },{required:!legacyCard});
   }
@@ -138,15 +147,18 @@ window.LoveLetterGame=(()=>{
   const front=event.target.closest('[data-ll-inspect]');
   if(front){
    const id=front.dataset.llInspect;
-   if(id.startsWith('reference-')){ctx.closeModal();inspect({id,value:Number(front.dataset.character)});}
+   if(front.closest('[data-ll-guess]'))inspect({id,value:Number(front.dataset.character)});
+   else if(id.startsWith('reference-')){ctx.closeModal();inspect({id,value:Number(front.dataset.character)});}
    else{const c=visibleCard(ctx.state.game,id);if(c)inspect(c);}
    return;
   }
   if(button?.dataset.llDiscard){resolveCard(button.dataset.llDiscard);return;}
+  if(button?.hasAttribute('data-ll-confirm')){
+   const move=guessMoves(ctx.state.game).find(move=>`guess-${move.guess}`===selected?.id);
+   return send(move);
+  }
   if(selected&&!event.target.closest('.ll-preview,.ll-game .hand [data-card]')){selected=null;refresh();}
   if(!button||button.disabled)return;
-  if(button.hasAttribute('data-ll-back')){target=null;refresh();}
-  if(button.dataset.llGuess!==undefined)send(choiceMoves(ctx.state.game).find(a=>a.targetId===target&&a.guess===Number(button.dataset.llGuess)));
   if(button.hasAttribute('data-ll-next'))send({type:'next-round'});
   if(button.hasAttribute('data-ll-reference'))ctx.openModal(help());
  });
@@ -157,17 +169,6 @@ window.LoveLetterGame=(()=>{
  function drawOrigin(){
   const board=ctx?.rect(ctx.app.querySelector('.ll-game'));
   return board?{x:board.x+8,y:board.y+board.h/2-24,w:34,h:48}:null;
- }
- function positionTargetCard(id){
-  const {app,rect,state}=ctx,node=app.querySelector('.ll-preview:is([data-phase="target"],[data-phase="effect"]) .ll-card');
-  const from=rect(node),board=rect(app.querySelector('.ll-game'));
-  const hit=id===state.selfId?app.querySelector('.hand .ll-card'):opponentHand(id);
-  const to=rect(hit)||rect(app.querySelector('.ll-last-action'));
-  if(!from||!to||!board)return;
-  const width=Math.min(from.w,Math.max(42,to.w*.66),96),scale=width/from.w,height=from.h*scale;
-  const x=Math.min(board.x+board.w-width/2-4,Math.max(board.x+width/2+4,to.x+to.w*.28));
-  const y=Math.min(board.y+board.h-height/2-4,Math.max(board.y+height/2+4,to.y+to.h*.45));
-  node.style.transform=`translate(${x-from.x-from.w/2}px,${y-from.y-from.h/2}px) scale(${scale})`;
  }
  function shownCard(g,id){
   return id===ctx.state.selfId?g.hand[0]:g.privateInfo?.playerId===id?g.privateInfo.cards[0]:null;
@@ -198,7 +199,7 @@ window.LoveLetterGame=(()=>{
    const source=rect(hand)||rect(seat(id)?.querySelector('.avatar'));
    const discard=rect(seat(id)?.querySelector('.ll-discards'));
    const side=index===0?-1:1;
-   const x=duel?center+side*width*.83:Math.max(width/2+12,Math.min(board.w-width/2-12,discard?discard.x-board.x+discard.w/2:center));
+   const x=duel?center+side*width*1.1:Math.max(center+width,Math.min(board.w-width/2-12,discard?discard.x-board.x+discard.w/2:center));
    const face=shownCard(g,id),name=g.players.find(p=>p.id===id)?.name;
    const node=document.createElement('div');
    node.className='ll-effect-card';
@@ -234,7 +235,8 @@ window.LoveLetterGame=(()=>{
    p.id,rect(p.id===state.selfId?app.querySelector('.hand .ll-card'):opponentHand(p.id))
   ]));
   const effectCards=new Map([...app.querySelectorAll('[data-ll-effect-owner]')].map(node=>[node.dataset.llEffectOwner,rect(node)]));
-  return {hands,effectCards,preview:rect(app.querySelector('.ll-preview:not([data-phase="inspect"]) .ll-card'))};
+  const guessOptions=new Map([...app.querySelectorAll('[data-ll-guess]')].map(node=>[Number(node.dataset.llGuess),rect(node)]));
+  return {hands,effectCards,guessOptions,played:rect(app.querySelector('.ll-played-cards > .ll-card'))};
  }
  function animate(before,after,geometry,previousStatus,reducedMotion){
   if(!ctx||!after)return 0;
@@ -252,11 +254,27 @@ window.LoveLetterGame=(()=>{
   const handFrom=(id,cardId)=>geometry.hand.get(cardId)||prior?.hands.get(id);
   if(pending?.stage==='reveal'&&!before.pendingPlay){
    sound('play');
-   if(!reducedMotion)flyFace(pending.card,handFrom(pending.playerId,pending.card.id)||drawOrigin(),app.querySelector('.ll-preview .ll-card'),'reveal');
+   if(!reducedMotion){
+    const to=app.querySelector('.ll-played-cards > .ll-card'),from=handFrom(pending.playerId,pending.card.id)||drawOrigin();
+    const end=rect(to),flight=flyFace(pending.card,from,to,'reveal',0,480);
+    if(flight){
+     const x=from.x+from.w/2-end.x-end.w/2,y=from.y+from.h/2-end.y-end.h/2;
+     const scaleX=from.w/end.w,scaleY=from.h/end.h;
+     const pose=(progress,angle)=>`perspective(650px) translate(${x*(1-progress)}px,${y*(1-progress)}px) scale(${scaleX+(1-scaleX)*progress},${scaleY+(1-scaleY)*progress}) rotateY(${angle}deg)`;
+     flight.node.classList.add('ll-flipping');
+     flight.animation.effect.setKeyframes([{transform:pose(0,180)},{transform:pose(.45,90),offset:.45},{transform:pose(1,0)}]);
+     flight.node.querySelector('.ll-card-face').animate([
+      {opacity:0},{opacity:0,offset:.449},{opacity:1,offset:.45},{opacity:1}
+     ],flight.animation.effect.getTiming());
+    }
+   }
   }
-  if(pending?.stage==='target'&&before.pendingPlay?.stage!=='target'&&!reducedMotion){
-   const to=app.querySelector('.ll-preview[data-phase="target"] .ll-card');
-   flyFace(pending.card,prior?.preview||handFrom(pending.playerId,pending.card.id)||drawOrigin(),to,'target',0,Math.min(850,(after.timer?.duration||1100)*.82));
+  if(pending?.guess&&!before.pendingPlay?.guess&&!reducedMotion){
+   const to=app.querySelector('.ll-played-cards > .ll-card + .ll-card'),end=rect(to);
+   if(end){
+    const from=prior?.guessOptions.get(pending.guess)||{x:end.x+end.w*.35,y:end.y+end.h*.35,w:end.w*.3,h:end.h*.3};
+    flyFace(revealedGuess(after),from,to,'guess',0,350);
+   }
   }
   if(!last||last.id===before.lastPlay?.id)return 0;
   if(!before.pendingPlay)sound('play');
@@ -266,7 +284,7 @@ window.LoveLetterGame=(()=>{
   const board=app.querySelector('.ll-game');
   board.classList.add('ll-resolving');
   if(roundDiscards.size)board.classList.add('ll-closing-round');
-  flyFace(last.card,prior?.preview||handFrom(last.playerId,last.card.id),tableCard(last.card.id),'played-discard');
+  flyFace(last.card,prior?.played||handFrom(last.playerId,last.card.id),tableCard(last.card.id),'played-discard');
   for(const p of after.players){
    const old=before.players.find(old=>old.id===p.id);
    const newDiscards=p.discards.filter(c=>c.id!==last.card.id&&!old?.discards.some(d=>d.id===c.id));

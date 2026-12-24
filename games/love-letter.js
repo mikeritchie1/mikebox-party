@@ -49,12 +49,12 @@ function finishTurn(g,index){
 export function legalActions(g,id){
  if(g.finished||g.phase==='round-over'||g.players[g.actor]?.id!==id)return [];
  const pending=g.pendingPlay;
- if(pending&&pending.stage!=='choose')return [];
+ if(pending&&!['choose','guess'].includes(pending.stage))return [];
  const p=g.players[g.actor];
  const forced=p.hand.some(c=>c.value===7)&&p.hand.some(c=>[5,6].includes(c.value));
  return p.hand.filter(c=>(!forced||c.value===7)&&(!pending||c.id===pending.card.id)).flatMap(c=>{
   const base={type:'play',cardId:c.id};if(!TARGETED_CARDS.includes(c.value))return [base];
-  const targets=g.players.filter(t=>!t.out&&(t.id===id?c.value===5:!t.protected));
+  const targets=g.players.filter(t=>!t.out&&(t.id===id?c.value===5:!t.protected)&&(pending?.stage!=='guess'||t.id===pending.targetId));
   if(!targets.length)return [base];
   return targets.flatMap(t=>c.value===1?CHARACTERS.filter(ch=>ch.value!==1).map(ch=>({...base,targetId:t.id,guess:ch.value})):[{...base,targetId:t.id}]);
  });
@@ -100,9 +100,15 @@ export function submitMove(g,id,action,context){
  if(!g.pendingPlay&&action?.type==='next-round')return act(g,id,action,context);
  const pending=g.pendingPlay;
  if(pending){
-  if(!action||!validAction(g,id,action))throw new Error('Choose a legal target and effect for this card.');
-  pending.move=action;
-  pending.stage='target';
+  if(action?.type==='select-target'){
+   if(pending.stage!=='choose'||pending.card.value!==1||!legalActions(g,id).some(move=>move.targetId===action.targetId))throw new Error('Choose a legal target for this card.');
+   pending.targetId=action.targetId;
+   pending.stage='guess';
+  }else{
+   if(!action||!validAction(g,id,action))throw new Error('Choose a legal target and effect for this card.');
+   pending.move=action;
+   pending.stage='target';
+  }
  } else {
   const moves=legalActions(g,id).filter(move=>move.cardId===action?.cardId);
   if(!moves.length||(action.type!=='reveal-card'&&!validAction(g,id,action)))throw new Error('Choose a legal card to play.');
@@ -118,7 +124,7 @@ export function submitMove(g,id,action,context){
 export function turnClock(g){
  const stage=g.pendingPlay?.stage;
  if(stage==='reveal')return {kind:'reveal',duration:850,playerIds:[]};
- if(stage==='target')return {kind:'target',duration:Math.round(1100*CARD_MOTION_SCALE),playerIds:[]};
+ if(stage==='target')return {kind:'target',duration:Math.round((g.pendingPlay.move?.guess?1350:1100)*CARD_MOTION_SCALE),playerIds:[]};
  if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
  return null;
 }
@@ -143,8 +149,8 @@ export function expireTurn(g){
 }
 export function gameView(g,id){
  const own=g.players.find(p=>p.id===id),pending=g.pendingPlay;
- const targeted=pending?.stage==='target'||pending?.stage==='effect';
- const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(targeted?{targetId:pending.move.targetId,guess:pending.move.guess}:{})}:null;
+ const targeted=pending&&['guess','target','effect'].includes(pending.stage);
+ const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(targeted?{targetId:pending.move?.targetId??pending.targetId,guess:pending.move?.guess}:{})}:null;
  let privateInfo=null;
  if(play?.stage==='effect'&&own){
   const otherId=id===play.playerId?play.targetId:play.card.value===3&&id===play.targetId?play.playerId:null;

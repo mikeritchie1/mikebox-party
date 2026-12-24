@@ -197,6 +197,7 @@ test('all city cards share the atlas template and locate each city on the map',a
     await host.screenshot({path:'test-results/pandemic-blue-atlas.png'});
     await london.click();
     await expect(london).toHaveAttribute('aria-pressed','true');
+    await expect(london).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, -12)');
     await expect(host.locator('.pandemic-card-preview')).toBeVisible();
     await expect(host.locator('.pandemic-card-preview button')).toHaveCount(0);
     expect(game.players[0].city).toBe('atlanta');
