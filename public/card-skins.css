@@ -73,6 +73,14 @@ body.in-lobby .seat strong,body.in-lobby .seat .icon-button{color:var(--felt-ink
 body.in-lobby .seat .avatar,body.in-game .opponent .avatar{border-color:var(--felt-edge)}
 body.in-lobby .empty-seat-slot{border-color:var(--felt-edge);color:var(--felt-muted);background:#15392e40}
 body.in-lobby button.empty-seat-slot:hover{background:#385e46;color:var(--felt-ink)}
+.simple-lobby .empty-seat-slot{align-items:stretch;gap:0}
+.simple-lobby .empty-seat-slot>button{flex:1 1 0;min-width:0;min-height:44px;padding:4px;font-weight:650;line-height:1.2}
+.simple-lobby .empty-seat-slot>button+button{border-left:1px dashed;border-color:inherit}
+.simple-lobby .empty-seat-slot>button:first-child{border-start-start-radius:9px;border-end-start-radius:9px}
+.simple-lobby .empty-seat-slot>button:last-child{border-start-end-radius:9px;border-end-end-radius:9px}
+.simple-lobby .empty-seat-slot>button:hover{background:#8883}
+.simple-lobby .empty-seat-slot>button:focus-visible{outline-offset:-4px}
+.game-status>.passed-badge{display:inline-block;margin-inline-start:.45em;vertical-align:middle}
 body.in-lobby .seat-ready:not(.is-ready){color:var(--felt-muted);border-color:var(--felt-edge)}
 body.in-game .opponent strong{color:var(--felt-ink)}
 body.in-game .opponent.current-player:before{background:var(--felt-gold)}

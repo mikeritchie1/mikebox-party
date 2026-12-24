@@ -1,6 +1,44 @@
 import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
 
+test('guests can move and hosts can move or add a bot to the selected slot', async ({page: host, browser, baseURL}) => {
+  await host.setViewportSize({width: 390, height: 844});
+  const context = await browser.newContext({baseURL});
+  try {
+    const guest = await context.newPage();
+    await host.goto('/?game=durak');
+    await host.getByRole('button', {name: 'Host game', exact: true}).click();
+    const code = await host.locator('.room-code').innerText();
+    await guest.goto(`/?room=${code}`);
+    await guest.locator('#join-name').fill('Guest');
+    await guest.getByRole('dialog').getByRole('button', {name: 'Join', exact: true}).click();
+    await expect(host.locator('.seat[data-slot="1"]')).toContainText('Guest');
+
+    await expect(guest.getByRole('button', {name: /Add bot to empty slot/})).toHaveCount(0);
+    await guest.getByRole('button', {name: 'Move to empty slot 8', exact: true}).click();
+    await expect(host.locator('.seat[data-slot="7"]')).toContainText('Guest');
+    await host.getByRole('button', {name: 'Add bot to empty slot 4', exact: true}).click();
+    await host.getByRole('button', {name: 'Move to empty slot 6', exact: true}).click();
+    await expect(guest.locator('.seat[data-slot="3"]')).toContainText('Chip');
+    await expect(guest.locator('.seat[data-slot="5"]')).toBeVisible();
+    await expect(guest.locator('.empty-seat-slot[data-slot="0"]')).toBeVisible();
+
+    const duration = await guest.evaluate(async () => {
+      const play = playReadySound;
+      window.readyCueCount = 0;
+      playReadySound = () => { window.readyCueCount++; return play(); };
+      return (await readySoundBuffer)?.duration;
+    });
+    expect(duration).toBeGreaterThan(0);
+    await guest.getByRole('button', {name: 'Ready', exact: true}).click();
+    await expect.poll(() => guest.evaluate(() => window.readyCueCount)).toBe(1);
+    await guest.evaluate(() => request('update-profile', {name: 'Guest', avatar: 'fox'}));
+    expect(await guest.evaluate(() => window.readyCueCount)).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
 for(const scenario of ['the initial state event is missed','browser storage is full']){
  test(`Host game opens the new lobby when ${scenario}`,async({page})=>{
   const party=createPartyServer();

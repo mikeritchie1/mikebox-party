@@ -27,6 +27,37 @@ async function start(socket) {
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 30));
 
+test('lobby seats keep their positions through moves, joins, bots and reconnects', async t => {
+  const { connect, party } = await setup(t);
+  const host = await connect(), guest = await connect(), newcomer = await connect();
+  const { code } = await ask(host, 'create-room', { name: 'Host' });
+  const { token } = await ask(guest, 'join-room', { code, name: 'Guest' });
+  const seats = () => party.rooms.get(code).players.map(p => [p.name, p.slot]);
+  assert.deepEqual(seats(), [['Host', 0], ['Guest', 1]]);
+
+  assert.equal((await ask(guest, 'move-slot', { slot: 0 })).ok, false);
+  assert.equal((await ask(guest, 'add-bot', { slot: 7 })).ok, false);
+  await ask(guest, 'set-ready', { ready: true });
+  assert.equal((await ask(guest, 'move-slot', { slot: 7 })).ok, true);
+  assert.equal(guest.state.players.find(p => p.id === guest.state.selfId).ready, true);
+  assert.equal((await ask(host, 'move-slot', { slot: 4 })).ok, true);
+  assert.equal((await ask(host, 'add-bot', { slot: 5 })).ok, true);
+  assert.equal((await ask(host, 'add-bot', { slot: 5 })).ok, false);
+  assert.equal((await ask(host, 'add-bot', { slot: 8 })).ok, false);
+  await ask(newcomer, 'join-room', { code, name: 'Newcomer' });
+  assert.deepEqual(seats(), [['Newcomer', 0], ['Host', 4], ['Chip', 5], ['Guest', 7]]);
+
+  const replacement = await connect();
+  await ask(replacement, 'join-room', { code, token });
+  assert.equal(replacement.state.players.find(p => p.id === replacement.state.selfId).slot, 7);
+  await ask(newcomer, 'set-spectating', { spectator: true });
+  assert.equal((await ask(newcomer, 'move-slot', { slot: 2 })).ok, true);
+  assert.deepEqual(seats(), [['Newcomer', 2], ['Host', 4], ['Chip', 5], ['Guest', 7]]);
+  assert.equal((await start(host)).ok, true);
+  assert.equal((await ask(replacement, 'move-slot', { slot: 0 })).ok, false);
+  assert.deepEqual(party.rooms.get(code).game.players.map(p => p.name), seats().map(([name]) => name));
+});
+
 test('server clocks expire openings and defenses, reset on cards, and keep the same deadline on Pass',async t=>{
   const {connect,party}=await setup(t,{timerScale:.04});const host=await connect(),defender=await connect(),right=await connect();
   const {code}=await ask(host,'create-room',{name:'Host'});await ask(defender,'join-room',{code,name:'Defender'});await ask(right,'join-room',{code,name:'Right'});await start(host);

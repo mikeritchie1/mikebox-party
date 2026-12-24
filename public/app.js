@@ -59,11 +59,28 @@ const reactions = [
   ['clap', 0x1f44f], ['party', 0x1f973],
 ].map(([id, code]) => ({ id, symbol: String.fromCodePoint(code) }));
 let audioContext;
+let readySoundBuffer;
 function unlockAudio() {
   try {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    readySoundBuffer ||= fetch('/sounds/ready.mp3')
+      .then(response => {
+        if (!response.ok) throw new Error('Ready sound unavailable');
+        return response.arrayBuffer();
+      })
+      .then(bytes => audioContext.decodeAudioData(bytes))
+      .catch(() => null);
     if (audioContext.state === 'suspended') return audioContext.resume().catch(() => {});
   } catch { /* Audio is optional. */ }
+}
+async function playReadySound() {
+  if (audioContext?.state !== 'running') return;
+  const buffer = await readySoundBuffer;
+  if (!buffer || audioContext.state !== 'running') return;
+  const source = audioContext.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audioContext.destination);
+  source.start();
 }
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
 document.addEventListener('click', async event => {
@@ -355,19 +372,25 @@ function finishBadge(id) {
 // Screens rebuild their seats during play. Resume an in-progress animation
 // on replacement badges, and only start a new one when the status changes.
 const badgeSelector = '.finish-badge,.passed-badge,.ll-player-badge,.sh-ready-badge,.drawing-ready-badge,.seat-ready';
+const readyBadgeSelector = '.passed-badge,.sh-ready-badge,.drawing-ready-badge,.seat-ready';
 const badgeMotion = new Map();
+let previousBadgeScreen;
 new MutationObserver(() => {
   const badges = new Map();
+  const screen = JSON.stringify([state?.code, state?.game?.id, state?.selfMemberId]);
+  let playCue = false;
   const now = performance.now();
   const duration = 480;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const badge of app.querySelectorAll(badgeSelector)) {
     const playerId = badge.dataset.badgePlayer || badge.closest('[data-player-id]')?.dataset.playerId;
     if (!playerId) continue;
-    const key = JSON.stringify([state?.code,state?.game?.id,playerId,badge.className,badge.getAttribute('aria-label')]);
+    const key = JSON.stringify([screen,playerId,badge.className,badge.getAttribute('aria-label')]);
     const prior = badgeMotion.get(key);
     const startedAt = prior?.startedAt ?? now;
     badges.set(key,{badge,startedAt});
+    if (!prior && screen === previousBadgeScreen && badge.matches(readyBadgeSelector)
+      && (!badge.matches('.seat-ready') || !state.players.find(p => p.id === playerId)?.bot)) playCue = true;
     if (reduceMotion || prior?.badge === badge || now-startedAt >= duration) continue;
     const animation = badge.animate([
       {scale:.25,opacity:0},
@@ -379,6 +402,8 @@ new MutationObserver(() => {
   }
   badgeMotion.clear();
   for (const [key,motion] of badges) badgeMotion.set(key,motion);
+  previousBadgeScreen = screen;
+  if (playCue) playReadySound();
 }).observe(app,{childList:true,subtree:true});
 
 function celebrateFinish(before, after, gameId) {
@@ -498,11 +523,28 @@ function joinUrl() {
 }
 function seatColor(id) {
   const index = state?.players.findIndex(player => player.id === id) ?? -1;
-  return index < 0 ? '' : `var(--seat-${index})`;
+  const slot = state?.players[index]?.slot ?? index;
+  return slot < 0 ? '' : `var(--seat-${slot})`;
 }
 function avatar(player, n, passed=false) {
   const connection=state?.status==='playing'||player.connected?'':'<i></i>';
-  return `<span class="avatar avatar-${n % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${passed&&!finishPlace(state.game,player.id)?'<span class="passed-badge" aria-label="Passed">'+String.fromCodePoint(0x1f44d)+'</span>':''}</span>`;
+  return `<span class="avatar avatar-${(player.slot ?? n) % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${passed ? passBadge(player.id) : ''}</span>`;
+}
+function passBadge(playerId) {
+  return finishPlace(state.game, playerId) ? '' : `<span class="passed-badge" data-badge-player="${esc(playerId)}" role="img" aria-label="Passed">&#128077;</span>`;
+}
+function lobbySeat(player, slot) {
+  if (player) {
+    const canRemove = host() && player.id !== state.hostId;
+    return `<div class="seat ${canRemove ? 'has-kick' : ''}" data-slot="${slot}">${avatar(player, slot)}<strong>${esc(player.name)}</strong>
+      ${player.ready ? `<span class="seat-ready is-ready" data-badge-player="${esc(player.id)}" aria-label="Ready">${icon('check',17)}</span>` : ''}
+      ${canRemove ? `<button class="icon-button" data-action="remove" data-id="${player.id}" aria-label="Remove ${esc(player.name)}">${icon('close',16)}</button>` : ''}</div>`;
+  }
+  const join = state.spectating;
+  return `<div class="empty-seat-slot" data-slot="${slot}">
+    ${state.selfMemberId ? `<button data-action="move-slot" data-slot="${slot}" aria-label="${join ? 'Join' : 'Move to'} empty slot ${slot+1}">${join ? 'Join slot' : 'Move slot'}</button>` : ''}
+    ${host() ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">Add bot</button>` : ''}
+  </div>`;
 }
 function renderLobby() {
   const controls=document.createElement('div');controls.className='game-header-controls lobby-header-controls';
@@ -512,6 +554,7 @@ function renderLobby() {
   controls.insertAdjacentHTML('beforeend',leaveGameButton());
   siteHeader.insertBefore(controls,profile);
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
+  const playersBySlot = new Map(state.players.map((player, index) => [player.slot ?? index, player]));
   app.innerHTML=`${state.gameId!=='durak'?'':`<div class="lobby-decor lobby-decor-left" aria-hidden="true">${artCards()}</div><div class="lobby-decor lobby-decor-right" aria-hidden="true">${artCards()}</div>`}<section class="simple-lobby">
     <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players</p></div><div class="room-invite"><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
     <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}<div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div></div>
@@ -522,7 +565,7 @@ function renderLobby() {
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
       ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
     </div>
-    <div class="seats">${state.players.map((p,i)=>`<div class="seat ${host()&&p.id!==state.hostId?'has-kick':''}">${avatar(p,i)}<strong>${esc(p.name)}</strong>${p.ready?`<span class="seat-ready is-ready" data-badge-player="${esc(p.id)}" aria-label="Ready">${icon('check',17)}</span>`:''}${host()&&p.id!==state.hostId?`<button class="icon-button" data-action="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${icon('close',16)}</button>`:''}</div>`).join('')}${Array.from({length:state.maxPlayers-state.players.length},(_,i)=>host()?`<button class="empty-seat-slot" data-action="bot" aria-label="Add bot to empty slot ${state.players.length+i+1}">${icon('plus',18)}<span>Add bot</span></button>`:'<div class="empty-seat-slot" aria-label="Empty player slot"></div>').join('')}</div>
+    <div class="seats">${Array.from({length:state.maxPlayers}, (_, slot) => lobbySeat(playersBySlot.get(slot), slot)).join('')}</div>
     </section>`;
 }
 let serverClockOffset=0;
@@ -595,7 +638,9 @@ function animateStateCards(before,after,geometry,previousStatus){
   const freshGame=before?before.id!==after.id:previousStatus==='lobby';
   const draws=after.draw?.cards||[];
   if(!draws.length||(!freshGame&&before?.draw?.id===after.draw?.id)||(!before&&previousStatus!=='lobby'))return;
-  const stagger=Math.min(35,280/draws.length);
+  const openingDeal=freshGame?after.draw.opening:null;
+  const stagger=openingDeal?.interval??Math.min(35,280/draws.length);
+  const duration=openingDeal?.flight??320;
   draws.forEach((draw,index)=>{
     const delay=drawDelay+index*stagger;
     const soundGame=after.id;setTimeout(()=>{if(state?.game?.id===soundGame)cardSound('deal');},delay);
@@ -619,7 +664,7 @@ function animateStateCards(before,after,geometry,previousStatus){
     Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:width)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration:320,delay,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'});
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:width)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration,delay,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'});
     const flight={node,animation,target:own||loveLetter?target:null};cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
     animation.finished.then(finish,finish);
@@ -684,7 +729,7 @@ function renderGame() {
         <div class="pile-area deck-pile"><span class="trump-label" aria-label="Trump: ${esc(g.trump)}"><b class="${['hearts','diamonds'].includes(g.trump) ? 'warm-suit' : ''}">${symbols[g.trump]}</b></span><div class="draw-pile ${g.deckCount===1?'last-trump':''}">${g.deckCount ? `<div class="trump-under">${card(g.trumpCard,{tabletop:true})}</div>${g.deckCount>1?`<div class="card-back"><span class="pile-count" aria-label="${g.deckCount} cards in deck">${g.deckCount}</span></div>`:'<span class="pile-count final-trump-count" aria-label="1 card in deck">1</span>'}` : '<div class="empty-pile"><span class="pile-count" aria-label="0 cards in deck">0</span></div>'}</div><span class="pile-caption">Deck</span></div>
       </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map(pair => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true})}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
     </div>
-    <div class="game-status ${statusClass}" role="status">${esc(status)}</div><aside class="game-actions">
+    <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div><aside class="game-actions">
       ${!watch ? `<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode === 'rank' ? 'Numbers' : 'Suits'}" title="Change card order">${sortMode === 'rank' ? '123' : symbols.spades + symbols.hearts}<small>${sortMode === 'rank' ? 'Numbers' : 'Suits'}</small></button>` : ''}
       ${reactionPicker()}
       <div class="turn-actions">${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}</div>
@@ -1058,7 +1103,8 @@ document.addEventListener('click', async event => {
     if(action==='decks-minus'||action==='decks-plus'){const decks=(state.options.decks??1)+(action==='decks-plus'?1:-1);await request('set-options',{...state.options,decks,startingHand:state.gameId==='shithead'?null:Math.min(state.options.startingHand,54*decks)});}
     if(action==='pandemic-difficulty')await request('set-options',{...state.options,difficulty:+button.dataset.difficulty});
     if (action === 'starting-minus' || action === 'starting-plus') await request('set-options',{...state.options,startingHand:state.options.startingHand+(action==='starting-plus'?1:-1)});
-    if (action === 'bot') await request('add-bot');
+    if (action === 'bot') await request('add-bot', { slot: Number(button.dataset.slot) });
+    if (action === 'move-slot') await request('move-slot', { slot: Number(button.dataset.slot) });
     if (action === 'remove') await request('remove-player', { id: button.dataset.id });
     if (action === 'replace') await request('replace-bot', { id: button.dataset.id });
     if (action === 'ready') await request('set-ready',{ready:!state.players.find(p=>p.id===state.selfId)?.ready});

@@ -49,14 +49,24 @@ export function createGame(seats, random = randomInt, settings = {}) {
   players.forEach((p, index) => p.hand.forEach(c => {
     if (c.suit === trumpCard.suit && c.rank < lowest) { lowest = c.rank; attacker = index; }
   }));
+  const openingDeal = { interval: Math.min(110, Math.floor(2200 / initialDraws.length)), flight: 420 };
   const game = {
-    id:randomUUID(), activity:0, lastPlayAt:{}, winners:[], drawSequence:1, drawEvents:initialDraws,
+    id:randomUUID(), activity:0, lastPlayAt:{}, winners:[], drawSequence:1, drawEvents:initialDraws, openingDeal,
     players, deck, trump: trumpCard.suit, trumpCard, options, deckSize: deckSizeFor(seats.length, options),
     discard: [], table: [], transfers: [], leadJokers: [], jokerLeader: null, round: 0, attacker, defender: 0, actor: attacker,
     phase: 'attack', taking: false, passed: [], log: [], finished: false, loser: null,
   };
   beginBout(game, attacker);
   return game;
+}
+
+export function startPresentation(game, timerScale) {
+  const { interval, flight } = game.openingDeal;
+  game.openingDealEndsAt = Date.now() + Math.round(((game.drawEvents.length - 1) * interval + flight) * timerScale);
+}
+
+export function presentationRemaining(game) {
+  return game.activity === 1 ? Math.max(0, (game.openingDealEndsAt ?? 0) - Date.now()) : 0;
 }
 
 function note(g, text) { g.log = [text, ...g.log].slice(0, 8); }
@@ -279,7 +289,7 @@ export function gameView(g, playerId) {
   const own = g.players.find(p => p.id === playerId);
   return {
     id:g.id, activity:g.activity, passedIds:g.passed.map(i=>g.players[i].id),
-    draw:{id:g.drawSequence,cards:(g.drawEvents||[]).map(d=>({playerId:d.playerId,...(d.playerId===playerId?{cardId:d.cardId}:{}),faceUp:d.cardId===g.trumpCard.id}))},
+    draw:{id:g.drawSequence,opening:g.drawSequence===1?g.openingDeal:null,cards:(g.drawEvents||[]).map(d=>({playerId:d.playerId,...(d.playerId===playerId?{cardId:d.cardId}:{}),faceUp:d.cardId===g.trumpCard.id}))},
     players: g.players.map(({ hand, ...p }) => ({ ...p, count: hand.length })),
     hand: own ? [...own.hand].sort((a, b) => (a.suit === g.trump) - (b.suit === g.trump) || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || a.rank - b.rank) : [],
     trump: g.trump, trumpCard: g.trumpCard, deckCount: g.deck.length, deckSize: g.deckSize, options: g.options,
