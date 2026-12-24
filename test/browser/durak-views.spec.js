@@ -32,16 +32,22 @@ test('Durak spectators sit around the table while a phone animates its private h
     await expect(tv.locator('.hand')).toHaveCount(0);
     for (const viewport of [{width:720,height:380},{width:1280,height:720}]) {
       await tv.setViewportSize(viewport);
+      await tv.getByRole('button',{name:'Hide top bar',exact:true}).click();
       await expect.poll(()=>tv.locator('.durak-page').evaluate(element => {
         const [top,bottom] = [...element.querySelectorAll('.opponents')];
         const topRow = top.getBoundingClientRect(), bottomRow = bottom.getBoundingClientRect();
         const avatars = [top,bottom].map(row => [...row.querySelectorAll('.avatar')].map(a=>a.getBoundingClientRect()));
         const field = element.querySelector('.battlefield').getBoundingClientRect();
+        const cards = [...bottom.querySelectorAll('.opponent-cards')].map(c=>c.getBoundingClientRect());
+        const topInset=avatars[0][0].top, bottomInset=innerHeight-avatars[1][0].bottom;
         return avatars[0][0].left < avatars[0][1].left && avatars[1][0].left > avatars[1][1].left
           && field.top>=topRow.bottom-1 && field.bottom<=bottomRow.top+1
           && avatars[1].every(a=>a.top>=bottomRow.top&&a.bottom<=bottomRow.bottom)
+          && cards.every((c,i)=>c.top>=bottomRow.top&&c.bottom<=avatars[1][i].top)
+          && topInset>=14&&bottomInset>=14&&Math.abs(topInset-bottomInset)<1
           && Math.abs(avatars[0][0].left-avatars[1][1].left)<1;
       })).toBe(true);
+      await tv.getByRole('button',{name:'Show top bar',exact:true}).click();
     }
     await expect(phone.locator('.flying-card')).toHaveCount(0);
 
@@ -81,6 +87,15 @@ test('Durak spectators sit around the table while a phone animates its private h
     await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toBeAttached();
     expect(await phone.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>
       card.getAnimations().some(animation=>animation.effect.getTiming().duration===240)))).toBe(true);
+
+    await tv.getByRole('button',{name:'Hide top bar',exact:true}).click();
+    game.winners=[game.players[0].id,game.players[2].id];
+    await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+    await expect(tv.locator('.finish-crown')).toHaveCount(2);
+    await expect.poll(()=>tv.locator('.finish-crown').evaluateAll(crowns=>crowns.every(crown=>{
+      const badge=crown.getBoundingClientRect(),row=crown.closest('.opponents').getBoundingClientRect();
+      return badge.top>=row.top+4&&badge.bottom<=row.bottom-4&&badge.bottom<=innerHeight-4;
+    }))).toBe(true);
   } finally {
     await mobile.close();
     await desktop.close();

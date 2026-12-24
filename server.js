@@ -66,7 +66,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
-  clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3');
+  clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3','sounds/reaction.mp3');
   const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
   app.get('/api/games', (_req,res)=>res.json(catalog));
   app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));

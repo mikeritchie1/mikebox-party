@@ -725,10 +725,14 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     await phone.setViewportSize({width:844,height:390});
 
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
+    const railBefore=await phone.locator('.pandemic-actions').boundingBox();
     await phone.getByRole('button',{name:'Hide top bar'}).click();
     await expect(phone.getByRole('button',{name:'Show top bar'})).toBeVisible();
+    await expect(phone.locator('.site-header')).toHaveCSS('height','0px');
+    expect(await phone.locator('.pandemic-actions').boundingBox()).toEqual(railBefore);
     await phone.getByRole('button',{name:'Show top bar'}).click();
     await expect(phone.getByRole('button',{name:'Hide top bar'})).toBeVisible();
+    expect(await phone.locator('.pandemic-actions').boundingBox()).toEqual(railBefore);
     await host.getByRole('button',{name:'Game actions'}).click();await host.getByRole('button',{name:'End actions',exact:true}).click();
     await expect.poll(()=>host.evaluate(()=>window.pandemicTestSounds)).toContain('play');
     expect(x.errors).toEqual([]);

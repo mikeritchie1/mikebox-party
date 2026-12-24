@@ -20,17 +20,25 @@ body.in-game .battlefield{align-items:flex-end;padding-top:0;padding-bottom:var(
 body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{height:var(--battle-pair-height,calc(var(--table-card-w)*1.97))}
 body.in-game .battlefield .card-pair>.table-card:not(.cover-card){transform:rotate(var(--attack-angle,-5deg))}
 body.in-game .battlefield .cover-card{top:var(--defense-offset,calc(var(--table-card-w)*.44));transform:rotate(var(--defense-angle,6deg))}
-body.in-game .game-page>.game-actions{z-index:65!important}
+body.in-game{--board-seat-inset:clamp(18px,2.7dvmin,24px)}
+body.in-game .game-page>.game-actions,
+body.in-game.hand-only .game-page>.game-actions{
+  position:fixed;
+  top:50%;
+  z-index:65!important;
+}
+body.in-game.header-hidden .game-page .opponents.player-roster:not(.opponents-bottom){padding-block-start:var(--board-seat-inset)}
+body.in-game.header-hidden .game-page:not(:has(.opponents-bottom)) .opponents.player-roster{overflow:visible}
 body.in-game:not(.tv-mode) .durak-page>.game-actions{
   --durak-action-gap:clamp(7px,1.6dvmin,15px);
   height:calc(3 * var(--action-height) + 2 * var(--durak-action-gap));
   gap:var(--durak-action-gap);
   justify-content:flex-start;
 }
-body.in-game.header-hidden .durak-page>.game-actions{top:50%}
 body.in-game .durak-page .turn-actions{gap:var(--durak-action-gap)}
 body.in-game.tv-mode .game-page.durak-page{
-  --spectator-row-height:clamp(140px,21dvmin,155px);
+  --spectator-seat-height:136px;
+  --spectator-row-height:calc(var(--spectator-seat-height) + var(--board-seat-inset) + 4px);
   --spectator-gutter:max(calc(var(--pile-rail-width,150px) + 14px),calc(var(--action-width) + 25px));
   --spectator-seat-gap:clamp(4px,1vw,18px);
   grid-template-rows:var(--spectator-row-height) minmax(0,1fr) var(--spectator-row-height);
@@ -41,13 +49,36 @@ body.in-game.tv-mode .durak-page>.opponents{
   grid-template-columns:none;
   grid-auto-flow:column;
   grid-auto-columns:calc((100% - (var(--opponent-count) - 1) * var(--spectator-seat-gap)) / var(--opponent-count));
-  align-content:center;
+  align-content:start;
   justify-content:center;
   gap:var(--spectator-seat-gap);
-  padding:4px var(--spectator-gutter);
+  padding:var(--board-seat-inset) var(--spectator-gutter) 4px;
 }
-body.in-game.tv-mode .durak-page>.opponents-bottom{grid-row:3;direction:rtl}
-body.in-game.tv-mode .durak-page>.opponents-bottom>.opponent{direction:ltr}
+body.in-game.tv-mode .durak-page>.opponents-bottom{
+  grid-row:3;
+  direction:rtl;
+  align-content:end;
+  align-items:end;
+  padding-block:4px var(--board-seat-inset);
+}
+body.in-game.tv-mode .durak-page>.opponents-bottom>.opponent{
+  direction:ltr;
+  padding-block:4px 0;
+  flex-direction:column-reverse;
+}
+body.in-game.tv-mode .durak-page>.opponents-bottom .opponent-identity{flex-direction:column-reverse}
+body.in-game.tv-mode .durak-page .opponent-identity>.avatar{margin-block:0}
+body.in-game.tv-mode .durak-page>.opponents-bottom .turn-timer{top:-4px;bottom:auto}
+body.in-game.tv-mode .durak-page .opponent>[data-action=replace]{
+  position:absolute;
+  top:0;
+  right:0;
+  width:28px;
+  height:28px;
+  min-height:28px;
+  padding:4px;
+}
+body.in-game.tv-mode .durak-page .opponents-bottom .opponent>[data-action=replace]{top:auto;bottom:0}
 body.in-game.tv-mode .durak-page>.game-table{width:100%;padding:0}
 body.in-game.tv-mode .durak-page .battlefield{align-items:center;padding:0 var(--spectator-gutter)}
 body.in-game.tv-mode .durak-page .piles-group{top:50%;transform:translateY(-50%)}
@@ -68,11 +99,11 @@ body.in-game.hand-only .durak-page .hand{justify-content:center;width:100%}
 body.in-game.hand-only .game-stage:has(.durak-page){overflow:clip}
 @media(orientation:landscape) and (max-height:540px){
   body.in-game.hand-only .durak-page{--durak-rail-inset:12px}
-  body.in-game.tv-mode .game-page.durak-page{--spectator-row-height:90px}
+  body.in-game.tv-mode .game-page.durak-page{--spectator-seat-height:86px}
 }
 @media(orientation:portrait) and (max-width:1100px){
   body.in-game.phone-device.hand-only .durak-page{--durak-rail-inset:12px}
-  body.in-game.phone-device.tv-mode .game-page.durak-page{--spectator-row-height:90px}
+  body.in-game.phone-device.tv-mode .game-page.durak-page{--spectator-seat-height:86px}
 }
 body.in-game.phone-device .durak-page .avatar>.finish-crown,
 body.in-game.phone-device:has(.durak-page) .dashboard-avatar-control>.finish-crown{

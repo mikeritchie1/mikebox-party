@@ -529,6 +529,7 @@ body.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pandemic-turn{
   inset:auto 10px calc(var(--foot) - 38px);min-height:32px;gap:10px;justify-content:center
 }
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-actions{inset:50% 10px auto auto;flex-direction:column;transform:translateY(-50%)}
+body.in-game.pandemic-playing .pandemic-page>.pandemic-actions{position:fixed;top:50%;bottom:auto;transform:translateY(-50%)}
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn{inset:5px 6px auto;justify-content:center}
 .pandemic-page .pandemic-card-preview{z-index:80;max-height:98%;overflow-y:auto}
 .pandemic-page .pandemic-card-preview .pandemic-card{flex:none}
@@ -900,6 +901,7 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode {
   flex-direction:column;
   gap:12px;
 }
+body.pandemic-playing.header-hidden .pandemic-player-content{top:var(--board-seat-inset)}
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
   --hand-h:calc(var(--hand-w) * 1.4);
   position:relative;

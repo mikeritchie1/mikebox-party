@@ -61,6 +61,7 @@ const reactions = [
 let audioContext;
 let readySoundBuffer;
 let gameOverSoundBuffer;
+let reactionSoundBuffer;
 function loadSound(name) {
   return fetch(`/sounds/${name}.mp3`)
     .then(response => {
@@ -75,6 +76,7 @@ function unlockAudio() {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     readySoundBuffer ||= loadSound('ready');
     gameOverSoundBuffer ||= loadSound('game-over');
+    reactionSoundBuffer ||= loadSound('reaction');
     if (audioContext.state === 'suspended') return audioContext.resume().catch(() => {});
   } catch { /* Audio is optional. */ }
 }
@@ -94,6 +96,10 @@ document.addEventListener('click', async event => {
   if(!control||control.matches(':disabled,[aria-disabled="true"]')||event.defaultPrevented)return;
   const menu=control.matches('.game-tile, summary, a, [data-action="back"], [data-action="close"], [data-action="rules"], [data-action="how"], [data-ll-reference]');
   await unlockAudio();
+  if (control.matches('[data-action="emoji"]')) {
+    playSound(reactionSoundBuffer);
+    return;
+  }
   if(audioContext?.state!=='running')return;
   const start=audioContext.currentTime,duration=menu ? .10 : .045;
   const tone=audioContext.createOscillator(),volume=audioContext.createGain();
@@ -1163,7 +1169,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('click', async event => {
   if(!event.target.closest('.customization-control'))setSkinMenu(false);
   if(!event.target.closest('.dashboard-avatar-control'))setAvatarMenu(false);
-  if(!event.target.closest('.emoji-control'))setEmojiOpen(false);
+  if(!event.target.closest('.emoji-control,.header-toggle'))setEmojiOpen(false);
   if (!event.target.closest('.ct-preview,[data-action=ct-preview]')) app.querySelector('.ct-preview')?.remove();
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
