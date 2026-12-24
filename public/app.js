@@ -1291,13 +1291,11 @@ function renderShitheadGame(){
 function renderLoveLetterGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
   const roundEnded=state.game.phase==='round-over'||state.game.finished;
-  const move=state.game.pendingPlay;
-  const showingEffect=move?.stage==='effect'&&(move.card.value===3||state.game.privateInfo);
-  document.body.classList.toggle('hand-only',handOnly&&!!state.selfId&&!roundEnded&&!showingEffect);
+  document.body.classList.toggle('hand-only',handOnly&&!!state.selfId&&!roundEnded);
   renderBrand(true);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
-  controls.innerHTML=gameHeaderActions(state.selfId&&!roundEnded&&!showingEffect?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  controls.innerHTML=gameHeaderActions(state.selfId&&!roundEnded?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
   const browseHand=()=>bindHandBrowsing({canFlick:()=>false,touchTap:true});
   window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing:browseHand,openModal,closeModal:()=>modal.close(),resultWindow,resultPeople,rect:cardRect,fly:flyTableCard,offset:serverClockOffset});
   browseHand();observeGameLayout();

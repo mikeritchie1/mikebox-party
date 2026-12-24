@@ -101,6 +101,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await host.emulateMedia({reducedMotion:'reduce'});
   await guest.locator('.hand [aria-label="View King (6)"]').click();await play.click();
   await guest.locator('[data-player-choice]').click();
+  await expect(tv.locator('[data-effect="king"] .card-back')).toHaveCount(2);
   await expect(tv.locator('[data-flight-kind="swap"].card-back')).toHaveCount(2);
   await expect(host.locator('.flying-card')).toHaveCount(0);
   await expect(guest.locator('.hand [aria-label="View Priest (2)"]')).toBeVisible();
@@ -112,12 +113,18 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    const playSound=cardSound;
    cardSound=kind=>{knockoutEffects.push(kind);playSound(kind);};
   });
-  await guest.getByRole('button',{name:'Hand only',exact:true}).click();await guest.locator('.hand [aria-label="View Guard (1)"]').click();
+  await guest.getByRole('button',{name:'Hand only',exact:true}).click();
+  const remaining=guest.locator('.hand [aria-label="View Princess (8)"]');
+  const original=await remaining.evaluate(card=>[card.offsetWidth,card.offsetHeight]);
+  await guest.locator('.hand [aria-label="View Guard (1)"]').click();
   await play.click();
   await expect(host.locator('.ll-play-scene[data-phase=reveal] [aria-label="Guard (1)"]')).toHaveCount(1);
   await expect(tv.locator('.game-status')).toContainText('Choosing a target');
   await expect(guest.locator('.player-choice-seat .avatar')).toBeVisible();
+  const targetedHand=guest.locator('.opponent .opponent-cards');
+  const previousHeight=await targetedHand.evaluate(node=>node.offsetHeight);
   await guest.locator('[data-player-choice]').click();await expect(guest.locator('[data-ll-guess]')).toHaveCount(7);
+  expect(await targetedHand.evaluate(node=>node.offsetHeight)).toBeGreaterThan(previousHeight);
   await expect(tv.locator('.opponent.ll-targeted')).toHaveCount(1);
   await expect(tv.locator('.opponent.ll-targeted .avatar')).toHaveCSS('outline-color','rgb(255, 107, 125)');
   await expect(tv.locator('[data-ll-guess]')).toHaveCount(0);
@@ -125,7 +132,11 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(guest.locator('.ll-preview').getByRole('img',{name:'King (6)'})).toBeVisible();
   await expect(tv.locator('.ll-played-cards .ll-card')).toHaveCount(1);
   const played=await guest.locator('.ll-played-cards .ll-card').boundingBox();
-  expect(played.y+played.height).toBeLessThan((await guest.locator('.hand .ll-card').boundingBox()).y);
+  const choices=await guest.locator('.ll-choices').boundingBox();
+  const hand=await remaining.boundingBox();
+  expect(await remaining.evaluate(card=>[card.offsetWidth,card.offsetHeight])).toEqual(original);
+  expect(played.y+played.height).toBeLessThan(hand.y);
+  expect(choices.y+choices.height).toBeLessThan(hand.y);
   await guest.locator('.game-actions').getByRole('button',{name:'Select',exact:true}).click();
   await Promise.all([
    expect(host.locator('.game-status')).toContainText('Target: You'),
@@ -135,6 +146,8 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
    expect(tv.locator('.ll-played-cards [aria-label="King (6)"]')).toHaveCount(1),
    expect(guest.locator('[data-ll-guess]')).toHaveCount(0),
   ]);
+  await expect(tv.locator('.ll-verdict')).toHaveText('Correct');
+  await expect(tv.locator('.opponent.ll-targeted .opponent-cards .ll-card')).toHaveAttribute('aria-label','King (6)');
   await Promise.all([
    expect(tv.locator('.game-status')).toContainText(/Guest eliminated .* with Guard/),
    expect(tv.locator('[data-flight-kind="played-discard"]')).toHaveCount(1),
@@ -147,8 +160,11 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(host.locator('.game-status .ll-skull')).toHaveCount(0);
   await expect(tv.locator('.opponent').getByRole('img',{name:'Eliminated',exact:true})).toHaveCSS('animation-name','ll-skull-pop');
   expect(await host.evaluate(()=>knockoutEffects.filter(kind=>kind==='knockout'))).toEqual(['knockout']);
+  await expect(tv.locator('.ll-token-flight')).toBeVisible();
+  await expect(tv.locator('.game-result')).toBeHidden();
   await expect(host.locator('.game-result')).toContainText('won the round');await expect(guest.locator('.game-result')).toContainText('won the round');await expect(guest.getByRole('button',{name:'Next round',exact:true})).toHaveCount(0);await expect(host.getByRole('button',{name:'Next round',exact:true})).toBeVisible();expect(g.roundWinners).toEqual([room.players[1].id]);
   await expect(tv.locator('.game-result')).not.toContainText('eliminated');
+  await expect(tv.locator('.game-result')).toBeVisible();
   await expect(tv.locator('.ll-last-action')).toHaveText(/Guest eliminated .* with Guard/);
   await expect(host.getByRole('button',{name:'Restart',exact:true})).toBeVisible();
   await expect(host.getByRole('button',{name:'Go to lobby',exact:true})).toBeVisible();
@@ -189,7 +205,7 @@ test('Baron brings both cards together before discarding the losing card',async(
   const comparison=page.locator('[data-effect="baron"]');
   await expect(comparison.getByRole('button',{name:'King (6)'})).toBeVisible();
   await expect(comparison.getByRole('button',{name:'Handmaid (4)'})).toBeVisible();
-  await expect(tv.locator('[data-effect="baron"] .ll-effect-card .card-back')).toHaveCount(2);
+  await expect(tv.locator('[data-effect="baron"]')).toHaveCount(0);
   expect(g.players[1].out).toBe(false);
   const clash=await comparison.locator('.ll-effect-card').evaluateAll(nodes=>nodes.map(node=>{
    const frames=node.getAnimations()[0].effect.getKeyframes();
@@ -279,7 +295,7 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
   await expect(preview).toHaveCount(0);
   await expect(page.locator('.player-choice-seat .avatar')).toHaveCount(3);
   g.pendingPlay=null;
-  g.finished=true;g.phase='finished';g.winners=[g.players[0].id];g.actor=-1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect(page.locator('.game-result')).toBeVisible();await expect(page.locator('.game-result')).toHaveCSS('background-color','rgba(53, 19, 29, 0.72)');expect(await page.locator('.game-result-content').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).a)).toBeGreaterThanOrEqual(.7);
+  g.finished=true;g.phase='finished';g.winners=[g.players[0].id];g.actor=-1;g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));await expect(page.locator('.game-result')).toBeVisible();await expect(page.locator('.game-result')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');expect(await page.locator('.game-result-content').evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).a)).toBeGreaterThanOrEqual(.7);
  }finally{await page.goto('about:blank');await party.close();}
 });
 

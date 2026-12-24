@@ -60,9 +60,22 @@ test('Guard publishes the target before the confirmed guess and waits before sco
  assert.equal(turnClock(g).kind,'target');
  assert.equal(g.lastPlay,null);
  expireTurn(g);
+ assert.equal(turnClock(g).kind,'verdict');
+ assert.equal(gameView(g,null).pendingPlay.matchedCard,null);
+ assert.equal(g.lastPlay,null);
+ expireTurn(g);
  assert.equal(g.players[1].out,false);
  assert.equal(g.lastPlay.guess,5);
  assert.equal(g.players[0].discards[0].id,id);
+ const hit=fixture([1,8],6),played=hit.players[0].hand[0],held=hit.players[1].hand[0];
+ submitMove(hit,'p0',{type:'play',cardId:played.id,targetId:'p1',guess:6});
+ expireTurn(hit);
+ assert.equal(gameView(hit,null).pendingPlay.matchedCard,undefined);
+ expireTurn(hit);
+ assert.deepEqual(gameView(hit,null).pendingPlay.matchedCard,held);
+ assert.equal(hit.players[1].out,false);
+ expireTurn(hit);
+ assert.equal(hit.players[1].out,true);
 });
 test('Priest reveals only to its player; no hand, draw, reserve or legal-action leaks to spectators',()=>{
  const g=fixture([2,8],6),shown=g.players[1].hand[0];

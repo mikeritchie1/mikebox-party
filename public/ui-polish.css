@@ -248,7 +248,3 @@ body.in-lobby .site-header{gap:16px}
 body.in-lobby .lobby-header-controls>[data-action=leave]{width:40px!important;height:40px!important;min-height:40px!important;padding:8px;border:1px solid #e98585;border-radius:50%;flex-shrink:0}
 @media(max-width:600px) and (orientation:portrait){body.in-lobby .site-header{gap:6px;padding:0 10px}body.in-lobby .lobby-header-controls{gap:4px;min-width:0}body.in-lobby .header-join-room{font-size:9px;padding:6px;margin-right:0}body.in-lobby .profile-name{max-width:45px}}
 @media(orientation:landscape) and (max-height:540px){body.in-lobby .site-header{gap:8px}body.in-lobby .profile-name{font-size:10px;max-width:85px}body.in-lobby .dashboard-avatar-control{width:34px;height:34px;min-height:34px}body.in-lobby .lobby-header-controls>[data-action=leave]{width:34px!important;height:34px!important;min-height:34px!important;padding:6px}}
-
-body.in-game.love-letter-theme .game-page > .game-result{
-  background:#35131db8;
-}

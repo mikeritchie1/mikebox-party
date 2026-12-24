@@ -3,7 +3,7 @@ import { CARD_MOTION_SCALE } from '../game.js';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
 export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
 const TARGETED_CARDS=[1,2,3,5,6];
-const EFFECT_DURATION={2:2800,3:2100};
+const EFFECT_DURATION={2:3100,3:2400,6:1500};
 export const CHARACTERS=Object.freeze([
  {value:1,name:'Guard',count:5,effect:'Guess another player\'s character. You cannot guess Guard.'},
  {value:2,name:'Priest',count:2,effect:'Privately see another player\'s card.'},
@@ -124,8 +124,9 @@ export function submitMove(g,id,action,context){
 export function turnClock(g){
  const stage=g.pendingPlay?.stage;
  if(stage==='reveal')return {kind:'reveal',duration:850,playerIds:[]};
- if(stage==='target')return {kind:'target',duration:Math.round((g.pendingPlay.move?.guess?1350:1100)*CARD_MOTION_SCALE),playerIds:[]};
+ if(stage==='target')return {kind:'target',duration:g.pendingPlay.move?.guess?1500:Math.round(900*CARD_MOTION_SCALE),playerIds:[]};
  if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
+ if(stage==='verdict')return {kind:'verdict',duration:1100,playerIds:[]};
  return null;
 }
 export function expireTurn(g){
@@ -138,8 +139,15 @@ export function expireTurn(g){
   if(!pending.move){pending.stage='choose';g.activity++;return g;}
   if(pending.move.targetId){pending.stage='target';g.activity++;return g;}
  }
- if(pending.stage==='target'&&pending.move?.targetId&&EFFECT_DURATION[pending.card.value]){
-  pending.stage='effect';g.activity++;return g;
+ if(pending.stage==='target'){
+  if(pending.move?.guess){
+   const held=g.players.find(p=>p.id===pending.move.targetId).hand[0];
+   pending.matchedCard=held?.value===pending.move.guess?held:null;
+   pending.stage='verdict';g.activity++;return g;
+  }
+  if(pending.move?.targetId&&EFFECT_DURATION[pending.card.value]){
+   pending.stage='effect';g.activity++;return g;
+  }
  }
  if(pending.move){
   g.pendingPlay=null;
@@ -149,10 +157,11 @@ export function expireTurn(g){
 }
 export function gameView(g,id){
  const own=g.players.find(p=>p.id===id),pending=g.pendingPlay;
- const targeted=pending&&['guess','target','effect'].includes(pending.stage);
- const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(targeted?{targetId:pending.move?.targetId??pending.targetId,guess:pending.move?.guess}:{})}:null;
+ const targeted=pending&&['guess','target','effect','verdict'].includes(pending.stage);
+ const play=pending?{card:pending.card,playerId:pending.playerId,stage:pending.stage,...(targeted?{targetId:pending.move?.targetId??pending.targetId,guess:pending.move?.guess}:{}),
+  ...(pending.stage==='verdict'?{matchedCard:pending.matchedCard}:{})}:null;
  let privateInfo=null;
- if(play?.stage==='effect'&&own){
+ if(play?.stage==='effect'&&own&&[2,3].includes(play.card.value)){
   const otherId=id===play.playerId?play.targetId:play.card.value===3&&id===play.targetId?play.playerId:null;
   const shown=otherId&&g.players.find(p=>p.id===otherId)?.hand.find(c=>c.id!==play.card.id);
   if(shown)privateInfo={kind:play.card.value===2?'priest':'baron',playerId:otherId,cards:[shown]};
