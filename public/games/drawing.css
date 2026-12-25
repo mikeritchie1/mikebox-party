@@ -599,10 +599,23 @@ body.drawing-theme .drawing-game .drawing-unready {
   border-color:var(--chrome-edge);
 }
 @media(prefers-reduced-motion:no-preference) {
+  body.drawing-theme .drawing-game [data-draw-focus]:enabled {
+    animation:drawing-mode-glow 2.6s ease-in-out infinite;
+  }
   body.drawing-theme .drawing-game .drawing-ready:not(.drawing-unready):enabled {
     animation:lobby-ready-glow 1.7s ease-in-out infinite;
   }
 }
+body.drawing-theme .drawing-game [data-draw-focus] {
+  background:#eee5ff;
+  border-color:#8062ad;
+  color:#51317f;
+}
+@keyframes drawing-mode-glow {
+  0%,100% {box-shadow:0 0 0 0 #9670d000;filter:brightness(1)}
+  50% {box-shadow:0 0 18px 5px #9670d077;filter:brightness(1.12)}
+}
+body.drawing-theme .drawing-game:not(.is-focused) .drawing-page:has(canvas[aria-label="Drawing canvas"]) {cursor:pointer;user-select:none;-webkit-user-select:none}
 body.drawing-theme .drawing-game:not(.is-focused) > .drawing-workspace.has-booklet-nav {
   --nav-column:calc(var(--book-rail-size) + var(--book-rail-gap));
   grid-template-columns:minmax(var(--nav-column),1fr) auto minmax(var(--nav-column),1fr);

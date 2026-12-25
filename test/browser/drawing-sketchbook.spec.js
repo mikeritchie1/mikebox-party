@@ -54,16 +54,26 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
    const tray=await page.locator('.drawing-tools').boundingBox();
    expect(Math.abs(tray.x+tray.width/2-(drawingPage.x+drawingPage.width/2))).toBeLessThan(2);
   }
-  await page.locator('canvas').click();
+  await expect(page.getByText('Click on page to draw',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-draw-focus]')).toHaveCSS('animation-name','drawing-mode-glow');
+  const previewCanvas=await page.locator('canvas').boundingBox();
+  await page.mouse.move(previewCanvas.x+previewCanvas.width*.3,previewCanvas.y+previewCanvas.height*.4);
+  await page.mouse.down();await page.mouse.move(previewCanvas.x+previewCanvas.width*.7,previewCanvas.y+previewCanvas.height*.6,{steps:10});await page.mouse.up();
   await expect(page.locator('body')).not.toHaveClass(/drawing-focus/);
-  await expect.poll(()=>g.drafts[self]?.strokes.length||0).toBe(1);
+  expect(g.drafts[self]?.strokes.length||0).toBe(0);
+  await page.locator('canvas').click();
+  await expect(page.locator('body')).toHaveClass(/drawing-focus/);
+  await expect(page.getByText('Click on page to draw',{exact:true})).toBeHidden();
+  expect(g.drafts[self]?.strokes.length||0).toBe(0);
+  await expect(page.getByRole('button',{name:'Exit draw mode',exact:true})).toHaveCSS('animation-name','drawing-mode-glow');
+  await page.getByRole('button',{name:'Exit draw mode',exact:true}).click();
   const permanentControls=()=>page.locator('.drawing-actions .emoji-toggle').evaluateAll(controls=>controls.map(button=>{
    const {x,y}=button.getBoundingClientRect();return [x,y];
   }));
   const controlPositions=await permanentControls();
   await page.getByRole('button',{name:'Draw mode',exact:true}).click();
   await expect(page.locator('body')).toHaveClass(/drawing-focus/);
-  await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeVisible();
+  await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeVisible();
   expect(await permanentControls()).toEqual(controlPositions);
   await expect(page.locator('.booklet-nav:not(.drawing-ready):visible')).toHaveCount(0);
   await expect(page.locator('.drawing-workspace > #drawing-ready')).toBeVisible();

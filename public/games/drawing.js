@@ -30,7 +30,7 @@ window.DrawingGame=(()=>{
   }
   function updateCursor(){
     if(!surface)return;
-    const active=editable();
+    const active=focused&&editable();
     const painting=active&&tool!=='pan';
     surface.classList.toggle('is-brush',painting);surface.classList.toggle('is-pan',active&&tool==='pan');
     const ring=ctx.app.querySelector('.brush-cursor');if(!ring)return;
@@ -81,9 +81,29 @@ window.DrawingGame=(()=>{
     requestAnimationFrame(()=>{fit();updateCursor();});
   }
   function bindCanvas(){
+    const page=surface.closest('.drawing-page');
+    let tap=null;
+    page.addEventListener('pointerdown',e=>{
+      if(focused||!editable()||e.button!==0)return;
+      if(!e.isPrimary){tap=null;return;}
+      tap={id:e.pointerId,x:e.clientX,y:e.clientY};
+      page.setPointerCapture(e.pointerId);
+    });
+    page.addEventListener('pointermove',e=>{
+      if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap=null;
+    });
+    page.addEventListener('pointercancel',()=>{tap=null;});
+    page.addEventListener('pointerup',e=>{
+      const enter=tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8;
+      tap=null;
+      if(enter&&!focused)setFocus(true);
+    });
+    surface.addEventListener('keydown',e=>{
+      if(!focused&&editable()&&['Enter',' '].includes(e.key)){e.preventDefault();setFocus(true);}
+    });
     surface.addEventListener('pointerleave',()=>{cursorPoint=null;updateCursor();});
     surface.addEventListener('pointerdown',e=>{
-      if(!editable())return;
+      if(!focused||!editable())return;
       e.preventDefault();surface.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));
       if(pointers.size===2){if(active){strokes.pop();active=null;}const p=[...pointers.values()];gesture={distance:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),middle:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}};paint();return;}
       if(pointers.size===1&&editable()&&tool!=='pan'){
@@ -101,7 +121,7 @@ window.DrawingGame=(()=>{
     });
     const end=e=>{pointers.delete(e.pointerId);if(pointers.size<2)gesture=null;if(active){active=null;save();}};
     surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',end);
-    surface.addEventListener('wheel',e=>{if(!editable())return;e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,local(e));},{passive:false});
+    surface.addEventListener('wheel',e=>{if(!focused||!editable())return;e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,local(e));},{passive:false});
     observer=new ResizeObserver(()=>{if(focused)paint();else fit();});observer.observe(surface);
   }
   function toolIcon(name){const paths={brush:'M4 16 15 5l4 4L8 20H4v-4M14 6l4 4',eraser:'m4 14 9-10 7 7-9 10H7l-3-4v-3M10 8l7 7',pan:'M9 12V5a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v5l2-2 2 2-5 7H9l-6-8 2-2 4 4',undo:'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',redo:'m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"></path></svg>`;}
@@ -391,7 +411,7 @@ window.DrawingGame=(()=>{
     }else{
       const draw=g.phase==='drawing';
       const readyButton=`<button class="drawing-ready ${draw?'booklet-nav booklet-next':''}" id="drawing-ready" type="${draw?'button':'submit'}">Ready</button>`;
-      body=draw?paper('<canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>',readyButton)+tools()
+      body=draw?paper('<div class="drawing-task">Click on page to draw</div><canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>',readyButton)+tools()
         :paper(`<form class="drawing-word-form phrase-entry"><label for="drawing-phrase">${source?'What does this drawing show?':'Type a word or phrase'}</label><input id="drawing-phrase" aria-label="Word or phrase" maxlength="${g.phraseLimit}" autocomplete="off" value="${ctx.esc(text)}">${readyButton}</form>`);
     }
     let action='';
@@ -552,6 +572,6 @@ window.DrawingGame=(()=>{
   const turnChoices=[30,60,90,120,null],turnLabels=['30 seconds','1 minute','1.5 minutes','2 minutes','No time limit'];
   function lobbyOptions(state,host){const index=turnChoices.indexOf(state.options.turnSeconds);return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-drawing-time="-1" aria-label="Previous turn duration" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${turnLabels[index<0?1:index]}</output><button data-drawing-time="1" aria-label="Next turn duration" ${!host||index===turnChoices.length-1?'disabled':''}>&#8250;</button></div>`;}
   document.addEventListener('click',async event=>{const button=event.target.closest('[data-drawing-time]');if(!button||button.disabled)return;const index=turnChoices.indexOf(state.options.turnSeconds),next=Math.max(0,Math.min(turnChoices.length-1,index+Number(button.dataset.drawingTime)));try{await request('set-options',{turnSeconds:turnChoices[next]});}catch(error){toast(error.message);}});
-  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet until everyone is done. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Draw right on the booklet or select Draw mode for a larger canvas. Exit draw mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
+  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet until everyone is done. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Tap the drawing page or select Draw mode to draw. The booklet shows a preview until you enter Draw mode. Exit draw mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
   return {render,unmount,help,lobbyOptions};
 })();
