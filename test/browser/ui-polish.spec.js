@@ -52,7 +52,7 @@ test('drawing keeps dashboard colors, shared header alignment, readable seats, r
   await page.getByRole('button',{name:'Draw mode',exact:true}).click();
   const canvas=await page.locator('canvas').boundingBox();await page.mouse.move(canvas.x+canvas.width*.45,canvas.y+canvas.height*.45);
   await expect(page.locator('.brush-cursor')).toBeVisible();const before=await page.locator('.brush-cursor').evaluate(e=>e.getBoundingClientRect().width);
-  await page.getByRole('slider',{name:'Brush size'}).fill('80');await page.mouse.move(canvas.x+canvas.width*.45,canvas.y+canvas.height*.45);
+  await page.getByRole('button',{name:'Large brush',exact:true}).click();await page.mouse.move(canvas.x+canvas.width*.45,canvas.y+canvas.height*.45);
   expect(await page.locator('.brush-cursor').evaluate(e=>e.getBoundingClientRect().width)).toBeGreaterThan(before);
   await page.getByRole('button',{name:'Move page',exact:true}).click();await expect(page.locator('canvas')).toHaveCSS('cursor','grab');
   await page.getByRole('button',{name:'Exit draw mode',exact:true}).click();

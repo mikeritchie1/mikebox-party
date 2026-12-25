@@ -4,6 +4,7 @@ window.DrawingGame=(()=>{
   let reading=false, draft=null;
   let frame=null, bookPending=false,wheel={time:0,delta:0,turned:false};
   const SIZE=4096, colors=['#202124','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#a855f7'];
+  const sizePresets=[{name:'Small',brush:6,eraser:20},{name:'Medium',brush:12,eraser:40},{name:'Large',brush:28,eraser:80}];
   const motions=new Set();
   function unmount(){focused=false;document.body.classList.remove('drawing-focus');const header=document.querySelector('.site-header');if(header)header.inert=document.body.classList.contains('header-hidden');clearTimeout(saveTimer);saveTimer=null;clearInterval(clockTimer);observer?.disconnect();key='';frame=null;surface=null;cursorPoint=null;active=null;gesture=null;pointers.clear();motions.forEach(animation=>animation.cancel());}
   function local(e,element=surface){
@@ -130,7 +131,17 @@ window.DrawingGame=(()=>{
     observer=new ResizeObserver(()=>{if(focused)paint();else fit();});observer.observe(surface);
   }
   function toolIcon(name){const paths={brush:'M4 16 15 5l4 4L8 20H4v-4M14 6l4 4',eraser:'m4 14 9-10 7 7-9 10H7l-3-4v-3M10 8l7 7',pan:'M9 12V5a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v5l2-2 2 2-5 7H9l-6-8 2-2 4 4',undo:'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',redo:'m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"></path></svg>`;}
-  function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><div class="drawing-brush-settings"><input type="color" aria-label="Brush color" value="${color}"><label class="brush-size">Size <input type="range" aria-label="Brush size" min="1" max="120" value="${brush}"></label></div><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}"></button>`).join('')}</div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
+  function updateSizeButtons(){
+    const kind=tool==='eraser'?'eraser':'brush';
+    const group=ctx.app.querySelector('.drawing-brush-settings');
+    group?.setAttribute('aria-label',kind==='eraser'?'Eraser size':'Brush size');
+    ctx.app.querySelectorAll('[data-draw-size]').forEach(button=>{
+      const preset=sizePresets[Number(button.dataset.drawSize)];
+      button.setAttribute('aria-label',`${preset.name} ${kind}`);
+      button.setAttribute('aria-pressed',String(preset[kind]===(kind==='eraser'?eraser:brush)));
+    });
+  }
+  function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><div class="drawing-brush-settings" role="group" aria-label="Brush size">${sizePresets.map((preset,index)=>`<button type="button" data-draw-size="${index}" aria-label="${preset.name} brush" aria-pressed="${brush===preset.brush}" style="--size-preview:${[3,7,12][index]}px">${preset.name}</button>`).join('')}</div><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}"></button>`).join('')}</div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
   function paper(content,entry=''){
     const g=ctx.state.game,r=g.reveal,composing=['text','drawing'].includes(g.phase);
     const number=r?(r.cover?'Cover':`${r.pageIndex+1} / ${r.pageCount}`):composing?`${g.round+1} / ${g.totalRounds}`:'';
@@ -452,12 +463,16 @@ window.DrawingGame=(()=>{
       if(a==='fit')return fit();if(a==='in'||a==='out')return zoomAt(a==='in'?1.3:1/1.3);
       if(!editable())return;
       if(a==='undo'&&strokes.length)redo.push(strokes.pop());else if(a==='redo'&&redo.length)strokes.push(redo.pop());
-      else if(['brush','eraser','pan'].includes(a)){tool=a;ctx.app.querySelectorAll('[data-draw]').forEach(v=>v.setAttribute('aria-pressed',String(v.dataset.draw===tool)));const slider=ctx.app.querySelector('[type=range]');slider.value=tool==='eraser'?eraser:brush;slider.setAttribute('aria-label',tool==='eraser'?'Eraser size':'Brush size');}
+      else if(['brush','eraser','pan'].includes(a)){tool=a;ctx.app.querySelectorAll('[data-draw]').forEach(v=>v.setAttribute('aria-pressed',String(v.dataset.draw===tool)));updateSizeButtons();}
       paint();scheduleSave();
     });
-    const colorInput=ctx.app.querySelector('[type=color]');colorInput?.addEventListener('input',e=>{color=e.target.value;});
-    ctx.app.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{color=b.dataset.color;colorInput.value=color;});
-    ctx.app.querySelector('[type=range]')?.addEventListener('input',e=>{if(tool==='eraser')eraser=+e.target.value;else brush=+e.target.value;updateCursor();});
+    ctx.app.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{color=b.dataset.color;});
+    ctx.app.querySelectorAll('[data-draw-size]').forEach(button=>button.onclick=()=>{
+      const preset=sizePresets[Number(button.dataset.drawSize)];
+      if(tool==='eraser')eraser=preset.eraser;else brush=preset.brush;
+      updateSizeButtons();updateCursor();
+    });
+    updateSizeButtons();
     if(keepFocus)setFocus(true);
     updateStatus();tick();clockTimer=setInterval(tick,200);
     const game=ctx.app.querySelector('.drawing-game');

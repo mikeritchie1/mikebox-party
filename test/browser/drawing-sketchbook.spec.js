@@ -30,6 +30,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   const square=async locator=>{
    const box=await layoutBox(locator);
    expect(box.width).toBeCloseTo(box.height,0);
+   if(await locator.evaluate(el=>el.tagName==='BUTTON'))expect(await locator.evaluate(el=>{
+    const text=[...el.childNodes].find(node=>node.nodeType===Node.TEXT_NODE&&node.textContent.trim());
+    if(!text)return true;const range=document.createRange();range.selectNodeContents(text);
+    const box=el.getBoundingClientRect();return [...range.getClientRects()].every(rect=>rect.left>=box.left+5&&rect.right<=box.right-5&&rect.top>=box.top+4&&rect.bottom<=box.bottom-4);
+   })).toBe(true);
    return box.width;
   };
   const buttonSize=await square(page.locator('form #drawing-ready'));
@@ -72,7 +77,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeVisible();
   await expect(page.locator('.booklet-nav:not(.drawing-ready):visible')).toHaveCount(0);
   await expect(page.locator('.drawing-actions > #drawing-ready')).toBeVisible();
-  const exitBox=await layoutBox(page.locator('[data-draw-focus]')),readyBox=await layoutBox(page.locator('#drawing-ready'));
+  const exitBox=await layoutBox(page.locator('[data-draw-focus]')),readyBox=await layoutBox(page.locator('#drawing-ready')),emojiBox=await layoutBox(page.locator('.drawing-actions .emoji-control'));
+  expect(readyBox.x).toBeCloseTo(emojiBox.x,0);expect(readyBox.width).toBeCloseTo(emojiBox.width,0);
+  await square(page.locator('[data-draw-focus]'));await square(page.locator('#drawing-ready'));
+  await expect(page.locator('.drawing-tools input[type=range],.drawing-tools input[type=color]')).toHaveCount(0);
+  for(const name of ['Small','Large','Medium']){await page.getByRole('button',{name:`${name} brush`,exact:true}).click();await expect(page.getByRole('button',{name:`${name} brush`,exact:true})).toHaveAttribute('aria-pressed','true');}
   expect(readyBox.y).toBeGreaterThanOrEqual(exitBox.y+exitBox.height);expect(readyBox.x).toBeCloseTo(exitBox.x,0);
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const canvas=await layoutBox(page.locator('canvas')),tools=await layoutBox(page.locator('.drawing-tools'));
   if(mobile){expect(await page.locator('.drawing-tools').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);expect(canvas.height).toBeGreaterThan(viewport.height-70);expect(canvas.width).toBeGreaterThan(viewport.width-250);expect(tools.x+tools.width).toBeLessThanOrEqual(canvas.x);const brushTarget=await page.getByRole('button',{name:'Brush',exact:true}).boundingBox();expect(brushTarget.width).toBeGreaterThanOrEqual(44);expect(brushTarget.height).toBeGreaterThanOrEqual(44);}else {expect(canvas.height).toBeGreaterThan(preview.height);expect(tools.y).toBeGreaterThanOrEqual(canvas.y+canvas.height);}
@@ -96,6 +105,7 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   const held=page.locator('.held-booklet');
   await expect(held).toContainText("Player's booklet");
   const heldBounds=await layoutBox(held);
+  await square(page.getByRole('button',{name:'Volunteer',exact:true}));
   const volunteerBounds=await layoutBox(page.getByRole('button',{name:'Volunteer',exact:true}));
   expect(volunteerBounds.y+volunteerBounds.height).toBeLessThan(heldBounds.y);
   expect(volunteerBounds.x+volunteerBounds.width/2).toBeCloseTo(heldBounds.x+heldBounds.width/2,0);

@@ -93,7 +93,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     await expect(holder).toContainText("Guesser's booklet");
     await expect(holder).toHaveCSS('background-color',seatColors[2]);
     const inkCount=await pages[1].evaluate(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v>0).length;});expect(inkCount).toBeGreaterThan(100);
-    await pages[1].getByRole('button',{name:'Eraser',exact:true}).click();await expect(pages[1].getByRole('slider',{name:'Eraser size'})).toBeVisible();
+    await pages[1].getByRole('button',{name:'Eraser',exact:true}).click();await expect(pages[1].getByRole('group',{name:'Eraser size'})).toBeVisible();
     // The browser can reconnect and recover the same private page from autosaved ink.
     await expect.poll(()=>pages[2].evaluate(async()=>{const me=state.players.find(p=>p.id===state.selfId);await request('update-profile',{name:me.name,avatar:me.avatar});return state.game.draft?.strokes?.length||0;})).toBeGreaterThan(0);
     await pages[2].reload();await pages[2].locator('[data-turn]:enabled').click();await expect(pages[2].locator('canvas')).toBeVisible();
