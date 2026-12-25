@@ -668,6 +668,12 @@ window.PandemicGame=(()=>{
     })):[];
     const drawDuration=cardMotionDuration(260);
     animateArrivals(page,drawn,'draw',drawDuration,drawDuration);
+    for(const [id,dest] of to.cards){
+      const source=from.cards.get(id);
+      if(!source||source.zone!==dest.zone||!g.players.some(p=>p.id===dest.zone))continue;
+      const node=arrivalCard(page,dest.zone,0,id),dx=source.rect.x-dest.rect.x,dy=source.rect.y-dest.rect.y;
+      if(node&&(Math.abs(dx)>1||Math.abs(dy)>1))node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:cardMotionDuration(240),easing:'ease-out'}).id='card-reflow';
+    }
     const drawnIds=new Set(drawn.map(({player,index})=>player.hand?.[index]?.id));
     let nextStart=drawn.length*drawDuration;
     function fly(html,start,end,kind,discard,cardId,landscape=discard==='infection'){

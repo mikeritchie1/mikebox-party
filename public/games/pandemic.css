@@ -626,6 +626,7 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
   --foot: 112px;
 }
 .pandemic-page .p-arriving{display:none}
+.pandemic-page .pandemic-opponent-hand .pandemic-card.p-arriving{display:flex;visibility:hidden}
 .p-flight[data-recipient]>.pandemic-card-back{width:100%;height:100%}
 .pandemic-page{--pandemic-active:#74ef91}
 .pandemic-page .pandemic-opponent.active .avatar,

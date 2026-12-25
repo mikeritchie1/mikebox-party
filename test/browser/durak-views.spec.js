@@ -23,11 +23,11 @@ test('Durak spectators sit around the table while a phone animates its private h
         const hand=app.querySelector('.durak-page .hand');
         const backs=app.querySelector('.durak-page .opponent-count');
         if(!hand&&!backs)return;
-        const count=hand?hand.querySelectorAll('.playing-card:not([hidden])').length:Number(backs.textContent);
+        const count=hand?hand.querySelectorAll('.playing-card:not([hidden]):not(.draw-arriving)').length:Number(backs.textContent);
         if(window.dealCounts.at(-1)!==count)window.dealCounts.push(count);
         if(count===6)observer.disconnect();
       });
-      observer.observe(app,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+      observer.observe(app,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class']});
     });
     await Promise.all([trackDeal(phone),trackDeal(tv)]);
     await phone.getByRole('button',{name:'Ready',exact:true}).click();
@@ -40,8 +40,15 @@ test('Durak spectators sit around the table while a phone animates its private h
     const dealt = phone.locator('.flying-card[data-draw-card]').first();
     await expect(dealt).toBeAttached();
     await expect(dealt).toHaveClass(/playing-card/);
+    await expect(dealt).toHaveAttribute('data-flip','draw');
+    await expect(dealt.locator('.flight-flip-side.card-back')).toHaveCount(1);
+    const dealtId=await dealt.getAttribute('data-draw-card');
+    const reserved=phone.locator(`.hand [data-card="${dealtId}"]`);
+    await expect(reserved).toHaveClass(/draw-arriving/);
+    const reservedPosition=await reserved.evaluate(node=>cardRect(node));
     const stockFlight=tv.locator('.flying-card[data-flight-kind="deal"]').first();
     await expect(stockFlight).toBeAttached();
+    await expect(stockFlight).not.toHaveAttribute('data-flip','draw');
     expect(await stockFlight.evaluate(node=>{
       const deck=document.querySelector('.draw-pile>.card-back'),frames=node.getAnimations()[0].effect.getKeyframes();
       return !!deck&&node.classList.contains('card-back')&&getComputedStyle(node).boxShadow==='none'&&Math.abs(node.offsetWidth-deck.offsetWidth)<=1&&getComputedStyle(node).backgroundColor===getComputedStyle(deck).backgroundColor&&new DOMMatrix(frames.at(-1).transform).a<1;
@@ -51,6 +58,9 @@ test('Durak spectators sit around the table while a phone animates its private h
       const y = new DOMMatrix(animation.effect.getKeyframes()[0].transform).m42;
       return parseFloat(card.style.top) + y + card.offsetHeight <= 0;
     })).toBe(true);
+    await expect(reserved).not.toHaveClass(/draw-arriving/);
+    const landedPosition=await reserved.evaluate(node=>cardRect(node));
+    expect(Math.abs(reservedPosition.x-landedPosition.x)).toBeLessThan(1);
     await expect(tv.locator('.opponents:not(.opponents-bottom) .opponent')).toHaveCount(2);
     await expect(tv.locator('.opponents-bottom .opponent')).toHaveCount(2);
     await expect(tv.locator('.hand')).toHaveCount(0);
@@ -114,6 +124,8 @@ test('Durak spectators sit around the table while a phone animates its private h
     await phone.getByRole('button',{name:'Pass',exact:true}).click();
     await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveClass(/card-back/);
     await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveCSS('box-shadow','none');
+    await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveAttribute('data-flip','discard');
+    await expect(tv.locator('.flying-card[data-flight-kind="discard"] .flight-flip-side.playing-card').first()).toHaveCount(1);
     await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toBeAttached();
     await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toHaveClass(/playing-card/);
     await expect(phone.locator('.hand .playing-card:visible')).toHaveCount(23);

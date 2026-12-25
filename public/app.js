@@ -696,6 +696,7 @@ function beyondHand(rect) {
 }
 function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duration=380){
   if(!from||!to)return;
+  const flipDiscard=kind==='discard'&&renderCard!==opponentCardBack&&c?.rank!==undefined;
   if(kind==='discard')renderCard=opponentCardBack;
   const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
   const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
@@ -706,12 +707,22 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   target?.classList.add('draw-arriving');gameStage.append(node);
   const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/width},${from.h/height})`;
   const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+  if(flipDiscard)animateCardFlip(node,animation,'discard',c);
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
   const flight={node,animation,target,leavingHandOf};trackLoveLetterFlight(flight);cardFlights.push(flight);
   const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
   return flight;
 }
 function opponentCardBack(){return '<div class="card-back"></div>';}
+function animateCardFlip(node,animation,direction,face){
+  const template=document.createElement('template');
+  template.innerHTML=direction==='draw'?opponentCardBack():card(face,{tabletop:true});
+  const side=template.content.firstElementChild;side.classList.add('flight-flip-side');side.removeAttribute('data-visible-card');side.setAttribute('aria-hidden','true');node.append(side);
+  const {duration,delay}=animation.effect.getTiming(),timing={duration,delay,fill:'both',easing:'linear'};
+  node.dataset.flip=direction;
+  node.animate([{rotate:'y 0deg'},{rotate:`y ${direction==='draw'?'-90deg':'90deg'}`,offset:.5},{rotate:'y 0deg'}],timing);
+  side.animate([{opacity:1,offset:0},{opacity:1,offset:.499},{opacity:0,offset:.5},{opacity:0,offset:1}],timing);
+}
 
 function queueDurakArrivals(data,before,geometry,previousStatus,priorOpening) {
   const game=data.game;
@@ -719,8 +730,8 @@ function queueDurakArrivals(data,before,geometry,previousStatus,priorOpening) {
   if(data.opening?.phase==='waiting')return;
   const sameGame=before?.id===game.id;
   const now=performance.now();
-  function enqueue(kind,playerId,cardId,face,from,delay,duration) {
-    const entry={gameId:game.id,kind,playerId,cardId,face,from,duration,landsAt:now+delay+cardMotionDuration(duration)};
+  function enqueue(kind,playerId,cardId,face,from,delay,duration,faceUp=false) {
+    const entry={gameId:game.id,kind,playerId,cardId,face,from,duration,faceUp,landsAt:now+delay+cardMotionDuration(duration)};
     durakArrivals.push(entry);
     entry.timer=setTimeout(()=>startDurakArrival(entry),delay);
   }
@@ -746,15 +757,15 @@ function queueDurakArrivals(data,before,geometry,previousStatus,priorOpening) {
       const flight=timing?.flight??610,elapsedFlight=openingDeal?Math.max(0,elapsed-delay):0;
       if(elapsedFlight>=cardMotionDuration(flight))return;
       enqueue('deal',draw.playerId,draw.cardId,face,draw.faceUp?geometry.trump:geometry.deck,
-        Math.max(0,delay-elapsed),Math.max(1,flight-elapsedFlight/(Number(document.body.dataset.cardMotionScale)||1.5)));
+        Math.max(0,delay-elapsed),Math.max(1,flight-elapsedFlight/(Number(document.body.dataset.cardMotionScale)||1.5)),!!draw.faceUp);
     });
   }
 }
 
 function showDurakArrivals(page, through=-Infinity) {
   const incoming=durakArrivals.filter(entry=>entry.gameId===state.game.id&&entry.landsAt>through);
-  const ownCards=new Set(incoming.filter(entry=>entry.playerId===state.selfId).map(entry=>entry.cardId));
-  for(const card of page.querySelectorAll('.hand [data-card]'))card.hidden=ownCards.has(card.dataset.card);
+  const ownCards=new Map(incoming.filter(entry=>entry.playerId===state.selfId).map(entry=>[entry.cardId,entry]));
+  for(const card of page.querySelectorAll('.hand [data-card]')){const entry=ownCards.get(card.dataset.card);card.hidden=!!entry&&!entry.reserved;card.classList.toggle('draw-arriving',!!entry&&!!entry.reserved);}
   for(const row of page.querySelectorAll('.opponent-cards[data-total-cards]')){
     const playerId=row.closest('[data-player-id]').dataset.playerId;
     const count=Math.max(0,Number(row.dataset.totalCards)-incoming.filter(entry=>entry.playerId===playerId).length);
@@ -770,11 +781,17 @@ function startDurakArrival(entry) {
   if(!page||state?.game?.id!==entry.gameId)return;
   const own=entry.playerId===state.selfId;
   const row=page.querySelector(`[data-player-id="${entry.playerId}"] .opponent-cards`);
-  showDurakArrivals(page,entry.landsAt);
-  const target=own?page.querySelector(`.hand [data-card="${entry.cardId}"]`)
-    :[...(row?.querySelectorAll('i:not([hidden])')??[])].at(-1);
-  const to=cardRect(target);
-  showDurakArrivals(page);
+  let target,to;
+  if(own){
+    const previous=new Map([...page.querySelectorAll('.hand .playing-card:not([hidden]):not(.draw-arriving)')].map(node=>[node,cardRect(node)]));
+    for(const node of previous.keys())for(const animation of node.getAnimations())if(animation.id==='card-reflow')animation.cancel();
+    for(const pending of durakArrivals)if(pending.gameId===entry.gameId&&pending.playerId===entry.playerId)pending.reserved=true;
+    entry.started=true;showDurakArrivals(page);
+    target=page.querySelector(`.hand [data-card="${CSS.escape(entry.cardId)}"]`);to=cardRect(target);
+    for(const [node,from] of previous)if(from)animateCardReflow(node,from,240);
+  }else{
+    showDurakArrivals(page,entry.landsAt);target=[...(row?.querySelectorAll('i:not([hidden])')??[])].at(-1);to=cardRect(target);showDurakArrivals(page);
+  }
   const handView=document.body.classList.contains('hand-only');
   const deck=page.querySelector('.draw-pile');
   const source=entry.from??cardRect(deck.querySelector('.card-back')??deck.querySelector('.trump-under,.empty-pile'));
@@ -787,6 +804,7 @@ function startDurakArrival(entry) {
   if(!to){landDurakArrival(entry);return;}
   const from=handView?beyondHand(to):source??beyondHand(to);
   const flight=flyTableCard(entry.face,from,to,entry.kind,0,null,entry.face?card:opponentCardBack,entry.duration);
+  if(own&&entry.kind==='deal'&&entry.face&&!entry.faceUp)animateCardFlip(flight.node,flight.animation,'draw');
   if(own&&entry.face){const playable=state.opening||state.game.legal.some(a=>a.cardId===entry.cardId);flight.node.style.filter=playable?'none':'brightness(.78)';}
   flight.arrivalOf=entry.gameId;
   if(entry.kind==='deal'){
@@ -814,6 +832,7 @@ function landDurakArrival(entry) {
   durakArrivals=durakArrivals.filter(other=>other!==entry);
   const page=app.querySelector('.durak-page');
   if(!page||state?.game?.id!==entry.gameId)return;
+  if(entry.playerId===state.selfId){showDurakArrivals(page);return;}
   const selector=entry.playerId===state.selfId?'.hand .playing-card':`[data-player-id="${entry.playerId}"] .opponent-cards i`;
   const previous=new Map([...page.querySelectorAll(selector)].filter(node=>!node.hidden).map(node=>[node,cardRect(node)]));
   for(const node of previous.keys()){
@@ -945,6 +964,7 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
     const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+    if(own&&!draw.faceUp)animateCardFlip(node,animation,'draw');
     const flight={node,animation,target:own||loveLetter?target:null};if(loveLetter)trackLoveLetterFlight(flight);cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
     animation.finished.then(finish,finish);
@@ -1365,7 +1385,7 @@ function renderCardTableGame() {
     siteHeader.insertBefore(controls, document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML = gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.CardTableGame.render({ app, state, esc, avatar, rect:cardRect, fly:flyTableCard, handOnly:handOnly&&!!state.selfId });
+  window.CardTableGame.render({ app, state, esc, avatar, rect:cardRect, fly:flyTableCard, flip:animateCardFlip, handOnly:handOnly&&!!state.selfId });
 }
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only');

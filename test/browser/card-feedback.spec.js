@@ -6,6 +6,7 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
  try{
   await page.goto(`http://127.0.0.1:${party.http.address().port}`);await page.getByRole('button',{name:game,exact:true}).click();await page.getByRole('button',{name:'Host game',exact:true}).click();
   await page.locator('[data-action=bot]').first().click();await page.locator('[data-action=ready]').click();await page.locator('[data-action=start]').click();await expect(page.locator('.hand')).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>state.opening)).toBe(null);
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game,sh=game==='Shithead';
   if(game==='Durak')await expect(page.locator('.hand .playing-card:visible')).toHaveCount(6);
   await page.evaluate(()=>{window.feedback=[];const fly=flyTableCard,sound=cardSound;flyTableCard=(c,from,to,kind,...rest)=>{const flight=fly(c,from,to,kind,...rest);if(flight)feedback.push({kind,id:c?.id,from,to,faceUp:flight.node.classList.contains('playing-card')});return flight;};cardSound=kind=>{feedback.push({sound:kind});sound(kind);};});
@@ -40,5 +41,6 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   expect(await page.evaluate(()=>feedback.some(f=>f.sound==='discard'))).toBe(true);
   await expect(page.locator('.discard-pile .pile-count')).not.toHaveText('0');
   await expect(page.locator('.flying-card')).toHaveCount(0);
+  expect(await page.evaluate(()=>{const box=cardRect(app.querySelector('.discard-pile'));const flight=flyTableCard(null,box,box,'discard',0,null,opponentCardBack);const flipped=flight.node.hasAttribute('data-flip');flight.animation.cancel();return flipped;})).toBe(false);
  }finally{await page.goto('about:blank');await party.close();}
 });

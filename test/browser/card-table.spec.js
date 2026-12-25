@@ -73,6 +73,8 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     await expect(spectatorTable.locator('.ct-card')).toHaveCount(0);
     await guest.getByRole('button', { name: 'Draw a card' }).click();
     await expect(guestHand.locator('.ct-card')).toHaveCount(7);
+    await expect(guest.locator('.flying-card[data-flip="draw"] .flight-flip-side.card-back')).toHaveCount(1);
+    await expect(guestHand.locator('.ct-card.draw-arriving')).toHaveCount(1);
     await expect(page.locator('.ct-title p')).toHaveText('1059 in the deck');
     await guest.reload();
     await expect(guestHand.locator('.ct-card')).toHaveCount(7);

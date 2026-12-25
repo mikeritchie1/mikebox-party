@@ -23,7 +23,7 @@
       <button class="button dark full" data-action="close">Close</button>`;
   }
 
-  function render({ app, state, esc, avatar, rect, fly, handOnly }) {
+  function render({ app, state, esc, avatar, rect, fly, flip, handOnly }) {
     const { game, selfId, players } = state;
     const scroll = [...app.querySelectorAll('.ct-strip')].map(strip => strip.scrollLeft);
     const positions = new Map([...app.querySelectorAll('.ct-card')].map(card=>[card.dataset.card,rect(card)]));
@@ -79,7 +79,8 @@
           const copy=card.cloneNode(true);
           copy.removeAttribute('data-card');
           copy.removeAttribute('data-action');
-          fly(null,origin,to,'card-table',0,card,()=>copy.outerHTML,600);
+          const flight=fly(null,origin,to,'card-table',0,card,()=>copy.outerHTML,600);
+          if(flight&&card.dataset.location==='hand'&&!from)flip(flight.node,flight.animation,'draw');
           continue;
         }
         const dx=from.x-to.x,dy=from.y-to.y;
