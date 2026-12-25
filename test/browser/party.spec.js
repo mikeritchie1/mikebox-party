@@ -284,7 +284,7 @@ test('dashboard saves profiles, prefills names, rejects duplicates, and offers c
     await page.screenshot({path:'test-results/durak-lobby-felt.png',fullPage:true});
     await startGame(page,[guest]);
     await expect(page.locator('.hand')).toBeVisible();
-    expect(await page.locator('.game-header-controls').evaluate(e=>[...e.children].map(c=>c.classList.contains('customization-control')?'customization':c.classList.contains('spectator-control')?'spectators':c.dataset.action||'room'))).toEqual(['room','spectators','rules','hand-toggle','fullscreen','customization','leave']);
+    expect(await page.locator('.game-header-controls').evaluate(e=>[...e.children].map(c=>c.classList.contains('voice-controls')?'voice':c.classList.contains('customization-control')?'customization':c.classList.contains('spectator-control')?'spectators':c.dataset.action||'room'))).toEqual(['room','spectators','rules','hand-toggle','fullscreen','voice','customization','leave']);
     await page.getByRole('button',{name:'How to play',exact:true}).click();
     await expect(page.locator('.quick-rules')).toContainText('Turns last 30 seconds by default');
     await expect(page.locator('.help-profile')).toHaveCount(0);

@@ -58,9 +58,9 @@ test('Shithead shares lobbies and private views, supports direct plays, ace retu
     await expect(host.locator('.opponent-cards')).toHaveCount(1);
     expect(await host.locator('.discard-area').evaluate(area=>
       area.querySelector('.pile-caption').getBoundingClientRect().bottom<=area.querySelector('.discard-pile').getBoundingClientRect().top)).toBe(true);
-    expect(await host.evaluate(()=>state.game.timer.duration)).toBe(45000);
-    const headerOrder=await host.locator('.game-header-controls').evaluate(el=>[...el.children].map(child=>child.classList.contains('customization-control')?'customization':child.classList.contains('spectator-control')?'spectators':child.dataset.action||'room'));
-    expect(headerOrder.slice(0,2)).toEqual(['room','spectators']);expect(headerOrder.slice(-2)).toEqual(['customization','leave']);
+    await expect.poll(()=>host.evaluate(()=>state.game.timer?.duration)).toBe(45000);
+    const headerOrder=await host.locator('.game-header-controls').evaluate(el=>[...el.children].map(child=>child.classList.contains('voice-controls')?'voice':child.classList.contains('customization-control')?'customization':child.classList.contains('spectator-control')?'spectators':child.dataset.action||'room'));
+    expect(headerOrder.slice(0,2)).toEqual(['room','spectators']);expect(headerOrder.slice(-3)).toEqual(['voice','customization','leave']);
     await host.getByRole('button',{name:'Hand only',exact:true}).click();
     await expect(host.locator('body')).toHaveClass(/hand-only/);
     await expect(host.locator('.hand')).toBeVisible();

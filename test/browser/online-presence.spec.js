@@ -22,7 +22,7 @@ test('online players can be followed and invited from any room',async({browser})
    expect(await alice.locator('.lobby-controls').evaluate(row=>{const add=row.querySelector('.add-player').getBoundingClientRect(),left=row.querySelector('.lobby-leave').getBoundingClientRect(),box=row.getBoundingClientRect();return Math.abs(add.top-left.top)<1&&Math.abs(add.height-left.height)<1&&Math.abs(add.right-box.right)<2;})).toBe(true);
   }
   await alice.getByRole('button',{name:'Add player',exact:true}).click();await expect(alice.getByRole('dialog')).toContainText('Cara');await expect(alice.locator('.online-dialog')).toHaveCSS('text-align','center');await expect(alice.getByRole('dialog')).not.toContainText('Invite someone online');await expect(alice.getByRole('dialog')).not.toContainText('Bob');
-  await alice.getByRole('button',{name:/Cara.*Invite/}).click();await expect(cara.locator('.invitation-notice')).toContainText('Alice');await expect(cara.locator('.invitation-notice-avatar')).toBeVisible();await cara.locator('.invitation-notice').click();await expect(cara.locator('.invitation-game-image')).toHaveAttribute('src','/images/games/durak.webp');await expect(cara.locator('.invitation-route')).toContainText('Durak');await expect(cara.locator('.online-dialog')).toHaveCSS('text-align','center');await cara.getByRole('dialog').getByRole('button',{name:'Join game'}).click();
+  await alice.getByRole('button',{name:/Cara.*On dashboard/}).click();await expect(cara.locator('.invitation-notice')).toContainText('Alice');await expect(cara.locator('.invitation-notice-avatar')).toBeVisible();await cara.locator('.invitation-notice').click();await expect(cara.locator('.invitation-game-image')).toHaveAttribute('src','/images/games/durak.webp');await expect(cara.locator('.invitation-route')).toContainText('Durak');await expect(cara.locator('.online-dialog')).toHaveCSS('text-align','center');await cara.getByRole('dialog').getByRole('button',{name:'Join game'}).click();
   await expect(cara.locator('.simple-lobby')).toBeVisible();await expect(bob.locator('.seat strong').filter({hasText:'Cara'})).toHaveCount(1);
   await bob.getByRole('button',{name:'Add player',exact:true}).click();await expect(bob.getByRole('dialog')).toContainText('No other players are online');await bob.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();
   for(const player of [alice,bob,cara])await player.getByRole('button',{name:'Ready',exact:true}).click();
@@ -50,11 +50,11 @@ test('an invitation never moves someone out of another room until accepted',asyn
   const [host,guest]=await Promise.all(contexts.map(context=>context.newPage()));await Promise.all([host,guest].map(page=>page.goto(`${base}/?game=durak`)));
   await host.getByRole('button',{name:'Host game'}).click();await guest.getByRole('button',{name:'Host game'}).click();
   const original=await guest.locator('.room-code').first().innerText(),destination=await host.locator('.room-code').first().innerText();
-  await host.getByRole('button',{name:'Add player'}).click();await host.getByRole('button',{name:/Guest.*Invite/}).click();
+  await host.getByRole('button',{name:'Add player'}).click();await host.getByRole('button',{name:/Guest.*In lobby/}).click();
   await expect(guest.locator('.invitation-notice')).toBeVisible();await guest.locator('.invitation-notice').click();
   await expect(guest.getByRole('dialog')).toContainText('Joining will leave your current room');
   await guest.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();await expect(guest.locator('.room-code').first()).toHaveText(original);
-  await host.getByRole('button',{name:'Add player'}).click();await host.getByRole('button',{name:/Guest.*Invite/}).click();await guest.locator('.invitation-notice').click();await guest.getByRole('dialog').getByRole('button',{name:'Join game'}).click();
+  await host.getByRole('button',{name:'Add player'}).click();await host.getByRole('button',{name:/Guest.*In lobby/}).click();await guest.locator('.invitation-notice').click();await guest.getByRole('dialog').getByRole('button',{name:'Join game'}).click();
   await expect(guest.locator('.room-code').first()).toHaveText(destination);
   await guest.evaluate(()=>socket.disconnect());await guest.evaluate(()=>socket.connect());await expect.poll(()=>guest.evaluate(()=>state?.code)).toBe(destination);
  }finally{for(const context of contexts)await context.close();await party.close();}

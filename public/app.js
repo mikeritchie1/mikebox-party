@@ -58,7 +58,22 @@ const reactions = [
   ['sad', 0x1f622], ['angry', 0x1f621], ['cool', 0x1f60e], ['think', 0x1f914],
   ['clap', 0x1f44f], ['party', 0x1f973],
 ].map(([id, code]) => ({ id, symbol: String.fromCodePoint(code) }));
-let audioContext;
+let audioContext, soundOutput;
+const roomVoice = window.createRoomVoice(socket, {
+  getAudioContext: () => {
+    unlockAudio();
+    return audioContext;
+  },
+  notify: toast,
+  updateControls: () => {
+    if (soundOutput) soundOutput.gain.value = Number(roomVoice.soundOn);
+    for (const group of document.querySelectorAll('.voice-controls')) {
+      const focused = group.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+      group.innerHTML = voiceButtons();
+      if (focused) group.querySelector(`[data-action="${focused}"]`)?.focus({ preventScroll: true });
+    }
+  },
+});
 let readySoundBuffer;
 let gameOverSoundBuffer;
 let reactionSoundBuffer;
@@ -74,6 +89,11 @@ function loadSound(name) {
 function unlockAudio() {
   try {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (!soundOutput) {
+      soundOutput = audioContext.createGain();
+      soundOutput.gain.value = Number(roomVoice.soundOn);
+      soundOutput.connect(audioContext.destination);
+    }
     readySoundBuffer ||= loadSound('ready');
     gameOverSoundBuffer ||= loadSound('game-over');
     reactionSoundBuffer ||= loadSound('reaction');
@@ -86,7 +106,7 @@ async function playSound(bufferPromise) {
   if (!buffer || audioContext.state !== 'running') return;
   const source = audioContext.createBufferSource();
   source.buffer = buffer;
-  source.connect(audioContext.destination);
+  source.connect(soundOutput);
   source.start();
 }
 function playReadySound() { return playSound(readySoundBuffer); }
@@ -96,7 +116,7 @@ socket.on('time-up', () => {
   [[880,.09],[1760,.025]].forEach(([frequency,level])=>{
     const tone=audioContext.createOscillator(),gain=audioContext.createGain();tone.type='sine';tone.frequency.setValueAtTime(frequency,now);
     gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(level,now+.01);gain.gain.exponentialRampToValueAtTime(.001,now+.7);
-    tone.connect(gain).connect(audioContext.destination);tone.start(now);tone.stop(now+.71);tone.onended=()=>{tone.disconnect();gain.disconnect();};
+    tone.connect(gain).connect(soundOutput);tone.start(now);tone.stop(now+.71);tone.onended=()=>{tone.disconnect();gain.disconnect();};
   });
 });
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
@@ -117,7 +137,7 @@ document.addEventListener('click', async event => {
   volume.gain.setValueAtTime(.001,start);
   volume.gain.exponentialRampToValueAtTime(.055,start+.006);
   volume.gain.exponentialRampToValueAtTime(.001,start+duration);
-  tone.connect(volume).connect(audioContext.destination);
+  tone.connect(volume).connect(soundOutput);
   tone.start(start);tone.stop(start+duration);
   tone.onended=()=>{tone.disconnect();volume.disconnect();};
 },true);
@@ -130,7 +150,7 @@ function knockoutSound() {
   volume.gain.setValueAtTime(.001,start);
   volume.gain.exponentialRampToValueAtTime(.24,start+.012);
   volume.gain.exponentialRampToValueAtTime(.001,end);
-  tone.connect(volume).connect(audioContext.destination);
+  tone.connect(volume).connect(soundOutput);
   tone.start(start);tone.stop(end);
   tone.onended=()=>{tone.disconnect();volume.disconnect();};
 }
@@ -144,7 +164,7 @@ function cardSound(kind) {
   const source = audioContext.createBufferSource(); source.buffer = buffer;
   const filter = audioContext.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = kind === 'page' ? 1450 : kind === 'discard' ? 800 : kind === 'collect' ? 1100 : kind==='deal' ? 1700 : 2200;
   const gain = audioContext.createGain(); gain.gain.value = .15;
-  source.connect(filter).connect(gain).connect(audioContext.destination); source.start();
+  source.connect(filter).connect(gain).connect(soundOutput); source.start();
   source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
 }
 function drawingSound(kind){
@@ -152,7 +172,7 @@ function drawingSound(kind){
   if(kind==='volunteer')return playSound(readySoundBuffer);
   if(!audioContext||audioContext.state!=='running')return;
   const now=audioContext.currentTime,notes=[659.25,880];
-  notes.forEach((frequency,index)=>{const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+index*.075;oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.19);oscillator.connect(gain).connect(audioContext.destination);oscillator.start(start);oscillator.stop(start+.2);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};});
+  notes.forEach((frequency,index)=>{const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+index*.075;oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.19);oscillator.connect(gain).connect(soundOutput);oscillator.start(start);oscillator.stop(start+.2);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};});
 }
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
@@ -190,14 +210,18 @@ function onlineControl(){
   return `<div class="spectator-control online-control ${onlineOpen?'expanded':''}" style="--spectator-count:${onlinePlayers.length}"><div class="spectator-roster online-roster" aria-label="Online players" aria-hidden="${!onlineOpen}" ${!onlineOpen?'inert':''}>${onlinePlayers.map(p=>`<button class="spectator-avatar" data-action="online-player" data-id="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</button>`).join('')}</div><button class="icon-button spectator-toggle" data-action="online-toggle" aria-label="Online players" aria-expanded="${onlineOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${onlinePlayers.length} online players">${onlinePlayers.length}</span></button></div>`;
 }
 function onlinePerson(p){return `<div class="online-person"><span class="avatar avatar-0">${avatarContent(p.avatar,p.avatarImage)}</span><strong>${esc(p.name)}</strong></div>`;}
+function onlineGameStatus(player){
+  const game = player.gameId && gameDefinition(player.gameId);
+  if (!game || player.status === 'dashboard') return '<span class="online-location">On dashboard</span>';
+  return `<span class="online-game"><img src="/images/games/${encodeURIComponent(game.id)}.webp" alt="" width="40" height="40"><span><strong>${esc(game.title)}</strong><small>${player.status==='playing'?'In game':'In lobby'}</small></span></span>`;
+}
 function openOnlinePlayer(id){
   const player=onlinePlayers.find(p=>p.id===id);if(!player)return toast('This player is no longer online.');
-  const status=player.status==='dashboard'?'On the dashboard':`${player.status==='playing'?'Playing':'In a lobby'} - ${gameDefinition(player.gameId)?.title||'Game'}`;
-  openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(player)}<p>${esc(status)}</p><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div></div>`);
+  openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(player)}${onlineGameStatus(player)}<div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div></div>`);
 }
 function openInvitePlayers(){
   const candidates=onlinePlayers.filter(p=>!p.sameRoom);
-  openModal(`<div class="online-dialog"><h2 id="modal-title">Add player</h2><div class="online-invite-list">${candidates.length?candidates.map(p=>`<button class="online-invite-row" data-action="send-invite" data-id="${esc(p.id)}">${onlinePerson(p)}<span>Invite</span></button>`).join(''):'<p>No other players are online.</p>'}</div><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button></div></div>`);
+  openModal(`<div class="online-dialog"><h2 id="modal-title">Add player</h2><div class="online-invite-list">${candidates.length?candidates.map(p=>`<button class="online-invite-row" data-action="send-invite" data-id="${esc(p.id)}">${onlinePerson(p)}${onlineGameStatus(p)}</button>`).join(''):'<p>No other players are online.</p>'}</div><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button></div></div>`);
 }
 function showInvitation(){
   if(!pendingInvitation)return;
@@ -215,7 +239,7 @@ function roomHeaderPrefix(extra='') {
 }
 function spectatorControl() {
   const spectators=state.spectators||[];
-  return `<div class="spectator-control ${spectatorsOpen?'expanded':''}" style="--spectator-count:${spectators.length}"><div class="spectator-roster" aria-label="Spectators" aria-hidden="${!spectatorsOpen}" ${!spectatorsOpen?'inert':''}>${spectators.map(p=>`<span class="spectator-avatar" data-spectator-id="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</span>`).join('')}</div><button class="icon-button spectator-toggle" data-action="spectators" aria-label="Spectators" aria-expanded="${spectatorsOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${spectators.length} spectators">${spectators.length}</span></button></div>`;
+  return `<div class="spectator-control ${spectatorsOpen?'expanded':''}" style="--spectator-count:${spectators.length}"><div class="spectator-roster" aria-label="Spectators" aria-hidden="${!spectatorsOpen}" ${!spectatorsOpen?'inert':''}>${spectators.map(p=>`<span class="spectator-avatar" data-spectator-id="${p.id}" data-voice-member="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</span>`).join('')}</div><button class="icon-button spectator-toggle" data-action="spectators" aria-label="Spectators" aria-expanded="${spectatorsOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${spectators.length} spectators">${spectators.length}</span></button></div>`;
 }
 function setSpectatorsOpen(open) {
   spectatorsOpen=open;
@@ -223,7 +247,12 @@ function setSpectatorsOpen(open) {
   control.classList.toggle('expanded',open);control.querySelector('.spectator-toggle').setAttribute('aria-expanded',String(open));
   const roster=control.querySelector('.spectator-roster');roster.inert=!open;roster.setAttribute('aria-hidden',String(!open));
 }
-function skinPicker() { return `<div class="customization-control ${skinMenuOpen?'expanded':''} ${gameSkinsOpen?'skins-expanded':''}"><button class="icon-button customization-toggle" data-action="skin-toggle" aria-label="${skinMenuOpen?'Close customization':'Customization'}" aria-expanded="${skinMenuOpen}">${icon('settings',21)}</button><div class="customization-games" ${!skinMenuOpen?'inert':''} aria-hidden="${!skinMenuOpen}"><button class="game-skins-toggle" data-action="game-skins" aria-label="Durak skins" aria-expanded="${gameSkinsOpen}"><span aria-hidden="true">♠</span></button><div class="custom-skin-row" ${!skinMenuOpen||!gameSkinsOpen?'inert':''} aria-hidden="${!skinMenuOpen||!gameSkinsOpen}">${cardSkins.map(s=>`<button class="skin-option" data-skin="${s.id}" data-action="choose-skin" aria-label="${s.name}" aria-pressed="${s.id===cardSkin}"><span class="skin-swatch"></span><small>${s.name}</small></button>`).join('')}</div></div></div>`; }
+function voiceButtons(){
+  const sound = roomVoice.soundOn, mic = roomVoice.microphoneOn;
+  return `<button class="icon-button voice-toggle" data-action="toggle-sound" aria-label="Sound" title="Sound ${sound?'on':'off'}" aria-pressed="${sound}">${sound?'&#128266;':'&#128263;'}</button>
+    <button class="icon-button voice-toggle" data-action="toggle-mic" aria-label="Microphone" title="Microphone ${mic?'on':'off'}" aria-pressed="${mic}">&#127908;</button>`;
+}
+function skinPicker() { return `<div class="voice-controls">${voiceButtons()}</div><div class="customization-control ${skinMenuOpen?'expanded':''} ${gameSkinsOpen?'skins-expanded':''}"><button class="icon-button customization-toggle" data-action="skin-toggle" aria-label="${skinMenuOpen?'Close customization':'Customization'}" aria-expanded="${skinMenuOpen}">${icon('settings',21)}</button><div class="customization-games" ${!skinMenuOpen?'inert':''} aria-hidden="${!skinMenuOpen}"><button class="game-skins-toggle" data-action="game-skins" aria-label="Durak skins" aria-expanded="${gameSkinsOpen}"><span aria-hidden="true">♠</span></button><div class="custom-skin-row" ${!skinMenuOpen||!gameSkinsOpen?'inert':''} aria-hidden="${!skinMenuOpen||!gameSkinsOpen}">${cardSkins.map(s=>`<button class="skin-option" data-skin="${s.id}" data-action="choose-skin" aria-label="${s.name}" aria-pressed="${s.id===cardSkin}"><span class="skin-swatch"></span><small>${s.name}</small></button>`).join('')}</div></div></div>`; }
 function setSkinMenu(open) {
   skinMenuOpen=open;if(!open)gameSkinsOpen=false;const control=document.querySelector('.customization-control');if(!control)return;
   control.classList.toggle('expanded',open);control.classList.toggle('skins-expanded',gameSkinsOpen);const button=control.querySelector('.customization-toggle');button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',open?'Close customization':'Customization');
@@ -242,7 +271,7 @@ function renderProfile() {
   let element=document.querySelector('.dashboard-profile');
   if (!element) { element=document.createElement('div'); element.className='dashboard-profile'; document.querySelector('.site-header').append(element); }
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
-  element.innerHTML=`${!state?onlineControl():''}${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
+  element.innerHTML=`${!state?onlineControl():''}${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div data-voice-member="${esc(state?.selfMemberId||'')}" class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
   element.querySelector('.profile-avatar').style.backgroundColor = seatColor(state?.selfId);
   if (state?.gameId === 'durak' && finishPlace(state.game, state.selfId) > 0) {
     element.querySelector('.dashboard-avatar-control').insertAdjacentHTML('beforeend', finishBadge(state.selfId));
@@ -482,7 +511,7 @@ function celebrateFinish(before, after, gameId) {
       const tone = audioContext.createOscillator(), gain = audioContext.createGain(), at = start + i * .09;
       tone.type = 'triangle'; tone.frequency.value = frequency;
       gain.gain.setValueAtTime(.001, at); gain.gain.exponentialRampToValueAtTime(.08, at + .015); gain.gain.exponentialRampToValueAtTime(.001, at + .16);
-      tone.connect(gain).connect(audioContext.destination); tone.start(at); tone.stop(at + .16);
+      tone.connect(gain).connect(soundOutput); tone.start(at); tone.stop(at + .16);
       tone.onended = () => { tone.disconnect(); gain.disconnect(); };
     });
   }
@@ -608,7 +637,7 @@ function seatColor(id) {
 }
 function avatar(player, n, passed=false) {
   const connection=state?.status==='playing'||player.connected?'':'<i></i>';
-  return `<span class="avatar avatar-${(player.slot ?? n) % 8}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${passed ? passBadge(player.id) : ''}</span>`;
+  return `<span class="avatar avatar-${(player.slot ?? n) % 8}" data-voice-member="${esc(player.id)}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${passed ? passBadge(player.id) : ''}</span>`;
 }
 function passBadge(playerId) {
   return finishPlace(state.game, playerId) ? '' : `<span class="passed-badge" data-badge-player="${esc(playerId)}" role="img" aria-label="Passed">&#128077;</span>`;
@@ -630,14 +659,14 @@ function renderLobby() {
   const controls=document.createElement('div');controls.className='game-header-controls lobby-header-controls';
   controls.innerHTML=roomHeaderPrefix();
   const profile=document.querySelector('.dashboard-profile');
-  controls.append(...profile.querySelectorAll('.header-join-room,.customization-control'));
+  controls.append(...profile.querySelectorAll('.header-join-room,.voice-controls,.customization-control'));
   controls.insertAdjacentHTML('beforeend',leaveGameButton());
   siteHeader.insertBefore(controls,profile);
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
   const playersBySlot = new Map(state.players.map((player, index) => [player.slot ?? index, player]));
   app.innerHTML=`<section class="simple-lobby">
-    <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players</p></div><div class="room-invite"><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
-    <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}<div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div></div>
+    <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players</p></div><div class="room-invite"><div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
+    <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}</div>
     <div class="lobby-controls">
       <button class="button lobby-leave" data-action="leave">Leave</button>
       <button class="button lobby-help" data-action="rules">How to play</button>
@@ -1381,6 +1410,12 @@ function setHeaderHidden(hidden) {
   document.body.classList.toggle('header-hidden', hidden);
   const header = document.querySelector('.site-header'); header.inert = hidden||document.body.classList.contains('drawing-focus');
   const toggle = document.querySelector('.header-toggle');
+  const collapsedVoice = gameStage.querySelector('.collapsed-voice');
+  if (hidden && toggle && !collapsedVoice) {
+    toggle.insertAdjacentHTML('afterend', `<div class="voice-controls collapsed-voice">${voiceButtons()}</div>`);
+  } else if (!hidden) {
+    collapsedVoice?.remove();
+  }
   if (toggle) {
     toggle.setAttribute('aria-label', hidden ? 'Show top bar' : 'Hide top bar');
     toggle.setAttribute('aria-expanded', String(!hidden));
@@ -1529,7 +1564,7 @@ function render() {
   });
   clearCardFlights(handGameId,arrivalGameId);
   document.body.classList.toggle('in-lobby', state?.status === 'lobby');
-  if (state?.status !== 'playing') { gameResizeObserver?.disconnect(); document.body.classList.remove('hand-only', 'header-hidden'); document.querySelector('.site-header').inert = false; document.querySelector('.header-toggle')?.remove(); document.querySelector('.game-header-controls')?.remove(); renderBrand(false); }
+  if (state?.status !== 'playing') { gameResizeObserver?.disconnect(); document.body.classList.remove('hand-only', 'header-hidden'); document.querySelector('.site-header').inert = false; document.querySelector('.header-toggle')?.remove(); gameStage.querySelector('.collapsed-voice')?.remove(); document.querySelector('.game-header-controls')?.remove(); renderBrand(false); }
   renderProfile();
   const scroll = document.querySelector('.hand')?.scrollLeft || 0;
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
@@ -1541,6 +1576,7 @@ function render() {
     if(!modal.open||modal.dataset.pauseRole!==role){modal.dataset.pauseRole=role;openModal(`<div class="leave-confirm pause-confirm"><h2 id="modal-title">Game Paused</h2>${host()?'<div class="dialog-actions"><button class="button confirm-stay" data-action="resume-game">Resume</button><button class="button confirm-lobby" data-action="pause-lobby">Return to lobby</button></div>':'<p>Waiting for host to resume.</p>'}</div>`,{closable:false});}
   }else if(modal.dataset.pauseRole){delete modal.dataset.pauseRole;if(modal.open&&modal.querySelector('.pause-confirm'))modal.close();}
   renderPlayerPicker();
+  roomVoice.sync(state);
   updateOrientation();
   if(state?.status==='playing')syncPileCounts();else gameStage.querySelectorAll('.pile-count-overlay').forEach(node=>node.remove());
   const hand = document.querySelector('.hand');
@@ -1600,6 +1636,8 @@ document.addEventListener('click', async event => {
   if (action === 'open-invitation') {if(state?.paused)return toast('Resume the game to view your invitation.');return showInvitation();}
   if (action === 'decline-invitation') {pendingInvitation=null;renderInvitation();modal.close();return;}
 
+  if (action === 'toggle-sound') { roomVoice.toggleSound(); return; }
+  if (action === 'toggle-mic') { roomVoice.toggleMicrophone(); return; }
   if (action === 'skin-toggle') { setSkinMenu(!skinMenuOpen); return; }
   if (action === 'game-skins') { gameSkinsOpen=!gameSkinsOpen; setSkinMenu(true); return; }
   if (action === 'choose-skin') { cardSkin=button.dataset.skin; document.body.dataset.cardSkin=cardSkin; localStorage.setItem('mikebox-card-skin',cardSkin); document.querySelectorAll('.skin-option').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.skin===cardSkin))); return; }

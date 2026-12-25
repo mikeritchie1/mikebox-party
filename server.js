@@ -62,7 +62,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     } catch { res.sendStatus(400); }
   });
   const publicDirectory = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
-  const clientAssets = ['index.html', 'app.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css', 'games/pandemic.js', 'games/pandemic.css', 'games/pandemic/data.json', 'games/pandemic/world.svg'];
+  const clientAssets = ['index.html', 'app.js', 'voice-chat.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css', 'games/pandemic.js', 'games/pandemic.css', 'games/pandemic/data.json', 'games/pandemic/world.svg'];
   clientAssets.push('games/shithead.js','games/shithead.css','dashboard.css',...['durak','shithead','drawing','pandemic'].map(id=>`images/games/${id}.webp`));
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
@@ -104,7 +104,12 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
   function socketState(room, socket) {
-    return { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null };
+    return {
+      ...view(room, socket.data.ownerId || socket.data.playerId),
+      selfId: socket.data.playerId || null,
+      voicePeers: members(room).filter(p => p.socketId && p.socketId !== socket.id)
+        .map(p => ({ connectionId: p.socketId, memberId: p.id })),
+    };
   }
   function publishPresence(){
     const connections=[...io.sockets.sockets.values()].filter(socket=>socket.connected&&socket.presenceProfile);
@@ -312,6 +317,31 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   io.on('connection', socket => {
     socket.presenceId=randomBytes(12).toString('hex');
     socket.emit('rooms', publicRooms());
+    let voiceWindow = 0, voiceMessages = 0;
+    socket.on('voice-signal', data => {
+      const now = Date.now();
+      if (now - voiceWindow > 10000) { voiceWindow = now; voiceMessages = 0; }
+      if (++voiceMessages > 500 || !data || typeof data.to !== 'string' || data.to === socket.id) return;
+      const room = rooms.get(socket.data.code);
+      if (!room || data.roomCode !== room.code) return;
+      const target = io.sockets.sockets.get(data.to);
+      const seats = members(room);
+      if (!target || target.data.code !== room.code ||
+          !seats.some(p => p.socketId === socket.id) || !seats.some(p => p.socketId === target.id)) return;
+
+      const { description, candidate } = data;
+      if (description && ['offer', 'answer'].includes(description.type) &&
+          typeof description.sdp === 'string' && description.sdp.length <= 16000) {
+        target.emit('voice-signal', { from: socket.id, roomCode: room.code,
+          description: { type: description.type, sdp: description.sdp } });
+      } else if (candidate && typeof candidate.candidate === 'string' && candidate.candidate.length <= 2048) {
+        target.emit('voice-signal', { from: socket.id, roomCode: room.code, candidate: {
+          candidate: candidate.candidate,
+          sdpMid: typeof candidate.sdpMid === 'string' ? candidate.sdpMid.slice(0, 32) : null,
+          sdpMLineIndex: Number.isInteger(candidate.sdpMLineIndex) ? candidate.sdpMLineIndex : null,
+        } });
+      }
+    });
     let budget = 0;
     let since = Date.now();
     function on(event, handler) {
