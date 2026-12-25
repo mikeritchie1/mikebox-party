@@ -67,7 +67,7 @@ window.ShitheadGame=(()=>{
       }).join('')}</div>
       <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount+(state.opening?0:g.unusedCount))}<div class="pile-area sh-deck-space" ${!state.opening?'aria-hidden="true"':''}>${state.opening?`<div class="draw-pile"><div class="card-back"><span class="pile-count" aria-label="Cards in deck">${state.deckSize}</span></div></div>`:'<div class="sh-deck-placeholder"></div>'}</div></div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack ${selectedCards.length?'sh-pile-target':''}" ${selectedCards.length?'role="button" tabindex="0" aria-label="Play selected cards to pile"':''}>${top?g.pile.slice(-3).map(pileCard).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
       <div class="game-status" role="status">${status()}</div>
-      ${ctx.cardActionRail(state.opening?'':`${planning&&self&&!self.ready?'<button class="rail-button" data-s-action="ready">Ready</button>':''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}${selectedCards.length?'<button class="rail-button" data-s-action="play-selected">Play</button>':''}`)}
+      ${ctx.cardActionRail(state.opening?'':`${planning&&self?`<button class="rail-button ready-button sh-ready-control ${self.ready?'is-ready':''}" data-s-action="ready" aria-pressed="${!!self.ready}">Ready</button>`:''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}${selectedCards.length?'<button class="rail-button" data-s-action="play-selected">Play</button>':''}`)}
       ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>!state.opening&&(planning?!self.ready:g.source==='hand'&&selectable(c)),!state.opening&&(planning&&!self.ready||g.phase==='play'&&mine&&g.source==='hand')?'sh-hand-active':''):''}
       ${g.finished?ctx.resultWindow(result):''}
     </section>`;
@@ -96,7 +96,8 @@ window.ShitheadGame=(()=>{
       target.classList.add('draw-arriving');
       const face=entry.zone==='faceUp'?game.players.find(p=>p.id===entry.playerId)?.faceUp[entry.slot]:own&&entry.zone==='hand'?game.hand.find(c=>c.id===entry.cardId):null;
       const origin=hidden?{...to,y:-to.h-16}:from;
-      const flight=ctx.fly(face,origin,to,'deal',Math.max(0,starts-elapsed),target,face?ctx.card:opponentCardBack,620*scale,face?'draw':null);
+      const back=entry.zone==='faceDown'?()=>'<div class="card-back sh-deal-back"></div>':opponentCardBack;
+      const flight=ctx.fly(face,origin,to,'deal',Math.max(0,starts-elapsed),target,face?ctx.card:back,620*scale,face?'draw':null);
       if(flight){if(face)flight.node.dataset.dealCard=face.id;flight.arrivalOf=game.id;flight.shOpening=true;if(elapsed>starts)for(const animation of flight.node.getAnimations())animation.currentTime=elapsed-starts;if(state.paused)for(const animation of flight.node.getAnimations())animation.pause();}
     });
     const dealEnd=rawDeal*scale;
@@ -119,7 +120,7 @@ window.ShitheadGame=(()=>{
       if(dealt>previousDealt){cardSound('deal');previousDealt=dealt;}
       if(game.unusedCount&&now>=dealEnd&&!discardSoundPlayed){discardSoundPlayed=true;cardSound('discard');}
       count.textContent=now>=total?'0':String(Math.max(0,state.deckSize-dealt));
-      deck.classList.toggle('draw-arriving',!!game.unusedCount&&now>=dealEnd);
+      deck.classList.toggle('draw-arriving',game.unusedCount?now>=dealEnd:dealt>=cards.length);
       const discardCount=discard?.querySelector('.pile-count');
       if(discardCount&&game.unusedCount)discardCount.style.visibility=now>=dealEnd&&now<total?'hidden':'';
       if(discardCount&&now>=total)discardCount.textContent=String(game.burnedCount+game.unusedCount);
@@ -135,7 +136,7 @@ window.ShitheadGame=(()=>{
   document.addEventListener('click',event=>{
     if(ctx&&selectedCards.length&&event.target.closest('.sh-pile-target')){send({type:'play',cardIds:[...selectedCards]});return;}
     const button=event.target.closest('[data-s-action]');if(!button||button.disabled||!ctx)return;
-    if(button.dataset.sAction==='ready')send({type:'ready'});
+    if(button.dataset.sAction==='ready')send({type:ctx.state.game.players.find(p=>p.id===ctx.state.selfId)?.ready?'unready':'ready'});
     if(button.dataset.sAction==='take')send({type:'take'});
     if(button.dataset.sAction==='play-selected'&&selectedCards.length)send({type:'play',cardIds:[...selectedCards]});
     if(button.dataset.sAction==='flip')send({type:'flip',slot:+button.dataset.slot});

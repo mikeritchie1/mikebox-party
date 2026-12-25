@@ -475,6 +475,9 @@ test('Shithead planning keeps one deadline through swaps and readiness and autom
  assert.equal(g.phase,'planning');assert.equal(room.turnDuration,450);
  assert.equal((await ask(host,'move',{type:'swap',handId:p.hand[0].id,faceUpId:p.faceUp[0].id})).ok,true);assert.equal(room.turnEndsAt,deadline);
  assert.equal((await ask(host,'move',{type:'ready'})).ok,true);assert.equal(room.turnEndsAt,deadline);
+ assert.equal((await ask(host,'move',{type:'unready'})).ok,true);assert.equal(p.ready,false);assert.equal(room.turnEndsAt,deadline);
+ assert.equal((await ask(host,'move',{type:'swap',handId:p.hand[0].id,faceUpId:p.faceUp[0].id})).ok,true);
+ assert.equal((await ask(host,'move',{type:'ready'})).ok,true);assert.equal(room.turnEndsAt,deadline);
  const timeUp=new Promise(resolve=>host.once('time-up',resolve));
  await timeUp;assert.equal(g.phase,'planning');
  await new Promise(r=>setTimeout(r,1100));assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));
@@ -579,4 +582,14 @@ test('bot joker and Love Letter target choices use the shared player picker',asy
   assert.equal(room.playerChoice,null);
   await ask(host,'back-to-lobby');host.disconnect();guest.disconnect();
  }
+});
+
+test('ready Shithead bots remain ready while a human changes their mind',async t=>{
+ const {connect,party}=await setup(t,{timerScale:.1,botDelay:20}),host=await connect();
+ const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(host,'add-bot',{slot:1});await start(host);
+ const room=party.rooms.get(code),game=room.game,bot=game.players[1];
+ const deadline=Date.now()+2000;while(!bot.ready&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(bot.ready,true);const activity=game.activity;await new Promise(resolve=>setTimeout(resolve,120));
+ assert.equal(game.activity,activity);assert.equal(game.phase,'planning');assert.equal(bot.ready,true);
+ assert.equal((await ask(host,'move',{type:'ready'})).ok,true);assert.equal(game.phase,'play');
 });

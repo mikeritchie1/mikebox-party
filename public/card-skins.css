@@ -8,7 +8,7 @@ body[data-card-skin=classic]{--card-back:#ab2438;--back-ink:#fff8e8}
 body .card-back,body .card-back.discarded{background-color:var(--card-back);border:2px solid #f8edda;box-shadow:2px -2px 0 #263b30,3px -3px 0 #e9e1ce,5px -5px 0 #263b30,6px -6px 0 #e9e1ce;color:var(--back-ink)}
 body .card-back:before,body .card-back.discarded:before{inset:5px;border:1px solid var(--back-ink);border-radius:3px;background:var(--back-pattern);opacity:1}
 body .card-back:after{content:none;display:none}
-body.in-game .opponent-cards i{background-color:var(--card-back);background-image:var(--back-pattern);border-color:#f8edda}
+body.in-game .opponent-cards i{background:var(--back-pattern) var(--card-back);border-color:#f8edda}
 body.in-game .pile-count,body.in-game .discarded .pile-count{color:var(--back-ink);text-shadow:0 1px 3px #111,1px 0 2px #111}
 .back-card{background:var(--card-back)}.back-pattern{background:var(--back-pattern);border-color:var(--back-ink)}.back-pattern:after{display:none}
 .skin-control{position:relative;flex-shrink:0;width:56px;height:40px;z-index:45}

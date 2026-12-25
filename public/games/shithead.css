@@ -18,7 +18,7 @@ body.shithead-theme .spectator-toggle{background:#493255;color:#fff0df!important
 /* Plum controls throughout the lobby and table. */
 body.shithead-theme .site-header .game-header-controls>.icon-button,
 body.shithead-theme .site-header .spectator-toggle,
-body.shithead-theme .game-actions .rail-button,
+body.shithead-theme .game-actions .rail-button:not(.sh-ready-control),
 body.shithead-theme .game-actions .emoji-picker,
 body.shithead-theme .game-actions .emoji-drawer{background:#493255!important;color:#fff0df!important;border-color:#b89ac8!important}
 body.shithead-theme .site-header .game-header-controls>[data-action=leave]{background:#a83d40!important}
@@ -137,7 +137,10 @@ body.in-game .sh-game .sh-opponent .turn-timer{bottom:0}
 body.in-game .sh-game .sh-hand-active .hand .playing-card{outline:3px solid #79d898;outline-offset:1px}
 body.in-game .sh-game .sh-own-table{width:calc(var(--sh-card-w)*3 + 28px)}
 body.in-game .sh-game .sh-own-table :is(.sh-down-row,.sh-up-row){gap:14px}
-body.in-game .sh-game .sh-opponent .sh-back{background-image:var(--back-pattern);border-color:#f8edda}
-body.in-game .sh-game .sh-opponent .sh-back::before{display:none}
+body.in-game .sh-game .sh-table-cards .sh-back,body.in-game .sh-deal-back{background:var(--back-pattern) var(--card-back);border-color:#f8edda}
+body.in-game .sh-game .sh-table-cards .sh-back::before,body.in-game .sh-deal-back::before{display:none}
+body.shithead-theme.in-game .sh-game .game-actions .sh-ready-control{background:#477557;color:#fff5df;border-color:#287946;box-shadow:0 0 0 2px #82d69b80}
+body.shithead-theme.in-game .sh-game .game-actions .sh-ready-control.is-ready{background:#287946;color:#fff5df;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){body.shithead-theme.in-game .sh-game .game-actions .sh-ready-control:not(.is-ready){animation:lobby-ready-glow 1.7s ease-in-out infinite}}
 body.in-game .sh-game .sh-pile-stack > .table-card{transform:translate(var(--sh-pile-x),var(--sh-pile-y)) rotate(var(--sh-pile-angle))}
 body.in-game .sh-game .sh-deck-placeholder{height:calc(var(--pile-card-w,60px)*1.43)}

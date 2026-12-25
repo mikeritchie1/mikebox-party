@@ -61,7 +61,8 @@ function settle(g,index,again=false){
 function finishPlanning(g){g.players.forEach(p=>{p.ready=true;});g.phase='play';g.activity++;note(g,`${g.players[g.actor].name} starts.`);return g;}
 export function legalActions(g,id){
   if(g.phase==='planning'){
-    const player=g.players.find(p=>p.id===id);if(!player||player.ready)return [];
+    const player=g.players.find(p=>p.id===id);if(!player)return [];
+    if(player.ready)return [{type:'unready'}];
     return [{type:'ready'},...player.hand.flatMap(c=>player.faceUp.map(up=>({type:'swap',handId:c.id,faceUpId:up.id})))];
   }
   const p=g.players[g.actor];
@@ -84,7 +85,9 @@ export function act(g,id,action){
   if(!action||typeof action!=='object')throw new Error('Choose a move.');
   if(g.phase==='planning'){
     const player=g.players.find(p=>p.id===id);
-    if(!player||player.ready)throw new Error('You are already ready or not seated.');
+    if(!player)throw new Error('You are not seated.');
+    if(action.type==='unready'&&player.ready){player.ready=false;g.activity++;return g;}
+    if(player.ready)throw new Error('Unready before changing cards.');
     if(action.type==='ready'){player.ready=true;g.activity++;return g.players.every(p=>p.ready)?finishPlanning(g):g;}
     if(action.type!=='swap')throw new Error('Swap cards or mark yourself ready first.');
     const handIndex=player.hand.findIndex(c=>c.id===action.handId),upIndex=player.faceUp.findIndex(c=>c.id===action.faceUpId);

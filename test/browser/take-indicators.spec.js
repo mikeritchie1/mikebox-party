@@ -23,7 +23,8 @@ test('take and finish indicators appear on the player and their header avatar',a
   g.winners=[room.players[0].id];g.activity++;
   await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await expect(host.locator('.dashboard-avatar-control .finish-crown')).toBeVisible();
+  expect(await host.locator('.dashboard-avatar-control').evaluate(node=>+getComputedStyle(node.querySelector('.finish-crown')).zIndex>+getComputedStyle(node.querySelector('.dashboard-avatar-drawer')).zIndex)).toBe(true);
   await expect(guest.locator('.sh-opponent .avatar .finish-crown')).toBeVisible();
-  expect(await host.locator('.dashboard-avatar-control').evaluate(node=>{node.classList.add('voice-speaking');const style=getComputedStyle(node,'::before');return {content:style.content,z:+style.zIndex};})).toEqual({content:'"💬"',z:30});
+  expect(await host.locator('.dashboard-avatar-control').evaluate(node=>{node.classList.add('voice-speaking');const style=getComputedStyle(node,'::before'),drawer=getComputedStyle(node.querySelector('.dashboard-avatar-drawer'));return style.content==='"💬"'&&+style.zIndex>+drawer.zIndex;})).toBe(true);
  }finally{await context.close();await party.close();}
 });

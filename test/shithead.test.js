@@ -158,8 +158,10 @@ test('planning allows simultaneous private swaps, locks ready players and starts
  act(g,p.id,{type:'swap',handId:hand.id,faceUpId:up.id});assert.equal(p.hand[0].id,up.id);assert.equal(p.faceUp[0].id,hand.id);assert.deepEqual(p.faceDown,down);
  assert.throws(()=>act(g,p.id,{type:'swap',handId:g.players[0].hand[0].id,faceUpId:hand.id}));
  assert.throws(()=>act(g,p.id,{type:'play',cardIds:[up.id]}));
- act(g,p.id,{type:'ready'});assert.equal(g.phase,'planning');assert.equal(legalActions(g,p.id).length,0);
+ act(g,p.id,{type:'ready'});assert.equal(g.phase,'planning');assert.deepEqual(legalActions(g,p.id),[{type:'unready'}]);
  assert.throws(()=>act(g,p.id,{type:'swap',handId:up.id,faceUpId:hand.id}));
+ act(g,p.id,{type:'unready'});assert.ok(legalActions(g,p.id).some(move=>move.type==='swap'));
+ act(g,p.id,{type:'swap',handId:up.id,faceUpId:hand.id});act(g,p.id,{type:'ready'});
  act(g,'p0',{type:'ready'});act(g,'p2',{type:'ready'});assert.equal(g.phase,'play');assert.equal(turnClock(g).duration,20000);
  assert.equal(new Set(allCards(g).map(c=>c.id)).size,52);
 });

@@ -237,7 +237,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       return;
     }
     const actor = room.game.players[room.game.actor]?.id;
-    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&gameEngine.legalActions(room.game,id).length);
+    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&!(room.gameId==='shithead'&&room.game.phase==='planning'&&room.game.players.find(p=>p.id===id)?.ready)&&gameEngine.legalActions(room.game,id).length);
     if (!id) return;
     const game = room.game;
     const activity = game.activity;

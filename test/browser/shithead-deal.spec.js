@@ -13,6 +13,7 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await expect(page.locator('.sh-opponent .opponent-count')).toHaveText('0');
   await expect(page.locator('.sh-table-cards :is(.playing-card,.sh-back):visible')).toHaveCount(0);
   await expect(page.locator('.flying-card[data-flight-kind="deal"]').first()).toBeAttached();
+  expect(await page.locator('.flying-card.sh-deal-back').first().evaluate(node=>({background:getComputedStyle(node).backgroundImage,border:getComputedStyle(node).borderTopColor,pseudo:getComputedStyle(node,'::before').display}))).toEqual(await page.locator('.opponent-cards i').first().evaluate(node=>({background:getComputedStyle(node).backgroundImage,border:getComputedStyle(node).borderTopColor,pseudo:'none'})));
   await expect.poll(()=>page.locator('.draw-pile .pile-count').textContent()).not.toBe('52');
   await page.getByRole('button',{name:'Pause game'}).click();
   await expect(page.getByRole('dialog',{name:'Game Paused'})).toBeVisible();
@@ -48,11 +49,13 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
 
 
 test('Shithead removes an empty deal deck without adding a discard',async({page})=>{
- const party=createPartyServer({botDelay:60000,timerScale:.1});await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
+ const party=createPartyServer({botDelay:60000,timerScale:.5});await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
  try{
   await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=shithead`);await page.getByRole('button',{name:'Host game'}).click();await page.locator('[data-action=bot]').first().click();
+  await page.evaluate(()=>{window.emptyDeckSeen=false;new MutationObserver(()=>{const deck=document.querySelector('.draw-pile .card-back');if(deck?.classList.contains('draw-arriving')&&deck.querySelector('.pile-count')?.textContent==='0'&&getComputedStyle(deck).visibility==='hidden')window.emptyDeckSeen=true;}).observe(document.querySelector('#app'),{attributes:true,childList:true,characterData:true,subtree:true});});
   await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game'}).click();
   await expect.poll(()=>page.evaluate(()=>state.opening),{timeout:10000}).toBe(null);
+  expect(await page.evaluate(()=>window.emptyDeckSeen)).toBe(true);
   await expect(page.locator('.draw-pile,.deck-pile,.flying-card[data-flight-kind="unused"]')).toHaveCount(0);
   await expect(page.locator('.discard-pile .pile-count')).toHaveText('0');
  }finally{await page.goto('about:blank');await party.close();}
