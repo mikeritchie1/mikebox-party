@@ -733,7 +733,7 @@ function queueDurakArrivals(data,before,geometry,previousStatus) {
   if(newDeal&&game.draw?.cards.length){
     const timing=game.draw.opening||game.draw.refill;
     game.draw.cards.forEach((draw,index)=>{
-      const face=draw.faceUp?game.trumpCard:null;
+      const face=draw.playerId===data.selfId?game.hand.find(c=>c.id===draw.cardId):null;
       enqueue('deal',draw.playerId,draw.cardId,face,draw.faceUp?geometry.trump:geometry.deck,
         (timing?.delay??0)+index*(timing?.interval??65),timing?.flight??610);
     });
@@ -921,17 +921,17 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     const from=(draw.faceUp?geometry.trump:geometry.deck)||cardRect(app.querySelector('.draw-pile>.card-back')||app.querySelector('.draw-pile .trump-under')||app.querySelector('.draw-pile>.empty-pile'))||(loveLetter?window.LoveLetterGame.drawOrigin():null);
     if(!from)return;
     let node;
-    if(draw.faceUp){const template=document.createElement('template');template.innerHTML=card(after.trumpCard,{tabletop:true});node=template.content.firstElementChild;}
+    if(own){node=target.cloneNode(true);node.removeAttribute('data-action');node.disabled=false;node.inert=true;}
     else{node=document.createElement('div');node.className='card-back';}
     node.removeAttribute('data-card');if(draw.cardId)node.dataset.drawCard=draw.cardId;
     node.classList.add('flying-card');node.classList.remove('draw-arriving','playable','cover-card');node.setAttribute('aria-hidden','true');
     if(own||loveLetter)target.classList.add('draw-arriving');
-    const width=draw.faceUp?to.w:from.w,height=draw.faceUp?to.h:from.h;
+    const width=own?target.offsetWidth:from.w,height=own?target.offsetHeight:from.h;
     const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
     Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:height)}) rotate(${draw.faceUp?90:0}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height}) rotate(0deg)`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
     const flight={node,animation,target:own||loveLetter?target:null};if(loveLetter)trackLoveLetterFlight(flight);cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
     animation.finished.then(finish,finish);

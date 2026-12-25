@@ -35,12 +35,12 @@ test('Durak spectators sit around the table while a phone animates its private h
     await expect(phone.locator('body')).toHaveClass(/hand-only/);
     const dealt = phone.locator('.flying-card[data-draw-card]').first();
     await expect(dealt).toBeAttached();
-    await expect(dealt).toHaveClass(/card-back/);
+    await expect(dealt).toHaveClass(/playing-card/);
     const stockFlight=tv.locator('.flying-card[data-flight-kind="deal"]').first();
     await expect(stockFlight).toBeAttached();
     expect(await stockFlight.evaluate(node=>{
       const deck=document.querySelector('.draw-pile>.card-back'),frames=node.getAnimations()[0].effect.getKeyframes();
-      return !!deck&&Math.abs(node.offsetWidth-deck.offsetWidth)<=1&&getComputedStyle(node).backgroundColor===getComputedStyle(deck).backgroundColor&&new DOMMatrix(frames.at(-1).transform).a<1;
+      return !!deck&&node.classList.contains('card-back')&&getComputedStyle(node).boxShadow==='none'&&Math.abs(node.offsetWidth-deck.offsetWidth)<=1&&getComputedStyle(node).backgroundColor===getComputedStyle(deck).backgroundColor&&new DOMMatrix(frames.at(-1).transform).a<1;
     })).toBe(true);
     expect(await dealt.evaluate(card => {
       const animation = card.getAnimations()[0];
@@ -108,7 +108,9 @@ test('Durak spectators sit around the table while a phone animates its private h
     await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await phone.getByRole('button',{name:'Pass',exact:true}).click();
     await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveClass(/card-back/);
+    await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveCSS('box-shadow','none');
     await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toBeAttached();
+    await expect(phone.locator('.flying-card[data-draw-card="clubs-14"]')).toHaveClass(/playing-card/);
     await expect(phone.locator('.hand .playing-card:visible')).toHaveCount(23);
     await expect.poll(()=>phone.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>
       card.getAnimations().some(animation=>animation.id==='card-reflow')))).toBe(true);
