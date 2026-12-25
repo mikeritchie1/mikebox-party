@@ -422,3 +422,37 @@ body .voice-controls .voice-toggle[aria-pressed="false"]{filter:none;text-decora
 body.in-lobby .lobby-controls .add-player{background:#93603f;color:#fff}
 body.in-lobby .lobby-controls .add-player:hover{background:#aa714a}
 .seat[data-player-id], .opponent[data-player-id] .avatar, .opponent[data-player-id] .opponent-identity strong, .pandemic-opponent[data-player-id] .avatar, .ct-seats [data-player-id] .avatar{cursor:pointer}
+/* Keep the landscape dashboard grid square in either physical phone orientation. */
+@media (max-width: 900px), (max-height: 540px) {
+  body.phone-device:not(.in-game):not(.in-lobby):has(.simple-home) #app {
+    --dashboard-gutter: 16px;
+    --dashboard-gap: 10px;
+    --dashboard-width: min(100%, 1200px, calc((min(100dvw, 100dvh) - 114px) * 2 + var(--dashboard-gap)));
+    width: calc(100% - 2 * var(--dashboard-gutter));
+  }
+  body.phone-device:not(.in-game):not(.in-lobby) #app > .simple-home {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  body.phone-device:not(.in-game):not(.in-lobby) #app > .simple-home > button {
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+/* Keep the header controls identical circles even when the canvas is rotated. */
+body.phone-device .site-header :is(.customization-toggle, .voice-toggle, .spectator-toggle, .game-header-controls > [data-action="leave"]) {
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  flex: 0 0 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+body.phone-device .site-header .customization-control {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+}
+body.phone-device .site-header .spectator-control { --header-circle-size: 34px !important; }
