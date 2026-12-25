@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDeck, createGame, beats, act, legalActions, botAction, gameView, turnClock, expireTurn } from '../game.js';
+import { makeDeck, createGame, beats, act, submitMove, legalActions, botAction, gameView, turnClock, expireTurn } from '../game.js';
 
 const card = (rank, suit = 'clubs') => ({ id: `${suit}-${rank}`, rank, suit });
 const seats = n => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}` }));
@@ -10,6 +10,14 @@ function fixture(hands, { deck = [], trump = 'hearts' } = {}) {
   Object.assign(g, { deck, trump, table: [], attacker: 0, refillAttacker: 0, defender: 1, actor: 0, phase: 'attack', taking: false, passed: [], limit: Math.min(6, hands[1].length), attackers: hands.map((_, i) => i).filter(i => i !== 1) });
   return g;
 }
+test('matching attacks play together atomically and reject illegal batches',()=>{
+ const g=fixture([[card(6),card(6,'diamonds'),card(7)],[card(8),card(9),card(10)]]);
+ const before=structuredClone(g);
+ assert.throws(()=>submitMove(g,'p0',{type:'attack-multiple',cardIds:['clubs-6','clubs-7']}));assert.deepEqual(g,before);
+ assert.throws(()=>submitMove(g,'p0',{type:'attack-multiple',cardIds:['clubs-6','clubs-6']}));assert.deepEqual(g,before);
+ submitMove(g,'p0',{type:'attack-multiple',cardIds:['clubs-6','diamonds-6']});
+ assert.deepEqual(g.table.map(pair=>pair.attack.id),['clubs-6','diamonds-6']);
+});
 
 test('same-suit and trump defense; a trump cannot be beaten off-suit', () => {
   assert.equal(beats(card(8), card(7), 'hearts'), true);

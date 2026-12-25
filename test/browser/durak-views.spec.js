@@ -93,6 +93,7 @@ test('Durak spectators sit around the table while a phone animates its private h
     await phone.setViewportSize({width:844,height:390});
     await expect(tv.locator('.battlefield [data-visible-card="clubs-6"]')).toBeVisible();
     await phone.evaluate(()=>document.querySelector('[data-card="diamonds-6"]').click());
+    await phone.locator('[data-action=durak-play-selected]').click();
     await expect(phone.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
     expect(await phone.locator('.flying-card[data-flight-kind="play"]').evaluate(card=>
       parseFloat(card.style.top)+card.offsetHeight<0)).toBe(true);

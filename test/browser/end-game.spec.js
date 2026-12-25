@@ -26,7 +26,7 @@ test('the Durak result syncs to phones and spectators, with host-only restart an
       game.players[0].hand=held.filter(c=>c.id==='clubs-6');game.players[1].hand=held.filter(c=>c.id!=='clubs-6');
       Object.assign(game,{deck:[],discard:cards.filter(c=>!held.includes(c)),attacker:0,refillAttacker:0,defender:1,actor:0,phase:'attack',table:[],attackers:[0],passed:[],limit:2});
       await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
-      await host.locator('[data-card=clubs-6]').click();
+      await host.locator('[data-card=clubs-6]').click();await host.locator('[data-action=durak-play-selected]').click();
       const decodedDuration=await guest.evaluate(async()=>{
         window.originalPlaySound??=playSound;
         window.gameOverCueCount=0;
@@ -52,7 +52,7 @@ test('the Durak result syncs to phones and spectators, with host-only restart an
         return (await gameOverSoundBuffer)?.duration;
       });
       expect(decodedDuration).toBeGreaterThan(0);
-      await guest.locator('[data-card=clubs-7]').click();
+      await guest.locator('[data-card=clubs-7]').click();await guest.locator('[data-action=durak-play-selected]').click();
       const reveal=await guest.evaluate(()=>window.finishReveal);
       expect(reveal).toMatchObject({place:'1',crownWidth:19,initiallyVisible:false});
       expect(reveal.delay).toBeGreaterThan(900);

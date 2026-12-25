@@ -281,6 +281,17 @@ export function act(g, playerId, action) {
   return g;
 }
 
+export function submitMove(g,playerId,action){
+  if(action?.type!=='attack-multiple')return act(g,playerId,action);
+  const ids=action.cardIds;
+  if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length)throw new Error('Choose matching attack cards.');
+  const player=g.players.find(p=>p.id===playerId),cards=ids.map(id=>player?.hand.find(c=>c.id===id));
+  if(cards.some(c=>!c)||cards.some(c=>c.rank!==cards[0].rank))throw new Error('Choose matching attack cards.');
+  const next=structuredClone(g);
+  for(const cardId of ids)act(next,playerId,{type:'attack',cardId});
+  Object.assign(g,next);return g;
+}
+
 export function turnClock(g) {
   if(g.finished)return null;
   if(g.resolvingPass)return {duration:1000,playerIds:[],kind:'pass-pause'};

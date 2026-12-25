@@ -40,14 +40,14 @@ test('aligned dashboards, fixed lobby controls, phase bars, Pass badges and fina
     Object.assign(g,{actor:0,attacker:0,refillAttacker:0,defender:1,phase:'attack',table:[],passed:[],limit:2,attackers:[0,2]});
     await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
     await expect(host.locator('.draw-pile.last-trump .trump-under')).toBeVisible();await expect(host.locator('.draw-pile>.card-back')).toHaveCount(0);
-    await host.locator('[data-card=clubs-6]').click();await expect(defender.locator('.own-timer')).toBeVisible();
+    await host.locator('[data-card=clubs-6]').click();await host.locator('[data-action=durak-play-selected]').click();await expect(defender.locator('.own-timer')).toBeVisible();
     expect(await defender.evaluate(()=>state.game.timer.duration)).toBe(25000);
     const scale=()=>defender.locator('.own-timer>span').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);
     const first=await scale();await expect.poll(scale).toBeLessThan(first-.004);
     expect(await defender.locator('.own-timer').evaluate(e=>e.offsetHeight)).toBeGreaterThan(await host.locator(`[data-player-id="${ids[1]}"] .turn-timer`).evaluate(e=>e.offsetHeight));
     await expect(host.locator('[data-action=pass]')).toHaveCount(0);
     await defender.screenshot({path:'test-results/defense-countdown-phone.png'});
-    await defender.locator('[data-card=clubs-7]').click();await expect(host.locator('[data-action=pass]')).toBeVisible();
+    await defender.locator('[data-card=clubs-7]').click();await defender.locator('[data-action=durak-play-selected]').click();await expect(host.locator('[data-action=pass]')).toBeVisible();
     expect(await host.evaluate(()=>state.game.timer.duration)).toBe(15000);const deadline=room.turnEndsAt;
     await host.locator('[data-action=pass]').click();await expect(defender.locator(`[data-player-id="${ids[0]}"] .passed-badge`)).toBeVisible();
     await expect(host.locator('.own-timer')).toHaveCount(0);
@@ -64,7 +64,7 @@ test('aligned dashboards, fixed lobby controls, phase bars, Pass badges and fina
     g.deck=[card('hearts-14')];g.discard=all.filter(c=>!g.players.some(p=>p.hand.includes(c))&&c.id!=='hearts-14');
     Object.assign(g,{actor:1,attacker:1,refillAttacker:1,defender:2,phase:'attack',table:[],passed:[],limit:2,attackers:[1,0]});g.activity++;
     await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
-    await defender.locator('[data-card=clubs-6]').click();await right.locator('[data-card=clubs-7]').click();
+    await defender.locator('[data-card=clubs-6]').click();await defender.locator('[data-action=durak-play-selected]').click();await right.locator('[data-card=clubs-7]').click();await right.locator('[data-action=durak-play-selected]').click();
     await defender.locator('[data-action=pass]').click();await host.locator('[data-action=pass]').click();
     await expect(defender.locator('.flying-card[data-draw-card=hearts-14]')).toBeVisible();
     await expect(defender.locator('.hand [data-card=hearts-14]')).toBeVisible();

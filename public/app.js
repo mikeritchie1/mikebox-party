@@ -1039,8 +1039,20 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&playerPicker&&!playerPicker.required)clearPlayerPicker();
 });
+let durakSelection=[],durakSelectionGame=null,durakSelectionActivity=null;
+function durakSelectable(c){
+  const g=state.game,moves=g.legal.filter(a=>a.cardId===c.id);
+  if(!moves.length)return false;
+  if(!durakSelection.length||durakSelection.includes(c.id))return true;
+  const first=g.hand.find(card=>card.id===durakSelection[0]);
+  const pending=g.table.filter(pair=>!pair.defense).length,defender=g.players.find(p=>p.id===g.defenderId);
+  const capacity=Math.min(g.limit-g.table.length,(defender?.count??0)-pending);
+  return !!first&&first.rank===c.rank&&g.legal.some(a=>a.type==='attack'&&a.cardId===first.id)&&moves.some(a=>a.type==='attack')&&durakSelection.length<capacity;
+}
 function renderGame() {
   const g = state.game;
+  if(durakSelectionGame!==g.id||durakSelectionActivity!==g.activity){durakSelection=[];durakSelectionGame=g.id;durakSelectionActivity=g.activity;}
+  if(durakSelection.some(id=>!g.legal.some(a=>a.cardId===id)))durakSelection=[];
   const watch = !state.selfId;
   const isTurn = g.actorId === state.selfId;
   const defender = state.players.find(p => p.id === g.defenderId);
@@ -1081,10 +1093,11 @@ function renderGame() {
       </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map(pair => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true})}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
     </div>
     <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div>
-    ${cardActionRail(`${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}`)}
-    ${watch ? roster(visiblePlayers.slice(rowSize), true) : renderCardHand(hand,c=>g.legal.some(a=>a.cardId===c.id),!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':'')}
+    ${cardActionRail(`${durakSelection.length?'<button class="rail-button" data-action="durak-play-selected">Play</button>':''}${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}`)}
+    ${watch ? roster(visiblePlayers.slice(rowSize), true) : renderCardHand(hand,durakSelectable,!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':'')}
     ${gameResult(g)}
   </section>`;
+  for(const id of durakSelection)app.querySelectorAll(`.hand [data-card="${CSS.escape(id)}"]`).forEach(card=>{card.classList.add('durak-selected');card.setAttribute('aria-pressed','true');});
   if(durakArrivals.length)showDurakArrivals(app.querySelector('.durak-page'));
   bindHandBrowsing();
   observeGameLayout();
@@ -1413,7 +1426,7 @@ function openModal(content, { closable = true } = {}) {
 }
 function rules(){gameScreen(state?.gameId).rules();}
 function durakRules(){
-  openModal(`<h2 id="modal-title">How to play Durak</h2><ul class="quick-rules"><li><b>Goal:</b> get rid of your cards. The last player holding cards loses.</li><li><b>Deal:</b> the host chooses the starting hand. The face-up card sets trump; trump cards are gold.</li><li><b>Attack:</b> lead any card. Add cards matching any rank already on the table.</li><li><b>Defend:</b> use a higher card of the same suit, or a trump. Beat a trump with a higher trump.</li><li><b>Pass on:</b> before any card is defended, play the opening rank to add an attack and pass the whole attack left. The next active player must have enough cards; matching ranks can chain. A matching trump may offer Defend or Pass on.</li><li><b>Take:</b> pick up the entire table and skip your attack. Attackers may add matching cards first.</li><li><b>Pass:</b> stop adding cards. If everyone passes after a full defense, discard the table and the defender attacks next.</li><li><b>Limit:</b> six attacks per bout, or the defender's starting hand size if smaller. The host chooses neighbors-only or everyone attacking.</li><li><b>Timer:</b> By default, 25 seconds to defend and 15 to start or add an attack; the lobby can change or disable turn timers. Playing a card resets the clock. Defense timeout means taking; a missed opening skips your turn.</li><li><b>Refill:</b> draw up to the starting hand size, starting with the original attacker and continuing clockwise. When the deck is empty, play until one person has cards. Everyone empty means a draw.</li></ul><p class="help-variant">2-6 players: 36 cards per deck; 7-8: 52 per deck. Choose one or two decks. Jokers add two per deck when enabled. A defending joker passes all outstanding attacks to an eligible player; the first joker player leads the next bout. With only jokers in hand, lead one or both and Pass to discard them. No teams or trump swaps.</p><button class="button dark full" data-action="close">Close</button>`);
+  openModal(`<h2 id="modal-title">How to play Durak</h2><ul class="quick-rules"><li><b>Goal:</b> get rid of your cards. The last player holding cards loses.</li><li><b>Deal:</b> the host chooses the starting hand. The face-up card sets trump; trump cards are gold.</li><li><b>Attack:</b> select cards and press Play. Lead any card; matching cards can be played together. Add cards matching any rank already on the table.</li><li><b>Defend:</b> use a higher card of the same suit, or a trump. Beat a trump with a higher trump.</li><li><b>Pass on:</b> before any card is defended, play the opening rank to add an attack and pass the whole attack left. The next active player must have enough cards; matching ranks can chain. A matching trump may offer Defend or Pass on.</li><li><b>Take:</b> pick up the entire table and skip your attack. Attackers may add matching cards first.</li><li><b>Pass:</b> stop adding cards. If everyone passes after a full defense, discard the table and the defender attacks next.</li><li><b>Limit:</b> six attacks per bout, or the defender's starting hand size if smaller. The host chooses neighbors-only or everyone attacking.</li><li><b>Timer:</b> By default, 25 seconds to defend and 15 to start or add an attack; the lobby can change or disable turn timers. Playing a card resets the clock. Defense timeout means taking; a missed opening skips your turn.</li><li><b>Refill:</b> draw up to the starting hand size, starting with the original attacker and continuing clockwise. When the deck is empty, play until one person has cards. Everyone empty means a draw.</li></ul><p class="help-variant">2-6 players: 36 cards per deck; 7-8: 52 per deck. Choose one or two decks. Jokers add two per deck when enabled. A defending joker passes all outstanding attacks to an eligible player; the first joker player leads the next bout. With only jokers in hand, lead one or both and Pass to discard them. No teams or trump swaps.</p><button class="button dark full" data-action="close">Close</button>`);
 }
 async function copy(value, message) {
   try { await navigator.clipboard.writeText(value); toast(message); }
@@ -1515,18 +1528,20 @@ document.addEventListener('click', async event => {
     }
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
+    if(action==='durak-play-selected'){
+      clearPlayerPicker();
+      if(durakSelection.length>1){await request('move',{type:'attack-multiple',cardIds:[...durakSelection]});return;}
+      const id=durakSelection[0],moves=state.game.legal.filter(a=>a.cardId===id);
+      const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
+      if(defend&&passOn)openModal(`<h2 id="modal-title">Defend or pass on?</h2><div class="card-action-choices"><button class="button defend-choice" data-action="choose-card-action" data-move="defend" data-card="${id}">Defend</button><button class="button pass-on-choice" data-action="choose-card-action" data-move="pass-on" data-card="${id}">Pass on</button></div>`);
+      else if(move?.type==='transfer'){const targets=moves.filter(a=>a.type==='transfer');choosePlayers(targets.map(a=>a.targetId),targetId=>request('move',targets.find(a=>a.targetId===targetId)));}
+      else if(move)await request('move',move);
+    }
     if (action === 'play') {
       if(state.gameId==='love-letter'){window.LoveLetterGame.selectCard(button.dataset.card);return;}
       if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else window.ShitheadGame.selectCard(button.dataset.card);return;}
-      clearPlayerPicker();
-      const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
-      const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
-      if(defend&&passOn){
-        openModal(`<h2 id="modal-title">Defend or pass on?</h2><div class="card-action-choices"><button class="button defend-choice" data-action="choose-card-action" data-move="defend" data-card="${button.dataset.card}">Defend</button><button class="button pass-on-choice" data-action="choose-card-action" data-move="pass-on" data-card="${button.dataset.card}">Pass on</button></div>`);
-      }else if (move?.type==='transfer') {
-        const targets=moves.filter(a=>a.type==='transfer');
-        choosePlayers(targets.map(a=>a.targetId),id=>request('move',targets.find(a=>a.targetId===id)));
-      } else if (move) await request('move', move);
+      const id=button.dataset.card,c=state.game.hand.find(card=>card.id===id);
+      if(c&&durakSelectable(c)){durakSelection=durakSelection.includes(id)?durakSelection.filter(cardId=>cardId!==id):[...durakSelection,id];renderGame();}
     }
   } catch (error) { toast(error.message); }
   finally { busy = false; }

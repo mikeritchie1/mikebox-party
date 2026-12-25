@@ -14,7 +14,7 @@ async function swipe(p,cdp,id){
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
 }
 
-test('hold, browse and swipe up plays exactly one legal card in landscape and rotated portrait, while illegal cards stay put',async({browser})=>{
+test('hold, browse and swipe selects a legal card before Play in either phone orientation',async({browser})=>{
   const server=createPartyServer({botDelay:60000});await new Promise(r=>server.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.http.address().port}`;
   const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),p=await context.newPage();
   try{
@@ -27,13 +27,14 @@ test('hold, browse and swipe up plays exactly one legal card in landscape and ro
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from.x,y:from.y,id:1}]});await expect(p.locator('.hand-preview')).toHaveAttribute('data-card','clubs-6');
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:to.x,y:to.y,id:1}]});await expect(p.locator('.hand-preview')).toHaveAttribute('data-card','clubs-10');
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:to.x+(to.sideways?52:0),y:to.y-(to.sideways?0:52),id:1}]});
-      await expect.poll(()=>p.evaluate(()=>window.swipeMoves.length)).toBe(1);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await expect(p.locator('[data-action=durak-play-selected]')).toBeVisible();await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      expect(await p.evaluate(()=>window.swipeMoves.length)).toBe(0);await p.locator('[data-action=durak-play-selected]').click();
       expect(g.table[0].attack.id).toBe('clubs-10');await expect(p.locator('.hand .playing-card')).toHaveCount(3);expect(await p.evaluate(()=>window.swipeMoves.length)).toBe(1);
     }
     await p.setViewportSize({width:844,height:390});await reset();Object.assign(g,{actor:0,attacker:1,defender:0,phase:'defend',trump:'hearts',table:[{attack:card(10,'spades'),defense:null}],attackers:[1]});g.activity++;await publish(p);
     await swipe(p,cdp,'clubs-6');expect(g.table[0].defense).toBe(null);expect(await p.evaluate(()=>window.swipeMoves.length)).toBe(0);
     g.players[0].hand=[card(6,'hearts'),card(8)];g.table=[{attack:card(6),defense:null}];g.activity++;await publish(p);
-    await swipe(p,cdp,'hearts-6');await expect(p.getByRole('button',{name:'Defend',exact:true})).toBeVisible();await p.getByRole('button',{name:'Pass on',exact:true}).click();expect(g.defender).toBe(1);
+    await swipe(p,cdp,'hearts-6');await p.locator('[data-action=durak-play-selected]').click();await expect(p.getByRole('button',{name:'Defend',exact:true})).toBeVisible();await p.getByRole('button',{name:'Pass on',exact:true}).click();expect(g.defender).toBe(1);
   }finally{await context.close();await server.close();}
 });
 

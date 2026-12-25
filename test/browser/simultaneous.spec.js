@@ -26,12 +26,13 @@ test('neighbors add together, crowded cards fit, and lobby controls stay fixed',
     const publish=()=>left.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
     await publish();await expect(defender.locator('.opponent.is-attacking')).toHaveCount(2);
     await left.locator('[data-card=clubs-6]').click();
+    expect(g.table).toHaveLength(0);await left.locator('[data-action=durak-play-selected]').click();
     await expect(left.locator('[data-card=diamonds-6]')).toBeEnabled();await expect(right.locator('[data-card=spades-6]')).toBeEnabled();
     await Promise.all([left.locator('[data-card=diamonds-6]').click(),right.locator('[data-card=spades-6]').click()]);
-    await right.locator('[data-card=hearts-6]').click();await expect(defender.locator('.card-pair')).toHaveCount(4);
+    await left.locator('[data-action=durak-play-selected]').click();await right.locator('[data-card=spades-6]').click();await right.locator('[data-card=hearts-6]').click();await right.locator('[data-action=durak-play-selected]').click();await expect(defender.locator('.card-pair')).toHaveCount(4);
     const controls=await defender.locator('.game-actions .rail-button').evaluateAll(bs=>bs.map(b=>({w:b.offsetWidth,h:b.offsetHeight})));
     expect(controls).toHaveLength(3);expect(controls.every(r=>r.w===controls[0].w&&r.h===controls[0].h)).toBe(true);
-    for(const id of ['spades-7','hearts-7','clubs-7','diamonds-7'])await defender.locator(`[data-card=${id}]`).click();
+    for(const id of ['spades-7','hearts-7','clubs-7','diamonds-7']){await defender.locator(`[data-card=${id}]`).click();await defender.locator('[data-action=durak-play-selected]').click();}
     await expect.poll(()=>g.discard.length).toBe(8);
     const ordinary=makeDeck(false,false),jokers=cards.filter(c=>c.suit==='jokers');
     g.players[0].hand=ordinary.slice(0,16);g.players[1].hand=ordinary.slice(16,19);g.players[2].hand=ordinary.slice(19,22);

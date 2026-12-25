@@ -22,17 +22,17 @@ test('matching ranks chain left and a matching trump explicitly chooses Defend o
       g.players.forEach((p,i)=>{p.hand=hands[i];p.out=false;});
       Object.assign(g,{deck:[],trump:'hearts',attacker:0,refillAttacker:0,defender:1,actor:0,phase:'attack',table:[],attackers:[0,2],passed:[],limit:2});
       await pages[0].evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
-      await pages[0].locator('[data-card=clubs-6]').click();return g;
+      await pages[0].locator('[data-card=clubs-6]').click();await pages[0].locator('[data-action=durak-play-selected]').click();return g;
     }
-    let g=await reset();await pages[1].locator('.hand [data-card=hearts-6]').click();
+    let g=await reset();await pages[1].locator('.hand [data-card=hearts-6]').click();await pages[1].locator('[data-action=durak-play-selected]').click();
     await expect(pages[1].getByRole('dialog')).toBeVisible();await expect(pages[1].getByRole('button',{name:'Defend',exact:true})).toBeVisible();
     await pages[1].getByRole('button',{name:'Pass on',exact:true}).click();
     expect(g.defender).toBe(2);expect(g.table.length).toBe(2);expect(g.table.every(p=>!p.defense)).toBe(true);
     await expect(pages[2].locator('.game-status')).toHaveText("You're being attacked");
-    await pages[2].locator('[data-card=diamonds-6]').click();
+    await pages[2].locator('[data-card=diamonds-6]').click();await pages[2].locator('[data-action=durak-play-selected]').click();
     expect(g.defender).toBe(3);expect(g.table.length).toBe(3);expect(g.refillAttacker).toBe(0);
     for(const p of pages)await expect.poll(()=>p.evaluate(()=>state.game.defenderId)).toBe(room.players[3].id);
-    g=await reset();await pages[1].locator('.hand [data-card=hearts-6]').click();await pages[1].getByRole('button',{name:'Defend',exact:true}).click();
+    g=await reset();await pages[1].locator('.hand [data-card=hearts-6]').click();await pages[1].locator('[data-action=durak-play-selected]').click();await pages[1].getByRole('button',{name:'Defend',exact:true}).click();
     expect(g.defender).toBe(1);expect(g.table.length).toBe(1);expect(g.table[0].defense.id).toBe('hearts-6');
     await expect(pages[1].getByRole('dialog')).not.toBeVisible();
   }finally{for(const c of contexts)await c.close();await server.close();}
