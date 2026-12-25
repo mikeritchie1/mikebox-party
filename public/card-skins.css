@@ -431,3 +431,5 @@ body .site-header .dashboard-avatar-control .dashboard-avatar-options button{dis
  body.in-game:not(.phone-device):not(.hand-only):not(.tv-mode) .game-page{grid-template-rows:clamp(136px,21dvh,190px) minmax(0,1fr) 58px clamp(180px,30dvh,320px)}
  body.in-game:not(.phone-device).tv-mode .game-page{grid-template-rows:clamp(136px,21dvh,190px) minmax(0,1fr) 58px}
 }
+
+body.in-game .turn-timer.timer-paused>span{animation-play-state:paused}

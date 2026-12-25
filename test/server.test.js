@@ -68,6 +68,7 @@ test('only the host can pause, preserving the turn clock and blocking moves unti
  assert.equal((await ask(guest,'pause-game')).ok,false);
  assert.equal((await ask(host,'pause-game')).ok,true);
  const remaining=room.resumeClock.remaining,activity=room.game.activity;
+ assert.equal(host.state.game.timer.paused,true);assert.equal(host.state.game.timer.remaining,remaining);
  await new Promise(r=>setTimeout(r,700));
  assert.equal(room.game.activity,activity);assert.equal(room.paused,true);
  assert.equal((await ask(guest,'move',{type:'pass'})).ok,false);
@@ -211,7 +212,7 @@ test('only hosts restart or return finished games to the lobby without moving an
   await ask(guest,'join-room',{code,name:'Guest'});await ask(watcher,'join-room',{code,name:'Watcher',spectator:true});
   await start(host);const room=party.rooms.get(code);
   const seats=room.players.map(p=>p.id),spectators=room.spectators.map(p=>p.id),options={...room.options};
-  assert.equal((await ask(host,'restart-game')).ok,false);
+  const activeGame=room.game;assert.equal((await ask(host,'restart-game')).ok,true);assert.notEqual(room.game,activeGame);assert.equal(room.status,'playing');
   assert.equal((await ask(guest,'back-to-lobby')).ok,false);assert.equal((await ask(host,'back-to-lobby')).ok,true);
   assert.equal(room.status,'lobby');assert.equal(room.game,null);await start(host);
   room.game.finished=true;room.game.loser=seats[1];

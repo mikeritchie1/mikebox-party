@@ -720,8 +720,8 @@ function animateCardFlip(node,animation,direction,face){
   const side=template.content.firstElementChild;side.classList.add('flight-flip-side');side.removeAttribute('data-visible-card');side.setAttribute('aria-hidden','true');node.append(side);
   const {duration,delay}=animation.effect.getTiming(),timing={duration,delay,fill:'both',easing:'linear'};
   node.dataset.flip=direction;
-  node.animate([{rotate:'y 0deg'},{rotate:`y ${direction==='draw'?'-90deg':'90deg'}`,offset:.5},{rotate:'y 0deg'}],timing);
-  side.animate([{opacity:1,offset:0},{opacity:1,offset:.499},{opacity:0,offset:.5},{opacity:0,offset:1}],timing);
+  node.animate([{rotate:'y 0deg'},{rotate:`y ${direction==='draw'?'90deg':'-90deg'}`,offset:.18},{rotate:'y 0deg',offset:.36},{rotate:'y 0deg'}],timing);
+  side.animate([{opacity:1,offset:0},{opacity:1,offset:.179},{opacity:0,offset:.18},{opacity:0,offset:1}],timing);
 }
 
 function queueDurakArrivals(data,before,geometry,previousStatus,priorOpening) {
@@ -972,8 +972,8 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
 }
 function timerBar(playerId,own=false){
   const timer=state?.game?.timer;if(!timer?.playerIds.includes(playerId))return '';
-  const remaining=Math.max(0,timer.endsAt-Date.now()-serverClockOffset);
-  return `<div class="turn-timer ${own?'own-timer':''}" role="timer" aria-label="${Math.ceil(remaining/1000)} seconds remaining" data-deadline="${timer.endsAt}" style="--time-left:${remaining}ms;--time-fraction:${Math.min(1,remaining/timer.duration)};--time-duration:${timer.duration}ms;--time-delay:${Math.min(0,remaining-timer.duration)}ms"><span></span></div>`;
+  const remaining=timer.paused?timer.remaining:Math.max(0,timer.endsAt-Date.now()-serverClockOffset);
+  return `<div class="turn-timer ${own?'own-timer':''} ${timer.paused?'timer-paused':''}" role="timer" aria-label="${Math.ceil(remaining/1000)} seconds remaining" data-deadline="${timer.endsAt}" style="--time-left:${remaining}ms;--time-fraction:${Math.min(1,remaining/timer.duration)};--time-duration:${timer.duration}ms;--time-delay:${Math.min(0,remaining-timer.duration)}ms"><span></span></div>`;
 }
 function card(c, { playable = false, tabletop = false, covered = false } = {}) {
   const red = ['hearts', 'diamonds'].includes(c.suit) || c.suit==='jokers'&&c.rank===16;
@@ -1539,11 +1539,12 @@ document.addEventListener('click', async event => {
   if (action === 'share') return copy(joinUrl(), 'Invite link copied. Send it to your people.');
   if (action === 'code') return copy(state.code, 'Room code copied.');
   if (action === 'tv') { window.open(`/?watch=${state.code}`, '_blank', 'noopener'); return; }
-  if (action === 'leave') return openModal(`<div class="leave-confirm"><h2 id="modal-title">Are you sure?</h2><div class="dialog-actions"><button class="button confirm-stay" data-action="close">Stay here</button>${host()&&state?.status==='playing'?'<button class="button confirm-lobby" data-action="return-lobby">Return to lobby</button>':''}<button class="button confirm-leave" data-action="confirm-leave">Leave room</button></div></div>`, {closable:false});
+  if (action === 'leave') return openModal(`<div class="leave-confirm"><h2 id="modal-title">Are you sure?</h2><div class="dialog-actions"><button class="button confirm-stay" data-action="close">Stay here</button>${host()&&state?.status==='playing'?'<button class="button confirm-lobby" data-action="return-lobby">Return to lobby</button><button class="button confirm-lobby" data-action="restart-from-menu">Restart</button>':''}<button class="button confirm-leave" data-action="confirm-leave">Leave room</button></div></div>`, {closable:false});
   if (busy) return;
   busy = true;
   try {
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
+    if (action === 'restart-from-menu') {await request('restart-game');modal.close();}
     if (action === 'confirm-leave') { await request('leave-room'); clearSession(); modal.close(); home(); }
     if (action === 'toggle-role') await request('set-spectating',{spectator:!state.spectating});
     if(action==='choose-card-action'){

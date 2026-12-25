@@ -101,7 +101,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
     return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
-      selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
+      selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
   function socketState(room, socket) {
     return { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null };
@@ -510,8 +510,9 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('restart-game', () => {
       const { room } = current(true);
       if(room.paused)throw new Error('The game is paused.');
-      if (!room.game?.finished&&!(room.gameId==='love-letter'&&room.game?.phase==='round-over')) throw new Error('Finish this game first.');
+      if (room.status!=='playing'||!room.game) throw new Error('No game to restart.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
+      clearPlayerChoice(room);clearBotSequence(room);
       room.game = engine(room).createGame(room.players, undefined, room.options);
       startOpening(room);
       broadcast(room); return {};
