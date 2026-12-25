@@ -9,6 +9,8 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await page.evaluate(()=>request('set-options',{...state.options,startingHand:2}));
   await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game'}).click();
   await expect(page.locator('.draw-pile .card-back')).toBeVisible();await expect(page.locator('.draw-pile .pile-count')).toHaveText('52');
+  await expect(page.locator('.sh-deck-space .pile-caption')).toHaveCount(0);
+  await expect(page.locator('.sh-opponent .opponent-count')).toHaveText('0');
   await expect(page.locator('.sh-table-cards :is(.playing-card,.sh-back):visible')).toHaveCount(0);
   await expect(page.locator('.flying-card[data-flight-kind="deal"]').first()).toBeAttached();
   await expect.poll(()=>page.locator('.draw-pile .pile-count').textContent()).not.toBe('52');
@@ -19,12 +21,18 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await page.getByRole('button',{name:'Resume',exact:true}).click();
   const revealing=page.locator('.flying-card[data-flight-kind="deal"][data-flip="draw"]').first();
   await expect(revealing).toBeAttached();await expect(revealing.locator('.flight-flip-side.card-back')).toHaveCount(1);
-  expect(await revealing.evaluate(node=>Math.abs(node.offsetWidth-document.querySelector('.draw-pile .card-back').offsetWidth))).toBeLessThanOrEqual(1);
+  expect(await revealing.evaluate(node=>Math.abs(parseFloat(node.style.width)-document.querySelector('.draw-pile .card-back').offsetWidth))).toBeLessThanOrEqual(1);
   await expect(page.locator('.flying-card[data-flight-kind="unused"]')).toBeAttached();
+  await expect(page.locator('.flying-card[data-flight-kind="unused"] .sh-moving-count')).toHaveText('36');
+  const discardBefore=await page.locator('.discard-pile').boundingBox();
+  expect(await page.locator('.flying-card[data-flight-kind="unused"]').evaluate(node=>parseFloat(node.style.width)/parseFloat(node.style.height))).toBeLessThan(1);
   await expect(page.locator('.draw-pile .card-back')).toHaveClass(/draw-arriving/);
   await expect.poll(()=>page.evaluate(()=>state.opening),{timeout:10000}).toBe(null);
   await expect(page.locator('.draw-pile,.deck-pile')).toHaveCount(0);
   await expect(page.locator('.discard-pile .pile-count')).toHaveText('36');
+  const discardAfter=await page.locator('.discard-pile').boundingBox();
+  expect(Math.abs(discardBefore.x-discardAfter.x)).toBeLessThan(1);expect(Math.abs(discardBefore.y-discardAfter.y)).toBeLessThan(1);
+  await expect(page.locator('.sh-opponent .opponent-count')).toHaveText('2');
   await expect(page.locator('.sh-own-table .sh-down-row .card-back')).toHaveCount(3);
   await expect(page.locator('.sh-own-table .sh-up-row .playing-card')).toHaveCount(3);
   await expect(page.locator('.hand .playing-card:visible')).toHaveCount(2);

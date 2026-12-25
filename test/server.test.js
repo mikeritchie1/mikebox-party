@@ -521,3 +521,23 @@ test('Shithead bots wait for the preceding card flight',async t=>{
  const deadline=sent+2500;while(game.lastPlay.playerId!==room.players[1].id&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
  assert.equal(game.lastPlay.playerId,room.players[1].id);assert.ok(Date.now()-sent>=90);
 });
+
+test('taking in Shithead and Durak is announced before the move and pauses with the game',async t=>{
+ const {connect,party}=await setup(t,{botDelay:60000,timerScale:.3});
+ for(const gameId of ['shithead','durak']){
+  const host=await connect();const {code}=await ask(host,'create-room',{game:gameId,name:'Host'});await ask(host,'add-bot',{slot:1});await start(host);
+  const room=party.rooms.get(code),g=room.game,id=room.players[0].id,card={id:'clubs-8',rank:8,suit:'clubs'};
+  if(gameId==='shithead'){Object.assign(g,{phase:'play',actor:0,pile:[card],acePair:null});g.players[0].hand=[{id:'clubs-6',rank:6,suit:'clubs'}];}
+  else Object.assign(g,{phase:'defend',actor:0,attacker:1,defender:0,attackers:[1],taking:false,passed:[],table:[{attack:card,defense:null}]});
+  g.activity++;await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+  assert.equal((await ask(host,'move',{type:'take'})).ok,true);
+  assert.equal(host.state.takingPlayerId,id);assert.equal(gameId==='shithead'?g.pile.length:g.taking,gameId==='shithead'?1:false);
+  assert.equal((await ask(host,'move',{type:'take'})).ok,false);
+  await ask(host,'pause-game');await new Promise(resolve=>setTimeout(resolve,350));
+  assert.equal(gameId==='shithead'?g.pile.length:g.taking,gameId==='shithead'?1:false);
+  await ask(host,'resume-game');const deadline=Date.now()+2000;
+  while(room.pendingTake&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(room.pendingTake,null);assert.equal(gameId==='shithead'?g.pile.length:g.taking,gameId==='shithead'?0:true);
+  await ask(host,'back-to-lobby');host.disconnect();
+ }
+});

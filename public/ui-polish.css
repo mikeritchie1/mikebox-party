@@ -400,6 +400,12 @@ body .voice-controls .voice-toggle {
   pointer-events: none;
   filter: drop-shadow(0 1px 2px #0008);
 }
+.dashboard-avatar-control.voice-speaking::before { z-index: 30; }
+.dashboard-avatar-control>.finish-badge,.dashboard-avatar-control>.passed-badge,.dashboard-avatar-control>.sh-ready-badge,.dashboard-avatar-control>.take-badge,.dashboard-avatar-control>.ll-player-badge { position:absolute; top:-7px; right:-7px; z-index:25; pointer-events:none; }
+.avatar>.take-badge,.dashboard-avatar-control>.take-badge { position:absolute; top:-7px; right:-7px; z-index:25; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#d23946; font-size:15px; line-height:1; filter:drop-shadow(0 2px 2px #0009); }
+.dashboard-avatar-control>.passed-badge,.dashboard-avatar-control>.sh-ready-badge { font-size:20px; line-height:1; }
+.dashboard-avatar-control>.header-game-badges { position:absolute; top:-7px; right:-7px; z-index:25; display:flex; align-items:center; pointer-events:none; }
+.dashboard-avatar-control>.header-game-badges>span { position:relative; inset:auto; flex:none; }
 
 .collapsed-voice { position: absolute; top: 10px; left: 65px; z-index: 31; }
 @media (max-width: 650px), (max-height: 540px) { .collapsed-voice { left: 50px; top: 8px; } }

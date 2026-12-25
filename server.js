@@ -99,7 +99,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
-    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
+    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, takingPlayerId:room.pendingTake?.id||null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
@@ -165,7 +165,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     room.cardSelections?.clear();return played;
   }
   function scheduleTurnClock(room) {
-    if(room.paused||room.opening||room.choiceHold)return;
+    if(room.paused||room.opening||room.choiceHold||room.pendingTake)return;
     const game=room.game,clock=game&&engine(room).turnClock(game,context(room));
     if(!clock||room.status!=='playing'||![...io.sockets.sockets.values()].some(s=>s.data.code===room.code)){
       clearTimeout(room.turnTimer);room.turnEndsAt=null;return;
@@ -192,9 +192,25 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     room.botPlan = null;
     room.lastBotMove = null;
   }
+  function scheduleTake(room,id,remaining=Math.max(1,Math.round(900*timerScale))) {
+    const game=room.game,activity=game.activity;
+    room.pendingTake={id,game,activity,endsAt:Date.now()+remaining};
+    clearTimeout(room.turnTimer);clearTimeout(room.botTimer);
+    room.pendingTakeTimer=setTimeout(()=>{
+      const pending=room.pendingTake;
+      if(!pending||pending.game!==game||room.game!==game||room.paused)return;
+      room.pendingTake=null;
+      if(game.activity===activity){
+        try{(engine(room).submitMove||engine(room).act)(game,id,{type:'take'},context(room));}
+        catch(error){console.error('Take move failed:',error);}
+      }
+      room.resumeClock=null;room.turnEndsAt=null;clearBotSequence(room);broadcast(room);
+    },remaining);
+    room.pendingTakeTimer.unref();
+  }
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
-    if (room.paused || room.opening || room.choiceHold || !room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
+    if (room.paused || room.opening || room.choiceHold || room.pendingTake || !room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
     const gameEngine = engine(room);
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
@@ -223,6 +239,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     room.botTimer = setTimeout(() => {
       if (room.game !== game || game.activity !== activity) return;
       try {
+        if(move?.type==='take'&&['durak','shithead'].includes(room.gameId)){scheduleTake(room,id);broadcast(room);return;}
         (gameEngine.submitMove||gameEngine.act)(game,id,move,context(room));
         waitForShitheadCardFlight(room,move);
         room.botPlan = null;
@@ -251,7 +268,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     room.openingTimer.unref();
   }
   function startOpening(room){
-    clearTimeout(room.turnTimer);clearTimeout(room.botTimer);clearTimeout(room.openingTimer);room.turnEndsAt=null;room.opening=null;room.resumeClock=null;
+    clearTimeout(room.turnTimer);clearTimeout(room.botTimer);clearTimeout(room.openingTimer);clearTimeout(room.pendingTakeTimer);room.pendingTake=null;room.turnEndsAt=null;room.opening=null;room.resumeClock=null;
     if(['durak','shithead','love-letter','card-table'].includes(room.gameId))scheduleOpening(room,'waiting',Math.max(1,Math.round(900*timerScale)));
     else engine(room).startPresentation?.(room.game,timerScale);
   }
@@ -590,7 +607,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('select-cards', data => {
       const {room,player}=current();
-      if(!room.game||room.status!=='playing'||room.opening||room.paused||room.choiceHold||room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Card selection is unavailable.');
+      if(!room.game||room.status!=='playing'||room.opening||room.paused||room.choiceHold||room.pendingTake||room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Card selection is unavailable.');
       if(!['durak','shithead','love-letter'].includes(room.gameId)||data.gameId!==room.game.id||data.activity!==room.game.activity)throw new Error('The turn has changed.');
       const ids=data.cardIds;
       if(!Array.isArray(ids)||ids.length>54||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)throw new Error('Choose valid cards.');
@@ -605,9 +622,14 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(room.paused||room.choiceHold)throw new Error('The game is paused.');
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
       if(room.opening)throw new Error('Wait for the cards to be dealt.');
+      if(room.pendingTake)throw new Error('Wait for the cards to be picked up.');
       drawingParticipant(room,player);
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
       const gameEngine=engine(room);
+      if(data.type==='take'&&['durak','shithead'].includes(room.gameId)){
+        if(!gameEngine.legalActions(room.game,player.id,context(room)).some(move=>move.type==='take'))throw new Error('That move is not legal.');
+        room.cardSelections?.delete(player.id);clearBotSequence(room);scheduleTake(room,player.id);broadcast(room);return {};
+      }
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
       waitForShitheadCardFlight(room,data);
       room.cardSelections?.delete(player.id);
@@ -628,6 +650,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('pause-game', () => {
       const {room}=current(true);if(room.status!=='playing'||!room.game||room.paused||room.choiceHold)throw new Error('The game cannot be paused.');
       room.paused=true;room.pausedAt=Date.now();
+      if(room.pendingTake){room.pendingTake.remaining=Math.max(1,room.pendingTake.endsAt-room.pausedAt);clearTimeout(room.pendingTakeTimer);}
       if(room.opening){room.openingRemaining=Math.max(0,room.opening.endsAt-room.pausedAt);clearTimeout(room.openingTimer);}
       if(room.turnEndsAt){const alarmPlayed=room.alarmEndsAt>room.pausedAt&&room.turnEndsAt<=room.pausedAt;room.resumeClock={duration:room.turnDuration,remaining:Math.max(0,(alarmPlayed?room.alarmEndsAt:room.turnEndsAt)-room.pausedAt),alarmPlayed};}
       clearTimeout(room.turnTimer);clearTimeout(room.botTimer);room.turnEndsAt=null;broadcast(room);return {};
@@ -638,12 +661,13 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       for(const key of ['openingDealEndsAt','cardArrivalEndsAt'])if(g[key])g[key]+=elapsed;
       if(g.presentation?.endsAt){g.presentation.endsAt+=elapsed;g.presentation.started+=elapsed;}
       if(room.opening){const startedAt=room.opening.startedAt+elapsed;scheduleOpening(room,room.opening.phase,room.openingRemaining);room.opening.startedAt=startedAt;}
-      room.paused=false;room.alarmEndsAt=null;broadcast(room);return {};
+      room.paused=false;room.alarmEndsAt=null;if(room.pendingTake)scheduleTake(room,room.pendingTake.id,room.pendingTake.remaining);broadcast(room);return {};
     });
     on('back-to-lobby', () => {
       const { room, player } = current(true);
       if(!room.paused&&!room.game?.finished)drawingParticipant(room,player);
       room.game = null;
+      clearTimeout(room.pendingTakeTimer);room.pendingTake=null;
       clearPlayerChoice(room);
       clearTimeout(room.openingTimer);room.opening=null;
       room.paused=false;room.resumeClock=null;room.alarmEndsAt=null;
@@ -658,7 +682,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   const cleanup = setInterval(() => {
     for (const [code, room] of rooms) {
       if (![...io.sockets.sockets.values()].some(s => s.data.code === code) && Date.now() - room.touched > 2 * 60 * 60 * 1000) {
-        clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);clearTimeout(room.choiceTimer);
+        clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);clearTimeout(room.choiceTimer);clearTimeout(room.pendingTakeTimer);
         rooms.delete(code);
       }
     }
@@ -666,7 +690,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   cleanup.unref();
   return { app, http, io, rooms, close: async () => {
     clearInterval(cleanup);
-    for (const room of rooms.values()) {clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);clearTimeout(room.choiceTimer);}
+    for (const room of rooms.values()) {clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);clearTimeout(room.choiceTimer);clearTimeout(room.pendingTakeTimer);}
     await new Promise(resolve => io.close(resolve));
   } };
 }

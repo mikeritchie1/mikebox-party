@@ -283,8 +283,19 @@ function renderProfile() {
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
   element.innerHTML=`${!state?onlineControl():''}${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div data-voice-member="${esc(state?.selfMemberId||'')}" class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
   element.querySelector('.profile-avatar').style.backgroundColor = seatColor(state?.selfId);
-  if (state?.gameId === 'durak' && finishPlace(state.game, state.selfId) > 0) {
+  if (state?.status === 'playing' && state.selfId && finishPlace(state.game, state.selfId)) {
     element.querySelector('.dashboard-avatar-control').insertAdjacentHTML('beforeend', finishBadge(state.selfId));
+  }
+  if(state?.status==='playing'&&state.selfId){
+    const control=element.querySelector('.dashboard-avatar-control');
+    if(state.takingPlayerId===state.selfId)control.insertAdjacentHTML('beforeend',takeBadge(state.selfId));
+    else if(state.gameId==='durak'&&state.game?.passedIds?.includes(state.selfId))control.insertAdjacentHTML('beforeend',passBadge(state.selfId));
+    else if(state.gameId==='shithead'&&state.game?.phase==='planning'&&state.game.players.find(p=>p.id===state.selfId)?.ready)control.insertAdjacentHTML('beforeend','<span class="sh-ready-badge" aria-label="Ready">&#128077;</span>');
+    if(state.gameId==='drawing'){
+      const g=state.game,id=state.selfId,ready=g.readyIds?.includes(id),shown=g.shownIds?.includes(id),position=(g.volunteerQueue||[]).indexOf(id)+1;
+      const badges=`${ready||shown?`<span class="drawing-ready-badge" role="img" aria-label="${ready?'Ready':'Booklet shown'}">&#10003;</span>`:''}${g.volunteerId===id?'<span class="drawing-volunteer-badge" role="img" aria-label="Volunteering">&#9995;</span>':''}${position?`<span class="drawing-queue-badge" role="img" aria-label="Queue position ${position}">${position}</span>`:''}`;
+      if(badges)control.insertAdjacentHTML('beforeend',`<span class="header-game-badges">${badges}</span>`);
+    }
   }
   if(loveLetterPresentation()&&state.selfId){
     const {game,selfId,serverNow}=state;
@@ -647,8 +658,9 @@ function seatColor(id) {
 }
 function avatar(player, n, passed=false) {
   const connection=state?.status==='playing'||player.connected?'':'<i></i>';
-  return `<span class="avatar avatar-${(player.slot ?? n) % 8}" data-voice-member="${esc(player.id)}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${passed ? passBadge(player.id) : ''}</span>`;
+  return `<span class="avatar avatar-${(player.slot ?? n) % 8}" data-voice-member="${esc(player.id)}">${avatarContent(player.bot ? 'robot' : player.avatar || 'fox',player.bot?null:player.avatarImage)}${connection}${finishBadge(player.id)}${state?.takingPlayerId===player.id?takeBadge(player.id):passed ? passBadge(player.id) : ''}</span>`;
 }
+function takeBadge(playerId) { return `<span class="take-badge" data-badge-player="${esc(playerId)}" role="img" aria-label="Taking cards">&#128078;</span>`; }
 function passBadge(playerId) {
   return finishPlace(state.game, playerId) ? '' : `<span class="passed-badge" data-badge-player="${esc(playerId)}" role="img" aria-label="Passed">&#128077;</span>`;
 }
@@ -1048,6 +1060,14 @@ function animateCardReflow(node, from, duration) {
   const base = getComputedStyle(node).transform;
   node.animate([{transform:`translate(${dx}px,${dy}px) scale(${sx},${sy}) ${base==='none'?'':base}`},{transform:base}],{duration:cardMotionDuration(duration),easing:'cubic-bezier(.35,.05,.3,1)'}).id='card-reflow';
 }
+function syncLoveLetterHandCounts(){
+  if(state?.gameId!=='love-letter')return;
+  for(const row of app.querySelectorAll('.ll-game .opponent-cards')){
+    const label=row.querySelector('.opponent-count');if(!label)continue;
+    const count=state.opening?.phase==='waiting'?0:row.querySelectorAll('i:not(.draw-arriving)').length;
+    label.textContent=count;row.setAttribute('aria-label',`${count} hidden character cards`);
+  }
+}
 function animateDraws(before,after,geometry,previousStatus,drawDelay) {
   const loveLetter=state.gameId==='love-letter';
   const freshGame=before?before.id!==after.id:previousStatus==='lobby';
@@ -1082,9 +1102,10 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
     if(own&&!draw.faceUp)animateCardFlip(node,animation,'draw');
     const flight={node,animation,target:own||loveLetter?target:null};if(loveLetter)trackLoveLetterFlight(flight);cardFlights.push(flight);
-    const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
+    const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);if(loveLetter)syncLoveLetterHandCounts();};
     animation.finished.then(finish,finish);
   });
+  if(loveLetter)syncLoveLetterHandCounts();
 }
 function timerBar(playerId,own=false){
   const timer=state?.game?.timer;if(!timer?.playerIds.includes(playerId))return '';
@@ -1546,7 +1567,7 @@ function renderShitheadGame(){
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
   window.ShitheadGame.render({app,state,request,esc,avatar,rect:cardRect,fly:flyTableCard,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,bindHandBrowsing,fit:fitGameLayout});
-  bindHandBrowsing();observeGameLayout();
+  bindHandBrowsing();observeGameLayout();fitGameLayout();
   cardFlights=cardFlights.filter(flight=>{if(!flight.shOpening)return true;flight.animation.cancel();flight.node.remove();return false;});
   if(state.opening?.phase==='dealing')window.ShitheadGame.animateOpening(state,app);
 }
@@ -1560,7 +1581,7 @@ function renderLoveLetterGame(){
   controls.innerHTML=gameHeaderActions(state.selfId&&!roundEnded?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
   const browseHand=()=>bindHandBrowsing({canFlick:()=>false,touchTap:true});
   window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing:browseHand,openModal,closeModal:()=>modal.close(),resultWindow,resultPeople,rect:cardRect,fly:flyTableCard,syncFlights:syncLoveLetterFlights,offset:serverClockOffset});
-  browseHand();observeGameLayout();
+  syncLoveLetterHandCounts();browseHand();observeGameLayout();
 }
 function renderPandemicGame(){
   const handOnly=!!state.selfId;

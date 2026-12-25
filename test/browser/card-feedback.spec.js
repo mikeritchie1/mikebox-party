@@ -30,6 +30,7 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   // Make this client the receiver of the visible pile.
   if(sh){g.actor=0;}else {g.defender=0;g.actor=0;g.phase='defend';g.attacker=1;g.attackers=[1];}
   await publish();await page.evaluate(()=>request('move',{type:'take'}));
+  await expect.poll(()=>room.pendingTake).toBe(null);
   if(!sh){g.actor=1;g.passed=[];await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));const {act}=await import('../../game.js');act(g,g.players[1].id,{type:'pass'});await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));}
   await expect.poll(()=>page.evaluate(()=>feedback.some(f=>f.kind==='collect'&&f.id==='clubs-8'))).toBe(true);
   expect(await page.evaluate(()=>feedback.some(f=>f.sound==='collect'))).toBe(true);
