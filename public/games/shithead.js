@@ -26,10 +26,26 @@ window.ShitheadGame=(()=>{
     selectedCards=selectedCards.includes(id)?selectedCards.filter(cardId=>cardId!==id):[...selectedCards,id];
     syncCardSelection(selectedCards);render(ctx);ctx.bindHandBrowsing();ctx.fit();
   }
-  function pileCard(c){
-    const hash=[...c.id].reduce((value,char)=>(value*31+char.charCodeAt(0))>>>0,0);
-    const angle=[-8,-5,5,8][hash%4],x=(hash>>>3)%7-3,y=(hash>>>6)%5-2;
-    return ctx.card(c,{tabletop:true}).replace('data-visible-card=',`style="--sh-pile-angle:${angle}deg;--sh-pile-x:${x}px;--sh-pile-y:${y}px" data-visible-card=`);
+  function pileMarkup(pile){
+    if(!pile.length)return '<div class="empty-pile"></div>';
+    let start=pile.length-1;
+    while(start>0&&pile[start-1].rank===pile.at(-1).rank)start--;
+    // Fives leave the preceding effective rank visible as well.
+    if(pile.at(-1).rank===5&&start>0){
+      start--;
+      while(start>0&&pile[start-1].rank===pile[start].rank)start--;
+    }
+    let group=0;
+    const angles=pile.map((c,i)=>{
+      if(i&&c.rank!==pile[i-1].rank)group++;
+      return (group%2?1:-1)*(2+(group%3)*.4);
+    });
+    const fanAngle=angles[start];
+    return pile.map((c,i)=>{
+      const angle=i>=start?fanAngle:angles[i];
+      const x=i>=start?(i-pile.length+1)*32:0;
+      return ctx.card(c,{tabletop:true}).replace('data-visible-card=',`style="--sh-pile-angle:${angle}deg;--sh-pile-x:${x}%;--sh-pile-y:0%" data-visible-card=`);
+    }).join('');
   }
   function planCard(id){
     if(!ctx)return;const g=ctx.state.game,p=g.players.find(p=>p.id===ctx.state.selfId);
@@ -65,7 +81,7 @@ window.ShitheadGame=(()=>{
         const seat=state.players.find(s=>s.id===p.id);
         return `<article class="opponent sh-opponent ${!state.opening&&p.id===g.actorId?'current-player':''} ${p.out?'sh-out':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${esc(p.name)}</strong><span class="sh-avatar">${ctx.avatar(seat,state.players.indexOf(seat))}${planning&&p.ready?'<span class="sh-ready-badge" aria-label="Ready">&#128077;</span>':''}</span></div><div class="opponent-cards" aria-label="${hideOpeningCounts?0:p.count} cards">${Array.from({length:Math.min(p.count,12)},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${hideOpeningCounts?0:p.count}</span></div>${tables(p)}${ctx.timerBar(p.id)}${ctx.host&&!seat.bot&&!seat.connected?`<button class="sh-replace" data-action="replace" data-id="${p.id}">Replace with bot</button>`:''}</article>`;
       }).join('')}</div>
-      <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount+(state.opening?0:g.unusedCount))}<div class="pile-area sh-deck-space" ${!state.opening?'aria-hidden="true"':''}>${state.opening?`<div class="draw-pile"><div class="card-back"><span class="pile-count" aria-label="Cards in deck">${state.deckSize}</span></div></div>`:'<div class="sh-deck-placeholder"></div>'}</div></div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack ${selectedCards.length?'sh-pile-target':''}" ${selectedCards.length?'role="button" tabindex="0" aria-label="Play selected cards to pile"':''}>${top?g.pile.slice(-3).map(pileCard).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
+      <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount+(state.opening?0:g.unusedCount))}<div class="pile-area sh-deck-space" ${!state.opening?'aria-hidden="true"':''}>${state.opening?`<div class="draw-pile"><div class="card-back"><span class="pile-count" aria-label="Cards in deck">${state.deckSize}</span></div></div>`:'<div class="sh-deck-placeholder"></div>'}</div></div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack ${selectedCards.length?'sh-pile-target':''}" ${selectedCards.length?'role="button" tabindex="0" aria-label="Play selected cards to pile"':''}>${top?pileMarkup(g.pile):'<div class="empty-pile"></div>'}</div></div></div></div>
       <div class="game-status" role="status">${status()}</div>
       ${ctx.cardActionRail(state.opening?'':`${planning&&self?`<button class="rail-button ready-button sh-ready-control ${self.ready?'is-ready':''}" data-s-action="ready" aria-pressed="${!!self.ready}">Ready</button>`:''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}${selectedCards.length?'<button class="rail-button" data-s-action="play-selected">Play</button>':''}`)}
       ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>!state.opening&&(planning?!self.ready:g.source==='hand'&&selectable(c)),!state.opening&&(planning&&!self.ready||g.phase==='play'&&mine&&g.source==='hand')?'sh-hand-active':''):''}
@@ -152,5 +168,5 @@ window.ShitheadGame=(()=>{
     try{await request('set-options',{...state.options,winCondition:event.target.dataset.sWin});}catch(error){toast(error.message);}
   });
   function help(){return `<h2 id="modal-title">Shithead · House rules</h2><ol class="rules-list"><li>Before play, you normally have 45 seconds to swap hand cards with your face-up cards. Choose one card in each row to swap. Click Ready to lock in your cards; play starts when everyone is ready or time runs out.</li><li>Each player gets three face-down cards and three face-up cards. Auto deals the largest equal hand from the rest of one or two 52-card decks; leftovers are set aside. The host can choose a smaller hand. There is no draw pile or refilling.</li><li>On your turn, play one or more cards of the same rank, matching or beating the pile. Select one or more matching cards, then press Play. Tap a selected card again to deselect it. If you cannot play, pick up the whole pile and the next player starts.</li><li>Clear your hand first, then your face-up cards, then flip one face-down card at a time. A failed flip makes you pick up the pile and the flipped card. Clear that hand before flipping again.</li><li><b>2:</b> playable on anything; resets the pile to two. <b>5:</b> playable on anything; invisible, so the card below it still sets the rank. <b>7:</b> the next ordinary card must be seven or lower. <b>10:</b> playable on anything; burns the pile and you lead again.</li><li><b>Four in a row:</b> four consecutive cards of one rank burn the pile. The player who completes the four leads again. Fives interrupt a sequence of another rank.</li><li><b>Ace:</b> choose an opponent. Only A, 2, 5 or 10 can defend. An ace or five sends it back to the other person in the same pair. A two ends the exchange and resumes clockwise play; a ten burns and lets its player lead. Picking up also ends the exchange. Seven cannot defend an ace.</li><li>You are out immediately when all your hand and table cards are gone, even after an ace or five. A returned attack skips an out player and goes clockwise to the next remaining opponent. Finished players skip future turns. By default, the first player to clear all their cards wins and the game ends. The host can instead choose “Last player left loses” to continue until one player remains with cards.</li><li>Turns last 20 seconds by default; the lobby can change or disable turn timers. A timeout picks up the pile; on an empty pile, a card is played for you. Face-down cards stay hidden until played.</li></ol><button class="button dark full" data-action="close">Got it</button>`;}
-  return {tileArt,lobbyOptions,render,animateOpening,help,planCard,selectCard,unmount(){ctx=null;planningCard=null;selectedCards=[];gameId=null;activity=null;}};
+  return {pileMarkup,tileArt,lobbyOptions,render,animateOpening,help,planCard,selectCard,unmount(){ctx=null;planningCard=null;selectedCards=[];gameId=null;activity=null;}};
 })();

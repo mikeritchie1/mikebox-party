@@ -992,6 +992,13 @@ function animateTableMoves(before,after,geometry){
   const collecting=(removed.length||played.length&&last?.failed)&&!discarded;
   const flipOrigin=last?.type==='flip'?geometry.faceDown.get(last.playerId)?.[last.slot]:null;
   if(played.length)cardSound('play');
+  const burnStack=sh&&discarded&&played.length?app.querySelector('.sh-pile-stack'):null;
+  const burnHold=1000;
+  if(burnStack){
+    burnStack.innerHTML=window.ShitheadGame.pileMarkup([...before.pile,...played]);
+    const hold=matchMedia('(prefers-reduced-motion: reduce)').matches?burnHold:cardMotionDuration(380)+Math.max(0,played.length-1)*260+burnHold;
+    setTimeout(()=>{if(burnStack.isConnected)burnStack.innerHTML='<div class="empty-pile"></div>';},hold);
+  }
   if(discarded)cardSound('discard');else if(collecting)cardSound('collect');
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   if (geometry.handView) {
@@ -1016,7 +1023,7 @@ function animateTableMoves(before,after,geometry){
     ? {x:pile.x+(pile.w-cardWidth)/2,y:pile.y+pile.h-cardWidth*1.43-8,w:cardWidth,h:cardWidth*1.43}
     : pile;
   const playDuration=sh?380:600;
-  const clearDelay=cardMotionDuration(playDuration)+Math.max(0,played.length-1)*260;
+  const clearDelay=cardMotionDuration(playDuration)+Math.max(0,played.length-1)*260+(burnStack?burnHold:0);
   played.forEach((c,i)=>{
     const owner=sh?last?.playerId||before.actorId:durakPlay?.playerId||before.actorId;
     const from=geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin||geometry.players.get(owner)||(owner===state.selfId?cardRect(app.querySelector('.sh-own-table,.hand')):null);
@@ -1033,7 +1040,7 @@ function animateTableMoves(before,after,geometry){
       flyTableCard(c,geometry.table.get(c.id)?.rect,cardRect(app.querySelector('.discard-pile>.card-back')),'discard');
       return;
     }
-    const from=geometry.table.get(c.id)?.rect||tableCardOrigin(geometry);
+    const from=burnStack?cardRect(burnStack.querySelector(`[data-visible-card="${CSS.escape(c.id)}"]`))||tableCardOrigin(geometry):geometry.table.get(c.id)?.rect||tableCardOrigin(geometry);
     const target=collecting&&collector===state.selfId?app.querySelector(`.hand [data-card="${c.id}"]`):null;
     const to=discarded?cardRect(app.querySelector('.discard-pile>.card-back')):cardRect(target)||playerHand(collector);
     flyTableCard(c,from,to,discarded?'discard':'collect',(played.length?clearDelay:0)+Math.min(i,10)*25,target,!discarded&&collector!==state.selfId?opponentCardBack:card,380,!discarded&&collector!==state.selfId?'collect':null);

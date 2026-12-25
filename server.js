@@ -152,7 +152,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     if(room.gameId!=='shithead'||!['play','flip'].includes(move?.type))return;
     const count=move.type==='play'?Math.max(1,move.cardIds?.length||1):1;
     room.botFlightGame=room.game;
-    room.botFlightEndsAt=Date.now()+Math.round((380*CARD_MOTION_SCALE+(count-1)*260+200)*timerScale);
+    room.botFlightEndsAt=Date.now()+Math.round((380*CARD_MOTION_SCALE+(count-1)*260+200+(room.game.lastPlay?.burned?1380:0))*timerScale);
   }
   function playSelectedOnTimeout(room,game,clock,activity){
     let played=false;
