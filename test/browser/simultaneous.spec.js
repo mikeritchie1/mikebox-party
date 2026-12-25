@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
 import {createGame,makeDeck} from '../../game.js';
 
-test('neighbors add together, crowded cards retain their sizes, and lobby controls stay fixed',async({browser})=>{
+test('neighbors add together, crowded cards fit, and lobby controls stay fixed',async({browser})=>{
   const party=createPartyServer();await new Promise(r=>party.http.listen(0,'127.0.0.1',r));
   const base=`http://127.0.0.1:${party.http.address().port}`,contexts=[],pages=[];
   try{
@@ -42,9 +42,9 @@ test('neighbors add together, crowded cards retain their sizes, and lobby contro
     for(const [i,page] of pages.entries()){
       await expect(page.locator('.card-pair')).toHaveCount(6);
       const sizes=await page.locator('.battlefield .table-card').evaluateAll(cs=>cs.map(c=>({w:c.offsetWidth,h:c.offsetHeight})));
-      expect(sizes.every(c=>c.w===widths[i]&&c.h===sizes[0].h)).toBe(true);
+      expect(sizes.every(c=>c.w<=widths[i]&&c.w===sizes[0].w&&c.h===sizes[0].h)).toBe(true);
       expect(await page.locator('.hand').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
-      expect(await page.locator('.hand .playing-card').evaluateAll(cs=>cs.every(c=>c.offsetWidth===cs[0].offsetWidth))).toBe(true);
+      expect(await page.locator('.hand .playing-card:not([hidden])').evaluateAll(cs=>cs.every(c=>c.offsetWidth===cs[0].offsetWidth))).toBe(true);
       const fit=await page.locator('.battlefield').evaluate(e=>{const r=e.getBoundingClientRect();return [...e.children].every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right+1})});expect(fit).toBe(true);
       expect(await page.evaluate(()=>{const d=document.querySelector('.discard-pile').getBoundingClientRect(),s=document.querySelector('.trump-label').getBoundingClientRect(),p=document.querySelector('.draw-pile').getBoundingClientRect();return s.left>=0&&d.bottom<s.top&&s.bottom<=p.top})).toBe(true);
     }

@@ -1159,9 +1159,14 @@ function fitCardRows(page) {
   }
   const hand=page.querySelector('.hand');const cards=hand?.querySelectorAll('.playing-card:not([hidden])');
   if(cards?.length){
+    hand.style.removeProperty('--hand-card-w');
     const style=getComputedStyle(hand),available=hand.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-8;
     cards.forEach((card,index)=>card.style.setProperty('--card-layer',index+1));
-    const width=cards[0].offsetWidth;
+    const originalWidth=cards[0].offsetWidth;
+    const cornerWidth=Math.max(...[...cards].map(card=>{const corner=card.querySelector('.card-corner:not(.bottom)');return corner?corner.offsetLeft+corner.offsetWidth:originalWidth*.35;}));
+    const minStepRatio=Math.min(1,(cornerWidth+originalWidth*.04)/originalWidth);
+    const width=Math.min(originalWidth,Math.max(1,available)/(1+(cards.length-1)*minStepRatio));
+    hand.style.setProperty('--hand-card-w',`${width}px`);
     const step=cards.length>1?Math.max(0,Math.min(width+12,(available-width)/(cards.length-1))):width;
     hand.style.setProperty('--hand-step',`${step}px`);
   }
@@ -1183,18 +1188,22 @@ function fitGameLayout() {
   fitCardRows(page);
   const table=page.querySelector('.battlefield');const groups=[...(table?.children||[])].filter(e=>e.matches('.card-pair,.joker-play'));
   if(groups.length){
+    table.style.removeProperty('--table-card-w');
+    const style=getComputedStyle(table),available=Math.max(1,table.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-12);
+    const widths=groups.reduce((sum,e)=>sum+e.offsetWidth,0);
+    const fittedWidth=cardWidth*Math.min(1,available/widths);
+    table.style.setProperty('--table-card-w',`${fittedWidth}px`);
     const card=groups[0].querySelector('.table-card'),height=card.offsetHeight;
     const bottomGap=Math.max(4,Math.min(10,table.clientHeight-height));
     const availableHeight=Math.max(height,table.clientHeight-bottomGap);
-    const compact=availableHeight<cardWidth*1.97;
+    const compact=availableHeight<fittedWidth*1.97;
     table.style.setProperty('--battle-bottom-gap',`${bottomGap}px`);
-    table.style.setProperty('--battle-pair-height',`${Math.min(cardWidth*1.97,availableHeight)}px`);
-    table.style.setProperty('--defense-offset',`${Math.min(cardWidth*.44,Math.max(0,availableHeight-height))}px`);
+    table.style.setProperty('--battle-pair-height',`${Math.min(fittedWidth*1.97,availableHeight)}px`);
+    table.style.setProperty('--defense-offset',`${Math.min(fittedWidth*.44,Math.max(0,availableHeight-height))}px`);
     table.style.setProperty('--attack-angle',compact?'0deg':'-5deg');
     table.style.setProperty('--defense-angle',compact?'0deg':'6deg');
-    const style=getComputedStyle(table),available=table.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-12;
-    const widths=groups.reduce((sum,e)=>sum+e.offsetWidth,0);
-    table.style.setProperty('--battle-gap',`${groups.length>1?Math.min(24,(available-widths)/(groups.length-1)):0}px`);
+    const fittedWidths=groups.reduce((sum,e)=>sum+e.getBoundingClientRect().width,0);
+    table.style.setProperty('--battle-gap',`${groups.length>1?Math.max(0,Math.min(24,(available-fittedWidths)/(groups.length-1))):0}px`);
   }
   const result=page.querySelector('.game-result');
   if(result){
