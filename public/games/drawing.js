@@ -275,7 +275,8 @@ window.DrawingGame=(()=>{
   function copyExchangeFace(page){
     const copy=page.cloneNode(true);
     copy.inert=true;
-    copy.querySelectorAll('button').forEach(button=>button.remove());
+    // Keep the form's Ready button on the inert sheet so its layout stays fixed during the flip.
+    copy.querySelectorAll('button:not(.drawing-ready)').forEach(button=>button.remove());
     copy.setAttribute('aria-hidden','true');
     copy.removeAttribute('tabindex');
     for(const element of copy.querySelectorAll('[id]'))element.removeAttribute('id');
