@@ -19,7 +19,7 @@
     </div>`;
   }
 
-  function render(next, restoreFocus = false) {
+  function render(next, focusSelector) {
     context = next;
     const { app, state, avatar, esc, seatColor, timerBar, host, cardActionRail, resultWindow, resultPeople } = next;
     const g = state.game, key = `${g.id}:${g.activity}:${state.selfId}`;
@@ -53,15 +53,17 @@
         : `<div class="corridor-cell" ${style}>${pawn}</div>`;
     }).join('');
     const walls = g.walls.map(w => `<i class="corridor-wall ${w.orientation}" style="${position(w.row,w.col)};--wall-color:${seatColor(w.playerId)}" aria-hidden="true"></i>`).join('');
-    const ownWalls = self ? `<div class="corridor-own-walls" style="--seat-color:${seatColor(self.id)}">${wallSupply(self, 'Your supply')}${timerBar(self.id)}</div>` : '';
+    const wallMode = mode !== 'advance';
+    const ownWalls = self ? `<div class="corridor-wall-controls">
+      ${pass ? `<button class="rail-button" data-corridor-move="${actionKey(pass)}"><small>Pass</small></button>` :
+        `<button class="rail-button" data-corridor-mode="toggle" aria-pressed="${wallMode}" ${canWall ? '' : 'disabled'}><small>Place wall</small></button>`}
+      <div class="corridor-own-walls" style="--seat-color:${seatColor(self.id)}">${wallSupply(self, 'Your supply')}${timerBar(self.id)}</div>
+      <button class="rail-button" data-corridor-mode="rotate" aria-label="Rotate wall" ${mine && wallMode ? '' : 'disabled'}><small>Rotate wall</small></button>
+    </div>` : '';
     const wallMoves = mine && mode !== 'advance' ? g.legal.filter(m => m.orientation === mode).map(m =>
       `<button class="corridor-wall-target ${mode} ${actionKey(m) === pending ? 'chosen' : ''}" style="${position(m.row,m.col)}"
         data-corridor-move="${actionKey(m)}" aria-label="Preview ${mode} wall at ${'ABCDEFGH'[m.col]}${m.row + 1}" aria-pressed="${actionKey(m) === pending}"></button>`).join('') : '';
-    const actions = pass ? `<button class="rail-button" data-corridor-confirm data-corridor-move="${actionKey(pass)}"><small>Pass</small></button>` : mine ? `
-      <button class="rail-button" data-corridor-mode="advance" aria-pressed="${mode === 'advance'}"><small>Move pawn</small></button>
-      <button class="rail-button" data-corridor-mode="horizontal" aria-pressed="${mode === 'horizontal'}" ${canWall ? '' : 'disabled'}><small>Horizontal wall</small></button>
-      <button class="rail-button" data-corridor-mode="vertical" aria-pressed="${mode === 'vertical'}" ${canWall ? '' : 'disabled'}><small>Vertical wall</small></button>
-      ${selected ? `<button class="rail-button" data-corridor-confirm ${busy ? 'disabled' : ''}><small>Place</small></button>` : ''}` : '';
+    const actions = mine && selected ? `<button class="rail-button" data-corridor-confirm ${busy ? 'disabled' : ''}><small>Place</small></button>` : '';
     app.innerHTML = `<section class="game-page corridor-game" aria-label="Corridor game" style="--preview-wall:${self ? seatColor(self.id) : 'currentColor'}">
       <div class="corridor-table player-roster">${roster}<div class="corridor-board" aria-label="Nine by nine board">
         <div class="corridor-tiles">${tiles}</div>${walls}${wallMoves}</div></div>
@@ -70,7 +72,7 @@
       ${cardActionRail(actions, { sort: false })}
       ${g.finished ? resultWindow(resultPeople([g.winner], 'wins!')) : ''}
     </section>`;
-    if (restoreFocus) app.querySelector(pending ? '[data-corridor-confirm]' : `[data-corridor-mode="${mode}"]`)?.focus();
+    if (focusSelector) app.querySelector(focusSelector)?.focus({ preventScroll: true });
   }
 
   document.addEventListener('click', async event => {
@@ -79,16 +81,24 @@
     const { state, request, toast } = context;
     if (state.paused || state.game.actorId !== state.selfId) return;
     if (button.dataset.corridorMode) {
-      mode = button.dataset.corridorMode;
-      pending = null;
-      render(context, true);
+      const control = button.dataset.corridorMode;
+      if (control === 'rotate') {
+        const preview = state.game.legal.find(m => actionKey(m) === pending);
+        mode = mode === 'horizontal' ? 'vertical' : 'horizontal';
+        const rotated = preview && state.game.legal.find(m => m.orientation === mode && m.row === preview.row && m.col === preview.col);
+        pending = rotated ? actionKey(rotated) : null;
+      } else {
+        mode = mode === 'advance' ? 'horizontal' : 'advance';
+        pending = null;
+      }
+      render(context, `[data-corridor-mode="${control}"]`);
       return;
     }
     const move = state.game.legal.find(m => actionKey(m) === (button.dataset.corridorMove || pending));
     if (!move) return;
     if (move.type === 'wall' && button.dataset.corridorMove) {
       pending = actionKey(move);
-      render(context, true);
+      render(context, '[data-corridor-confirm]');
       return;
     }
     busy = true;

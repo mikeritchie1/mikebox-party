@@ -42,7 +42,7 @@ body.in-game.corridor-theme .corridor-game{
 }
 .corridor-status{text-align:center;margin:0;font-weight:700;color:var(--chrome-ink)}
 .corridor-table{
-  --board-size:min(540px,calc(var(--corridor-screen-height) - 285px),calc((var(--corridor-screen-width) - var(--corridor-rail-space) - 20px)*.68));
+  --board-size:min(540px,calc(var(--corridor-screen-height) - 325px),calc((var(--corridor-screen-width) - var(--corridor-rail-space) - 20px)*.68));
   display:grid;width:min(100%,850px);grid-template:" . north . " auto "west board east" auto " . south . " auto / minmax(0,1fr) var(--board-size) minmax(0,1fr);
   align-items:center;gap:6px 8px;
 }
@@ -92,24 +92,25 @@ body.in-game .corridor-game .corridor-wall-target{background:transparent;border:
 .corridor-wall-target.chosen::after{content:'';position:absolute;width:188%;height:20%;border-radius:4px;background:var(--preview-wall);box-shadow:0 0 0 1px #fff0d3,0 1px 6px #201106;pointer-events:none}
 .corridor-wall-target.vertical.chosen::after{width:20%;height:188%}
 .corridor-wall-target.chosen{z-index:3}
-body.in-game .corridor-game .game-actions .rail-button small{color:inherit!important;opacity:1}
-body.in-game .corridor-game .game-actions .rail-button:is([data-corridor-mode],[data-corridor-confirm]){
-  color:#fff6e8;background:#4a301e;
+body.in-game .corridor-game .rail-button small{color:inherit!important;opacity:1}
+.corridor-wall-controls{display:grid;grid-template-columns:var(--action-width) minmax(0,1fr) var(--action-width);gap:10px;align-items:center;width:min(100%,calc(250px + 2 * var(--action-width) + 20px))}
+.corridor-wall-controls .corridor-own-walls{width:100%}
+body.in-game .corridor-wall-controls .rail-button{
+  box-sizing:border-box;width:var(--action-width);min-width:var(--action-width);height:var(--action-height);min-height:var(--action-height);
+  padding:6px;border-radius:12px;background:var(--chrome-bg);color:var(--chrome-ink);border:1px solid var(--chrome-edge);
 }
-body.in-game .corridor-game .game-actions .rail-button:is([data-corridor-mode],[data-corridor-confirm]):hover:enabled{background:#65442b}
-body.in-game .corridor-game .game-actions .rail-button:is([aria-pressed=true],[data-corridor-confirm]):enabled{
+body.in-game .corridor-wall-controls .rail-button:not([aria-pressed=true]):hover:enabled{background:var(--corridor-raised)}
+body.in-game .corridor-wall-controls .rail-button[aria-pressed=true],
+body.in-game .corridor-game .game-actions [data-corridor-confirm]:enabled{
   color:#26170d;background:#ffd48c;border-color:#fff0cf;
 }
-body.in-game .corridor-game .card-action-rail{
-  --action-height:min(68px,calc((var(--corridor-screen-height) - 64px)/6));
-  height:calc(6 * var(--action-height) + 5 * var(--card-action-gap,4px));
-}
-body.phone-device.in-game .corridor-game .card-action-rail{
-  --action-height:min(48px,calc((var(--corridor-screen-height) - 48px)/6));
+.corridor-wall-target:not(.chosen)::before{
+  content:'';width:clamp(5px,1.1dvmin,10px);aspect-ratio:1;border-radius:50%;
+  background:#79d898;box-shadow:0 0 0 1px #244d34;pointer-events:none;
 }
 .corridor-game .game-result{position:absolute;inset:0;z-index:70}
 @media(max-height:540px), (orientation:portrait) and (max-width:540px){
-  .corridor-table{--board-size:min(540px,calc(var(--corridor-screen-height) - 184px),calc((var(--corridor-screen-width) - var(--corridor-rail-space) - 20px)*.68))}
+  .corridor-table{--board-size:min(540px,calc(var(--corridor-screen-height) - 204px),calc((var(--corridor-screen-width) - var(--corridor-rail-space) - 20px)*.68))}
   .corridor-status{font-size:13px}
   .corridor-seat{gap:2px}
   .corridor-seat .corridor-supply{height:17px}
