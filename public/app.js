@@ -219,6 +219,12 @@ function openOnlinePlayer(id){
   const player=onlinePlayers.find(p=>p.id===id);if(!player)return toast('This player is no longer online.');
   openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(player)}${onlineGameStatus(player)}<div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div></div>`);
 }
+function openRoomPlayer(id){
+  const player = [...(state?.players || []), ...(state?.spectators || [])].find(person => person.id === id);
+  if (!player || id === state.selfMemberId) return;
+  const info = { ...player, avatar: player.bot ? 'robot' : player.avatar, gameId: state.gameId, status: state.status };
+  openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(info)}${onlineGameStatus(info)}<div class="dialog-actions"><button class="button outline" data-action="close">Close</button></div></div>`);
+}
 function openInvitePlayers(){
   const candidates=onlinePlayers.filter(p=>!p.sameRoom);
   openModal(`<div class="online-dialog"><h2 id="modal-title">Add player</h2><div class="online-invite-list">${candidates.length?candidates.map(p=>`<button class="online-invite-row" data-action="send-invite" data-id="${esc(p.id)}">${onlinePerson(p)}${onlineGameStatus(p)}</button>`).join(''):'<p>No other players are online.</p>'}</div><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button></div></div>`);
@@ -645,14 +651,14 @@ function passBadge(playerId) {
 function lobbySeat(player, slot) {
   if (player) {
     const canRemove = host() && player.id !== state.hostId;
-    return `<div class="seat ${canRemove ? 'has-kick' : ''}" data-slot="${slot}">${avatar(player, slot)}<strong>${esc(player.name)}</strong>
+    return `<div class="seat ${canRemove ? 'has-kick' : ''}" data-slot="${slot}" data-player-id="${esc(player.id)}">${avatar(player, slot)}<strong>${esc(player.name)}</strong>
       ${player.ready ? `<span class="seat-ready is-ready" data-badge-player="${esc(player.id)}" aria-label="Ready">${icon('check',17)}</span>` : ''}
       ${canRemove ? `<button class="icon-button" data-action="remove" data-id="${player.id}" aria-label="Remove ${esc(player.name)}">${icon('close',16)}</button>` : ''}</div>`;
   }
   const join = state.spectating;
   return `<div class="empty-seat-slot" data-slot="${slot}">
     ${state.selfMemberId ? `<button data-action="move-slot" data-slot="${slot}" aria-label="${join ? 'Join' : 'Move to'} empty slot ${slot+1}">${join ? 'Join slot' : 'Move slot'}</button>` : ''}
-    ${host() ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">Add bot</button>` : ''}
+    ${host() ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">+ Add bot</button>` : ''}
   </div>`;
 }
 function renderLobby() {
@@ -673,7 +679,7 @@ function renderLobby() {
       <button class="button role-button ${state.spectating?'is-spectating':'is-playing'}" data-action="toggle-role" aria-pressed="${!state.spectating}" ${!state.selfMemberId?'disabled':''}>${state.spectating?'Spectating':'Playing'}</button>
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
       ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
-      <button class="button add-player" data-action="invite-players">Add player</button>
+      <button class="button add-player" data-action="invite-players">+ Add player</button>
     </div>
     <div class="seats">${Array.from({length:state.maxPlayers}, (_, slot) => lobbySeat(playersBySlot.get(slot), slot)).join('')}</div>
     </section>`;
@@ -1735,6 +1741,13 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
   const node=event.target.closest?.('.legal-table-target');
   if(node&&['Enter',' '].includes(event.key)){event.preventDefault();node.click();}
+});
+document.addEventListener('click', event => {
+  if (!state || event.defaultPrevented || event.target.closest('button, a, input, [data-player-choice], .player-choice-seat')) return;
+  const seat = event.target.closest('.seat[data-player-id], .opponent[data-player-id], .pandemic-opponent[data-player-id], .pandemic-hand-seat[data-player-id], .ct-seats [data-player-id]');
+  if (!seat) return;
+  if (state.status === 'playing' && !event.target.closest('.avatar, .opponent-identity strong, .pandemic-player-info strong, .pandemic-hand-identity strong, .ct-seats strong')) return;
+  openRoomPlayer(seat.dataset.playerId);
 });
 document.addEventListener('change', async event => {
   if(['pandemic-shared-hands','pandemic-private-hands'].includes(event.target.id)){

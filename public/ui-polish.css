@@ -418,3 +418,7 @@ body .site-header .customization-toggle{aspect-ratio:1;flex-shrink:0}
 @media(max-width:700px),(max-height:540px){body .voice-controls{--header-circle-size:34px}}
 @media(max-width:650px) and (orientation:portrait){body.phone-device .voice-controls{--header-circle-size:34px}}
 body .voice-controls .voice-toggle[aria-pressed="false"]{filter:none;text-decoration:none}
+
+body.in-lobby .lobby-controls .add-player{background:#93603f;color:#fff}
+body.in-lobby .lobby-controls .add-player:hover{background:#aa714a}
+.seat[data-player-id], .opponent[data-player-id] .avatar, .opponent[data-player-id] .opponent-identity strong, .pandemic-opponent[data-player-id] .avatar, .ct-seats [data-player-id] .avatar{cursor:pointer}
