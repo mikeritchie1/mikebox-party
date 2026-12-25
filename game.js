@@ -60,7 +60,7 @@ export function createGame(seats, random = randomInt, settings = {}) {
   return game;
 }
 
-export const CARD_MOTION_SCALE = 1.5;
+export const CARD_MOTION_SCALE = 2.2;
 
 export function startPresentation(game, timerScale = 1) {
   game.presentationScale = timerScale;

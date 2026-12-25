@@ -55,7 +55,8 @@ test('Durak spectators sit around the table while a phone animates its private h
     })).toBe(true);
     expect(await dealt.evaluate(card => {
       const animation = card.getAnimations()[0];
-      const y = new DOMMatrix(animation.effect.getKeyframes()[0].transform).m42;
+      const frame = animation.effect.getKeyframes()[0];
+      const y = frame.translate ? parseFloat(frame.translate.split(' ')[1]) : new DOMMatrix(frame.transform).m42;
       return parseFloat(card.style.top) + y + card.offsetHeight <= 0;
     })).toBe(true);
     await expect(reserved).not.toHaveClass(/draw-arriving/);
@@ -114,8 +115,13 @@ test('Durak spectators sit around the table while a phone animates its private h
     await expect(tv.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
     await expect(tv.locator('.flying-card[data-flight-kind="play"]')).toHaveAttribute('data-flip','reveal');
     await expect(tv.locator('.flying-card[data-flight-kind="play"] .flight-flip-side.card-back')).toHaveCount(1);
+    expect(await tv.locator('.flying-card[data-flight-kind="play"]').evaluate(node=>{
+      const [motion,flip]=node.getAnimations(),frames=motion.effect.getKeyframes();
+      const dx=parseFloat(frames[0].translate),angle=flip.effect.getKeyframes()[1].rotate;
+      return frames.at(-1).translate==='0px' && (dx<0?angle==='y 90deg':angle==='y -90deg');
+    })).toBe(true);
     expect(await tv.locator('.battlefield [data-visible-card="clubs-6"]').evaluate(card=>
-      card.getAnimations().some(animation=>animation.effect.getTiming().duration===450))).toBe(true);
+      card.getAnimations().some(animation=>animation.effect.getTiming().duration===660))).toBe(true);
 
     Object.assign(game,{actor:0,refillAttacker:0,taking:false,phase:'attack',passed:[],
       table:[{attack:card('clubs',6),defense:card('spades',6)}],

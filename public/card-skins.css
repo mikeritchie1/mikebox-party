@@ -433,3 +433,8 @@ body .site-header .dashboard-avatar-control .dashboard-avatar-options button{dis
 }
 
 body.in-game .turn-timer.timer-paused>span{animation-play-state:paused}
+
+/* Highlight the action that commits a selected card. */
+body.in-game .game-actions :is([data-action="durak-play-selected"],[data-s-action="play-selected"],[data-ll-discard]){background:#f1cd65!important;color:#263e2e!important;border:2px solid #fff0ae!important;font-weight:800;animation:play-prompt 1.15s ease-in-out infinite alternate}
+@keyframes play-prompt{from{box-shadow:0 0 5px #f1cd6599}to{box-shadow:0 0 5px #fff1b8,0 0 20px #f1cd65}}
+@media(prefers-reduced-motion:reduce){body.in-game .game-actions :is([data-action="durak-play-selected"],[data-s-action="play-selected"],[data-ll-discard]){animation:none;box-shadow:0 0 8px #f1cd6599}}

@@ -621,7 +621,8 @@ function renderLobby() {
 let serverClockOffset=0;
 let cardFlights=[];
 let durakArrivals=[];
-function cardMotionDuration(ms) { return Math.round(ms * (Number(document.body.dataset.cardMotionScale) || 1.5)); }
+function cardMotionScale() { return Number(document.body.dataset.cardMotionScale) || 2.2; }
+function cardMotionDuration(ms) { return Math.round(ms * cardMotionScale()); }
 function cardRect(element){
   if(!element||!element.getClientRects().length)return null;
   const r=element.getBoundingClientRect(),stage=gameStage.getBoundingClientRect();
@@ -706,7 +707,8 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
   const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/width},${from.h/height})`;
-  const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+  node.style.opacity=delay?'0':'1';
+  const animation=node.animate([{transform:start,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
   if(flipDiscard)animateCardFlip(node,animation,'discard',c);
   if(flip)animateCardFlip(node,animation,flip,c,to.x+to.w/2<from.x+from.w/2?-1:1);
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
@@ -721,7 +723,13 @@ function animateCardFlip(node,animation,direction,face,travelDirection=0){
   const side=template.content.firstElementChild;side.classList.add('flight-flip-side');side.removeAttribute('data-visible-card');side.setAttribute('aria-hidden','true');node.append(side);
   const {duration,delay}=animation.effect.getTiming(),timing={duration,delay,fill:'both',easing:'linear'};
   node.dataset.flip=direction;
-  const angle=travelDirection?(direction==='reveal'?-90:90)*travelDirection:(direction==='draw'?90:-90);
+  // Independent translation keeps the card on a straight path while it rotates.
+  animation.effect.setKeyframes(animation.effect.getKeyframes().map(frame=>{
+    if(!frame.transform)return frame;
+    const matrix=new DOMMatrix(frame.transform);
+    return {...frame,translate:`${matrix.m41}px ${matrix.m42}px`,transform:`scale(${matrix.m11},${matrix.m22})`};
+  }));
+  const angle=travelDirection?(direction==='reveal'?90:-90)*travelDirection:(direction==='draw'?90:-90);
   node.animate([{rotate:'y 0deg'},{rotate:`y ${angle}deg`,offset:.18},{rotate:'y 0deg',offset:.36},{rotate:'y 0deg'}],timing);
   side.animate([{opacity:1,offset:0},{opacity:1,offset:.179},{opacity:0,offset:.18},{opacity:0,offset:1}],timing);
 }
@@ -759,7 +767,7 @@ function queueDurakArrivals(data,before,geometry,previousStatus,priorOpening) {
       const flight=timing?.flight??610,elapsedFlight=openingDeal?Math.max(0,elapsed-delay):0;
       if(elapsedFlight>=cardMotionDuration(flight))return;
       enqueue('deal',draw.playerId,draw.cardId,face,draw.faceUp?geometry.trump:geometry.deck,
-        Math.max(0,delay-elapsed),Math.max(1,flight-elapsedFlight/(Number(document.body.dataset.cardMotionScale)||1.5)),!!draw.faceUp);
+        Math.max(0,delay-elapsed),Math.max(1,flight-elapsedFlight/cardMotionScale()),!!draw.faceUp);
     });
   }
 }
@@ -967,7 +975,8 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+    node.style.opacity=delay?'0':'1';
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
     if(own&&!draw.faceUp)animateCardFlip(node,animation,'draw');
     const flight={node,animation,target:own||loveLetter?target:null};if(loveLetter)trackLoveLetterFlight(flight);cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};

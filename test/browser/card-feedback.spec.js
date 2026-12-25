@@ -22,10 +22,10 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   await expect.poll(()=>page.evaluate(()=>feedback.some(f=>f.kind==='play'&&f.id==='clubs-8'))).toBe(true);
   expect(await page.evaluate(()=>feedback.some(f=>f.sound==='play'))).toBe(true);
   if(!sh){
-   expect(await page.locator('.flying-card[data-flight-kind="play"]').evaluate(node=>node.getAnimations()[0].effect.getTiming().duration)).toBe(900);
+   expect(await page.locator('.flying-card[data-flight-kind="play"]').evaluate(node=>node.getAnimations()[0].effect.getTiming().duration)).toBe(1320);
    await page.getByRole('button',{name:'Sort cards: Suits'}).click();
    await expect(page.locator('.hand .playing-card').first()).toHaveAttribute('data-card','spades-6');
-   expect(await page.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>card.getAnimations().some(animation=>animation.effect.getTiming().duration===660)))).toBe(true);
+   expect(await page.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>card.getAnimations().some(animation=>animation.effect.getTiming().duration===968)))).toBe(true);
   }
   // Make this client the receiver of the visible pile.
   if(sh){g.actor=0;}else {g.defender=0;g.actor=0;g.phase='defend';g.attacker=1;g.attackers=[1];}
