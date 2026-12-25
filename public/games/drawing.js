@@ -72,11 +72,16 @@ window.DrawingGame=(()=>{
   function scheduleSave(){if(!saveTimer)saveTimer=setTimeout(save,200);}
   function setFocus(value){
     if(value&&(!editable()||ctx.app.querySelector('.booklet-turning,.booklet-opening')))return;
+    const closeReady=focused&&!value&&ctx.state.game.submitted&&ctx.state.game.phase==='drawing';
+    if(closeReady)save();
     active=null;gesture=null;pointers.clear();cursorPoint=null;focused=value;
+    if(closeReady){key='';render(ctx,-1);return;}
     document.body.classList.toggle('drawing-focus',focused);
     ctx.app.querySelector('.drawing-game')?.classList.toggle('is-focused',focused);
     const header=document.querySelector('.site-header');if(header)header.inert=focused||document.body.classList.contains('header-hidden');
     const button=ctx.app.querySelector('[data-draw-focus]');if(button){button.textContent=focused?'Exit draw mode':'Draw mode';button.setAttribute('aria-pressed',String(focused));}
+    const ready=ctx.app.querySelector('#drawing-ready');
+    if(ready&&ctx.state.game.phase==='drawing'&&!locked)(focused?ctx.app.querySelector('.drawing-actions'):ctx.app.querySelector('.drawing-workspace')).append(ready);
     if(!focused&&!locked&&frame?.round===ctx.state.game.round)save();
     requestAnimationFrame(()=>{fit();updateCursor();});
   }
@@ -169,7 +174,8 @@ window.DrawingGame=(()=>{
     return `<div class="book-cover" data-book-owner="${ctx.esc(id)}" style="--book-color:${bookColor(id)}"><div class="cover-label"><span class="drawing-seat-avatar">${bookletAvatar(id)}${mark}${volunteerBadge(id)}</span><h2>${ctx.esc(owner.name)}'s booklet</h2></div></div>`;
   }
   function heldBooklet(owner,action='') {
-    return `<div class="held-booklet held-cover">${cover(owner)}</div>${action}`;
+    const timer=ctx.state.game.timer?'<div class="drawing-page-timer held-booklet-timer" role="timer" aria-label="Time remaining"><i></i></div>':'';
+    return `<div class="held-booklet held-cover">${cover(owner)}${timer}</div>${action}`;
   }
   function revealedPage(reveal,g){
     const owner=ctx.state.players.find(player=>player.id===reveal.ownerId);
@@ -199,8 +205,8 @@ window.DrawingGame=(()=>{
     return {...game,bookletOwners,reveal,shownIds:seats.slice(0,game.reveal?.bookIndex??0).map(seat=>seat.id),phraseLimit:64};
   }
   function tick(){
-    const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timer=ctx.app.querySelector('.drawing-page-timer');
-    if(timer){timer.hidden=locked||!ctx.state.game.timer;timer.setAttribute('aria-label',Number.isFinite(seconds)?`${seconds} seconds remaining`:'No time limit');timer.classList.toggle('urgent',seconds<=10);timer.querySelector('i').style.transform=`scaleX(${Math.min(1,remaining/(ctx.state.game.timer?.duration||1))})`;}
+    const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timers=ctx.app.querySelectorAll('.drawing-page-timer');
+    for(const timer of timers){timer.hidden=!ctx.state.game.timer;timer.setAttribute('aria-label',Number.isFinite(seconds)?`${seconds} seconds remaining`:'No time limit');timer.classList.toggle('urgent',seconds<=10);timer.querySelector('i').style.transform=`scaleX(${Math.min(1,remaining/(ctx.state.game.timer?.duration||1))})`;}
     const ready=ctx.app.querySelector('#drawing-ready');
     if(ready)ready.disabled=pending||seconds===0||ctx.state.game.phase==='settling';
     if(seconds===0){const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=true;}
@@ -368,13 +374,14 @@ window.DrawingGame=(()=>{
       draft={text:g.draft?.text||'',strokes:structuredClone(g.draft?.strokes||[]),redo:[]};
     }
     if(g.submitted)reading=false;
-    const nextKey=`${g.id}:${g.submitted?'held':g.phase}:${g.round}:${g.volunteerId}:${reveal?.ownerId}:${reveal?.pageIndex}:${ctx.state.selfId}:${ctx.state.isHost}:${reading}`;
-    locked=!!g.submitted||!ctx.state.selfId;deadline=g.timer?.endsAt??Infinity;
+    const nextKey=`${g.id}:${g.phase}:${g.submitted?'held':g.phase}:${g.round}:${g.volunteerId}:${reveal?.ownerId}:${reveal?.pageIndex}:${ctx.state.selfId}:${ctx.state.isHost}:${reading}`;
+    const keepFocus=focused&&composing&&g.phase==='drawing'&&before?.round===g.round;
+    locked=(!!g.submitted&&!keepFocus)||!ctx.state.selfId;deadline=g.timer?.endsAt??Infinity;
     if(key===nextKey&&ctx.app.querySelector('.drawing-game')){frame=g;updateStatus();tick();return;}
     const changingRound=before&&before.round!==g.round;
     const closing=before?.phase==='reveal'&&g.phase==='closing';
-    const ready=before&&!before.submitted&&g.submitted;
-    const reopening=before?.submitted&&composing&&!g.submitted&&!changingRound;
+    const ready=!keepFocus&&before&&((!before.submitted&&g.submitted)||(localTurn===-1&&g.submitted&&g.phase==='drawing'));
+    const reopening=!keepFocus&&before?.submitted&&composing&&!g.submitted&&!changingRound;
     if(reopening&&g.phase==='text')draft.text=g.draft?.text||'';
     const direction=localTurn||(closing||ready?-1:before?.phase==='reveal'&&g.phase==='reveal'&&before.reveal.ownerId===reveal.ownerId?Math.sign(reveal.pageIndex-before.reveal.pageIndex):0);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -410,7 +417,7 @@ window.DrawingGame=(()=>{
         :`<div class="revealed-phrase"><strong>${ctx.esc(source.text)||'Anything you like'}</strong></div>`);
     }else{
       const draw=g.phase==='drawing';
-      const readyButton=`<button class="drawing-ready ${draw?'booklet-nav booklet-next':''}" id="drawing-ready" type="${draw?'button':'submit'}">Ready</button>`;
+      const readyButton=`<button class="drawing-ready ${g.submitted?'drawing-unready ':''}${draw?'booklet-nav booklet-next':''}" id="drawing-ready" type="${draw?'button':'submit'}">${g.submitted?'Unready':'Ready'}</button>`;
       body=draw?paper('<div class="drawing-task">Click on page to draw</div><canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>',readyButton)+tools()
         :paper(`<form class="drawing-word-form phrase-entry"><label for="drawing-phrase">${source?'What does this drawing show?':'Type a word or phrase'}</label><input id="drawing-phrase" aria-label="Word or phrase" maxlength="${g.phraseLimit}" autocomplete="off" value="${ctx.esc(text)}">${readyButton}</form>`);
     }
@@ -451,6 +458,7 @@ window.DrawingGame=(()=>{
     const colorInput=ctx.app.querySelector('[type=color]');colorInput?.addEventListener('input',e=>{color=e.target.value;});
     ctx.app.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{color=b.dataset.color;colorInput.value=color;});
     ctx.app.querySelector('[type=range]')?.addEventListener('input',e=>{if(tool==='eraser')eraser=+e.target.value;else brush=+e.target.value;updateCursor();});
+    if(keepFocus)setFocus(true);
     updateStatus();tick();clockTimer=setInterval(tick,200);
     const game=ctx.app.querySelector('.drawing-game');
     const page=game.querySelector('.drawing-workspace > .drawing-page');
@@ -572,6 +580,6 @@ window.DrawingGame=(()=>{
   const turnChoices=[30,60,90,120,null],turnLabels=['30 seconds','1 minute','1.5 minutes','2 minutes','No time limit'];
   function lobbyOptions(state,host){const index=turnChoices.indexOf(state.options.turnSeconds);return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-drawing-time="-1" aria-label="Previous turn duration" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${turnLabels[index<0?1:index]}</output><button data-drawing-time="1" aria-label="Next turn duration" ${!host||index===turnChoices.length-1?'disabled':''}>&#8250;</button></div>`;}
   document.addEventListener('click',async event=>{const button=event.target.closest('[data-drawing-time]');if(!button||button.disabled)return;const index=turnChoices.indexOf(state.options.turnSeconds),next=Math.max(0,Math.min(turnChoices.length-1,index+Number(button.dataset.drawingTime)));try{await request('set-options',{turnSeconds:turnChoices[next]});}catch(error){toast(error.message);}});
-  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet until everyone is done. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Tap the drawing page or select Draw mode to draw. The booklet shows a preview until you enter Draw mode. Exit draw mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
+  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet unless you are in Draw mode, where you can keep drawing while waiting. Exit Draw mode while ready to put the book down. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Tap the drawing page or select Draw mode to draw. The booklet shows a preview until you enter Draw mode. Exit draw mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
   return {render,unmount,help,lobbyOptions};
 })();

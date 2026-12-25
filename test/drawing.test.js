@@ -6,6 +6,22 @@ import { io } from 'socket.io-client';
 const players=n=>Array.from({length:n},(_,i)=>({id:`p${i}`,name:`Player ${i}`}));
 const ink=[{color:'#123456',size:10,tool:'brush',points:[[100,100],[200,200]]}];
 
+test('ready drawings can be revised without removing readiness until the round closes',()=>{
+  const g=drawing.createGame(players(2));g.round=1;g.phase='drawing';
+  drawing.act(g,'p0',{type:'submit',round:1,strokes:ink});
+  const revised=[...ink,{...ink[0],points:[[300,300]]}];
+  assert.equal(drawing.saveDraft(g,'p0',{round:1,strokes:revised}),false);
+  assert.deepEqual(g.ready,['p0']);assert.deepEqual(g.drafts.p0.strokes,revised);
+  assert.throws(()=>drawing.act(g,'p0',{type:'submit',round:1,strokes:ink}),/already ready/);
+  assert.deepEqual(g.ready,['p0']);assert.deepEqual(g.drafts.p0.strokes,revised);
+  assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:[{...ink[0],size:999}]}),/brush/);
+  assert.throws(()=>drawing.saveDraft(g,'p0',{round:0,strokes:ink}),/closed/);
+  drawing.act(g,'p1',{type:'submit',round:1,strokes:ink});
+  assert.equal(g.phase,'settling');
+  assert.throws(()=>drawing.saveDraft(g,'p0',{round:1,strokes:ink}),/closed/);
+  drawing.expireTurn(g);assert.deepEqual(g.books[1].pages[0].strokes,revised);
+});
+
 test('2–8 booklets pass left, alternate pages, keep history private, and reveal under their owner’s control',()=>{
   for(let n=2;n<=8;n++){
     const seats=players(n),g=drawing.createGame(seats);

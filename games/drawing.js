@@ -36,12 +36,12 @@ export function saveDraft(g,id,data,{allowTextRevision=false}={}) {
   seat(g,id);
   if(!composing(g)||data.round!==g.round)throw new Error('This page is closed.');
   const ready=g.ready.includes(id);
-  if(ready&&(!allowTextRevision||g.phase!=='text'))throw new Error('This page is closed.');
+  if(ready&&g.phase!=='drawing'&&!allowTextRevision)throw new Error('This page is closed.');
   const revision=page(g,data);
-  if(ready&&revision.text===g.drafts[id]?.text)return false;
+  if(ready&&g.phase==='text'&&revision.text===g.drafts[id]?.text)return false;
   g.drafts[id]=revision;
-  if(ready)g.ready=g.ready.filter(playerId=>playerId!==id);
-  return ready;
+  if(ready&&g.phase==='text')g.ready=g.ready.filter(playerId=>playerId!==id);
+  return ready&&g.phase==='text';
 }
 function advance(g) {
   const kind=roundPhase(g);
@@ -62,6 +62,7 @@ function nextBotBook(g,botIds){
 }
 export function act(g,id,data) {
   if(data.type==='submit') {
+    if(g.ready.includes(id))throw new Error('You are already ready.');
     saveDraft(g,id,data);
     if(g.phase==='text'&&!g.drafts[id].text)throw new Error('Write a word or phrase first.');
     g.ready.push(id);if(g.ready.length===g.players.length)settle(g);return;

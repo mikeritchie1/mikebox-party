@@ -67,16 +67,13 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   expect(g.drafts[self]?.strokes.length||0).toBe(0);
   await expect(page.getByRole('button',{name:'Exit draw mode',exact:true})).toHaveCSS('animation-name','drawing-mode-glow');
   await page.getByRole('button',{name:'Exit draw mode',exact:true}).click();
-  const permanentControls=()=>page.locator('.drawing-actions .emoji-toggle').evaluateAll(controls=>controls.map(button=>{
-   const {x,y}=button.getBoundingClientRect();return [x,y];
-  }));
-  const controlPositions=await permanentControls();
   await page.getByRole('button',{name:'Draw mode',exact:true}).click();
   await expect(page.locator('body')).toHaveClass(/drawing-focus/);
   await expect(page.locator('.site-header')).toBeHidden();await expect(page.locator('.drawing-opponents .drawing-booklet')).toHaveCount(1);await expect(page.locator('.drawing-opponents')).toBeVisible();await expect(page.locator('.drawing-actions')).toBeVisible();await expect(page.locator('.drawing-actions .emoji-control')).toBeVisible();
-  expect(await permanentControls()).toEqual(controlPositions);
   await expect(page.locator('.booklet-nav:not(.drawing-ready):visible')).toHaveCount(0);
-  await expect(page.locator('.drawing-workspace > #drawing-ready')).toBeVisible();
+  await expect(page.locator('.drawing-actions > #drawing-ready')).toBeVisible();
+  const exitBox=await layoutBox(page.locator('[data-draw-focus]')),readyBox=await layoutBox(page.locator('#drawing-ready'));
+  expect(readyBox.y).toBeGreaterThanOrEqual(exitBox.y+exitBox.height);expect(readyBox.x).toBeCloseTo(exitBox.x,0);
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const canvas=await layoutBox(page.locator('canvas')),tools=await layoutBox(page.locator('.drawing-tools'));
   if(mobile){expect(await page.locator('.drawing-tools').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);expect(canvas.height).toBeGreaterThan(viewport.height-70);expect(canvas.width).toBeGreaterThan(viewport.width-250);expect(tools.x+tools.width).toBeLessThanOrEqual(canvas.x);const brushTarget=await page.getByRole('button',{name:'Brush',exact:true}).boundingBox();expect(brushTarget.width).toBeGreaterThanOrEqual(44);expect(brushTarget.height).toBeGreaterThanOrEqual(44);}else {expect(canvas.height).toBeGreaterThan(preview.height);expect(tools.y).toBeGreaterThanOrEqual(canvas.y+canvas.height);}
   const onscreen=await page.locator('canvas').boundingBox();
@@ -86,7 +83,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   expect(g.drafts[self].strokes).toEqual(saved);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const ink=await page.locator('canvas').evaluate(c=>{const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}return{x0,y0,x1,y1,w:c.width,h:c.height};});
   expect(ink.x0).toBeGreaterThan(5);expect(ink.y0).toBeGreaterThan(5);expect(ink.x1).toBeLessThan(ink.w-5);expect(ink.y1).toBeLessThan(ink.h-5);expect(ink.x1).toBeGreaterThan(ink.x0);
-  await page.screenshot({path:`test-results/sketchbook-preview-${initialViewport.width}.png`});await page.locator('#drawing-ready').click();act(g,bot,{type:'submit',round:1,strokes:saved});await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await page.screenshot({path:`test-results/sketchbook-preview-${initialViewport.width}.png`});await page.locator('#drawing-ready').click();
+  await expect(page.locator('.booklet-closing')).toHaveCount(0);
+  const heldTimer=page.locator('.held-booklet-timer');await expect(heldTimer).toBeVisible();
+  const heldScale=()=>heldTimer.locator('i').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);const heldInitial=await heldScale();await expect.poll(heldScale).toBeLessThan(heldInitial-.002);
+  act(g,bot,{type:'submit',round:1,strokes:saved});await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await expect(page.locator('.booklet-exchange[data-exchange="incoming"] .book-cover')).toHaveAttribute('data-book-owner',self);
   await expect(page.locator('.drawing-workspace')).toHaveCount(0);
   const booklet=page.locator('.drawing-workspace > .drawing-page');
