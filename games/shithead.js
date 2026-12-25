@@ -1,7 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto';
 import {makeDeck,rankLabel} from '../game.js';
 
-export const DEFAULT_OPTIONS=Object.freeze({startingHand:null,winCondition:'first-out',decks:1});
+export const DEFAULT_OPTIONS=Object.freeze({startingHand:null,winCondition:'first-out',decks:1,turnSeconds:'default'});
 export const deckSizeFor=(_players,options={})=>52*(options.decks??1);
 export const maximumHand=(players,decks=1)=>Math.max(0,Math.floor(52*decks/players)-6);
 export function validateOptions(data){
@@ -9,7 +9,9 @@ export function validateOptions(data){
   if(data.startingHand!==null&&(!Number.isInteger(data.startingHand)||data.startingHand<0||data.startingHand>maximumHand(2,decks)))throw new Error(`Choose Auto or 0-${maximumHand(2,decks)} cards in hand.`);
   const winCondition=data.winCondition??DEFAULT_OPTIONS.winCondition;
   if(!['first-out','last-out'].includes(winCondition))throw new Error('Choose first out wins or last player loses.');
-  return {startingHand:data.startingHand,winCondition,decks};
+  const turnSeconds=data.turnSeconds===undefined?'default':data.turnSeconds;
+  if(!['default',null,15,30,45,60].includes(turnSeconds))throw new Error('Choose a valid turn time.');
+  return {startingHand:data.startingHand,winCondition,decks,turnSeconds};
 }
 export const canDeal=(players,options)=>options.startingHand===null||(6+options.startingHand)*players.length<=deckSizeFor(players.length,options);
 export function createGame(seats,random=randomInt,settings={}){
@@ -148,7 +150,7 @@ export function botAction(g,id=g.players[g.actor]?.id){
   plays.sort((a,b)=>value(a)-value(b));
   return plays[0]||actions.find(a=>a.type==='take');
 }
-export const turnClock=g=>g.finished?null:g.phase==='planning'?{duration:45000,playerIds:g.players.filter(p=>!p.ready).map(p=>p.id),kind:'planning'}:{duration:20000,playerIds:[g.players[g.actor].id],kind:'play'};
+export const turnClock=g=>g.finished||g.options.turnSeconds===null?null:g.phase==='planning'?{duration:45000,playerIds:g.players.filter(p=>!p.ready).map(p=>p.id),kind:'planning'}:{duration:typeof g.options.turnSeconds==='number'?g.options.turnSeconds*1000:20000,playerIds:[g.players[g.actor].id],kind:'play'};
 export function expireTurn(g){
   if(g.finished)return g;
   if(g.phase==='planning')return finishPlanning(g);

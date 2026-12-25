@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
 export const suitSymbol = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', jokers: '🃏' };
 export const rankLabel = rank => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: 'JK', 16: 'JK' }[rank] || String(rank));
-export const DEFAULT_OPTIONS = Object.freeze({ jokers: true, attackMode: 'neighbors', startingHand: 6, decks: 1 });
+export const DEFAULT_OPTIONS = Object.freeze({ jokers: true, attackMode: 'neighbors', startingHand: 6, decks: 1, turnSeconds:'default' });
 export const deckSizeFor = (players, options = DEFAULT_OPTIONS) => ((players > 6 ? 52 : 36) + (options.jokers ? 2 : 0)) * (options.decks ?? 1);
 
 export function makeDeck(full = false, jokers = false, decks = 1) {
@@ -284,9 +284,10 @@ export function act(g, playerId, action) {
 export function turnClock(g) {
   if(g.finished)return null;
   if(g.resolvingPass)return {duration:1000,playerIds:[],kind:'pass-pause'};
+  if(g.options.turnSeconds===null)return null;
   const defending=!g.taking&&g.table.some(pair=>!pair.defense);
   const playerIds=defending?[g.players[g.defender].id]:!g.table.length?[g.players[g.actor].id]:g.attackers.filter(i=>!g.players[i].out&&g.players[i].hand.length&&!g.passed.includes(i)).map(i=>g.players[i].id);
-  return {duration:defending?25000:15000,playerIds,kind:defending?'defend':'attack'};
+  return {duration:typeof g.options.turnSeconds==='number'?g.options.turnSeconds*1000:defending?25000:15000,playerIds,kind:defending?'defend':'attack'};
 }
 
 export function expireTurn(g) {
