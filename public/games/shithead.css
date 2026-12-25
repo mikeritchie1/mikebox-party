@@ -122,3 +122,5 @@ body.shithead-theme .result-actions .button{
   color:#35233f;
   border-color:#b89ac8;
 }
+/* Match the Durak pile rail during and after the opening deal. */
+body.in-game .sh-game .piles-group{justify-content:center}

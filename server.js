@@ -233,7 +233,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(phase==='waiting'){
         engine(room).startPresentation?.(room.game,timerScale);
         const game=room.game;
-        const duration=room.gameId==='durak'?Math.max(1,game.openingDealEndsAt-Date.now()+Math.round(250*timerScale)):room.gameId==='love-letter'?Math.max(1,Math.round(engine(room).turnClock(game,context(room)).duration*timerScale)):Math.max(1,Math.round(1600*timerScale));
+        const duration=room.gameId==='durak'?Math.max(1,game.openingDealEndsAt-Date.now()+Math.round(250*timerScale)):room.gameId==='love-letter'?Math.max(1,Math.round(engine(room).turnClock(game,context(room)).duration*timerScale)):room.gameId==='shithead'?Math.max(1,Math.round(((game.openingCards.length-1)*65+620*CARD_MOTION_SCALE+(game.unused.length?620*CARD_MOTION_SCALE:0))*timerScale)):Math.max(1,Math.round(1600*timerScale));
         scheduleOpening(room,'dealing',duration);
       }else{
         if(room.gameId==='love-letter'&&room.game.presentation==='deal')engine(room).expireTurn(room.game,context(room));
@@ -629,7 +629,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const elapsed=Date.now()-room.pausedAt,g=room.game;
       for(const key of ['openingDealEndsAt','cardArrivalEndsAt'])if(g[key])g[key]+=elapsed;
       if(g.presentation?.endsAt){g.presentation.endsAt+=elapsed;g.presentation.started+=elapsed;}
-      if(room.opening)scheduleOpening(room,room.opening.phase,room.openingRemaining);
+      if(room.opening){const startedAt=room.opening.startedAt+elapsed;scheduleOpening(room,room.opening.phase,room.openingRemaining);room.opening.startedAt=startedAt;}
       room.paused=false;room.alarmEndsAt=null;broadcast(room);return {};
     });
     on('back-to-lobby', () => {

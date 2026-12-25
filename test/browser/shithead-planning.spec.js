@@ -8,7 +8,7 @@ test('planning swaps visible cards, shares Ready badges, preserves deadline and 
  const contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext()],host=await contexts[0].newPage(),guest=await contexts[1].newPage();
  try{
   await lobby(host,base,0);const code=await host.locator('.room-code').innerText();await guest.goto(`${base}/?room=${code}`);await guest.locator('#join-name').fill('Guest');await guest.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();await guest.locator('[data-action=ready]').click();await start(host);
-  await expect(host.locator('.game-status')).toContainText('Planning');const room=party.rooms.get(code),deadline=room.turnEndsAt,p=room.game.players[0],hand=p.hand[0].id,up=p.faceUp[0].id;
+  await expect(host.locator('.game-status')).toContainText('Planning',{timeout:12000});const room=party.rooms.get(code),deadline=room.turnEndsAt,p=room.game.players[0],hand=p.hand[0].id,up=p.faceUp[0].id;
   await host.locator(`.hand [data-card="${hand}"]`).click({position:{x:12,y:12}});await host.locator(`.sh-own-table [data-card="${up}"]`).click();await expect(host.locator(`.hand [data-card="${up}"]`)).toBeVisible();expect(p.faceUp.some(c=>c.id===hand)).toBe(true);expect(room.turnEndsAt).toBe(deadline);
   await host.locator('[data-s-action=ready]').click();await expect(guest.locator('.sh-ready-badge')).toHaveCount(1);await expect(guest.locator('.sh-ready-badge')).toBeVisible();expect(room.game.phase).toBe('planning');await guest.locator('[data-s-action=ready]').click();await expect(host.locator('.game-status')).not.toContainText('Planning');expect(room.game.phase).toBe('play');
   await host.getByRole('button',{name:'Customization',exact:true}).click();await host.getByRole('button',{name:'Durak skins',exact:true}).click();await host.locator('[data-skin=blue]').click();
@@ -63,6 +63,7 @@ test('selecting matching cards in Shithead waits for Play and dims incompatible 
   const g=party.rooms.get(await page.evaluate(()=>state.code)).game;
   g.phase='play';g.actor=0;g.players[0].hand=[c(11),c(11,'hearts'),c(12)];g.pile=[];g.activity++;
   await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await expect.poll(()=>page.evaluate(()=>state.opening),{timeout:12000}).toBe(null);
   const jack=page.locator('.hand [data-card="clubs-11"]'),other=page.locator('.hand [data-card="hearts-11"]'),queen=page.locator('.hand [data-card="clubs-12"]');
   await expect(jack).toBeEnabled();await expect(queen).toBeEnabled();
   expect(await jack.evaluate(e=>getComputedStyle(e).transform)).toBe('none');

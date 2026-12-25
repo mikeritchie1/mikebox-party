@@ -170,3 +170,8 @@ body.love-letter-theme .game-result-content{background:linear-gradient(145deg,#7
 body.love-letter-theme .result-announcement{color:#fff1d2}
 body.love-letter-theme .result-announcement h1>span{color:#e4c4ad}
 body.love-letter-theme .result-actions .button{background:#ead0a2;color:#42202a;border-color:#bf9560}
+
+/* Align the single draw pile with the center of the shared pile rail. */
+body.in-game .ll-game .piles-group{top:8px;left:20px;height:var(--pile-space,300px);translate:none;transform:none;display:flex;justify-content:center}
+@media(orientation:landscape) and (max-height:540px){body.in-game .ll-game .piles-group{left:16px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .ll-game .piles-group{left:16px}}

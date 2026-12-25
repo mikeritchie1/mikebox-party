@@ -22,8 +22,14 @@ export function createGame(seats,random=randomInt,settings={}){
   for(let i=deck.length-1;i>0;i--){const j=random(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}
   const players=seats.map(({id,name})=>({id,name,hand:[],faceUp:[],faceDown:[],out:false,ready:false}));
   const handSize=options.startingHand??maximumHand(seats.length,options.decks);
-  for(const [zone,count] of [['faceDown',3],['faceUp',3],['hand',handSize]])for(let n=0;n<count;n++)for(const p of players)p[zone].push(deck.shift());
-  const g={id:randomUUID(),players,options,handSize,unused:deck,pile:[],burned:[],actor:random(players.length),activity:0,finished:false,phase:'planning',acePair:null,winners:[],winner:null,loser:null,log:[],lastPlay:null};
+  const openingCards=[];
+  for(const [zone,count] of [['faceDown',3],['faceUp',3],['hand',handSize]]) {
+    for(let slot=0;slot<count;slot++)for(const player of players){
+      const card=deck.shift();player[zone].push(card);
+      openingCards.push({playerId:player.id,zone,slot,cardId:card.id});
+    }
+  }
+  const g={id:randomUUID(),players,options,handSize,openingCards,unused:deck,pile:[],burned:[],actor:random(players.length),activity:0,finished:false,phase:'planning',acePair:null,winners:[],winner:null,loser:null,log:[],lastPlay:null};
   note(g,'Planning: swap hand and face-up cards, then mark yourself ready.');
   return g;
 }
@@ -160,5 +166,5 @@ export function expireTurn(g){
 }
 export function gameView(g,id){
   const own=g.players.find(p=>p.id===id);
-  return {id:g.id,activity:g.activity,players:g.players.map(p=>({id:p.id,name:p.name,count:p.hand.length,faceUp:p.faceUp,faceDownCount:p.faceDown.length,out:p.out,ready:p.ready})),hand:own?[...own.hand].sort((a,b)=>a.rank-b.rank||a.suit.localeCompare(b.suit)):[],source:own?source(own):null,pile:g.pile,effective:effectiveCard(g),acePair:g.acePair?.map(i=>g.players[i].id)||null,burnedCount:g.burned.length,unusedCount:g.unused.length,handSize:g.handSize,actorId:g.players[g.actor]?.id||null,finished:g.finished,phase:g.phase,winCondition:g.options.winCondition,winner:g.winner,winners:g.winners,loser:g.loser,log:g.log,lastPlay:g.lastPlay,legal:legalActions(g,id)};
+  return {id:g.id,activity:g.activity,openingCards:(g.openingCards||[]).map(({playerId,zone,slot,cardId})=>({playerId,zone,slot,...(zone==='faceUp'||zone==='hand'&&playerId===id?{cardId}:{})})),players:g.players.map(p=>({id:p.id,name:p.name,count:p.hand.length,faceUp:p.faceUp,faceDownCount:p.faceDown.length,out:p.out,ready:p.ready})),hand:own?[...own.hand].sort((a,b)=>a.rank-b.rank||a.suit.localeCompare(b.suit)):[],source:own?source(own):null,pile:g.pile,effective:effectiveCard(g),acePair:g.acePair?.map(i=>g.players[i].id)||null,burnedCount:g.burned.length,unusedCount:g.unused.length,handSize:g.handSize,actorId:g.players[g.actor]?.id||null,finished:g.finished,phase:g.phase,winCondition:g.options.winCondition,winner:g.winner,winners:g.winners,loser:g.loser,log:g.log,lastPlay:g.lastPlay,legal:legalActions(g,id)};
 }

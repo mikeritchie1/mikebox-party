@@ -1333,6 +1333,7 @@ function fitCardRows(page) {
 function syncPileCounts(){
   gameStage.querySelectorAll('.pile-count-overlay').forEach(node=>node.remove());
   for(const count of app.querySelectorAll(':is(.draw-pile,.discard-pile) .pile-count')){
+    if(getComputedStyle(count).visibility==='hidden')continue;
     const box=cardRect(count);if(!box)continue;
     const style=getComputedStyle(count),overlay=document.createElement('span');
     overlay.className='pile-count-overlay';overlay.setAttribute('aria-hidden','true');overlay.textContent=count.textContent;
@@ -1519,8 +1520,10 @@ function renderShitheadGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.ShitheadGame.render({app,state,request,esc,avatar,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,bindHandBrowsing,fit:fitGameLayout});
+  window.ShitheadGame.render({app,state,request,esc,avatar,rect:cardRect,fly:flyTableCard,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,bindHandBrowsing,fit:fitGameLayout});
   bindHandBrowsing();observeGameLayout();
+  cardFlights=cardFlights.filter(flight=>{if(!flight.shOpening)return true;flight.animation.cancel();flight.node.remove();return false;});
+  if(state.opening?.phase==='dealing')window.ShitheadGame.animateOpening(state,app);
 }
 function renderLoveLetterGame(){
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
@@ -1557,7 +1560,7 @@ function render() {
   if(activeScreen&&!nextScreen)screen.orientation?.unlock?.();
   if(activeScreen!==nextScreen)activeScreen?.unmount?.();activeScreen=nextScreen;
   const handGameId = ['durak','shithead'].includes(state?.gameId)&&state.status==='playing'&&state.selfId&&handOnly&&!state.game.finished?state.game.id:null;
-  const arrivalGameId = state?.gameId==='durak'&&state.status==='playing'?state.game?.id:null;
+  const arrivalGameId = ['durak','shithead'].includes(state?.gameId)&&state.status==='playing'?state.game?.id:null;
   durakArrivals=durakArrivals.filter(entry=>{
     if(entry.gameId===arrivalGameId)return true;
     clearTimeout(entry.timer);entry.source?.remove();
