@@ -1105,6 +1105,10 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&playerPicker&&!playerPicker.required&&!playerPicker.selecting)clearPlayerPicker();
 });
+function syncCardSelection(cardIds){
+  if(!state?.game||!state.selfId)return;
+  request('select-cards',{gameId:state.game.id,activity:state.game.activity,cardIds}).catch(()=>{});
+}
 let durakSelection=[],durakSelectionGame=null,durakSelectionActivity=null;
 function durakSelectable(c){
   const g=state.game,moves=g.legal.filter(a=>a.cardId===c.id);
@@ -1156,13 +1160,20 @@ function renderGame() {
       <div class="table-center"><div class="piles-group">
         ${discardPile(g.discardCount)}
         <div class="pile-area deck-pile"><span class="trump-label" aria-label="Trump: ${esc(g.trump)}"><b class="${['hearts','diamonds'].includes(g.trump) ? 'warm-suit' : ''}">${symbols[g.trump]}</b></span><div class="draw-pile ${deckCount===1?'last-trump':''}">${durakDeckContents(g,deckCount)}</div><span class="pile-caption">Deck</span></div>
-      </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map(pair => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true})}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
+      </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map((pair,index) => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true}).replace('data-visible-card=',`data-table-target="${index}" data-visible-card=`)}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
     </div>
     <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div>
     ${cardActionRail(state.opening?'':`${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}${durakSelection.length?'<button class="rail-button" data-action="durak-play-selected">Play</button>':''}`)}
     ${watch ? roster(visiblePlayers.slice(rowSize), true) : renderCardHand(hand,c=>!state.opening&&durakSelectable(c),state.opening?'':!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':'')}
     ${gameResult(g)}
   </section>`;
+  if(durakSelection.length===1){
+    const targets=new Set(g.legal.filter(move=>move.type==='defend'&&move.cardId===durakSelection[0]).map(move=>move.target));
+    if(g.defenderId===state.selfId)app.querySelectorAll('.battlefield [data-table-target]').forEach(node=>{
+      const enabled=targets.has(Number(node.dataset.tableTarget));node.classList.add(enabled?'legal-table-target':'invalid-table-target');
+      if(enabled){node.setAttribute('role','button');node.setAttribute('tabindex','0');node.setAttribute('aria-label','Defend this attack');}
+    });
+  }
   for(const id of durakSelection)app.querySelectorAll(`.hand [data-card="${CSS.escape(id)}"]`).forEach(card=>{card.classList.add('durak-selected');card.setAttribute('aria-pressed','true');});
   if(state.opening?.phase==='waiting'){
     app.querySelectorAll('.hand .playing-card,.opponent-cards i').forEach(card=>{card.hidden=true;});
@@ -1634,10 +1645,23 @@ document.addEventListener('click', async event => {
       if(state.gameId==='love-letter'){window.LoveLetterGame.selectCard(button.dataset.card);return;}
       if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else window.ShitheadGame.selectCard(button.dataset.card);return;}
       const id=button.dataset.card,c=state.game.hand.find(card=>card.id===id);
-      if(c&&durakSelectable(c)){durakSelection=durakSelection.includes(id)?durakSelection.filter(cardId=>cardId!==id):[...durakSelection,id];renderGame();}
+      if(c&&durakSelectable(c)){durakSelection=durakSelection.includes(id)?durakSelection.filter(cardId=>cardId!==id):[...durakSelection,id];syncCardSelection(durakSelection);renderGame();}
     }
   } catch (error) { toast(error.message); }
   finally { busy = false; }
+});
+document.addEventListener('click',event=>{
+  const field=event.target.closest('.durak-page .battlefield');
+  if(!field||!state?.game||!durakSelection.length)return;
+  const node=event.target.closest('[data-table-target]');
+  const defense=node&&durakSelection.length===1&&state.game.legal.find(action=>action.type==='defend'&&action.cardId===durakSelection[0]&&action.target===Number(node.dataset.tableTarget));
+  const attacks=durakSelection.every(id=>state.game.legal.some(action=>action.type==='attack'&&action.cardId===id));
+  const move=defense||(attacks?(durakSelection.length>1?{type:'attack-multiple',cardIds:[...durakSelection]}:{type:'attack',cardId:durakSelection[0]}):null);
+  if(move)request('move',move).catch(error=>toast(error.message));
+});
+document.addEventListener('keydown',event=>{
+  const node=event.target.closest?.('.legal-table-target');
+  if(node&&['Enter',' '].includes(event.key)){event.preventDefault();node.click();}
 });
 document.addEventListener('change', async event => {
   if(['pandemic-shared-hands','pandemic-private-hands'].includes(event.target.id)){

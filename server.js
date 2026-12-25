@@ -120,6 +120,28 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     scheduleBot(room);
     publishRooms();
   }
+  function selectedCardMove(room,playerId,ids){
+    const g=room.game,gameEngine=engine(room),legal=gameEngine.legalActions(g,playerId,context(room));
+    if(!ids.length)return null;
+    if(room.gameId==='durak'){
+      if(ids.length>1)return {type:'attack-multiple',cardIds:ids};
+      const moves=legal.filter(move=>move.cardId===ids[0]);
+      return moves.find(move=>move.type==='defend')||moves.find(move=>move.type==='attack'||move.type==='lead-joker'||move.type==='pass-on')||(moves.filter(move=>move.type==='transfer').length===1?moves.find(move=>move.type==='transfer'):null);
+    }
+    if(room.gameId==='shithead')return {type:'play',cardIds:ids};
+    if(room.gameId==='love-letter'&&ids.length===1&&legal.some(move=>move.cardId===ids[0])&&!g.pendingPlay)return {type:'reveal-card',cardId:ids[0]};
+    return null;
+  }
+  function playSelectedOnTimeout(room,game,clock,activity){
+    let played=false;
+    for(const id of clock.playerIds){
+      const selection=room.cardSelections?.get(id);
+      if(!selection||selection.game!==game||selection.activity!==activity)continue;
+      const move=selectedCardMove(room,id,selection.ids);if(!move)continue;
+      try{(engine(room).submitMove||engine(room).act)(game,id,move,context(room));played=true;}catch{/* A selection can become illegal before the deadline. */}
+    }
+    room.cardSelections?.clear();return played;
+  }
   function scheduleTurnClock(room) {
     if(room.paused||room.opening||room.choiceHold)return;
     const game=room.game,clock=game&&engine(room).turnClock(game,context(room));
@@ -135,7 +157,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
       if(room.game!==game||room.status!=='playing'||(game.finished&&!clock.afterFinish)||(clock.kind!=='planning'&&game.activity!==activity))return;
-      const expire=()=>{if(room.game!==game||room.status!=='playing'||(clock.kind!=='planning'&&game.activity!==activity))return;room.turnEndsAt=null;engine(room).expireTurn(game,context(room));clearBotSequence(room);broadcast(room);};
+      const expire=()=>{if(room.game!==game||room.status!=='playing'||(clock.kind!=='planning'&&game.activity!==activity))return;room.turnEndsAt=null;if(!playSelectedOnTimeout(room,game,clock,activity))engine(room).expireTurn(game,context(room));clearBotSequence(room);broadcast(room);};
       if(alarmPlayed||!clock.playerIds.length){expire();return;}
       clearTimeout(room.botTimer);
       for(const socket of io.sockets.sockets.values())if(socket.data.code===room.code)socket.emit('time-up');
@@ -494,6 +516,18 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(engine(room).saveDraft(room.game,player.id,data,{allowTextRevision:true}))broadcast(room);
       return {};
     });
+    on('select-cards', data => {
+      const {room,player}=current();
+      if(!room.game||room.status!=='playing'||room.opening||room.paused||room.choiceHold||room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Card selection is unavailable.');
+      if(!['durak','shithead','love-letter'].includes(room.gameId)||data.gameId!==room.game.id||data.activity!==room.game.activity)throw new Error('The turn has changed.');
+      const ids=data.cardIds;
+      if(!Array.isArray(ids)||ids.length>54||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)throw new Error('Choose valid cards.');
+      const legal=engine(room).legalActions(room.game,player.id,context(room));
+      if(ids.some(id=>!legal.some(move=>move.cardId===id||move.type==='play'&&move.cardIds?.includes(id))))throw new Error('Choose playable cards.');
+      room.cardSelections??=new Map();
+      if(ids.length)room.cardSelections.set(player.id,{game:room.game,activity:room.game.activity,ids:[...ids]});else room.cardSelections.delete(player.id);
+      return {};
+    });
     on('move', data => {
       const { room, player } = current();
       if(room.paused||room.choiceHold)throw new Error('The game is paused.');
@@ -503,6 +537,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
       const gameEngine=engine(room);
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
+      room.cardSelections?.delete(player.id);
       clearBotSequence(room);
       broadcast(room);
       return {};

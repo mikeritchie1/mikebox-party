@@ -24,7 +24,7 @@ window.ShitheadGame=(()=>{
     if(!ctx)return;const g=ctx.state.game,self=g.players.find(p=>p.id===ctx.state.selfId),cards=g.source==='hand'?g.hand:g.source==='faceUp'?self?.faceUp:[];
     const chosen=cards?.find(c=>c.id===id);if(!chosen||!selectable(chosen))return;
     selectedCards=selectedCards.includes(id)?selectedCards.filter(cardId=>cardId!==id):[...selectedCards,id];
-    render(ctx);ctx.bindHandBrowsing();ctx.fit();
+    syncCardSelection(selectedCards);render(ctx);ctx.bindHandBrowsing();ctx.fit();
   }
   function planCard(id){
     if(!ctx)return;const g=ctx.state.game,p=g.players.find(p=>p.id===ctx.state.selfId);
@@ -59,7 +59,7 @@ window.ShitheadGame=(()=>{
         const seat=state.players.find(s=>s.id===p.id);
         return `<article class="opponent sh-opponent ${!state.opening&&p.id===g.actorId?'current-player':''} ${p.out?'sh-out':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${esc(p.name)}</strong><span class="sh-avatar">${ctx.avatar(seat,state.players.indexOf(seat))}${planning&&p.ready?'<span class="sh-ready-badge" aria-label="Ready">&#128077;</span>':''}</span></div><div class="opponent-cards" aria-label="${p.count} cards">${Array.from({length:Math.min(p.count,12)},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${p.count}</span></div>${tables(p)}${ctx.timerBar(p.id)}${ctx.host&&!seat.bot&&!seat.connected?`<button class="sh-replace" data-action="replace" data-id="${p.id}">Replace with bot</button>`:''}</article>`;
       }).join('')}</div>
-      <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount)}</div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack">${top?g.pile.slice(-3).map(c=>ctx.card(c,{tabletop:true})).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
+      <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount)}</div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack ${selectedCards.length?'sh-pile-target':''}" ${selectedCards.length?'role="button" tabindex="0" aria-label="Play selected cards to pile"':''}>${top?g.pile.slice(-3).map(c=>ctx.card(c,{tabletop:true})).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
       <div class="game-status" role="status">${status()}</div>
       ${ctx.cardActionRail(state.opening?'':`${planning&&self&&!self.ready?'<button class="rail-button" data-s-action="ready">Ready</button>':''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}${selectedCards.length?'<button class="rail-button" data-s-action="play-selected">Play</button>':''}`)}
       ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>!state.opening&&(planning?!self.ready:g.source==='hand'&&selectable(c))):''}
@@ -79,12 +79,14 @@ window.ShitheadGame=(()=>{
     try{await ctx.request('move',move);planningCard=null;}catch(error){ctx?.toast(error.message);}finally{sending=false;}
   }
   document.addEventListener('click',event=>{
+    if(ctx&&selectedCards.length&&event.target.closest('.sh-pile-target')){send({type:'play',cardIds:[...selectedCards]});return;}
     const button=event.target.closest('[data-s-action]');if(!button||button.disabled||!ctx)return;
     if(button.dataset.sAction==='ready')send({type:'ready'});
     if(button.dataset.sAction==='take')send({type:'take'});
     if(button.dataset.sAction==='play-selected'&&selectedCards.length)send({type:'play',cardIds:[...selectedCards]});
     if(button.dataset.sAction==='flip')send({type:'flip',slot:+button.dataset.slot});
   });
+  document.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)&&event.target.closest?.('.sh-pile-target')){event.preventDefault();event.target.click();}});
   document.addEventListener('click',async event=>{
     const button=event.target.closest('[data-s-option]');if(!button||button.disabled)return;
     const size=state.options.startingHand??maxHand(state.players.length,state.options.decks??1);

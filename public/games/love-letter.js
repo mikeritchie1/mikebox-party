@@ -40,14 +40,14 @@ window.LoveLetterGame=(()=>{
   return [...g.hand,...g.setAside,...g.players.flatMap(p=>p.discards),...(g.privateInfo?.cards||[]),g.pendingPlay?.card,g.pendingPlay?.matchedCard,revealedGuess(g)].find(c=>c?.id===id);
  }
  function inspect(c){
-  selected=c;refresh();
+  selected=c;syncCardSelection(ctx.state.game.hand.some(card=>card.id===c.id)&&ctx.state.game.legal.some(move=>move.cardId===c.id)?[c.id]:[]);refresh();
   const preview=ctx.app.querySelector('.ll-preview');
   (preview?.querySelector('button')||preview)?.focus({preventScroll:true});
  }
  function refresh(){render(ctx);ctx.bindHandBrowsing();ctx.fit();}
  function cancelPreview(restoreFocus=false){
   const id=selected?.id||legacyCard;
-  selected=null;
+  selected=null;syncCardSelection([]);
   if(legacyCard){ctx.clearPlayerPicker();legacyCard=null;target=null;}
   refresh();
   if(restoreFocus&&id){
@@ -130,7 +130,7 @@ window.LoveLetterGame=(()=>{
    <div class="game-status" role="status">${shieldBadge(g,self,'You are protected',ctx.icon,state.serverNow)}${esc(status)}${self?.score?` <small class="ll-own-score">· ${self.score} ${self.score===1?'token':'tokens'}</small>`:''}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
    <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${confirm?'<button class="rail-button" data-ll-confirm>Select</button>':''}${play?`<button class="rail-button" data-ll-discard="${selected.id}">Play</button>`:''}</aside>
    ${hand}
-   ${self?`<aside class="ll-self-strip" aria-label="Your played cards">${discards(self)}</aside>`:''}${playScene(g)}${preview()}
+   ${self?`<aside class="ll-self-strip ${play?'ll-discard-target':''}" ${play?'role="button" tabindex="0" aria-label="Play selected card to your discard pile"':'aria-label="Your played cards"'}>${discards(self)}</aside>`:''}${playScene(g)}${preview()}
    ${g.finished?ctx.resultWindow(ctx.resultPeople(g.winners,g.winners.length===1?'wins':'win')):roundOver?ctx.resultWindow(ctx.resultPeople(g.roundWinners,'won the round'),'<button class="button result-restart" data-ll-next>Next round</button><button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'):''}
   </section>`;
   fitStatus(app.querySelector('.ll-game'));
@@ -152,7 +152,7 @@ window.LoveLetterGame=(()=>{
  async function send(move){if(!move)return;try{await ctx.request('move',move);}catch(error){ctx?.toast(error.message);} }
  function resolveCard(id){
   if(!ctx)return;const g=ctx.state.game,moves=g.legal.filter(a=>a.cardId===id);if(!moves.length)return;
-  selected=null;
+  selected=null;syncCardSelection([]);
   if(Object.hasOwn(g,'pendingPlay'))return send({type:'reveal-card',cardId:id});
   // A running server may serve newer browser files before its engine is restarted.
   if(moves.length===1&&!moves[0].targetId)return send(moves[0]);
@@ -160,6 +160,7 @@ window.LoveLetterGame=(()=>{
  }
  function selectCard(id){const c=ctx?.state.game.hand.find(c=>c.id===id);if(c)inspect(c);}
  document.addEventListener('keydown',event=>{
+  if(ctx&&['Enter',' '].includes(event.key)&&event.target.closest?.('.ll-discard-target')){event.preventDefault();event.target.click();return;}
   if(ctx&&event.key==='Escape'&&(selected||legacyCard)){event.preventDefault();cancelPreview(true);return;}
   const element=event.target.closest('[data-ll-inspect]');if(element&&['Enter',' '].includes(event.key)){event.preventDefault();element.click();}
  });
@@ -167,6 +168,7 @@ window.LoveLetterGame=(()=>{
   const button=event.target.closest('button');
   if(button?.dataset.llTokens){const index=tokenTargets.indexOf(state.options.targetScore??5),next=tokenTargets[Math.max(0,Math.min(tokenTargets.length-1,index+Number(button.dataset.llTokens)))];if(!button.disabled)request('set-options',{...state.options,targetScore:next}).catch(error=>toast(error.message));return;}
   if(!ctx)return;
+  if(selected&&event.target.closest('.ll-discard-target')){resolveCard(selected.id);return;}
   const front=event.target.closest('[data-ll-inspect]');
   if(front){
    const id=front.dataset.llInspect;
@@ -180,7 +182,7 @@ window.LoveLetterGame=(()=>{
    const move=guessMoves(ctx.state.game).find(move=>`guess-${move.guess}`===selected?.id);
    return send(move);
   }
-  if(selected&&!event.target.closest('.ll-preview,.ll-game .hand [data-card]')){selected=null;refresh();}
+  if(selected&&!event.target.closest('.ll-preview,.ll-game .hand [data-card]')){selected=null;syncCardSelection([]);refresh();}
   if(!button||button.disabled)return;
   if(button.hasAttribute('data-ll-next'))send({type:'next-round'});
   if(button.hasAttribute('data-ll-reference'))ctx.openModal(help());

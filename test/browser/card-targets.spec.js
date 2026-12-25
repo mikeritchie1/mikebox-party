@@ -1,0 +1,44 @@
+import {test,expect} from '@playwright/test';
+import {createPartyServer} from '../../server.js';
+const card=(rank,suit)=>({id:`${suit}-${rank}`,rank,suit});
+for(const game of ['durak','shithead'])test(`${game} plays selected cards by clicking the table`,async({page})=>{
+ const party=createPartyServer({botDelay:60000,timerScale:.1});await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
+ try{
+  await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=${game}`);await page.getByRole('button',{name:'Host game',exact:true}).click();
+  await page.locator('[data-action=bot]').first().click();await page.locator('[data-action=ready]').click();await page.locator('[data-action=start]').click();await expect.poll(()=>page.evaluate(()=>state.opening)).toBe(null);
+  const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game;
+  if(game==='durak'){
+   Object.assign(g,{actor:0,attacker:1,defender:0,attackers:[1],phase:'defend',taking:false,passed:[],limit:6,trump:'spades',table:[{attack:card(6,'clubs'),defense:null},{attack:card(9,'hearts'),defense:null}]});
+   g.players[0].hand=[card(7,'clubs'),card(10,'diamonds')];
+  }else{
+   Object.assign(g,{actor:0,phase:'play',pile:[card(6,'clubs')],acePair:null,lastPlay:null});
+   g.players[0].hand=[card(8,'clubs'),card(8,'hearts'),card(10,'diamonds')];
+  }
+  g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  if(game==='durak'){
+   await page.locator('.hand [data-card="clubs-7"]').click();
+   await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['clubs-7']);
+   await expect(page.locator('[data-table-target="0"]')).toHaveClass(/legal-table-target/);
+   await expect(page.locator('[data-table-target="1"]')).toHaveClass(/invalid-table-target/);
+   await page.locator('[data-table-target="1"]').click();expect(g.table[1].defense).toBeNull();
+   await page.locator('[data-table-target="0"]').click();await expect.poll(()=>g.table[0].defense?.id).toBe('clubs-7');
+  }else{
+   await page.locator('.hand [data-card="clubs-8"]').click();await page.locator('.hand [data-card="hearts-8"]').click();
+   await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['clubs-8','hearts-8']);
+   await page.locator('.sh-pile-target').click();await expect.poll(()=>g.pile.map(card=>card.id)).toEqual(['clubs-6','clubs-8','hearts-8']);
+  }
+ }finally{await page.goto('about:blank');await party.close();}
+});
+
+test('Love Letter plays the selected card from its discard area',async({page})=>{
+ const party=createPartyServer({botDelay:60000,timerScale:.1});await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
+ try{
+  await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=love-letter`);await page.getByRole('button',{name:'Host game',exact:true}).click();
+  await page.locator('[data-action=bot]').first().click();await page.locator('[data-action=ready]').click();await page.locator('[data-action=start]').click();await expect.poll(()=>page.evaluate(()=>state.opening)).toBe(null);
+  const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game;
+  g.actor=0;g.phase='play';g.presentation=null;g.pendingPlay=null;g.players[0].hand=[{id:'ll-test-4',value:4,name:'Handmaid'},{id:'ll-test-8',value:8,name:'Princess'}];g.activity++;
+  await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await page.locator('.hand [data-card="ll-test-4"]').click();await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['ll-test-4']);await page.getByRole('button',{name:'Play selected card to your discard pile'}).click();
+  await expect.poll(()=>g.pendingPlay?.card.id).toBe('ll-test-4');
+ }finally{await page.goto('about:blank');await party.close();}
+});

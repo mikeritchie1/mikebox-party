@@ -479,3 +479,32 @@ test('Shithead planning keeps one deadline through swaps and readiness and autom
  await timeUp;assert.equal(g.phase,'planning');
  await new Promise(r=>setTimeout(r,1100));assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));
 });
+
+test('selected card moves are played at timeout and stale selections are ignored',async t=>{
+ const {connect,party}=await setup(t,{timerScale:.01,botDelay:60000});
+ for(const gameId of ['durak','shithead','love-letter']){
+  const host=await connect(),guest=await connect();
+  const {code}=await ask(host,'create-room',{game:gameId,name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await start(host);
+  const room=party.rooms.get(code),g=room.game;
+  if(gameId==='shithead'){g.phase='play';g.actor=0;g.pile=[];g.players[0].hand=[{id:'clubs-8',rank:8,suit:'clubs'},{id:'hearts-8',rank:8,suit:'hearts'}];}
+  if(gameId==='durak'){g.actor=0;g.attacker=0;g.defender=1;g.attackers=[0];g.limit=6;g.passed=[];g.taking=false;g.phase='attack';g.table=[];g.players[0].hand=[{id:'clubs-8',rank:8,suit:'clubs'},{id:'hearts-8',rank:8,suit:'hearts'}];}
+  if(gameId==='love-letter'){g.presentation=null;g.pendingPlay=null;g.phase='play';g.actor=0;}
+  g.activity++;await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+  const legal=engineSelection(host.state.game,gameId);
+  assert.ok(legal.length);
+  assert.equal((await ask(guest,'select-cards',{gameId:g.id,activity:g.activity,cardIds:legal})).ok,false);
+  assert.equal((await ask(host,'select-cards',{gameId:g.id,activity:g.activity-1,cardIds:legal})).ok,false);
+  assert.equal((await ask(host,'select-cards',{gameId:g.id,activity:g.activity,cardIds:legal})).ok,true);
+  const before=g.activity,until=Date.now()+2500;while(g.activity===before&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.notEqual(g.activity,before);
+  if(gameId==='durak')assert.ok(legal.every(id=>g.table.some(pair=>pair.attack.id===id)));
+  if(gameId==='shithead')assert.ok(legal.every(id=>g.pile.some(card=>card.id===id)));
+  if(gameId==='love-letter')assert.equal(g.pendingPlay?.card.id,legal[0]);
+  await ask(host,'leave-room');await ask(guest,'leave-room');
+ }
+});
+function engineSelection(game,id){
+ if(id==='durak')return ['clubs-8','hearts-8'];
+ if(id==='shithead')return ['clubs-8','hearts-8'];
+ const move=game.legal.find(action=>action.cardId);return move?[move.cardId]:[];
+}

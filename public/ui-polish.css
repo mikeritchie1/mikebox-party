@@ -287,3 +287,8 @@ body.phone-device.in-game{--action-height:min(48px,calc((100dvh - 48px)/5));}
 body.in-game:not(.tv-mode) .card-action-rail{height:calc(5 * var(--action-height) + 4 * var(--card-action-gap));--card-action-gap:clamp(3px,0.8dvmin,8px)}
 body.in-game:not(.tv-mode):not(.hand-only) .game-page:is(.durak-page,.sh-game)>.hand-section{margin-inline-end:calc(var(--action-width) + 26px);width:auto}
 .pile-count-overlay{position:absolute;z-index:45;display:grid;place-items:center;pointer-events:none;white-space:nowrap}
+
+body.in-game .battlefield .invalid-table-target{filter:brightness(.55);transition:filter .15s}
+body.in-game .battlefield .legal-table-target,body.in-game .sh-pile-target,body.in-game .ll-discard-target{cursor:pointer;outline:2px solid #f1cd65;outline-offset:3px}
+
+body.in-game .ll-discard-target{min-height:var(--ll-card-h)}
