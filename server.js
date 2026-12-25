@@ -65,6 +65,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   const clientAssets = ['index.html', 'app.js', 'voice-chat.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css', 'games/pandemic.js', 'games/pandemic.css', 'games/pandemic/data.json', 'games/pandemic/world.svg'];
   clientAssets.push('games/shithead.js','games/shithead.css','dashboard.css',...['durak','shithead','drawing','pandemic'].map(id=>`images/games/${id}.webp`));
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');
+  clientAssets.push('games/corridor.js','games/corridor.css','images/games/corridor.webp');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
   clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3','sounds/reaction.mp3');
@@ -129,6 +130,11 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     if(room.gameId==='shithead'&&room.status==='lobby'){
       if(room.optionPlayerCount!==undefined&&room.optionPlayerCount!==room.players.length){room.options={...room.options,startingHand:null};room.players.forEach(p=>{p.ready=p.bot;});}
       room.optionPlayerCount=room.players.length;
+    }
+    if(room.gameId==='corridor'&&room.status==='lobby'&&room.optionPlayerCount!==room.players.length){
+      room.optionPlayerCount=room.players.length;
+      room.options={...room.options,startingWalls:engine(room).wallsFor(room.players.length)};
+      room.players.forEach(p=>{p.ready=p.bot;});
     }
     room.touched = Date.now();
     scheduleTurnClock(room);

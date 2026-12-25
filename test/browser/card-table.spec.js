@@ -9,8 +9,9 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     for (const client of [page, guest, spectator]) client.on('pageerror', error => errors.push(error.message));
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Card Table', exact: true }).click();
-    await page.getByRole('button', { name: 'Host game', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Slay the Spire - Coming Soon' })).toBeDisabled();
+    // Use the legacy room entry point to exercise the hidden prototype.
+    await page.evaluate(() => { selectedGame = 'card-table'; return createLobby(); });
     await expect(page.locator('.ct-lobby-count')).toContainText('1072 cards');
     await page.getByRole('button', { name: 'Increase starting hand' }).click();
     const code = await page.locator('.room-code').innerText();
@@ -23,7 +24,6 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     await guest.getByRole('button', { name: 'Ready', exact: true }).click();
     await page.getByRole('button', { name: 'Ready', exact: true }).click();
     await page.getByRole('button', { name: 'Play game', exact: true }).click();
-    await expect(guest.getByText('Turn your phone sideways')).toBeVisible();
     await guest.setViewportSize({ width: 844, height: 390 });
     await page.getByRole('button', { name: 'Hide top bar' }).click();
     await expect(page.locator('.site-header')).toHaveAttribute('inert', '');

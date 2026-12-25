@@ -181,7 +181,7 @@ function drawingSound(kind){
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
   const reaction = reactions.find(r => r.id === emoji);
-  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-page, .pandemic-hand, .sh-hand')||document.querySelector('.drawing-game .emoji-toggle') : document.querySelector(`[data-player-id="${playerId}"]`);
+  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-page, .pandemic-hand, .sh-hand, .corridor-game')||document.querySelector('.drawing-game .emoji-toggle') : document.querySelector(`[data-player-id="${playerId}"]`);
   if (!reaction || !anchor || !anchor.getClientRects().length) return;
   const rect = anchor.getBoundingClientRect();
   const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;
@@ -387,7 +387,8 @@ let pendingInviteCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z]
 let lastRoom = null;
 try { lastRoom = JSON.parse(localStorage.getItem('mikebox-last-room')); } catch {}
 let userChoseLibrary = false;
-let selectedGame = gameDefinition(params.get('game'))&&params.get('game') ? params.get('game') : null;
+const requestedGame = params.has('game') ? gameDefinition(params.get('game')) : null;
+let selectedGame = requestedGame && !requestedGame.comingSoon ? requestedGame.id : null;
 let roomPage=0,gamePage=0;
 let dashboardViewKey=null, dashboardTransition=null,dashboardChanging=false;
 function animateDashboardTiles() {
@@ -412,7 +413,7 @@ socket.on('online-players',players=>{
   if(!state){const old=document.querySelector('.online-control');if(old)old.outerHTML=onlineControl();}
 });
 socket.on('room-invitation',invite=>{pendingInvitation=invite;renderInvitation();});
-socket.on('rooms', rooms => { availableRooms = rooms; if (!state) { if(!selectedGame && !userChoseLibrary && rooms.some(r=>r.code===lastRoom?.code)) selectedGame=lastRoom.game; renderHome(); } });
+socket.on('rooms', rooms => { availableRooms = rooms; if (!state) { if(!selectedGame && !userChoseLibrary && !gameDefinition(lastRoom?.game)?.comingSoon&&rooms.some(r=>r.code===lastRoom?.code)) selectedGame=lastRoom.game; renderHome(); } });
 fetch('/api/network').then(r => r.json()).then(data => { urls = data.urls; if (state?.status === 'lobby') render(); }).catch(() => {});
 
 function toast(message) {
@@ -459,7 +460,7 @@ function finishPlace(g,id) {
     if (g.roundWinners.includes(id) || g.winners.includes(id)) return 1;
     return g.players.find(p => p.id === id)?.out || g.finished ? -1 : 0;
   }
-  if (!['durak','shithead'].includes(state.gameId)) return 0;
+  if (!['durak','shithead','corridor'].includes(state.gameId)) return 0;
   if (g.loser === id) return -1;
   const place = g.winners.indexOf(id) + 1;
   return !place && g.winner ? -1 : place;
@@ -622,7 +623,7 @@ function renderHome() {
     const pages=Math.max(1,Math.ceil(gameCatalog.length/8));gamePage=Math.max(0,Math.min(gamePage,pages-1));
     const games=gameCatalog.slice(gamePage*8,gamePage*8+8);
     const pager=pages>1?`<div class="room-pagination"><button data-action="games-previous" aria-label="Previous games" ${gamePage===0?'disabled':''}>${icon('arrow',17)}</button><span>${gamePage+1}/${pages}</span><button data-action="games-next" aria-label="Next games" ${gamePage===pages-1?'disabled':''}>${icon('arrow',17)}</button></div>`:'';
-    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1>${pager}</div><section class="simple-home game-library" aria-label="Choose a game">${games.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}"><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}</h2></button>`).join('')}</section>`;
+    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1>${pager}</div><section class="simple-home game-library" aria-label="Choose a game">${games.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}${g.comingSoon?'<small>Coming Soon</small>':''}</h2></button>`).join('')}</section>`;
     if(entering)animateDashboardTiles();
     return;
   }
@@ -1569,6 +1570,7 @@ const cardTurnLabel=value=>value===null?'No time limit':value==='default'?'Defau
 const turnChoicesForGame=()=>state.gameId==='shithead'?shitheadTurnChoices:cardTurnChoices;
 function cardTurnOptions(){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-action="card-time-minus" aria-label="Previous turn duration" ${!host()||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${cardTurnLabel(choices[index])}</output><button data-action="card-time-plus" aria-label="Next turn duration" ${!host()||index===choices.length-1?'disabled':''}>&#8250;</button></div>`;}
 const gameScreens={
+  corridor:{lobbyOptions:()=>cardTurnOptions()+window.CorridorGame.lobbyOptions(state,host()),render:()=>renderCorridorGame(),rules:()=>openModal(window.CorridorGame.help())},
   'card-table':{
     lobbyOptions:()=>window.CardTableGame.lobbyOptions(state,host()),
     render:()=>renderCardTableGame(),
@@ -1584,6 +1586,17 @@ function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
+function renderCorridorGame(){
+  document.body.classList.remove('in-game','tv-mode','hand-only');
+  renderBrand(true);
+  let controls=document.querySelector('.game-header-controls');
+  if(!controls){
+    controls=document.createElement('div');controls.className='game-header-controls';
+    siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
+  }
+  controls.innerHTML=gameHeaderActions();
+  window.CorridorGame.render({app,state,request,esc,avatar,timerBar,reactionPicker,toast,resultWindow,resultPeople,host:host()});
+}
 function renderCardTableGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only');
   renderBrand(true);
@@ -1655,7 +1668,7 @@ function syncTurnHighlights(){
   }
   for(const seat of app.querySelectorAll('[data-player-id]'))seat.toggleAttribute('data-turn-active',active.has(seat.dataset.playerId));
   document.querySelector('.dashboard-avatar-control')?.toggleAttribute('data-turn-active',active.has(state?.selfId));
-  app.querySelector('.game-page,.pandemic-page,.drawing-game')?.toggleAttribute('data-own-turn',active.has(state?.selfId));
+  app.querySelector('.game-page,.pandemic-page,.drawing-game,.corridor-game')?.toggleAttribute('data-own-turn',active.has(state?.selfId));
 }
 let turnHighlightFrame;
 new MutationObserver(()=>{if(!turnHighlightFrame)turnHighlightFrame=requestAnimationFrame(()=>{turnHighlightFrame=null;syncTurnHighlights();});}).observe(app,{childList:true,subtree:true});
@@ -1812,6 +1825,7 @@ document.addEventListener('click', async event => {
     if(action==='pause-lobby')await request('back-to-lobby');
     if(action==='card-time-minus'||action==='card-time-plus'){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));await request('set-options',{...state.options,turnSeconds:choices[Math.max(0,Math.min(choices.length-1,index+(action==='card-time-plus'?1:-1)))]});}
     if(action==='decks-minus'||action==='decks-plus'){const decks=(state.options.decks??1)+(action==='decks-plus'?1:-1);await request('set-options',{...state.options,decks,startingHand:state.gameId==='shithead'?null:Math.min(state.options.startingHand,54*decks)});}
+    if(action==='corridor-walls')await request('set-options',{...state.options,startingWalls:state.options.startingWalls+Number(button.dataset.delta)});
     if(action==='pandemic-difficulty')await request('set-options',{...state.options,difficulty:+button.dataset.difficulty});
     if (action === 'starting-minus' || action === 'starting-plus') await request('set-options',{...state.options,startingHand:state.options.startingHand+(action==='starting-plus'?1:-1)});
     if (action === 'bot') await request('add-bot', { slot: Number(button.dataset.slot) });
@@ -1864,9 +1878,9 @@ document.addEventListener('keydown',event=>{
 });
 document.addEventListener('click', event => {
   if (!state || event.defaultPrevented || event.target.closest('button, a, input, [data-player-choice], .player-choice-seat')) return;
-  const seat = event.target.closest('.seat[data-player-id], .opponent[data-player-id], .pandemic-opponent[data-player-id], .pandemic-hand-seat[data-player-id], .ct-seats [data-player-id]');
+  const seat = event.target.closest('.seat[data-player-id], .opponent[data-player-id], .pandemic-opponent[data-player-id], .pandemic-hand-seat[data-player-id], .ct-seats [data-player-id], .corridor-seat[data-player-id]');
   if (!seat) return;
-  if (state.status === 'playing' && !event.target.closest('.avatar, .opponent-identity strong, .pandemic-player-info strong, .pandemic-hand-identity strong, .ct-seats strong')) return;
+  if (state.status === 'playing' && !event.target.closest('.avatar, .opponent-identity strong, .pandemic-player-info strong, .pandemic-hand-identity strong, .ct-seats strong, .corridor-seat strong')) return;
   openRoomPlayer(seat.dataset.playerId);
 });
 document.addEventListener('change', async event => {
