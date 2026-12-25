@@ -185,7 +185,30 @@ let cardSkin=localStorage.getItem('mikebox-card-skin') || 'classic';
 if(!cardSkins.some(s=>s.id===cardSkin)) cardSkin='classic';
 document.body.dataset.cardSkin=cardSkin;
 let skinMenuOpen=false, gameSkinsOpen=false;
-let spectatorsOpen=false;
+let spectatorsOpen=false,onlineOpen=false,onlinePlayers=[],pendingInvitation=null;
+function onlineControl(){
+  return `<div class="spectator-control online-control ${onlineOpen?'expanded':''}" style="--spectator-count:${onlinePlayers.length}"><div class="spectator-roster online-roster" aria-label="Online players" aria-hidden="${!onlineOpen}" ${!onlineOpen?'inert':''}>${onlinePlayers.map(p=>`<button class="spectator-avatar" data-action="online-player" data-id="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</button>`).join('')}</div><button class="icon-button spectator-toggle" data-action="online-toggle" aria-label="Online players" aria-expanded="${onlineOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${onlinePlayers.length} online players">${onlinePlayers.length}</span></button></div>`;
+}
+function onlinePerson(p){return `<div class="online-person"><span class="avatar avatar-0">${avatarContent(p.avatar,p.avatarImage)}</span><strong>${esc(p.name)}</strong></div>`;}
+function openOnlinePlayer(id){
+  const player=onlinePlayers.find(p=>p.id===id);if(!player)return toast('This player is no longer online.');
+  const status=player.status==='dashboard'?'On the dashboard':`${player.status==='playing'?'Playing':'In a lobby'} ? ${gameDefinition(player.gameId)?.title||'Game'}`;
+  openModal(`<h2 id="modal-title">Player</h2>${onlinePerson(player)}<p>${esc(status)}</p><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div>`);
+}
+function openInvitePlayers(){
+  const candidates=onlinePlayers.filter(p=>!p.sameRoom);
+  openModal(`<h2 id="modal-title">Add player</h2><p>Invite someone online to this room.</p><div class="online-invite-list">${candidates.length?candidates.map(p=>`<button class="online-invite-row" data-action="send-invite" data-id="${esc(p.id)}">${onlinePerson(p)}<span>Invite</span></button>`).join(''):'<p>No other players are online.</p>'}</div><button class="button outline full" data-action="close">Cancel</button>`);
+}
+function showInvitation(){
+  if(!pendingInvitation)return;
+  const invite=pendingInvitation;
+  openModal(`<h2 id="modal-title">Game invitation</h2>${onlinePerson(invite)}<p>${esc(invite.name)} invited you to ${esc(gameDefinition(invite.gameId)?.title||'a game')}.${state?' Joining will leave your current room.':''}</p><div class="dialog-actions"><button class="button outline" data-action="decline-invitation">Cancel</button><button class="button dark" data-action="accept-invitation">Join game</button></div>`);
+}
+function renderInvitation(){
+  gameStage.querySelector('.invitation-notice')?.remove();if(!pendingInvitation)return;
+  gameStage.insertAdjacentHTML('beforeend',`<button class="invitation-notice" data-action="open-invitation">${esc(pendingInvitation.name)} invited you to play ? View</button>`);
+}
+
 function roomHeaderPrefix(extra='') {
   return `<span class="header-room" title="Room code">${state.code}</span>${extra}${spectatorControl()}`;
 }
@@ -218,7 +241,7 @@ function renderProfile() {
   let element=document.querySelector('.dashboard-profile');
   if (!element) { element=document.createElement('div'); element.className='dashboard-profile'; document.querySelector('.site-header').append(element); }
   const menuScroll=element.querySelector('.dashboard-avatar-options')?.scrollTop||0;
-  element.innerHTML=`${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
+  element.innerHTML=`${!state?onlineControl():''}${state?.status!=='playing'?'<button class="header-join-room" data-action="join">Join room</button>':''}${state?.status==='playing'?'':skinPicker()}<div class="dashboard-avatar-control ${avatarMenuOpen ? 'expanded' : ''}"><div class="dashboard-avatar-drawer"><button class="profile-avatar" data-action="avatar-menu" aria-label="${avatarMenuOpen ? 'Close avatar choices' : 'Choose avatar'}" aria-expanded="${avatarMenuOpen}">${avatarContent(savedAvatar,savedAvatarImage)}</button><div class="avatar-scroll-frame"><span class="menu-scroll-hint menu-scroll-up" aria-hidden="true">&#9650;</span><div class="dashboard-avatar-options" aria-hidden="${!avatarMenuOpen}" ${!avatarMenuOpen ? 'inert' : ''}>${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" aria-label="${a.id}" class="${savedAvatar===a.id?'selected':''}">${a.symbol}</button>`).join('')}</div><span class="menu-scroll-hint menu-scroll-down" aria-hidden="true">&#9660;</span></div></div></div><button class="profile-name" data-action="edit-name" aria-label="Change name">${esc(savedName)}</button>`;
   element.querySelector('.profile-avatar').style.backgroundColor = seatColor(state?.selfId);
   if (state?.gameId === 'durak' && finishPlace(state.game, state.selfId) > 0) {
     element.querySelector('.dashboard-avatar-control').insertAdjacentHTML('beforeend', finishBadge(state.selfId));
@@ -253,7 +276,7 @@ function setAvatarMenu(open) {
 async function saveProfile(name, avatar, image = savedAvatarImage) {
   const avatarImage=avatar==='custom'?image:null;
   if (state?.selfMemberId) await request('update-profile',{name,avatar,avatarImage});
-  savedName=name; savedAvatar=avatar; savedAvatarImage=avatarImage; persistProfile(); render();
+  savedName=name; savedAvatar=avatar; savedAvatarImage=avatarImage; persistProfile(); if(!state)await request('presence-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}); render();
 }
 function editName() { openModal(`<h2 id="modal-title">Your name</h2><form id="profile-form"><label for="profile-name">Name</label><input id="profile-name" name="name" maxlength="20" value="${esc(savedName)}" required><p class="form-error" role="alert"></p><button type="submit" class="button dark">Save</button></form>`); }
 function chooseAvatar() { openModal(`<h2 id="modal-title">Choose avatar</h2><div class="avatar-options">${customPhotoOption()}${avatarOptions.map(a=>`<button data-action="choose-avatar" data-avatar="${a.id}" class="${savedAvatar===a.id?'selected':''}" aria-label="${a.id}">${a.symbol}</button>`).join('')}</div><p class="form-error" role="alert"></p>`); }
@@ -308,7 +331,7 @@ async function captureAvatarPhoto() {
 }
 
 const params = new URLSearchParams(location.search);
-const watchCode = params.get('watch');
+let watchCode = params.get('watch');
 let pendingInviteCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 let lastRoom = null;
 try { lastRoom = JSON.parse(localStorage.getItem('mikebox-last-room')); } catch {}
@@ -333,6 +356,11 @@ function rememberRoom(code,game) {
   try{localStorage.setItem('mikebox-last-room',JSON.stringify(lastRoom));}catch{/* The active room still works without saved history. */}
 }
 let availableRooms = [];
+socket.on('online-players',players=>{
+  onlinePlayers=players;
+  if(!state){const old=document.querySelector('.online-control');if(old)old.outerHTML=onlineControl();}
+});
+socket.on('room-invitation',invite=>{pendingInvitation=invite;renderInvitation();});
 socket.on('rooms', rooms => { availableRooms = rooms; if (!state) { if(!selectedGame && !userChoseLibrary && rooms.some(r=>r.code===lastRoom?.code)) selectedGame=lastRoom.game; renderHome(); } });
 fetch('/api/network').then(r => r.json()).then(data => { urls = data.urls; if (state?.status === 'lobby') render(); }).catch(() => {});
 
@@ -358,7 +386,7 @@ function persistRoomSession() {
   try{sessionStorage.setItem('mikebox-session',JSON.stringify(session));}catch{/* Keep the session in memory. */}
 }
 function home() {
-  roomPage=0;state = null; selectedGame = availableRooms.some(r=>r.code===lastRoom?.code) ? lastRoom.game : null; userChoseLibrary=false; pendingInviteCode = '';
+  watchCode=null;roomPage=0;state = null; selectedGame = availableRooms.some(r=>r.code===lastRoom?.code) ? lastRoom.game : null; userChoseLibrary=false; pendingInviteCode = '';
   document.body.classList.remove('in-game', 'tv-mode');
   history.replaceState(null, '', '/');
   render();
@@ -366,6 +394,7 @@ function home() {
 socket.on('connect', async () => {
   connection(true);
   try {
+    await request('presence-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage});
     if (watchCode) await request('watch-room', { code: watchCode, name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage });
     else if (session) await request('join-room', { ...session, name: savedName });
   } catch (error) { clearSession(); home(); toast(error.message); }
@@ -561,7 +590,7 @@ async function joinListed(code, spectator) {
   busy = true;
   try {
     const response=await request('join-room',{code,name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage,spectator});
-    session={code:response.code,token:response.token,spectator:response.spectator};persistProfile();
+    watchCode=null;session={code:response.code,token:response.token,spectator:response.spectator};persistProfile();
     sessionStorage.setItem('mikebox-session',JSON.stringify(session));history.replaceState(null,'',`/?room=${response.code}`);
   } catch(error) { openJoin(code,error.message); } finally {busy=false;}
 }
@@ -615,6 +644,7 @@ function renderLobby() {
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
       ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
     </div>
+    <div class="lobby-add-control"><button class="button add-player" data-action="invite-players">Add player</button></div>
     <div class="seats">${Array.from({length:state.maxPlayers}, (_, slot) => lobbySeat(playersBySlot.get(slot), slot)).join('')}</div>
     </section>`;
 }
@@ -1563,6 +1593,12 @@ document.addEventListener('click', async event => {
   if (action === 'header-toggle') { setHeaderHidden(!headerHidden); sessionStorage.setItem('mikebox-header-hidden', String(headerHidden)); return; }
   if (action === 'fullscreen') { await toggleFullscreen(); return; }
   if (action === 'spectators') { setSpectatorsOpen(!spectatorsOpen); return; }
+  if (action === 'online-toggle') {onlineOpen=!onlineOpen;const control=document.querySelector('.online-control');if(control)control.outerHTML=onlineControl();return;}
+  if (action === 'online-player') return openOnlinePlayer(button.dataset.id);
+  if (action === 'invite-players') return openInvitePlayers();
+  if (action === 'open-invitation') {if(state?.paused)return toast('Resume the game to view your invitation.');return showInvitation();}
+  if (action === 'decline-invitation') {pendingInvitation=null;renderInvitation();modal.close();return;}
+
   if (action === 'skin-toggle') { setSkinMenu(!skinMenuOpen); return; }
   if (action === 'game-skins') { gameSkinsOpen=!gameSkinsOpen; setSkinMenu(true); return; }
   if (action === 'choose-skin') { cardSkin=button.dataset.skin; document.body.dataset.cardSkin=cardSkin; localStorage.setItem('mikebox-card-skin',cardSkin); document.querySelectorAll('.skin-option').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.skin===cardSkin))); return; }
@@ -1593,6 +1629,9 @@ document.addEventListener('click', async event => {
   if (busy) return;
   busy = true;
   try {
+    if (action === 'follow-player') {const result=await request('follow-player',{id:button.dataset.id});modal.close();busy=false;await joinListed(result.code,result.spectator);return;}
+    if (action === 'send-invite') {await request('invite-player',{id:button.dataset.id});modal.close();toast('Invitation sent.');}
+    if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;await joinListed(invite.code,false);return;}
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
     if (action === 'restart-from-menu') {
       try{await request('restart-game');}catch(error){

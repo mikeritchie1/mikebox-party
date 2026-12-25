@@ -760,3 +760,5 @@ body.drawing-theme .drawing-game :is([data-book="start-book"],.drawing-unready) 
   font-size:clamp(7px, calc(var(--book-rail-size) * .15), 11px);
 }
 body.drawing-theme .drawing-game:not(.is-focused) > .drawing-tools {display:none}
+
+body.drawing-theme .add-player{background:#426c99;color:white}

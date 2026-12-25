@@ -106,6 +106,17 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   function socketState(room, socket) {
     return { ...view(room, socket.data.ownerId || socket.data.playerId), selfId: socket.data.playerId || null };
   }
+  function publishPresence(){
+    const connections=[...io.sockets.sockets.values()].filter(socket=>socket.connected&&socket.presenceProfile);
+    for(const recipient of connections){
+      const players=connections.filter(socket=>socket!==recipient).map(socket=>{
+        const room=rooms.get(socket.data.code);
+        return {id:socket.presenceId,...socket.presenceProfile,status:room?.status||'dashboard',gameId:room?.gameId||null,sameRoom:!!room&&recipient.data.code===room.code};
+      });
+      const signature=JSON.stringify(players);
+      if(recipient.presenceSignature!==signature){recipient.presenceSignature=signature;recipient.emit('online-players',players);}
+    }
+  }
   function broadcast(room) {
     if(room.playerChoice&&!room.playerChoice.selectedId&&(!room.game||room.game.activity!==room.playerChoice.activity)){room.playerChoice=null;emitPlayerChoice(room);}
     if(room.gameId==='shithead'&&room.status==='lobby'){
@@ -118,7 +129,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if (socket.data.code === room.code) socket.emit('state', socketState(room, socket));
     }
     scheduleBot(room);
-    publishRooms();
+    publishRooms();publishPresence();
   }
   function selectedCardMove(room,playerId,ids){
     const g=room.game,gameEngine=engine(room),legal=gameEngine.legalActions(g,playerId,context(room));
@@ -256,18 +267,19 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       }
     }
     socket.data.code = null; socket.data.playerId = null; socket.data.ownerId = null;
-    if (room) broadcast(room);
+    if (room) broadcast(room);else publishPresence();
   }
   function bind(socket, room, player, spectator = false) {
     if (socket.data.code && !(socket.data.code === room.code && (socket.data.playerId || socket.data.ownerId) === player.id)) leave(socket, true);
     if (player.socketId && player.socketId !== socket.id) {
       const previous = io.sockets.sockets.get(player.socketId);
-      if (previous) { previous.data = {}; previous.emit('session-replaced'); }
+      if (previous) { previous.data = {}; previous.presenceProfile=null;previous.emit('session-replaced'); }
     }
     socket.data.code = room.code;
     socket.data.playerId = spectator ? null : player.id;
     socket.data.ownerId = spectator ? player.id : null;
     player.socketId = socket.id;
+    socket.presenceProfile={name:player.name,avatar:player.avatar,avatarImage:player.avatarImage||null};
   }
   const token = () => randomBytes(24).toString('hex');
   const name = raw => {
@@ -298,6 +310,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     return code;
   }
   io.on('connection', socket => {
+    socket.presenceId=randomBytes(12).toString('hex');
     socket.emit('rooms', publicRooms());
     let budget = 0;
     let since = Date.now();
@@ -321,6 +334,27 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     function drawingParticipant(room,player) {
       if(room.gameId==='drawing'&&room.status==='playing'&&!room.players.includes(player))throw new Error('Spectators can only watch the game.');
     }
+    on('presence-profile',data=>{
+      const clean=name(data.name),picture=avatarProfile(data.avatar,data.avatarImage);
+      const room=rooms.get(socket.data.code),member=room&&members(room).find(p=>p.socketId===socket.id);
+      socket.presenceProfile=member?{name:member.name,avatar:member.avatar,avatarImage:member.avatarImage||null}:{name:clean,...picture};
+      publishPresence();return {};
+    });
+    on('follow-player',data=>{
+      if(socket.data.code)throw new Error('Leave your current room to join from the dashboard.');
+      const target=[...io.sockets.sockets.values()].find(other=>other.connected&&other!==socket&&other.presenceId===data.id&&other.presenceProfile);
+      const room=target&&rooms.get(target.data.code);
+      if(!room)throw new Error('This player is not in a room.');
+      return {code:room.code,spectator:room.status==='playing'||room.players.length>=capacity(room)};
+    });
+    on('invite-player',data=>{
+      const {room,player}=current();
+      const target=[...io.sockets.sockets.values()].find(other=>other.connected&&other!==socket&&other.presenceId===data.id&&other.presenceProfile);
+      if(!target)throw new Error('This player is no longer online.');
+      if(target.data.code===room.code)throw new Error('This player is already in your room.');
+      target.emit('room-invitation',{code:room.code,gameId:room.gameId,name:player.name,avatar:player.avatar,avatarImage:player.avatarImage||null});
+      return {};
+    });
     on('update-profile', data => {
       const { room, player } = current();
       const updatedName = room.players.some(p => p.id === player.id) ? availableName(room, data.name, player.id) : name(data.name);
@@ -328,6 +362,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const updatedAvatar = avatarProfile(data.avatar, data.avatarImage);
       player.name = updatedName;
       Object.assign(player, updatedAvatar);
+      socket.presenceProfile={name:player.name,avatar:player.avatar,avatarImage:player.avatarImage||null};
       const gamePlayer = room.game?.players.find(p => p.id === player.id);
       if (gamePlayer) gamePlayer.name = updatedName;
       broadcast(room);
