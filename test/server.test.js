@@ -23,9 +23,25 @@ async function setup(t,options={}) {
 }
 async function start(socket) {
   for (const c of socket.clients.filter(c=>c.state?.code===socket.state?.code && c.state?.selfId)) await ask(c,'set-ready',{ready:true});
-  return ask(socket,'start-game');
+  const result=await ask(socket,'start-game');
+  if(result.ok)while(socket.state?.opening)await new Promise(resolve=>setTimeout(resolve,10));
+  return result;
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 30));
+
+test('card games wait and deal before enabling moves or starting player clocks',async t=>{
+ const {connect,party}=await setup(t,{timerScale:.1,botDelay:60000});
+ for(const game of ['durak','shithead','love-letter']){
+  const host=await connect(),guest=await connect();
+  const {code}=await ask(host,'create-room',{game,name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});
+  await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});await ask(host,'start-game');
+  const room=party.rooms.get(code);assert.equal(room.opening.phase,'waiting');assert.equal(room.turnEndsAt,null);
+  assert.equal((await ask(host,'move',{type:'ready'})).ok,false);
+  await new Promise((resolve,reject)=>{const deadline=setTimeout(()=>reject(new Error('Opening did not finish')),3000);const listener=state=>{if(!state.opening){clearTimeout(deadline);host.off('state',listener);resolve();}};host.on('state',listener);});
+  assert.equal(room.opening,null);assert.ok(room.turnEndsAt>Date.now());
+  await ask(host,'back-to-lobby');await ask(host,'leave-room');await ask(guest,'leave-room');
+ }
+});
 
 test('only the host can pause, preserving the turn clock and blocking moves until resume',async t=>{
  const {connect,party}=await setup(t,{timerScale:.04,botDelay:60000}),host=await connect(),guest=await connect();

@@ -35,7 +35,7 @@
       <span class="ct-card-label">${esc(owner ?? card.label)}</span>
     </button>`;
 
-    app.innerHTML = `<section class="ct-game" aria-label="Card Table">
+    app.innerHTML = `<section class="ct-game" aria-label="Card Table" data-opening="${state.opening?.phase||''}">
       <header class="ct-title"><h1>Card Table</h1><p aria-live="polite">${game.deckCount} in the deck</p></header>
       <ul class="ct-seats" aria-label="Player card counts">
         ${players.map((player, index) => `<li data-player-id="${esc(player.id)}">

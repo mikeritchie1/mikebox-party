@@ -62,6 +62,10 @@
 .ct-seat-backs{display:flex;flex-shrink:0;margin-inline-start:auto}
 .ct-seat-backs>.card-back{position:relative;width:15px;height:21px;border-radius:3px}
 .ct-seat-backs>.card-back+.card-back{margin-inline-start:-8px}
+.ct-game[data-opening="waiting"] :is(.ct-hand .ct-card,.ct-seat-backs){visibility:hidden}
+.ct-game[data-opening="dealing"] .ct-hand .ct-card{animation:ct-opening-deal .8s ease-out both}
+.ct-game[data-opening="waiting"] .ct-draw,.ct-game[data-opening="dealing"] :is(.ct-draw,.ct-card){pointer-events:none}
+@keyframes ct-opening-deal{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:none}}
 .ct-seats strong { font-size: 13px; }
 
 .ct-zone {

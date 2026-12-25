@@ -33,6 +33,10 @@ test('Durak spectators sit around the table while a phone animates its private h
     await phone.getByRole('button',{name:'Ready',exact:true}).click();
     await phone.getByRole('button',{name:'Play game',exact:true}).click();
     await expect(phone.locator('body')).toHaveClass(/hand-only/);
+    await expect(phone.locator('.durak-page')).toHaveAttribute('data-opening','waiting');
+    await expect(phone.locator('.turn-timer')).toHaveCount(0);
+    await expect(phone.locator('.game-status')).toHaveText('Dealing cards…');
+    await expect(phone.locator('.hand .playing-card:visible')).toHaveCount(0);
     const dealt = phone.locator('.flying-card[data-draw-card]').first();
     await expect(dealt).toBeAttached();
     await expect(dealt).toHaveClass(/playing-card/);

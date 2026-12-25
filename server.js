@@ -99,7 +99,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
-    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, maxPlayers: capacity(room), serverNow:Date.now(),
+    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: room.game ? {...engine(room).gameView(room.game, playerId),timer:clock&&room.turnEndsAt?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt}:null} : null };
   }
@@ -120,7 +120,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     publishRooms();
   }
   function scheduleTurnClock(room) {
-    if(room.paused)return;
+    if(room.paused||room.opening)return;
     const game=room.game,clock=game&&engine(room).turnClock(game,context(room));
     if(!clock||room.status!=='playing'||![...io.sockets.sockets.values()].some(s=>s.data.code===room.code)){
       clearTimeout(room.turnTimer);room.turnEndsAt=null;return;
@@ -149,7 +149,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   }
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
-    if (room.paused || !room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
+    if (room.paused || room.opening || !room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
     const gameEngine = engine(room);
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
@@ -185,6 +185,29 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       } catch (error) { console.error('Bot move failed:', error); }
     }, repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay);
     room.botTimer.unref();
+  }
+  function scheduleOpening(room,phase,remaining){
+    clearTimeout(room.openingTimer);
+    const startedAt=Date.now();room.opening={phase,startedAt,endsAt:startedAt+remaining};
+    room.openingTimer=setTimeout(()=>{
+      if(!room.game||room.status!=='playing'||room.paused)return;
+      if(phase==='waiting'){
+        engine(room).startPresentation?.(room.game,timerScale);
+        const game=room.game;
+        const duration=room.gameId==='durak'?Math.max(1,game.openingDealEndsAt-Date.now()+Math.round(250*timerScale)):room.gameId==='love-letter'?Math.max(1,Math.round(engine(room).turnClock(game,context(room)).duration*timerScale)):Math.max(1,Math.round(1600*timerScale));
+        scheduleOpening(room,'dealing',duration);
+      }else{
+        if(room.gameId==='love-letter'&&room.game.presentation==='deal')engine(room).expireTurn(room.game,context(room));
+        room.opening=null;
+      }
+      broadcast(room);
+    },remaining);
+    room.openingTimer.unref();
+  }
+  function startOpening(room){
+    clearTimeout(room.turnTimer);clearTimeout(room.botTimer);clearTimeout(room.openingTimer);room.turnEndsAt=null;room.opening=null;room.resumeClock=null;
+    if(['durak','shithead','love-letter','card-table'].includes(room.gameId))scheduleOpening(room,'waiting',Math.max(1,Math.round(900*timerScale)));
+    else engine(room).startPresentation?.(room.game,timerScale);
   }
   const members = room => [...room.players, ...room.spectators];
   function chooseHost(room) {
@@ -433,8 +456,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if (room.players.some(p => !p.ready)) throw new Error('All players must be ready before starting.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or remove them first.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
-      engine(room).startPresentation?.(room.game,timerScale);
       room.status = 'playing';
+      startOpening(room);
       broadcast(room);
       return {};
     });
@@ -450,6 +473,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const { room, player } = current();
       if(room.paused)throw new Error('The game is paused.');
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
+      if(room.opening)throw new Error('Wait for the cards to be dealt.');
       drawingParticipant(room,player);
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
       const gameEngine=engine(room);
@@ -464,12 +488,13 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if (!room.game?.finished&&!(room.gameId==='love-letter'&&room.game?.phase==='round-over')) throw new Error('Finish this game first.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       room.game = engine(room).createGame(room.players, undefined, room.options);
-      engine(room).startPresentation?.(room.game,timerScale);
+      startOpening(room);
       broadcast(room); return {};
     });
     on('pause-game', () => {
       const {room}=current(true);if(room.status!=='playing'||!room.game||room.paused)throw new Error('The game cannot be paused.');
       room.paused=true;room.pausedAt=Date.now();
+      if(room.opening){room.openingRemaining=Math.max(0,room.opening.endsAt-room.pausedAt);clearTimeout(room.openingTimer);}
       if(room.turnEndsAt){const alarmPlayed=room.alarmEndsAt>room.pausedAt&&room.turnEndsAt<=room.pausedAt;room.resumeClock={duration:room.turnDuration,remaining:Math.max(0,(alarmPlayed?room.alarmEndsAt:room.turnEndsAt)-room.pausedAt),alarmPlayed};}
       clearTimeout(room.turnTimer);clearTimeout(room.botTimer);room.turnEndsAt=null;broadcast(room);return {};
     });
@@ -478,12 +503,14 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const elapsed=Date.now()-room.pausedAt,g=room.game;
       for(const key of ['openingDealEndsAt','cardArrivalEndsAt'])if(g[key])g[key]+=elapsed;
       if(g.presentation?.endsAt){g.presentation.endsAt+=elapsed;g.presentation.started+=elapsed;}
+      if(room.opening)scheduleOpening(room,room.opening.phase,room.openingRemaining);
       room.paused=false;room.alarmEndsAt=null;broadcast(room);return {};
     });
     on('back-to-lobby', () => {
       const { room, player } = current(true);
       if(!room.paused&&!room.game?.finished)drawingParticipant(room,player);
       room.game = null;
+      clearTimeout(room.openingTimer);room.opening=null;
       room.paused=false;room.resumeClock=null;room.alarmEndsAt=null;
       room.players.forEach(p => { p.ready = p.bot; });
       room.status = 'lobby';
@@ -496,7 +523,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   const cleanup = setInterval(() => {
     for (const [code, room] of rooms) {
       if (![...io.sockets.sockets.values()].some(s => s.data.code === code) && Date.now() - room.touched > 2 * 60 * 60 * 1000) {
-        clearTimeout(room.botTimer);clearTimeout(room.turnTimer);
+        clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);
         rooms.delete(code);
       }
     }
@@ -504,7 +531,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   cleanup.unref();
   return { app, http, io, rooms, close: async () => {
     clearInterval(cleanup);
-    for (const room of rooms.values()) {clearTimeout(room.botTimer);clearTimeout(room.turnTimer);}
+    for (const room of rooms.values()) {clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);}
     await new Promise(resolve => io.close(resolve));
   } };
 }

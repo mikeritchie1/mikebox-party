@@ -24,6 +24,11 @@ body.in-game .game-page .hand .playing-card:not(.playable):not(.hand-preview),bo
 body.in-game .sh-game .hand .playing-card.sh-selected:not(.hand-preview),body.in-game .sh-game .sh-own-table .playing-card.sh-selected{transform:translateY(-8px)!important}
 body.in-game .durak-page .hand .playing-card.durak-selected:not(.hand-preview){transform:translateY(-8px)!important;outline:3px solid #f1d392;outline-offset:2px}
 body.in-game :is(.durak-page,.sh-game) .piles-group .pile-caption{font-family:Georgia,'Times New Roman',serif;font-size:clamp(10px,1.15vw,16px);font-weight:700;font-style:italic;line-height:1.2;letter-spacing:.02em;color:#f5e1aa;text-shadow:0 1px 2px #10251f,0 0 10px #e8c87055}
+body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="waiting"] :is(.hand .playing-card,.opponent-cards,.sh-table-cards,.ll-table){visibility:hidden}
+body.in-game :is(.sh-game,.ll-game)[data-opening] .hand .playing-card{pointer-events:none}
+body.in-game :is(.sh-game,.ll-game)[data-opening=""] .hand .playing-card{pointer-events:auto}
+body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="dealing"] .hand .playing-card{filter:none!important}
+@keyframes sh-opening-deal{from{opacity:0;transform:translateY(-22px) scale(.8)}to{opacity:1;transform:none}}
 body.in-game .game-page .game-status{padding:0 8px;transform:none;align-self:center}
 body.in-game .battlefield{align-items:flex-end;padding-top:0;padding-bottom:var(--battle-bottom-gap,10px)}
 body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{height:var(--battle-pair-height,calc(var(--table-card-w)*1.97))}
