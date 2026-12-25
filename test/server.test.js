@@ -531,6 +531,27 @@ test('Shithead waits for the whole card flight before allowing the next move',as
  assert.equal(g.pile.length,3);
 });
 
+test('Shithead waits for burn and pickup animations before allowing another move',async t=>{
+ const {connect,party}=await setup(t,{botDelay:60000,timerScale:.3}),host=await connect(),guest=await connect();
+ const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await start(host);
+ const room=party.rooms.get(code),g=room.game,card=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
+ g.options.turnSeconds=null;Object.assign(g,{phase:'play',actor:0,pile:[card(8)],acePair:null,finished:false});
+ g.players[0].hand=[card(10),card(12),card(13)];g.players[1].hand=[card(6),card(9)];g.activity++;
+ await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+ assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-10']})).ok,true);
+ assert.equal(g.lastPlay.burned,true);const burnEnd=room.botFlightEndsAt;
+ assert.ok(burnEnd-Date.now()>800);assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-12']})).ok,false);
+ while(room.botFlightEndsAt&&Date.now()<burnEnd+500)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-12']})).ok,true);
+ while(room.botFlightEndsAt)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal((await ask(guest,'move',{type:'take'})).ok,true);
+ while(room.pendingTake)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.ok(room.botFlightEndsAt>Date.now());
+ assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-13']})).ok,false);
+ while(room.botFlightEndsAt)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-13']})).ok,true);
+});
+
 test('Shithead bots wait for the preceding card flight',async t=>{
  const {connect,party}=await setup(t,{botDelay:10,timerScale:.1}),host=await connect();
  const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(host,'add-bot',{slot:1});await start(host);

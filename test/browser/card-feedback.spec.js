@@ -36,6 +36,7 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
   await expect.poll(()=>page.evaluate(()=>feedback.some(f=>f.kind==='collect'&&f.id==='clubs-8'))).toBe(true);
   expect(await page.evaluate(()=>feedback.some(f=>f.sound==='collect'))).toBe(true);
   if(!sh)expect(await page.evaluate(()=>feedback.find(f=>f.kind==='collect'&&f.id==='clubs-8')?.faceUp)).toBe(true);
+  if(sh)await expect.poll(()=>room.botFlightEndsAt-Date.now()).toBeLessThanOrEqual(0);
   // Resolve a burn / successful defense into the discard pile.
   if(sh){g.actor=0;g.pile=[c(8)];g.players[0].hand=[c(10),c(12)];g.lastPlay=null;await publish();await page.evaluate(()=>request('move',{type:'play',cardIds:['clubs-10']}));}
   else {Object.assign(g,{actor:0,attacker:0,defender:1,refillAttacker:0,phase:'attack',table:[{attack:c(8),defense:c(9)}],passed:[],attackers:[0],taking:false,limit:6});await publish();await page.evaluate(()=>request('move',{type:'pass'}));}

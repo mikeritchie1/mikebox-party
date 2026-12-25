@@ -101,7 +101,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
     const game=room.game&&engine(room).gameView(room.game,playerId);
     if(game&&cardFlightActive(room))game.legal=[];
-    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, takingPlayerId:room.pendingTake?.id||null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
+    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, takingPlayerId:room.pendingTake?.id||null, cardFlightEndsAt:cardFlightActive(room)?room.botFlightEndsAt:null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: game ? {...game,timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
@@ -154,12 +154,12 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     return room.botFlightGame===room.game&&room.botFlightEndsAt>Date.now();
   }
   function waitForShitheadCardFlight(room,move){
-    if(room.gameId!=='shithead'||!['play','flip'].includes(move?.type))return;
+    if(room.gameId!=='shithead'||!['play','flip','take'].includes(move?.type))return;
     const game=room.game,count=move.type==='play'?Math.max(1,move.cardIds?.length||1):1;
     // Hand-only card flights are longer than tabletop flights. Keep every
     // client in step through the last card and any burn or failed-flip pickup.
-    const clear=game.lastPlay?.burned?1000+380*CARD_MOTION_SCALE+250:game.lastPlay?.failed?380*CARD_MOTION_SCALE+250:0;
-    const duration=Math.round((520*CARD_MOTION_SCALE+(count-1)*260+clear)*timerScale);
+    const clear=game.lastPlay?.burned?1000+380*CARD_MOTION_SCALE+250:game.lastPlay?.failed?380*CARD_MOTION_SCALE+Math.max(250,(move.count||0)*35):0;
+    const duration=Math.round((move.type==='take'?380*CARD_MOTION_SCALE+Math.max(250,(Math.max(1,move.count||0)-1)*35)+200:520*CARD_MOTION_SCALE+(count-1)*260+clear+200)*timerScale);
     room.botFlightGame=game;room.botFlightEndsAt=Date.now()+duration;
     clearTimeout(room.turnTimer);room.turnEndsAt=null;room.resumeClock=null;
     clearTimeout(room.cardFlightTimer);
@@ -193,7 +193,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
       if(room.game!==game||room.status!=='playing'||(game.finished&&!clock.afterFinish)||(clock.kind!=='planning'&&game.activity!==activity))return;
-      const expire=()=>{if(room.game!==game||room.status!=='playing'||(clock.kind!=='planning'&&game.activity!==activity))return;room.turnEndsAt=null;if(!playSelectedOnTimeout(room,game,clock,activity))engine(room).expireTurn(game,context(room));clearBotSequence(room);broadcast(room);};
+      const expire=()=>{if(room.game!==game||room.status!=='playing'||(clock.kind!=='planning'&&game.activity!==activity))return;room.turnEndsAt=null;if(!playSelectedOnTimeout(room,game,clock,activity)){const previous=game.lastPlay,count=game.pile?.length||0;engine(room).expireTurn(game,context(room));if(room.gameId==='shithead'&&game.lastPlay!==previous)waitForShitheadCardFlight(room,{...game.lastPlay,count});}clearBotSequence(room);broadcast(room);};
       if(alarmPlayed||!clock.playerIds.length){expire();return;}
       clearTimeout(room.botTimer);
       for(const socket of io.sockets.sockets.values())if(socket.data.code===room.code)socket.emit('time-up');
@@ -215,7 +215,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(!pending||pending.game!==game||room.game!==game||room.paused)return;
       room.pendingTake=null;
       if(game.activity===activity){
-        try{(engine(room).submitMove||engine(room).act)(game,id,{type:'take'},context(room));}
+        try{const count=game.pile?.length||0;(engine(room).submitMove||engine(room).act)(game,id,{type:'take'},context(room));waitForShitheadCardFlight(room,{type:'take',count});}
         catch(error){console.error('Take move failed:',error);}
       }
       room.resumeClock=null;room.turnEndsAt=null;clearBotSequence(room);broadcast(room);
@@ -676,8 +676,9 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
         if(!gameEngine.legalActions(room.game,player.id,context(room)).some(move=>move.type==='take'))throw new Error('That move is not legal.');
         room.cardSelections?.delete(player.id);clearBotSequence(room);scheduleTake(room,player.id);broadcast(room);return {};
       }
+      const pileCount=room.game.pile?.length||0;
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
-      waitForShitheadCardFlight(room,data);
+      waitForShitheadCardFlight(room,{...data,count:pileCount});
       room.cardSelections?.delete(player.id);
       clearBotSequence(room);
       broadcast(room);
@@ -686,6 +687,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('restart-game', () => {
       const { room } = current(true);
       if(room.paused)throw new Error('The game is paused.');
+      if(cardFlightActive(room))throw new Error('Wait for the cards to finish moving.');
       if (room.status!=='playing'||!room.game) throw new Error('No game to restart.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       clearPlayerChoice(room);clearBotSequence(room);

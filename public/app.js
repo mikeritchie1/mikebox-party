@@ -701,7 +701,7 @@ function renderLobby() {
     </section>`;
 }
 let serverClockOffset=0;
-let cardFlights=[];
+let cardFlights=[], shitheadBurnPresentation=null;
 let durakArrivals=[];
 function cardMotionScale() { return Number(document.body.dataset.cardMotionScale) || 2.2; }
 function cardMotionDuration(ms) { return Math.round(ms * cardMotionScale()); }
@@ -766,6 +766,7 @@ function clearCardFlights(handGameId=null, arrivalGameId=null){
   cardFlights=cardFlights.filter(flight=>{
     if (handGameId && flight.leavingHandOf === handGameId) return true;
     if (arrivalGameId && flight.arrivalOf === arrivalGameId) return true;
+    if (arrivalGameId && flight.tableGameId===arrivalGameId && flight.tableActivity===state.game.activity) return true;
     if (presentation && flight.presentation === presentation) return true;
     flight.animation.cancel();
     flight.node.remove();
@@ -820,7 +821,13 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   if(flipDiscard)animateCardFlip(node,animation,'discard',c);
   if(flip)animateCardFlip(node,animation,flip,c,to.x+to.w/2<from.x+from.w/2?-1:1);
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
-  const flight={node,animation,target,leavingHandOf};trackLoveLetterFlight(flight);cardFlights.push(flight);
+  const flight={node,animation,target,leavingHandOf};
+  if(['durak','shithead'].includes(state.gameId)){
+    flight.tableGameId=state.game?.id;flight.tableActivity=state.game?.activity;
+    if(target?.dataset.visibleCard)flight.tableSelector=`.battlefield [data-visible-card="${CSS.escape(target.dataset.visibleCard)}"]`;
+    else if(target?.dataset.card)flight.tableSelector=`.hand [data-card="${CSS.escape(target.dataset.card)}"]`;
+  }
+  trackLoveLetterFlight(flight);cardFlights.push(flight);
   const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
   return flight;
 }
@@ -995,7 +1002,16 @@ function animateTableMoves(before,after,geometry){
   const burnStack=sh&&discarded&&played.length?app.querySelector('.sh-pile-stack'):null;
   const burnHold=1000;
   if(burnStack){
-    burnStack.innerHTML=window.ShitheadGame.pileMarkup([...before.pile,...played]);
+    const hold=matchMedia('(prefers-reduced-motion: reduce)').matches?burnHold:cardMotionDuration(380)+Math.max(0,played.length-1)*260+burnHold;
+    const presentation=shitheadBurnPresentation={gameId:after.id,activity:after.activity,cards:[...before.pile,...played],endsAt:Date.now()+hold};
+    burnStack.innerHTML=window.ShitheadGame.pileMarkup(presentation.cards);
+    setTimeout(()=>{
+      if(shitheadBurnPresentation!==presentation)return;
+      shitheadBurnPresentation=null;
+      if(state?.game?.id===presentation.gameId&&state.game.activity===presentation.activity){
+        const stack=app.querySelector('.sh-pile-stack');if(stack)stack.innerHTML='<div class="empty-pile"></div>';
+      }
+    },hold);
   }
   if(discarded)cardSound('discard');else if(collecting)cardSound('collect');
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1011,10 +1027,6 @@ function animateTableMoves(before,after,geometry){
       const animation=node.animate([{transform:previous.transform},{transform:target}],{duration:cardMotionDuration(320),easing:'ease-in-out'});
       animation.id='sh-pile-reflow';
     }
-  }
-  if(burnStack){
-    const hold=reducedMotion?burnHold:cardMotionDuration(380)+Math.max(0,played.length-1)*260+burnHold;
-    setTimeout(()=>{if(burnStack.isConnected)burnStack.innerHTML='<div class="empty-pile"></div>';},hold);
   }
   if(reducedMotion)return;
   if (geometry.handView) {
@@ -1601,6 +1613,11 @@ function renderShitheadGame(){
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
   window.ShitheadGame.render({app,state,request,esc,avatar,rect:cardRect,fly:flyTableCard,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,bindHandBrowsing,fit:fitGameLayout});
+  if(state.cardFlightEndsAt&&state.game.finished){const result=app.querySelector('.game-result');if(result)result.style.visibility='hidden';}
+  const burn=shitheadBurnPresentation;
+  if(burn&&burn.gameId===state.game.id&&burn.activity===state.game.activity&&Date.now()<burn.endsAt){
+    const stack=app.querySelector('.sh-pile-stack');if(stack)stack.innerHTML=window.ShitheadGame.pileMarkup(burn.cards);
+  }
   bindHandBrowsing();observeGameLayout();fitGameLayout();
   cardFlights=cardFlights.filter(flight=>{if(!flight.shOpening)return true;flight.animation.cancel();flight.node.remove();return false;});
   if(state.opening?.phase==='dealing')window.ShitheadGame.animateOpening(state,app);
@@ -1669,6 +1686,10 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else {mountGameHeaderToggle();activeScreen.render();}
+  for(const flight of cardFlights){
+    if(flight.tableGameId!==state?.game?.id||flight.tableActivity!==state?.game?.activity||!flight.tableSelector||flight.target?.isConnected)continue;
+    flight.target=app.querySelector(flight.tableSelector);flight.target?.classList.add('draw-arriving');
+  }
   syncTurnHighlights();
   if(state?.status==='playing'&&host()&&!app.querySelector('.pause-button'))app.insertAdjacentHTML('beforeend','<button class="rail-button card-table-pause" data-action="pause-game" aria-label="Pause game">&#10074;&#10074;</button>');
   if(state?.paused){
