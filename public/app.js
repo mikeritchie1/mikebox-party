@@ -715,7 +715,7 @@ function captureHandLayout() {
   return new Map([...app.querySelectorAll('.hand .playing-card')].map(card => [card.dataset.card, cardRect(card)]));
 }
 function captureCardLayout(){
-  const table = new Map([...app.querySelectorAll('.battlefield [data-visible-card]')].map(c => [c.dataset.visibleCard, {rect:cardRect(c)}]));
+  const table = new Map([...app.querySelectorAll('.battlefield [data-visible-card]')].map(c => [c.dataset.visibleCard, {rect:cardRect(c),transform:getComputedStyle(c).transform,pileX:c.style.getPropertyValue('--sh-pile-x')} ]));
   const hand = captureHandLayout();
   const cardTableGame = ['durak','shithead'].includes(state?.gameId);
   const handView = cardTableGame && document.body.classList.contains('hand-only');
@@ -724,7 +724,7 @@ function captureCardLayout(){
       const timing = animation.effect.getComputedTiming();
       const tableId = target?.dataset.visibleCard;
       if (tableId && table.has(tableId) && timing.progress !== null) {
-        table.set(tableId, {rect:cardRect(node)});
+        table.set(tableId, {...table.get(tableId),rect:cardRect(node)});
       }
     }
   }
@@ -996,11 +996,29 @@ function animateTableMoves(before,after,geometry){
   const burnHold=1000;
   if(burnStack){
     burnStack.innerHTML=window.ShitheadGame.pileMarkup([...before.pile,...played]);
-    const hold=matchMedia('(prefers-reduced-motion: reduce)').matches?burnHold:cardMotionDuration(380)+Math.max(0,played.length-1)*260+burnHold;
-    setTimeout(()=>{if(burnStack.isConnected)burnStack.innerHTML='<div class="empty-pile"></div>';},hold);
   }
   if(discarded)cardSound('discard');else if(collecting)cardSound('collect');
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Keep the old pile cards in the DOM and move them from their previous
+  // positions before a covering card lands. This also animates an expanding fan.
+  let pileReflowDelay=0;
+  if(!reducedMotion&&sh&&played.length&&!geometry.handView){
+    const stack=app.querySelector('.sh-pile-stack');
+    for(const node of stack?.querySelectorAll('[data-visible-card]')||[]){
+      const previous=geometry.table.get(node.dataset.visibleCard);
+      if(!previous?.transform)continue;
+      const target=getComputedStyle(node).transform;
+      if(previous.transform===target)continue;
+      const animation=node.animate([{transform:previous.transform},{transform:target}],{duration:cardMotionDuration(320),easing:'ease-in-out'});
+      animation.id='sh-pile-reflow';
+      if(parseFloat(previous.pileX)<0&&parseFloat(node.style.getPropertyValue('--sh-pile-x'))===0)pileReflowDelay=cardMotionDuration(320);
+    }
+  }
+  if(burnStack){
+    const hold=reducedMotion?burnHold:pileReflowDelay+cardMotionDuration(380)+Math.max(0,played.length-1)*260+burnHold;
+    setTimeout(()=>{if(burnStack.isConnected)burnStack.innerHTML='<div class="empty-pile"></div>';},hold);
+  }
+  if(reducedMotion)return;
   if (geometry.handView) {
     for (const [index,c] of played.entries()) {
       const from = geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin;
@@ -1023,7 +1041,7 @@ function animateTableMoves(before,after,geometry){
     ? {x:pile.x+(pile.w-cardWidth)/2,y:pile.y+pile.h-cardWidth*1.43-8,w:cardWidth,h:cardWidth*1.43}
     : pile;
   const playDuration=sh?380:600;
-  const clearDelay=cardMotionDuration(playDuration)+Math.max(0,played.length-1)*260+(burnStack?burnHold:0);
+  const clearDelay=pileReflowDelay+cardMotionDuration(playDuration)+Math.max(0,played.length-1)*260+(burnStack?burnHold:0);
   played.forEach((c,i)=>{
     const owner=sh?last?.playerId||before.actorId:durakPlay?.playerId||before.actorId;
     const from=geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin||geometry.players.get(owner)||(owner===state.selfId?cardRect(app.querySelector('.sh-own-table,.hand')):null);
@@ -1031,7 +1049,7 @@ function animateTableMoves(before,after,geometry){
     const fromCovered=durakPlay?.coveredId&&geometry.table.get(durakPlay.coveredId)?.rect;
     const to=cardRect(target)||(fromCovered?{...fromCovered,y:fromCovered.y+fromCovered.h*.2}:landing);
     const hiddenSource=owner!==state.selfId&&!geometry.faceUp.has(c.id)&&!flipOrigin;
-    flyTableCard(c,from,to,'play',i*260,target,card,playDuration,hiddenSource?'reveal':null);
+    flyTableCard(c,from,to,'play',pileReflowDelay+i*260,target,card,playDuration,hiddenSource?'reveal':null);
     if(!newIds.has(c.id)&&(discarded||sh&&collecting))flyTableCard(c,to,discarded?cardRect(app.querySelector('.discard-pile>.card-back')):playerHand(collector),discarded?'discard':'collect',clearDelay+i*35,null,!discarded&&collector!==state.selfId?opponentCardBack:card,380,!discarded&&collector!==state.selfId?'collect':null);
   });
   removed.forEach((c,i)=>{
