@@ -25,6 +25,9 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(host.locator('.ll-game')).toBeVisible();await expect(guest.locator('.ll-game')).toBeVisible();
   await host.getByRole('button',{name:'Pause game'}).click();
   await expect(guest.getByRole('dialog',{name:'Game Paused'})).toContainText('Waiting for host to resume');
+  await expect(host.locator('dialog .pause-confirm')).toHaveClass(/leave-confirm/);
+  await expect(host.locator('dialog [data-action="resume-game"]')).toHaveClass(/confirm-stay/);
+  await expect(host.locator('dialog [data-action="pause-lobby"]')).toHaveClass(/confirm-lobby/);
   await expect(guest.getByRole('button',{name:'Resume'})).toHaveCount(0);
   await host.getByRole('button',{name:'Resume',exact:true}).click();await expect(guest.getByRole('dialog',{name:'Game Paused'})).toHaveCount(0);
   await expect(host.locator('.ll-game .avatar > .online')).toHaveCount(0);

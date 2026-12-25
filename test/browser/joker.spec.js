@@ -31,9 +31,12 @@ test('players choose valid transfer targets and a chained joker returns the next
     await expect(pages[1].locator('[data-player-choice]')).toHaveCount(2);
     await expect(pages[0].locator('.choice-player')).toHaveCount(2);
     await expect(pages[0].locator('[data-player-choice]')).toHaveCount(0);
+    await expect(pages[0].locator('.choice-player').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(pages[1].locator(`[data-player-choice="${ids[0]}"]`)).toHaveCount(0);
     await pages[1].locator(`[data-player-choice="${ids[2]}"]`).click();
     await expect(pages[0].locator(`.choice-player[data-choice-id="${ids[2]}"]`)).toHaveClass(/chosen/);
+    await expect(pages[0].locator(`.choice-player[data-choice-id="${ids[2]}"] .avatar`)).toHaveCSS('animation-name','choice-bounce');
+    await expect(pages[0].locator(`.choice-player[data-choice-id="${ids[3]}"]`)).toHaveCSS('filter','brightness(0.42)');
     expect(room.game.defender).toBe(1);
     await expect(pages[2].locator('.game-status')).toHaveText("You're being attacked");
     await pages[2].locator('[data-card=joker-red]').click();await pages[2].locator('[data-action=durak-play-selected]').click();await expect(pages[2].locator('[data-player-choice]')).toHaveCount(1);

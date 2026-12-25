@@ -1435,9 +1435,11 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else {mountGameHeaderToggle();activeScreen.render();}
-  gameStage.querySelector('.pause-overlay')?.remove();
   if(state?.status==='playing'&&host()&&!app.querySelector('.pause-button'))app.insertAdjacentHTML('beforeend','<button class="rail-button card-table-pause" data-action="pause-game" aria-label="Pause game">&#10074;&#10074;</button>');
-  if(state?.paused){if(modal.open)modal.close();gameStage.insertAdjacentHTML('beforeend',`<div class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="pause-panel"><h2 id="pause-title">Game Paused</h2>${host()?'<div class="dialog-actions"><button class="button dark" data-action="resume-game">Resume</button><button class="button outline" data-action="pause-lobby">Go to lobby</button></div>':'<p>Waiting for host to resume.</p>'}</div></div>`);}
+  if(state?.paused){
+    const role=host()?'host':'guest';
+    if(!modal.open||modal.dataset.pauseRole!==role){modal.dataset.pauseRole=role;openModal(`<div class="leave-confirm pause-confirm"><h2 id="modal-title">Game Paused</h2>${host()?'<div class="dialog-actions"><button class="button confirm-stay" data-action="resume-game">Resume</button><button class="button confirm-lobby" data-action="pause-lobby">Return to lobby</button></div>':'<p>Waiting for host to resume.</p>'}</div>`,{closable:false});}
+  }else if(modal.dataset.pauseRole){delete modal.dataset.pauseRole;if(modal.open&&modal.querySelector('.pause-confirm'))modal.close();}
   renderPlayerPicker();
   updateOrientation();
   const hand = document.querySelector('.hand');
@@ -1619,6 +1621,6 @@ document.addEventListener('submit', async event => {
   finally { busy = false; submit.disabled = false; }
 });
 modal.addEventListener('close',stopAvatarCamera);
-modal.addEventListener('cancel',stopAvatarCamera);
-modal.addEventListener('click', event => { if (event.target === modal) { const r = modal.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) modal.close(); } });
+modal.addEventListener('cancel',event=>{stopAvatarCamera();if(state?.paused)event.preventDefault();});
+modal.addEventListener('click', event => { if (event.target === modal&&!state?.paused) { const r = modal.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) modal.close(); } });
 render();

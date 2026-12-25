@@ -12,9 +12,8 @@ body .site-header .game-header-controls [data-action=leave]{background:#a83d40!i
 body .site-header .game-header-controls [data-action=leave]:hover{background:#c44b4e!important}
 /* The hand is its own stack: hovering never changes its left-to-right order. */
 body.in-game .hand-section{isolation:isolate;z-index:1}
-.pause-overlay{position:fixed;inset:0;z-index:10000;background:#0b1614c9;display:flex;align-items:center;justify-content:center;padding:20px}
-.pause-panel{background:#fffaf0;color:#26342c;border-radius:16px;padding:28px;max-width:440px;text-align:center;box-shadow:0 12px 36px #0006}
-.pause-panel h2{margin:0 0 14px}.pause-panel p{margin:0}.pause-panel .dialog-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.pause-confirm p{text-align:center}
+.pause-confirm .dialog-actions{flex-wrap:wrap}
 .card-table-pause{position:absolute;right:20px;top:80px;z-index:10}
 body.in-game .hand{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.in-game .hand .playing-card,body.in-game .hand .playing-card:hover,body.in-game .hand .playing-card:focus-visible{position:relative;z-index:var(--card-layer,1)!important}
@@ -183,13 +182,18 @@ body.in-game .result-actions .button{min-height:36px;padding:8px 12px;font-size:
 .player-choice-self{display:flex;align-items:center;gap:8px;background:#203834;border-radius:8px;padding:5px 10px}
 .player-choice-self>.avatar{width:32px;height:32px;min-width:32px;font-size:21px}
 .choice-stage{position:absolute;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;pointer-events:none}
-.choice-heading{padding:8px 18px;border-radius:10px;background:#182c28ed;color:#fff3cb;font-weight:750;font-size:clamp(14px,2.3vw,22px);box-shadow:0 6px 24px #0006}
-.choice-players{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(8px,2vw,22px)}
-.choice-player{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:clamp(70px,10vw,120px);min-height:0;padding:10px;border:2px solid #f4dfa1;border-radius:14px;background:#213b34f2;color:#fff4d7;box-shadow:0 8px 24px #0009;font-weight:700;text-align:center}
+.choice-heading{color:#fffaf0;font-weight:800;font-size:clamp(18px,2.8vw,32px);text-align:center;text-shadow:0 2px 5px #000,0 0 16px #000}
+.choice-players{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(16px,3vw,38px);max-width:96%}
+.choice-player{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:clamp(78px,14vmin,175px);min-height:0;padding:8px;border:0;background:transparent;color:#fff;font-size:clamp(17px,3.2vmin,30px);font-weight:800;line-height:1.1;text-align:center;text-shadow:0 2px 5px #000,0 0 14px #000;transition:scale .35s,filter .35s,opacity .35s}
 button.choice-player{pointer-events:auto;cursor:pointer}
-.choice-player .avatar{width:clamp(42px,7vw,76px);height:clamp(42px,7vw,76px);font-size:clamp(26px,4vw,46px)}
-.choice-player.chosen{background:#e8c96b;color:#1c392c;border-color:#fff8db;box-shadow:0 0 0 4px #fff3b8,0 0 30px #ffdf77}
-.choice-stage.has-choice .choice-player:not(.chosen){opacity:.45}
+.choice-player .avatar{width:clamp(72px,min(16vmax,28vmin),150px);height:clamp(72px,min(16vmax,28vmin),150px);font-size:clamp(44px,min(8vmax,16vmin),88px);box-shadow:0 0 0 3px #fff,0 0 24px 8px #ffffffb8,0 0 48px 12px #ffffff66}
+.choice-player:disabled{opacity:1}
+.choice-player::before{content:'';position:absolute;z-index:-1;left:50%;top:5%;width:160%;aspect-ratio:1;transform:translateX(-50%) scale(.4);background:radial-gradient(circle,#fff8c9 0%,#ffd04faa 30%,transparent 68%);opacity:0;pointer-events:none}
+.choice-player.chosen .avatar{transform:scale(1.18);box-shadow:0 0 0 4px #fff4bd,0 0 30px 12px #ffd761,0 0 65px 24px #ffbd3b88;animation:choice-bounce .65s cubic-bezier(.22,1.5,.4,1) both}
+.choice-player.chosen::before{opacity:1;transform:translateX(-50%) scale(1);animation:choice-flare .65s ease-out both}
+.choice-stage.has-choice .choice-player:not(.chosen){scale:.8;filter:brightness(.42);opacity:.8}
+@keyframes choice-bounce{0%{transform:scale(1)}45%{transform:scale(1.35)}75%{transform:scale(1.12)}100%{transform:scale(1.18)}}
+@keyframes choice-flare{from{opacity:0;transform:translateX(-50%) scale(.35)}45%{opacity:1}to{opacity:1;transform:translateX(-50%) scale(1)}}
 .choice-extra{pointer-events:auto}
 .choice-source-hidden{visibility:hidden!important}
 .game-status>.player-choice-prompt{position:static}
