@@ -303,5 +303,42 @@ body .site-header .online-control .spectator-toggle{background:var(--chrome-bg)!
 .add-player{background:#426c99;color:white}
 .invitation-notice{position:absolute;right:16px;top:75px;z-index:150;max-width:min(90%,360px);padding:11px 15px;border:1px solid var(--chrome-edge);border-radius:10px;background:var(--chrome-bg);color:var(--chrome-ink);box-shadow:0 4px 14px #0004;font-weight:700}
 
-.lobby-add-control{display:flex;justify-content:flex-end;margin:0 0 10px}
-.lobby-add-control .add-player{min-height:38px;padding:8px 16px}
+
+/* The online and spectator controls grow into a single capsule. */
+body{--people-bar-bg:#173f34;--people-bar-edge:var(--felt-edge,#8eab8970)}
+body:not(.in-game):not(.in-lobby){--people-bar-bg:var(--chrome-bg);--people-bar-edge:var(--chrome-edge)}
+body.shithead-theme{--people-bar-bg:#493255;--people-bar-edge:#b89ac880}
+body.love-letter-theme{--people-bar-bg:#582736;--people-bar-edge:#bf9560}
+body.drawing-theme{--people-bar-bg:var(--chrome-bg);--people-bar-edge:var(--chrome-edge)}
+body.pandemic-theme{--people-bar-bg:#143448;--people-bar-edge:#71a5b580}
+body .site-header .spectator-control.expanded{height:var(--header-circle-size,40px);border-radius:999px;background:var(--people-bar-bg);box-shadow:inset 0 0 0 1px var(--people-bar-edge)}
+body .site-header .spectator-control.expanded>.spectator-toggle{background:transparent!important;border-color:transparent!important}
+body .site-header .spectator-control.expanded .spectator-roster{padding-inline-start:6px}
+body.in-lobby .lobby-controls .add-player{margin-left:auto;flex:0 0 auto;background:#426c99;color:#fff}
+body.in-lobby .lobby-controls .add-player:hover{background:#347ab7}
+.online-dialog{text-align:center;color:#1e392c}
+.online-dialog h2{margin-inline:0;color:#1e392c}
+.online-dialog p{color:#496457;line-height:1.5}
+.online-dialog .online-person{justify-content:center;text-align:center;color:#1e392c}
+.online-dialog .dialog-actions{justify-content:center;flex-wrap:wrap}
+body #modal .online-dialog .button.outline{background:#e5efe7;color:#1e4430;border:1px solid #678b72}
+body #modal .online-dialog .button.dark{background:#285f40!important;color:#fff!important;border:1px solid #285f40!important}
+body #modal .online-dialog .button.dark:disabled{background:#aab8ad!important;color:#324c3c!important;border-color:#aab8ad!important;opacity:1}
+.online-dialog .online-invite-row{justify-content:center;gap:14px;background:#e5efe7;color:#1e4430;border:1px solid #678b72;text-align:center}
+.online-dialog .online-invite-row:hover{background:#d4e7d8}
+.invitation-route{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;margin:20px 0}
+.invitation-route .online-person{margin:0}
+.invitation-arrow{font-size:27px;color:#477258}
+.invitation-game-image{width:48px;height:48px;object-fit:cover;border-radius:10px;border:1px solid #8aa48f}
+.invitation-notice{display:flex;align-items:center;justify-content:center;gap:9px}
+.invitation-notice-avatar{position:relative;display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:#f3c5ae;font-size:21px;overflow:hidden}
+.invitation-notice-avatar .avatar-photo{position:absolute;inset:0}
+@media(max-width:600px){body.in-lobby .lobby-controls{flex-wrap:wrap}body.in-lobby .lobby-controls .add-player{flex:0 0 auto}}
+
+body .site-header .spectator-control{--header-circle-size:40px}
+body .site-header .spectator-control>.spectator-toggle{--header-circle-size:inherit}
+@media(orientation:landscape) and (max-height:540px){body .site-header .spectator-control{--header-circle-size:34px}}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .site-header .spectator-control{--header-circle-size:34px}}
+@media(max-width:700px),(max-height:540px){body.drawing-theme:has(.drawing-game) .site-header .spectator-control,body.pandemic-playing .site-header .spectator-control{--header-circle-size:30px}}
+@media(max-width:650px) and (orientation:portrait){body.drawing-theme:has(.drawing-game) .site-header .spectator-control{--header-circle-size:28px}}
+@media(max-width:600px){body.in-lobby .lobby-controls{flex-wrap:nowrap;gap:4px}body.in-lobby .lobby-controls .button{flex:0 1 auto;min-width:0;padding-inline:4px;font-size:clamp(8px,2.25vw,10px)}body.in-lobby .lobby-controls .role-button,body.in-lobby .lobby-controls .ready-button{width:auto;min-width:0;flex:0 1 auto}}

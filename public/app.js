@@ -192,21 +192,22 @@ function onlineControl(){
 function onlinePerson(p){return `<div class="online-person"><span class="avatar avatar-0">${avatarContent(p.avatar,p.avatarImage)}</span><strong>${esc(p.name)}</strong></div>`;}
 function openOnlinePlayer(id){
   const player=onlinePlayers.find(p=>p.id===id);if(!player)return toast('This player is no longer online.');
-  const status=player.status==='dashboard'?'On the dashboard':`${player.status==='playing'?'Playing':'In a lobby'} ? ${gameDefinition(player.gameId)?.title||'Game'}`;
-  openModal(`<h2 id="modal-title">Player</h2>${onlinePerson(player)}<p>${esc(status)}</p><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div>`);
+  const status=player.status==='dashboard'?'On the dashboard':`${player.status==='playing'?'Playing':'In a lobby'} - ${gameDefinition(player.gameId)?.title||'Game'}`;
+  openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(player)}<p>${esc(status)}</p><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div></div>`);
 }
 function openInvitePlayers(){
   const candidates=onlinePlayers.filter(p=>!p.sameRoom);
-  openModal(`<h2 id="modal-title">Add player</h2><p>Invite someone online to this room.</p><div class="online-invite-list">${candidates.length?candidates.map(p=>`<button class="online-invite-row" data-action="send-invite" data-id="${esc(p.id)}">${onlinePerson(p)}<span>Invite</span></button>`).join(''):'<p>No other players are online.</p>'}</div><button class="button outline full" data-action="close">Cancel</button>`);
+  openModal(`<div class="online-dialog"><h2 id="modal-title">Add player</h2><div class="online-invite-list">${candidates.length?candidates.map(p=>`<button class="online-invite-row" data-action="send-invite" data-id="${esc(p.id)}">${onlinePerson(p)}<span>Invite</span></button>`).join(''):'<p>No other players are online.</p>'}</div><div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button></div></div>`);
 }
 function showInvitation(){
   if(!pendingInvitation)return;
   const invite=pendingInvitation;
-  openModal(`<h2 id="modal-title">Game invitation</h2>${onlinePerson(invite)}<p>${esc(invite.name)} invited you to ${esc(gameDefinition(invite.gameId)?.title||'a game')}.${state?' Joining will leave your current room.':''}</p><div class="dialog-actions"><button class="button outline" data-action="decline-invitation">Cancel</button><button class="button dark" data-action="accept-invitation">Join game</button></div>`);
+  const game=gameDefinition(invite.gameId),title=game?.title||'Game',cover=game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
+  openModal(`<div class="online-dialog"><h2 id="modal-title">Game invitation</h2><div class="invitation-route">${onlinePerson(invite)}<span class="invitation-arrow" aria-hidden="true">&#8594;</span><div class="online-person"><img class="invitation-game-image" src="${cover}" alt=""><strong>${esc(title)}</strong></div></div>${state?'<p>Joining will leave your current room.</p>':''}<div class="dialog-actions"><button class="button outline" data-action="decline-invitation">Cancel</button><button class="button dark" data-action="accept-invitation">Join game</button></div></div>`);
 }
 function renderInvitation(){
   gameStage.querySelector('.invitation-notice')?.remove();if(!pendingInvitation)return;
-  gameStage.insertAdjacentHTML('beforeend',`<button class="invitation-notice" data-action="open-invitation">${esc(pendingInvitation.name)} invited you to play ? View</button>`);
+  gameStage.insertAdjacentHTML('beforeend',`<button class="invitation-notice" data-action="open-invitation"><span class="invitation-notice-avatar" aria-hidden="true">${avatarContent(pendingInvitation.avatar,pendingInvitation.avatarImage)}</span><span>${esc(pendingInvitation.name)} invited you to play &middot; View</span></button>`);
 }
 
 function roomHeaderPrefix(extra='') {
@@ -643,8 +644,8 @@ function renderLobby() {
       <button class="button role-button ${state.spectating?'is-spectating':'is-playing'}" data-action="toggle-role" aria-pressed="${!state.spectating}" ${!state.selfMemberId?'disabled':''}>${state.spectating?'Spectating':'Playing'}</button>
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
       ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
+      <button class="button add-player" data-action="invite-players">Add player</button>
     </div>
-    <div class="lobby-add-control"><button class="button add-player" data-action="invite-players">Add player</button></div>
     <div class="seats">${Array.from({length:state.maxPlayers}, (_, slot) => lobbySeat(playersBySlot.get(slot), slot)).join('')}</div>
     </section>`;
 }
