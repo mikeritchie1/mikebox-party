@@ -112,6 +112,8 @@ test('Durak spectators sit around the table while a phone animates its private h
     expect(await phone.locator('.flying-card[data-flight-kind="play"]').evaluate(card=>
       parseFloat(card.style.top)+card.offsetHeight<0)).toBe(true);
     await expect(tv.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
+    await expect(tv.locator('.flying-card[data-flight-kind="play"]')).toHaveAttribute('data-flip','reveal');
+    await expect(tv.locator('.flying-card[data-flight-kind="play"] .flight-flip-side.card-back')).toHaveCount(1);
     expect(await tv.locator('.battlefield [data-visible-card="clubs-6"]').evaluate(card=>
       card.getAnimations().some(animation=>animation.effect.getTiming().duration===450))).toBe(true);
 
@@ -153,6 +155,8 @@ test('Durak spectators sit around the table while a phone animates its private h
     await expect(tv.locator('.flying-card[data-flight-kind="collect"]')).toHaveCount(0);
     const pickup=tv.locator('.flying-card[data-flight-kind="collect"]').first();
     await expect(pickup).toHaveClass(/card-back/);
+    await expect(pickup).toHaveAttribute('data-flip','collect');
+    await expect(pickup.locator('.flight-flip-side.playing-card')).toHaveCount(1);
     await expect(defenderCount).toHaveText('2');
     await expect(defenderCount).toHaveText('5');
 
