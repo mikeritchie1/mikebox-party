@@ -702,13 +702,15 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
   const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
   if(target?.matches('.hand .playing-card')&&!node.classList.contains('card-back'))node.style.filter=getComputedStyle(target).filter;
-  const sourceSized=kind==='collect'||kind==='deal'&&node.classList.contains('card-back'),width=sourceSized?from.w:to.w,height=sourceSized?from.h:to.h;
+  const covered=target?.classList.contains('cover-card');
+  const sourceSized=kind==='collect'||kind==='deal'&&node.classList.contains('card-back'),width=sourceSized?from.w:covered?target.offsetWidth:to.w,height=sourceSized?from.h:covered?target.offsetHeight:to.h;
+  const angle=covered?Math.atan2(new DOMMatrix(getComputedStyle(target).transform).b,new DOMMatrix(getComputedStyle(target).transform).a)*180/Math.PI:0;
   const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
   Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
   const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/width},${from.h/height})`;
   node.style.opacity=delay?'0':'1';
-  const animation=node.animate([{transform:start,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
+  const animation=node.animate([{transform:start,opacity:1},{transform:`translate(0,0) rotate(${angle}deg) scale(${covered?target.offsetWidth/width:to.w/width},${covered?target.offsetHeight/height:to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
   if(flipDiscard)animateCardFlip(node,animation,'discard',c);
   if(flip)animateCardFlip(node,animation,flip,c,to.x+to.w/2<from.x+from.w/2?-1:1);
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
@@ -727,7 +729,7 @@ function animateCardFlip(node,animation,direction,face,travelDirection=0){
   animation.effect.setKeyframes(animation.effect.getKeyframes().map(frame=>{
     if(!frame.transform)return frame;
     const matrix=new DOMMatrix(frame.transform);
-    return {...frame,translate:`${matrix.m41}px ${matrix.m42}px`,transform:`scale(${matrix.m11},${matrix.m22})`};
+    return {...frame,translate:`${matrix.m41}px ${matrix.m42}px`,transform:`rotate(${Math.atan2(matrix.b,matrix.a)*180/Math.PI}deg) scale(${Math.hypot(matrix.a,matrix.b)},${Math.hypot(matrix.c,matrix.d)})`};
   }));
   const angle=travelDirection?(direction==='reveal'?90:-90)*travelDirection:(direction==='draw'?90:-90);
   node.animate([{rotate:'y 0deg'},{rotate:`y ${angle}deg`,offset:.18},{rotate:'y 0deg',offset:.36},{rotate:'y 0deg'}],timing);
@@ -817,10 +819,11 @@ function startDurakArrival(entry) {
     entry.started=true;
     const count=durakDeckCount(state.game);
     deck.classList.toggle('last-trump',count===1);
-    deck.innerHTML=durakDeckContents(state.game,count);
+    deck.innerHTML=durakDeckContents(state.game,count);syncPileCounts();
   }
   if(!to){entry.source?.remove();landDurakArrival(entry);return;}
-  const from=handView?beyondHand(to):source??beyondHand(to);
+  const deckWidth=parseFloat(getComputedStyle(page.querySelector('.piles-group')).getPropertyValue('--pile-card-w'))||page.querySelector('.table-size-probe')?.offsetWidth*.8||to.w;
+  const from=handView&&entry.kind==='deal'&&!own?{x:to.x+to.w/2-deckWidth/2,y:-deckWidth*1.43-16,w:deckWidth,h:deckWidth*1.43}:handView?beyondHand(to):source??beyondHand(to);
   const hidePickup=entry.kind==='collect'&&!own;
   const flight=flyTableCard(entry.face,from,to,entry.kind,0,null,hidePickup||!entry.face?opponentCardBack:card,entry.duration,hidePickup&&entry.face?'collect':null);
   entry.source?.remove();
@@ -1156,7 +1159,7 @@ function renderGame() {
       </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map(pair => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true})}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
     </div>
     <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div>
-    ${cardActionRail(state.opening?'':`${durakSelection.length?'<button class="rail-button" data-action="durak-play-selected">Play</button>':''}${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}`)}
+    ${cardActionRail(state.opening?'':`${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}${durakSelection.length?'<button class="rail-button" data-action="durak-play-selected">Play</button>':''}`)}
     ${watch ? roster(visiblePlayers.slice(rowSize), true) : renderCardHand(hand,c=>!state.opening&&durakSelectable(c),state.opening?'':!g.finished&&g.defenderId===state.selfId?'is-defending':!g.finished&&(canAttack||g.legal.some(a=>a.type==='lead-joker'))?'is-attacking':'')}
     ${gameResult(g)}
   </section>`;
@@ -1250,6 +1253,16 @@ function fitCardRows(page) {
     hand.style.setProperty('--hand-step',`${step}px`);
   }
 }
+function syncPileCounts(){
+  gameStage.querySelectorAll('.pile-count-overlay').forEach(node=>node.remove());
+  for(const count of app.querySelectorAll(':is(.draw-pile,.discard-pile) .pile-count')){
+    const box=cardRect(count);if(!box)continue;
+    const style=getComputedStyle(count),overlay=document.createElement('span');
+    overlay.className='pile-count-overlay';overlay.setAttribute('aria-hidden','true');overlay.textContent=count.textContent;
+    Object.assign(overlay.style,{left:`${box.x}px`,top:`${box.y}px`,width:`${box.w}px`,height:`${box.h}px`,font:style.font,color:style.color,textShadow:style.textShadow,lineHeight:style.lineHeight});
+    gameStage.append(overlay);
+  }
+}
 function fitGameLayout() {
   const page=app.querySelector('.game-page');if(!page)return;
   if(page.classList.contains('ll-game'))window.LoveLetterGame.fitStatus(page);
@@ -1284,6 +1297,7 @@ function fitGameLayout() {
     const fittedWidths=groups.reduce((sum,e)=>sum+e.getBoundingClientRect().width,0);
     table.style.setProperty('--battle-gap',`${groups.length>1?Math.max(0,Math.min(24,(available-fittedWidths)/(groups.length-1))):0}px`);
   }
+  syncPileCounts();
   const result=page.querySelector('.game-result');
   if(result){
     const opponents=page.querySelector('.opponents'),hand=page.querySelector('.hand-section');
@@ -1486,6 +1500,7 @@ function render() {
   }else if(modal.dataset.pauseRole){delete modal.dataset.pauseRole;if(modal.open&&modal.querySelector('.pause-confirm'))modal.close();}
   renderPlayerPicker();
   updateOrientation();
+  if(state?.status==='playing')syncPileCounts();else gameStage.querySelectorAll('.pile-count-overlay').forEach(node=>node.remove());
   const hand = document.querySelector('.hand');
   if (hand) hand.scrollLeft = scroll;
   if (pendingInviteCode && !session && !state && !modal.open) { const code=pendingInviteCode; pendingInviteCode=''; openJoin(code); }

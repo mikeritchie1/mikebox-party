@@ -128,7 +128,7 @@ window.LoveLetterGame=(()=>{
     <div class="opponents player-roster">${opponents.map(opponent).join('')}</div>
    </div>
    <div class="game-status" role="status">${shieldBadge(g,self,'You are protected',ctx.icon,state.serverNow)}${esc(status)}${self?.score?` <small class="ll-own-score">· ${self.score} ${self.score===1?'token':'tokens'}</small>`:''}${subStatus?`<small class="ll-last-action" title="${esc(subStatus)}">${esc(subStatus)}</small>`:''}</div>
-   <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${play?`<button class="rail-button" data-ll-discard="${selected.id}">Play</button>`:''}${confirm?'<button class="rail-button" data-ll-confirm>Select</button>':''}</aside>
+   <aside class="game-actions">${ctx.reactionPicker()}<button class="rail-button" data-ll-reference>Cards</button>${confirm?'<button class="rail-button" data-ll-confirm>Select</button>':''}${play?`<button class="rail-button" data-ll-discard="${selected.id}">Play</button>`:''}</aside>
    ${hand}
    ${self?`<aside class="ll-self-strip" aria-label="Your played cards">${discards(self)}</aside>`:''}${playScene(g)}${preview()}
    ${g.finished?ctx.resultWindow(ctx.resultPeople(g.winners,g.winners.length===1?'wins':'win')):roundOver?ctx.resultWindow(ctx.resultPeople(g.roundWinners,'won the round'),'<button class="button result-restart" data-ll-next>Next round</button><button class="button result-restart" data-action="restart">Restart</button><button class="button result-lobby" data-action="rematch">Go to lobby</button>'):''}

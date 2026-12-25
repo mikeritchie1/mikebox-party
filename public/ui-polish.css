@@ -279,3 +279,11 @@ body.in-lobby .site-header{gap:16px}
 body.in-lobby .lobby-header-controls>[data-action=leave]{width:40px!important;height:40px!important;min-height:40px!important;padding:8px;border:1px solid #e98585;border-radius:50%;flex-shrink:0}
 @media(max-width:600px) and (orientation:portrait){body.in-lobby .site-header{gap:6px;padding:0 10px}body.in-lobby .lobby-header-controls{gap:4px;min-width:0}body.in-lobby .header-join-room{font-size:9px;padding:6px;margin-right:0}body.in-lobby .profile-name{max-width:45px}}
 @media(orientation:landscape) and (max-height:540px){body.in-lobby .site-header{gap:8px}body.in-lobby .profile-name{font-size:10px;max-width:85px}body.in-lobby .dashboard-avatar-control{width:34px;height:34px;min-height:34px}body.in-lobby .lobby-header-controls>[data-action=leave]{width:34px!important;height:34px!important;min-height:34px!important;padding:6px}}
+
+/* Fit the longest action rail inside the screen and reserve a clear hand area. */
+body.in-game:not(.tv-mode){--action-height:min(68px,calc((100dvh - 88px)/5));}
+body.phone-device.in-game{--action-height:min(48px,calc((100dvh - 48px)/5));}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game{--action-height:min(48px,calc((100dvw - 48px)/5));}}
+body.in-game:not(.tv-mode) .card-action-rail{height:calc(5 * var(--action-height) + 4 * var(--card-action-gap));--card-action-gap:clamp(3px,0.8dvmin,8px)}
+body.in-game:not(.tv-mode):not(.hand-only) .game-page:is(.durak-page,.sh-game)>.hand-section{margin-inline-end:calc(var(--action-width) + 26px);width:auto}
+.pile-count-overlay{position:absolute;z-index:45;display:grid;place-items:center;pointer-events:none;white-space:nowrap}

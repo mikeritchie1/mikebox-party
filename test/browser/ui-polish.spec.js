@@ -32,6 +32,13 @@ test('touch browsing preserves card order, never plays on release, and controls 
       const cover=document.createElement('div');cover.className='playing-card';Object.assign(cover.style,{position:'fixed',left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px',zIndex:'9999'});hand.append(cover);
       const top=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)?.closest('button')===button;cover.remove();return top;
     });expect(controlOnTop).toBe(true);
+    const railFits=await p.evaluate(()=>{
+      const rail=document.querySelector('.card-action-rail'),actions=rail.querySelector('.turn-actions');
+      while(rail.querySelectorAll('button.rail-button').length<5){const button=document.createElement('button');button.className='rail-button';actions.append(button);}
+      const buttons=[...rail.querySelectorAll('button.rail-button')].map(node=>node.getBoundingClientRect());
+      const cards=[...document.querySelectorAll('.hand .playing-card:not([hidden])')].map(node=>node.getBoundingClientRect());
+      return buttons.every(b=>b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&cards.every(c=>b.right<=c.left||b.left>=c.right||b.bottom<=c.top||b.top>=c.bottom));
+    });expect(railFits).toBe(true);
     const order=await p.locator('.game-header-controls>[data-action]').evaluateAll(nodes=>nodes.map(n=>n.dataset.action));expect(order).toEqual(['rules','hand-toggle','fullscreen','leave']);
     await expect(p.locator('[data-action=leave]')).toHaveCSS('background-color','rgb(168, 61, 64)');
     await p.screenshot({path:'test-results/ui-polish-phone-hand.png'});

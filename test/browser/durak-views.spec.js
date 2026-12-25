@@ -107,7 +107,16 @@ test('Durak spectators sit around the table while a phone animates its private h
     }
     await phone.setViewportSize({width:844,height:390});
     await expect(tv.locator('.battlefield [data-visible-card="clubs-6"]')).toBeVisible();
+    expect(await tv.evaluate(()=>{
+      const pair=app.querySelector('.battlefield .card-pair'),target=pair.querySelector('.table-card').cloneNode(true);
+      target.classList.add('cover-card');target.removeAttribute('data-visible-card');pair.append(target);
+      const end=cardRect(target),flight=flyTableCard({id:'test',suit:'clubs',rank:7},{...end,x:end.x-100},end,'play',0,target,card,600,'reveal');
+      flight.animation.finish();const landed=cardRect(flight.node),same=['x','y','w','h'].every(key=>Math.abs(landed[key]-end[key])<1);
+      flight.animation.cancel();target.remove();return same;
+    })).toBe(true);
+
     await phone.evaluate(()=>document.querySelector('[data-card="diamonds-6"]').click());
+    expect(await phone.locator('.turn-actions').evaluate(node=>[...node.children].at(-1).dataset.action)).toBe('durak-play-selected');
     await phone.locator('[data-action=durak-play-selected]').click();
     await expect(phone.locator('.flying-card[data-flight-kind="play"]')).toBeAttached();
     expect(await phone.locator('.flying-card[data-flight-kind="play"]').evaluate(card=>
@@ -131,6 +140,8 @@ test('Durak spectators sit around the table while a phone animates its private h
     await phone.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
     await phone.getByRole('button',{name:'Pass',exact:true}).click();
     await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveClass(/card-back/);
+    await expect(tv.locator('.pile-count-overlay')).toHaveCount(2);
+    expect(await tv.locator('.pile-count-overlay').first().evaluate(node=>+getComputedStyle(node).zIndex)).toBeGreaterThan(40);
     await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveCSS('box-shadow','none');
     await expect(tv.locator('.flying-card[data-flight-kind="discard"]').first()).toHaveAttribute('data-flip','discard');
     await expect(tv.locator('.flying-card[data-flight-kind="discard"] .flight-flip-side.playing-card').first()).toHaveCount(1);
