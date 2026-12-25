@@ -27,6 +27,7 @@ for(const game of ['Durak','Shithead'])test(`${game} animates plays, pickups and
    await expect(page.locator('.hand .playing-card').first()).toHaveAttribute('data-card','spades-6');
    expect(await page.locator('.hand .playing-card').evaluateAll(cards=>cards.some(card=>card.getAnimations().some(animation=>animation.effect.getTiming().duration===968)))).toBe(true);
   }
+  if(sh)await expect.poll(()=>room.botFlightEndsAt-Date.now()).toBeLessThanOrEqual(0);
   // Make this client the receiver of the visible pile.
   if(sh){g.actor=0;}else {g.defender=0;g.actor=0;g.phase='defend';g.attacker=1;g.attackers=[1];}
   await publish();await page.evaluate(()=>request('move',{type:'take'}));

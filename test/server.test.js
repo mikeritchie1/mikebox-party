@@ -513,6 +513,24 @@ function engineSelection(game,id){
  const move=game.legal.find(action=>action.cardId);return move?[move.cardId]:[];
 }
 
+test('Shithead waits for the whole card flight before allowing the next move',async t=>{
+ const {connect,party}=await setup(t,{botDelay:60000,timerScale:.3}),host=await connect(),guest=await connect();
+ const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await start(host);
+ const room=party.rooms.get(code),g=room.game,card=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
+ Object.assign(g,{phase:'play',actor:0,pile:[],acePair:null,finished:false});
+ g.players[0].hand=[card(8),card(8,'hearts'),card(11)];g.players[1].hand=[card(9),card(12)];g.activity++;
+ await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+ assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-8','hearts-8']})).ok,true);
+ const ends=room.botFlightEndsAt;
+ assert.deepEqual(guest.state.game.legal,[]);assert.equal(room.turnEndsAt,null);
+ const early=await ask(guest,'move',{type:'play',cardIds:['clubs-9']});assert.equal(early.ok,false);assert.match(early.error,/land/i);
+ assert.equal(g.pile.length,2);
+ while(Date.now()<=ends||!guest.state.game.legal.length)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.ok(room.turnEndsAt>Date.now());
+ assert.equal((await ask(guest,'move',{type:'play',cardIds:['clubs-9']})).ok,true);
+ assert.equal(g.pile.length,3);
+});
+
 test('Shithead bots wait for the preceding card flight',async t=>{
  const {connect,party}=await setup(t,{botDelay:10,timerScale:.1}),host=await connect();
  const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(host,'add-bot',{slot:1});await start(host);

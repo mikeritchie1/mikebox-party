@@ -2,7 +2,7 @@
 import {createPartyServer} from '../../server.js';
 const card=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
 
-test('Shithead preserves pile cards and slides exposed cards together before covering them',async({page})=>{
+test('Shithead preserves pile cards and slides exposed cards together while the next card lands',async({page})=>{
  const party=createPartyServer({botDelay:60000});await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
  try{
   await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=shithead`);
@@ -23,7 +23,7 @@ test('Shithead preserves pile cards and slides exposed cards together before cov
     delay:document.querySelector('.flying-card[data-flight-kind="play"]')?.getAnimations()[0].effect.getTiming().delay};
   });
   expect(transition.ids).toEqual(['clubs-3','clubs-7','hearts-7','clubs-5']);
-  expect(transition.moving).toBeGreaterThan(0);expect(transition.delay).toBeGreaterThan(0);
+  expect(transition.moving).toBeGreaterThan(0);expect(transition.delay).toBe(0);
   await expect(page.locator('.flying-card')).toHaveCount(0);
   await expect(page.locator('.sh-pile-stack > .table-card')).toHaveCount(5);
   const offsets=await page.locator('.sh-pile-stack > .table-card').evaluateAll(nodes=>nodes.map(n=>n.style.getPropertyValue('--sh-pile-x')));
