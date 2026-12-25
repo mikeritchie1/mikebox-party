@@ -90,6 +90,17 @@ async function playSound(bufferPromise) {
   source.start();
 }
 function playReadySound() { return playSound(readySoundBuffer); }
+socket.on('time-up', () => {
+  if (!audioContext || audioContext.state !== 'running') return;
+  const now=audioContext.currentTime;
+  [0,.22,.44].forEach(offset=>{
+    const tone=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+offset;
+    tone.type='triangle';tone.frequency.setValueAtTime(880,start);
+    gain.gain.setValueAtTime(.16,start);gain.gain.exponentialRampToValueAtTime(.001,start+.2);
+    tone.connect(gain).connect(audioContext.destination);tone.start(start);tone.stop(start+.2);
+    tone.onended=()=>{tone.disconnect();gain.disconnect();};
+  });
+});
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
 document.addEventListener('click', async event => {
   const control=event.target.closest('button, summary, [role="button"], .site-header a, dialog a');

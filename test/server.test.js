@@ -423,5 +423,7 @@ test('Shithead planning keeps one deadline through swaps and readiness and autom
  assert.equal(g.phase,'planning');assert.equal(room.turnDuration,450);
  assert.equal((await ask(host,'move',{type:'swap',handId:p.hand[0].id,faceUpId:p.faceUp[0].id})).ok,true);assert.equal(room.turnEndsAt,deadline);
  assert.equal((await ask(host,'move',{type:'ready'})).ok,true);assert.equal(room.turnEndsAt,deadline);
- await new Promise(r=>setTimeout(r,480));assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));
+ const timeUp=new Promise(resolve=>host.once('time-up',resolve));
+ await timeUp;assert.equal(g.phase,'planning');
+ await new Promise(r=>setTimeout(r,1100));assert.equal(g.phase,'play');assert.ok(g.players.every(p=>p.ready));
 });

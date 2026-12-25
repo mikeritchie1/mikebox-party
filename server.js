@@ -131,7 +131,11 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const activity=game.activity;
     room.turnTimer=setTimeout(()=>{
       if(room.game!==game||room.status!=='playing'||(game.finished&&!clock.afterFinish)||(clock.kind!=='planning'&&game.activity!==activity))return;
-      room.turnEndsAt=null;engine(room).expireTurn(game,context(room));clearBotSequence(room);broadcast(room);
+      const expire=()=>{if(room.game!==game||room.status!=='playing'||(clock.kind!=='planning'&&game.activity!==activity))return;room.turnEndsAt=null;engine(room).expireTurn(game,context(room));clearBotSequence(room);broadcast(room);};
+      if(!clock.playerIds.length){expire();return;}
+      clearTimeout(room.botTimer);
+      for(const socket of io.sockets.sockets.values())if(socket.data.code===room.code)socket.emit('time-up');
+      room.turnTimer=setTimeout(expire,1000);room.turnTimer.unref();
     },room.turnDuration);
     room.turnTimer.unref();
   }
@@ -141,7 +145,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   }
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
-    if (!room.game || room.game.finished || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
+    if (!room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
     const gameEngine = engine(room);
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
@@ -441,7 +445,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const { room, player } = current();
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
       drawingParticipant(room,player);
-      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt){room.turnEndsAt=null;engine(room).expireTurn(room.game,context(room));clearBotSequence(room);broadcast(room);throw new Error('Time ran out. The table has moved on.');}
+      if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
       const gameEngine=engine(room);
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
       clearBotSequence(room);
