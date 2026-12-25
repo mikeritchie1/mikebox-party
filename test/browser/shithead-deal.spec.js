@@ -9,6 +9,7 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await page.evaluate(()=>request('set-options',{...state.options,startingHand:2}));
   await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Play game'}).click();
   await expect(page.locator('.draw-pile .card-back')).toBeVisible();await expect(page.locator('.draw-pile .pile-count')).toHaveText('52');
+  await expect(page.locator('.sh-table-cards :is(.playing-card,.sh-back):visible')).toHaveCount(0);
   await expect(page.locator('.flying-card[data-flight-kind="deal"]').first()).toBeAttached();
   await expect.poll(()=>page.locator('.draw-pile .pile-count').textContent()).not.toBe('52');
   await page.getByRole('button',{name:'Pause game'}).click();
@@ -16,6 +17,9 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   const pausedCount=await page.locator('.draw-pile .pile-count').textContent();
   await page.waitForTimeout(350);await expect(page.locator('.draw-pile .pile-count')).toHaveText(pausedCount);
   await page.getByRole('button',{name:'Resume',exact:true}).click();
+  const revealing=page.locator('.flying-card[data-flight-kind="deal"][data-flip="draw"]').first();
+  await expect(revealing).toBeAttached();await expect(revealing.locator('.flight-flip-side.card-back')).toHaveCount(1);
+  expect(await revealing.evaluate(node=>Math.abs(node.offsetWidth-document.querySelector('.draw-pile .card-back').offsetWidth))).toBeLessThanOrEqual(1);
   await expect(page.locator('.flying-card[data-flight-kind="unused"]')).toBeAttached();
   await expect(page.locator('.draw-pile .card-back')).toHaveClass(/draw-arriving/);
   await expect.poll(()=>page.evaluate(()=>state.opening),{timeout:10000}).toBe(null);
@@ -24,6 +28,9 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await expect(page.locator('.sh-own-table .sh-down-row .card-back')).toHaveCount(3);
   await expect(page.locator('.sh-own-table .sh-up-row .playing-card')).toHaveCount(3);
   await expect(page.locator('.hand .playing-card:visible')).toHaveCount(2);
+  await expect(page.locator('.hand .playing-card.playable').first()).toHaveCSS('outline-color','rgb(121, 216, 152)');
+  await expect(page.locator('.sh-own-table .sh-up-row .playing-card.playable').first()).toHaveCSS('outline-color','rgb(121, 216, 152)');
+  expect(await page.locator('.sh-opponent').evaluate(node=>{const timer=node.querySelector('.turn-timer')?.getBoundingClientRect(),cards=node.querySelector('.sh-table-cards').getBoundingClientRect();return !!timer&&timer.top>=cards.bottom;})).toBe(true);
   expect(errors).toEqual([]);
  }finally{await context.close();await party.close();}
 });

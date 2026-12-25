@@ -124,3 +124,11 @@ body.shithead-theme .result-actions .button{
 }
 /* Match the Durak pile rail during and after the opening deal. */
 body.in-game .sh-game .piles-group{justify-content:center}
+
+/* Keep dealt cards hidden until their own flights land. */
+body.in-game .sh-game[data-opening="waiting"] .sh-table-cards :is(.playing-card,.sh-back),
+body.in-game .sh-game[data-opening="dealing"] .sh-table-cards :is(.playing-card,.sh-back).draw-arriving{visibility:hidden!important}
+body.in-game .sh-game :is(.hand .playing-card.playable,.sh-own-table .playing-card.playable){outline:3px solid #79d898;outline-offset:1px}
+body.in-game .sh-game .sh-own-table .sh-back[data-s-action="flip"]{outline:3px solid #79d898;outline-offset:1px}
+body.in-game .game-page.sh-game .sh-opponent{padding-bottom:10px!important}
+body.in-game .sh-game .sh-opponent .turn-timer{bottom:0}

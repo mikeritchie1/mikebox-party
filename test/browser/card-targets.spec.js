@@ -15,6 +15,7 @@ for(const game of ['durak','shithead'])test(`${game} plays selected cards by cli
    g.players[0].hand=[card(8,'clubs'),card(8,'hearts'),card(10,'diamonds')];
   }
   g.activity++;await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  expect(await page.evaluate(()=>{const flight=flyTableCard({id:'probe',rank:8,suit:'clubs'},{x:0,y:0,w:800,h:100},{x:100,y:100,w:60,h:86},'collect');const width=flight.node.offsetWidth;flight.animation.cancel();return width;})).toBeLessThan(100);
   if(game==='durak'){
    await page.locator('.hand [data-card="clubs-7"]').click();
    await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['clubs-7']);
@@ -25,7 +26,8 @@ for(const game of ['durak','shithead'])test(`${game} plays selected cards by cli
   }else{
    await page.locator('.hand [data-card="clubs-8"]').click();await page.locator('.hand [data-card="hearts-8"]').click();
    await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['clubs-8','hearts-8']);
-   await page.locator('.sh-pile-target').click();await expect.poll(()=>g.pile.map(card=>card.id)).toEqual(['clubs-6','clubs-8','hearts-8']);
+   await page.evaluate(()=>{window.playDelays=[];const fly=flyTableCard;flyTableCard=(card,from,to,kind,...rest)=>{const flight=fly(card,from,to,kind,...rest);if(kind==='play'&&flight)window.playDelays.push(flight.animation.effect.getTiming().delay);return flight;};});
+   await page.locator('.sh-pile-target').click();await expect.poll(()=>page.evaluate(()=>window.playDelays)).toEqual([0,140]);await expect.poll(()=>g.pile.map(card=>card.id)).toEqual(['clubs-6','clubs-8','hearts-8']);
   }
  }finally{await page.goto('about:blank');await party.close();}
 });
