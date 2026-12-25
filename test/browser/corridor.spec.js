@@ -70,17 +70,24 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     const hostTurn = await host.evaluate(() => state.game.actorId === state.selfId);
     const active = hostTurn ? host : guest, next = hostTurn ? guest : host;
     await active.getByRole('button', { name: 'Horizontal wall' }).click();
+    const vertical = active.getByRole('button', { name: 'Vertical wall' });
+    const beforePreview = await vertical.boundingBox();
     await active.getByRole('button', { name: 'Preview horizontal wall at D4' }).click();
+    expect(await vertical.boundingBox()).toEqual(beforePreview);
     await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
     await active.getByRole('button', { name: 'Preview horizontal wall at E5' }).click();
     await expect(active.getByRole('button', { name: 'Preview horizontal wall at D4' })).toHaveAttribute('aria-pressed', 'false');
     await expect(active.getByRole('button', { name: 'Preview horizontal wall at E5' })).toHaveAttribute('aria-pressed', 'true');
     await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
+    const wallSound = active.waitForResponse(response => response.url().endsWith('/sounds/corridor-wall.mp3'));
     await active.getByRole('button', { name: 'Place', exact: true }).click();
+    expect((await wallSound).ok()).toBe(true);
     await expect(spectator.locator('.corridor-wall.horizontal')).toHaveCount(1);
     await expect(spectator.getByRole('img', { name: /: 8 walls$/ })).toBeVisible();
     await expect(active.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(8);
+    const pawnSound = next.waitForResponse(response => response.url().endsWith('/sounds/corridor-advance.mp3'));
     await next.getByRole('button', { name: /^Move to / }).first().click();
+    expect((await pawnSound).ok()).toBe(true);
     await expect(active.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
     await expect(spectator.getByRole('button', { name: /^Move to / })).toHaveCount(0);
   } finally {

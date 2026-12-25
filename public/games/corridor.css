@@ -66,12 +66,11 @@ body.in-game .corridor-game .rail-button small{font-size:clamp(9px,1.8dvmin,12px
 .corridor-tiles{display:grid;grid-template:repeat(9,1fr)/repeat(9,1fr);position:absolute;inset:0}
 .corridor-cell{
  display:grid;place-items:center;position:relative;min-width:0;min-height:0;padding:0;margin:7%;
- border:0;border-radius:12%;background:linear-gradient(145deg,#f3e1bd,#d6b986);
+ border:0;border-radius:12%;background:linear-gradient(145deg,color-mix(in srgb,var(--goal,#e5c99f),white 24%),var(--goal,#e5c99f));
  box-shadow:inset 0 -2px #72583055,inset 0 2px #fff3d5aa;
 }
-.corridor-cell[style]{box-shadow:inset 0 0 0 2px var(--goal),inset 0 -2px #72583055}
-body.in-game button.corridor-step{cursor:pointer;background:#a4e7a9;box-shadow:inset 0 0 0 2px #508951}
-body.in-game button.corridor-step:is(:hover,:focus-visible){background:#c9f9c7}
+body.in-game button.corridor-step{cursor:pointer;background:#79d898;box-shadow:inset 0 0 0 2px #aef4bd}
+body.in-game button.corridor-step:is(:hover,:focus-visible){background:#aef4bd}
 .corridor-pawn.is-active{outline:3px solid #79d898;box-shadow:0 0 9px 3px #79d898aa}
 .corridor-seat[data-turn-active] .corridor-wall-pieces i,
 .corridor-game[data-own-turn] .corridor-own-walls .corridor-wall-pieces i{box-shadow:0 0 0 1px #79d898,0 0 6px 1px #79d898aa}
@@ -100,6 +99,13 @@ body.in-game .corridor-game .game-actions .rail-button:is([data-corridor-mode],[
 body.in-game .corridor-game .game-actions .rail-button:is([data-corridor-mode],[data-corridor-confirm]):hover:enabled{background:#65442b}
 body.in-game .corridor-game .game-actions .rail-button:is([aria-pressed=true],[data-corridor-confirm]):enabled{
   color:#26170d;background:#ffd48c;border-color:#fff0cf;
+}
+body.in-game .corridor-game .card-action-rail{
+  --action-height:min(68px,calc((var(--corridor-screen-height) - 64px)/6));
+  height:calc(6 * var(--action-height) + 5 * var(--card-action-gap,4px));
+}
+body.phone-device.in-game .corridor-game .card-action-rail{
+  --action-height:min(48px,calc((var(--corridor-screen-height) - 48px)/6));
 }
 .corridor-game .game-result{position:absolute;inset:0;z-index:70}
 @media(max-height:540px), (orientation:portrait) and (max-width:540px){

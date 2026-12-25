@@ -116,6 +116,7 @@ export function act(game, id, action) {
     }
   }
   game.activity++;
+  game.lastAction = { type: move.type, activity: game.activity };
   if (!game.finished) game.actor = (game.actor + 1) % game.players.length;
   return game;
 }
@@ -155,5 +156,5 @@ export function expireTurn(game) {
 export function gameView(game, id) {
   const { players, walls, actor, activity, finished, winner, winners } = game;
   return { id: game.id, players: players.map(p => ({ ...p, sideName: sideNames[p.side] })), walls, activity,
-    actorId: players[actor].id, finished, winner, winners, legal: legalActions(game, id) };
+    actorId: players[actor].id, lastAction: game.lastAction, finished, winner, winners, legal: legalActions(game, id) };
 }

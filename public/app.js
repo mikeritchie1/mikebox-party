@@ -77,6 +77,7 @@ const roomVoice = window.createRoomVoice(socket, {
 let readySoundBuffer;
 let gameOverSoundBuffer;
 let reactionSoundBuffer;
+const corridorSounds = new Map();
 function loadSound(name) {
   return fetch(`/sounds/${name}.mp3`)
     .then(response => {
@@ -581,6 +582,12 @@ function receiveRoomState(data) {
   queueDurakArrivals(data,before,geometry,previousStatus,priorOpening);
   state = data;sharedPlayerChoice=data.playerChoice||null; render();
   celebrateFinish(before, after, data.gameId);
+  const action = after?.lastAction;
+  if (data.gameId === 'corridor' && before && after && before.id === after.id && action?.activity === after.activity &&
+      action.activity !== before.activity && ['advance','wall'].includes(action.type) && audioContext?.state === 'running') {
+    if (!corridorSounds.has(action.type)) corridorSounds.set(action.type, loadSound('corridor-' + action.type));
+    playSound(corridorSounds.get(action.type));
+  }
   if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
     const startingDeal=data.gameId==='love-letter'&&data.opening?.phase==='dealing'&&priorOpening!=='dealing';
