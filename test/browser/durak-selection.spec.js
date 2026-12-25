@@ -12,9 +12,11 @@ test('Durak selects matching attacks and plays them together',async({page})=>{
   Object.assign(g,{actor:0,attacker:0,defender:1,refillAttacker:0,phase:'attack',table:[],passed:[],attackers:[0],taking:false,limit:3});g.activity++;
   await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await expect(page.locator('.hand [data-card="clubs-6"]')).toBeVisible();
+  await expect(page.locator('.hand .trump-dot')).toHaveCount(0);
   await expect(page.locator('.hand [data-card="clubs-6"]')).toHaveCSS('box-shadow',/240, 125, 114/);
   await page.locator('.hand [data-card="clubs-6"]').click({position:{x:8,y:8}});
   await expect(page.locator('.hand [data-card="clubs-6"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.hand [data-card="clubs-6"]')).toHaveCSS('outline-color','rgb(240, 125, 114)');
   await expect(page.locator('.hand [data-card="clubs-7"]')).toBeDisabled();
   await page.locator('.hand [data-card="diamonds-6"]').click({position:{x:8,y:8}});
   expect(g.table).toHaveLength(0);await page.locator('[data-action=durak-play-selected]').click();

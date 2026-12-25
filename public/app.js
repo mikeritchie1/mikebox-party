@@ -498,7 +498,7 @@ function receiveRoomState(data) {
     }, 1000);
   }
   queueDurakArrivals(data,before,geometry,previousStatus,priorOpening);
-  state = data; render();
+  state = data;sharedPlayerChoice=data.playerChoice||null; render();
   celebrateFinish(before, after, data.gameId);
   if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
@@ -962,7 +962,7 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
   const symbol = joker ? String.fromCodePoint(0x1f0cf) : symbols[c.suit];
   const classes = `playing-card ${red ? 'red' : 'black'} ${c.suit === state.game.trump ? 'trump-card' : ''} ${joker ? 'joker-card' : ''} ${playable ? 'playable' : ''} ${tabletop ? 'table-card' : ''} ${covered ? 'cover-card' : ''}`;
   const content = `<span class="card-corner">${rank}<small>${symbol}</small></span><span class="card-center">${symbol}</span><span class="card-corner bottom">${rank}<small>${symbol}</small></span>`;
-  return tabletop ? `<div class="${classes}" data-visible-card="${c.id}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}${c.suit === state.game.trump ? '<span class="trump-dot" title="Trump"></span>' : ''}</button>`;
+  return tabletop ? `<div class="${classes}" data-visible-card="${c.id}" aria-label="${rank} of ${c.suit}">${content}</div>` : `<button class="${classes}" data-action="play" data-card="${c.id}" data-rank="${c.rank}" data-suit="${c.suit}" ${!playable ? 'disabled' : ''} aria-label="Play ${rank} of ${c.suit}">${content}</button>`;
 }
 function renderCardHand(hand,playable,classes='',renderCard=card){
 return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>renderCard(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
@@ -977,80 +977,88 @@ function discardPile(count){
   const empty=count===0;
   return `<div class="pile-area discard-area"><span class="pile-caption">Discard Pile</span><div class="discard-pile"><div class="${empty?'empty-pile':'card-back discarded'}"><span class="pile-count" aria-label="${count} discarded cards">${count}</span></div></div></div>`;
 }
-let playerPicker;
-function clearPlayerPicker(){
-  const previous=playerPicker?.status;
-  if(previous?.node.isConnected)previous.node.replaceChildren(...previous.children);
-  playerPicker=null;
-  app.querySelector('.choosing-player')?.classList.remove('choosing-player');
-  app.querySelectorAll('[data-player-choice]').forEach(button=>{
-    if(button.dataset.oldAriaLabel!==undefined) {
-      button.setAttribute('aria-label',button.dataset.oldAriaLabel);
-      delete button.dataset.oldAriaLabel;
-    }
-    delete button.dataset.playerChoice;
-  });
-  app.querySelectorAll('.player-choice-hit,.player-choice-prompt').forEach(node=>node.remove());
-  app.querySelectorAll('.player-choice-seat').forEach(node=>node.classList.remove('player-choice-seat'));
+let playerPicker, sharedPlayerChoice=null, playerChoiceOverlay=null;
+function removeChoiceOverlay(animate=false){
+  const overlay=playerChoiceOverlay;if(!overlay)return;
+  playerChoiceOverlay=null;
+  overlay.querySelectorAll('[data-player-choice]').forEach(node=>node.removeAttribute('data-player-choice'));
+  const finish=()=>{overlay.remove();if(!playerChoiceOverlay)document.querySelectorAll('.choice-source-hidden').forEach(node=>node.classList.remove('choice-source-hidden'));};
+  if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+  const flights=[...overlay.querySelectorAll('.choice-player')].map(node=>{
+    const id=node.dataset.choiceId,origin=choiceOrigin(id),from=cardRect(node);
+    if(!origin||!from)return null;
+    const dx=origin.x+origin.w/2-from.x-from.w/2,dy=origin.y+origin.h/2-from.y-from.h/2;
+    return node.animate([{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(.4)`,opacity:0}],{duration:350,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{});
+  }).filter(Boolean);
+  Promise.all(flights).then(finish);
 }
-function choosePlayers(ids, select, {required=false, extra=''}={}){
-  clearPlayerPicker();
-  const uniqueIds=[...new Set(ids)];
-  if(!uniqueIds.length)return;
-  playerPicker={ids:uniqueIds,select,required,extra,id:state.game.id,activity:state.game.activity};
-  renderPlayerPicker();
+function clearPlayerPicker(){const old=playerPicker;playerPicker=null;if(old||!sharedPlayerChoice)removeChoiceOverlay();if(old&&!old.selecting&&state?.status==='playing')request('player-choice-cancel').catch(()=>{});}
+function choiceOrigin(id){
+  return cardRect(id===state?.selfId?document.querySelector('.dashboard-profile .profile-avatar'):app.querySelector(`[data-player-id="${CSS.escape(id)}"] .avatar`))||cardRect(id===state?.selfId?app.querySelector('.hand-section,.pandemic-hand'):null);
 }
-function renderPlayerPicker(){
-  const picker=playerPicker;
-  if(!picker)return;
-  if(state?.status!=='playing'||state.game.id!==picker.id||state.game.activity!==picker.activity||state.game.finished){
-    clearPlayerPicker();
+function hideChoiceSources(ids){
+  for(const id of ids){
+    const seat=app.querySelector(`[data-player-id="${CSS.escape(id)}"]`);
+    const source=id===state?.selfId?document.querySelector('.dashboard-profile'):seat?.querySelector('.opponent-identity');
+    source?.classList.add('choice-source-hidden');
+  }
+}
+function showPlayerChoice(choice){
+  if(!choice||state?.status!=='playing'){removeChoiceOverlay(true);return;}
+  const key=`${choice.actorId}:${choice.activity}:${choice.ids.join(',')}`;
+  if(playerChoiceOverlay?.dataset.choiceKey===key){
+    hideChoiceSources(choice.ids);
+    playerChoiceOverlay.classList.toggle('has-choice',!!choice.selectedId);
+    playerChoiceOverlay.querySelectorAll('.choice-player').forEach(node=>{node.classList.toggle('chosen',node.dataset.choiceId===choice.selectedId);if(node.matches('button'))node.disabled=!!choice.selectedId;});
+    const title=playerChoiceOverlay.querySelector('.choice-heading');
+    if(choice.selectedId){const selected=state.players.find(p=>p.id===choice.selectedId);title.textContent=`${selected?.name||'Player'} selected`;}
     return;
   }
-  const page=app.firstElementChild;
-  if(page.classList.contains('choosing-player'))return;
-  page.classList.add('choosing-player');
-  const prompt=document.createElement('div');
-  prompt.className='player-choice-prompt';
-  const status=page.querySelector('.game-status');
-  prompt.innerHTML=`<span ${status?'':'role="status"'}>Choose a player</span>${picker.extra}`;
-  for(const id of picker.ids){
-    const index=state.players.findIndex(p=>p.id===id);
-    const player=state.players[index];
-    if(!player)continue;
-    const seat=page.querySelector(`[data-player-id="${CSS.escape(id)}"]`);
-    const label=id===state.selfId?'Choose yourself':`Choose ${player.name}`;
-    if(seat?.matches('button')){
-      seat.dataset.oldAriaLabel=seat.getAttribute('aria-label')||'';
-      seat.dataset.playerChoice=id;
-      seat.classList.add('player-choice-seat');
-      seat.setAttribute('aria-label',label);
-    }else{
-      const button=document.createElement('button');
-      button.className=seat?'player-choice-hit':'player-choice-self';
-      button.dataset.playerChoice=id;
-      button.setAttribute('aria-label',label);
-      if(!seat)button.innerHTML=`${avatar(player,index)}<span>${esc(player.name)} (you)</span>`;
-      seat?.classList.add('player-choice-seat');
-      (seat||prompt).append(button);
-    }
-  }
-  if(status){
-    picker.status={node:status,children:[...status.childNodes]};
-    status.replaceChildren(prompt);
-  }else page.append(prompt);
+  removeChoiceOverlay();
+  const overlay=document.createElement('div');overlay.className='choice-stage';overlay.dataset.choiceKey=key;
+  const actor=state.players.find(p=>p.id===choice.actorId),interactive=choice.actorId===state.selfId&&!!playerPicker;
+  overlay.innerHTML=`<div class="choice-heading" role="status">${interactive?'Choose a player':`${esc(actor?.name||'A player')} is choosing a player`}</div><div class="choice-players">${choice.ids.map(id=>{
+    const index=state.players.findIndex(p=>p.id===id),player=state.players[index];if(!player)return '';
+    const tag=interactive?'button':'div',label=id===state.selfId?'Choose yourself':`Choose ${player.name}`;
+    return `<${tag} class="choice-player" data-choice-id="${esc(id)}" ${interactive?`data-player-choice="${esc(id)}" aria-label="${esc(label)}"`:''}>${avatar(player,index)}<span>${esc(player.name)}${id===state.selfId?' (you)':''}</span></${tag}>`;
+  }).join('')}</div>${interactive&&playerPicker.extra?`<div class="choice-extra">${playerPicker.extra}</div>`:''}`;
+  gameStage.append(overlay);playerChoiceOverlay=overlay;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)overlay.querySelectorAll('.choice-player').forEach(node=>{
+    const from=choiceOrigin(node.dataset.choiceId),to=cardRect(node);if(!from||!to)return;
+    const dx=from.x+from.w/2-to.x-to.w/2,dy=from.y+from.h/2-to.y-to.h/2;
+    node.animate([{transform:`translate(${dx}px,${dy}px) scale(.4)`,opacity:.5},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
+  hideChoiceSources(choice.ids);
+  if(choice.selectedId)showPlayerChoice(choice);
 }
-document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-player-choice]');
+function choosePlayers(ids, select, {required=false, extra=''}={}){
+  const uniqueIds=[...new Set(ids)];if(!uniqueIds.length)return;
+  if(playerPicker?.selecting)return;
+  const key=`${state.game.id}:${state.game.activity}:${uniqueIds.join(',')}`;
+  if(playerPicker?.key===key){playerPicker.select=select;renderPlayerPicker();return;}
+  playerPicker={ids:uniqueIds,select,required,extra,id:state.game.id,activity:state.game.activity,key,selecting:false};
   const picker=playerPicker;
-  if(!button||!picker||!picker.ids.includes(button.dataset.playerChoice))return;
+  picker.openPromise=request('player-choice-open',{ids:uniqueIds}).catch(error=>{if(playerPicker===picker){clearPlayerPicker();toast(error.message);}throw error;});
+  picker.openPromise.catch(()=>{});
+  showPlayerChoice({actorId:state.selfId,ids:uniqueIds,activity:state.game.activity,selectedId:null});
+}
+function renderPlayerPicker(){
+  if(playerPicker&&(state?.status!=='playing'||state.game.id!==playerPicker.id||state.game.activity!==playerPicker.activity||state.game.finished)){clearPlayerPicker();}
+  if(sharedPlayerChoice)showPlayerChoice(sharedPlayerChoice);
+}
+socket.on('player-choice',choice=>{sharedPlayerChoice=choice;showPlayerChoice(choice);});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-player-choice]'),picker=playerPicker;
+  if(!button||!picker||picker.selecting||!picker.ids.includes(button.dataset.playerChoice))return;
   event.preventDefault();event.stopImmediatePropagation();
-  const id=button.dataset.playerChoice;
-  clearPlayerPicker();
-  Promise.resolve().then(()=>picker.select(id)).catch(error=>toast(error.message));
+  const id=button.dataset.playerChoice;picker.selecting=true;
+  Promise.resolve(picker.openPromise).then(()=>request('player-choice-select',{id})).then(()=>new Promise(resolve=>setTimeout(resolve,1300))).then(()=>{
+    if(playerPicker===picker)playerPicker=null;
+    return picker.select(id);
+  }).catch(error=>{picker.selecting=false;toast(error.message);});
 },true);
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&playerPicker&&!playerPicker.required)clearPlayerPicker();
+  if(event.key==='Escape'&&playerPicker&&!playerPicker.required&&!playerPicker.selecting)clearPlayerPicker();
 });
 let durakSelection=[],durakSelectionGame=null,durakSelectionActivity=null;
 function durakSelectable(c){

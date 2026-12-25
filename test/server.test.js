@@ -42,6 +42,24 @@ test('card games wait and deal before enabling moves or starting player clocks',
   await ask(host,'back-to-lobby');await ask(host,'leave-room');await ask(guest,'leave-room');
  }
 });
+test('player choices are shared, validated and held before play resumes',async t=>{
+ const {connect,party}=await setup(t,{timerScale:.1,botDelay:60000}),host=await connect(),guest=await connect(),other=await connect();
+ const {code}=await ask(host,'create-room',{game:'durak',name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await ask(other,'join-room',{code,name:'Other'});await start(host);
+ const room=party.rooms.get(code),g=room.game,card=(rank,suit)=>({id:`${suit}-${rank}`,rank,suit});
+ g.players[0].hand=[card(8,'clubs'),card(9,'clubs')];g.players[1].hand=[{id:'joker-black',rank:15,suit:'jokers'}];g.players[2].hand=[card(10,'clubs'),card(11,'clubs')];
+ Object.assign(g,{actor:1,defender:1,attacker:0,phase:'defend',table:[{attack:card(6,'clubs'),defense:null}],attackers:[0,2],taking:false,limit:2});g.activity++;
+ await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+ const target=room.players[2].id;
+ assert.equal((await ask(host,'player-choice-open',{ids:[target]})).ok,false);
+ const opened=new Promise(resolve=>host.once('player-choice',resolve));
+ assert.equal((await ask(guest,'player-choice-open',{ids:[target]})).ok,true);assert.deepEqual((await opened).ids,[target]);
+ assert.equal((await ask(guest,'player-choice-select',{id:room.players[0].id})).ok,false);
+ const selected=new Promise(resolve=>host.once('player-choice',resolve));
+ assert.equal((await ask(guest,'player-choice-select',{id:target})).ok,true);assert.equal((await selected).selectedId,target);
+ assert.equal((await ask(guest,'move',{type:'transfer',cardId:'joker-black',targetId:target})).ok,false);
+ await new Promise(resolve=>setTimeout(resolve,1320));assert.equal(room.playerChoice,null);assert.equal(room.choiceHold,false);
+ assert.equal((await ask(guest,'move',{type:'transfer',cardId:'joker-black',targetId:target})).ok,true);
+});
 
 test('only the host can pause, preserving the turn clock and blocking moves until resume',async t=>{
  const {connect,party}=await setup(t,{timerScale:.04,botDelay:60000}),host=await connect(),guest=await connect();

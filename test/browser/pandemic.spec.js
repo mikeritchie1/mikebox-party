@@ -220,7 +220,7 @@ test('all city cards share the atlas template and locate each city on the map',a
     await publish();
     await host.getByRole('button',{name:'Airlift card',exact:true}).click();
     await host.locator('.pandemic-actions [data-p-action=play-card]').click();
-    await expect(host.locator('.player-choice-seat')).toHaveCount(1);
+    await expect(host.locator('.choice-player')).toHaveCount(2);
     await host.getByRole('button',{name:'Choose yourself'}).click();
     await host.getByRole('textbox',{name:'Filter actions'}).fill('Tokyo');
     await host.locator('.pandemic-action-list').getByRole('button',{name:/Tokyo$/}).click();

@@ -22,7 +22,10 @@ body.in-game .hand .playing-card.hand-preview{transform:translateY(-22px)!import
 body.in-game .game-page .hand .playing-card.playable:not(.sh-selected):not(.durak-selected):not(.hand-preview){transform:none!important}
 body.in-game .game-page .hand .playing-card:not(.playable):not(.hand-preview),body.in-game .sh-game .sh-own-table .playing-card:disabled{filter:brightness(.78)!important;opacity:1}
 body.in-game .sh-game .hand .playing-card.sh-selected:not(.hand-preview),body.in-game .sh-game .sh-own-table .playing-card.sh-selected{transform:translateY(-8px)!important}
-body.in-game .durak-page .hand .playing-card.durak-selected:not(.hand-preview){transform:translateY(-8px)!important;outline:3px solid #f1d392;outline-offset:2px}
+body.in-game .durak-page .hand .playing-card.durak-selected:not(.hand-preview){transform:translateY(-8px)!important;z-index:100!important;outline:3px solid #f1d392;outline-offset:0}
+body.in-game .durak-page .hand-section.is-defending .hand .playing-card.durak-selected{outline-color:#79d898}
+body.in-game .durak-page .hand-section.is-attacking .hand .playing-card.durak-selected{outline-color:#f07d72}
+body.in-game .sh-game .hand .playing-card.sh-selected{z-index:100!important}
 body.in-game :is(.durak-page,.sh-game) .piles-group .pile-caption{font-family:Georgia,'Times New Roman',serif;font-size:clamp(10px,1.15vw,16px);font-weight:700;font-style:italic;line-height:1.2;letter-spacing:.02em;color:#f5e1aa;text-shadow:0 1px 2px #10251f,0 0 10px #e8c87055}
 body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="waiting"] :is(.hand .playing-card,.opponent-cards,.sh-table-cards,.ll-table){visibility:hidden}
 body.in-game :is(.sh-game,.ll-game)[data-opening] .hand .playing-card{pointer-events:none}
@@ -179,6 +182,16 @@ body.in-game .result-actions .button{min-height:36px;padding:8px 12px;font-size:
 .player-choice-prompt button{pointer-events:auto}
 .player-choice-self{display:flex;align-items:center;gap:8px;background:#203834;border-radius:8px;padding:5px 10px}
 .player-choice-self>.avatar{width:32px;height:32px;min-width:32px;font-size:21px}
+.choice-stage{position:absolute;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;pointer-events:none}
+.choice-heading{padding:8px 18px;border-radius:10px;background:#182c28ed;color:#fff3cb;font-weight:750;font-size:clamp(14px,2.3vw,22px);box-shadow:0 6px 24px #0006}
+.choice-players{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(8px,2vw,22px)}
+.choice-player{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:clamp(70px,10vw,120px);min-height:0;padding:10px;border:2px solid #f4dfa1;border-radius:14px;background:#213b34f2;color:#fff4d7;box-shadow:0 8px 24px #0009;font-weight:700;text-align:center}
+button.choice-player{pointer-events:auto;cursor:pointer}
+.choice-player .avatar{width:clamp(42px,7vw,76px);height:clamp(42px,7vw,76px);font-size:clamp(26px,4vw,46px)}
+.choice-player.chosen{background:#e8c96b;color:#1c392c;border-color:#fff8db;box-shadow:0 0 0 4px #fff3b8,0 0 30px #ffdf77}
+.choice-stage.has-choice .choice-player:not(.chosen){opacity:.45}
+.choice-extra{pointer-events:auto}
+.choice-source-hidden{visibility:hidden!important}
 .game-status>.player-choice-prompt{position:static}
 body.in-game .game-page .opponent .avatar .passed-badge{width:26px;height:26px;font-size:23px;right:-7px;top:-8px}
 @media(min-height:541px){

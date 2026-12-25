@@ -70,7 +70,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await expect(tv.locator('[data-flight-kind="reveal"]')).toHaveCount(1);
   await expect(tv.locator('.ll-preview')).toHaveCount(0);
   await expect(guest.locator('[data-player-choice]')).toHaveCount(1);
-  await expect(guest.locator('.game-status')).toHaveText('Choose a player');
+  await expect(guest.locator('.choice-heading')).toHaveText('Choose a player');
   const info=await guest.locator('.game-status').boundingBox(),held=await guest.locator('.hand .ll-card').boundingBox();
   const playedPriest=await guest.locator('.ll-played-cards .ll-card').boundingBox();
   expect(held.y-info.y-info.height).toBeGreaterThanOrEqual(0);
@@ -143,7 +143,7 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await play.click();
   await expect(host.locator('.ll-play-scene[data-phase=reveal] [aria-label="Guard (1)"]')).toHaveCount(1);
   await expect(tv.locator('.game-status')).toContainText('Choosing a target');
-  await expect(guest.locator('.player-choice-seat .avatar')).toBeVisible();
+  await expect(guest.locator('.choice-player .avatar')).toBeVisible();
   const targetedHand=guest.locator('.opponent .opponent-cards');
   const previousHeight=await targetedHand.evaluate(node=>node.offsetHeight);
   await guest.locator('[data-player-choice]').click();await expect(guest.locator('[data-ll-guess]')).toHaveCount(7);
@@ -332,7 +332,7 @@ test('four-player Love Letter fits the desktop and phone board with the shared c
   await expect(page.locator('[data-player-choice]')).toHaveCount(4);
   expect(await page.locator('.ll-played-cards .ll-card').evaluate(e=>[e.offsetWidth,e.offsetHeight])).toEqual(await page.locator('.hand .ll-card').first().evaluate(e=>[e.offsetWidth,e.offsetHeight]));
   await expect(preview).toHaveCount(0);
-  await expect(page.locator('.player-choice-seat .avatar')).toHaveCount(3);
+  await expect(page.locator('.choice-player .avatar')).toHaveCount(4);
   const overlap=await page.locator('.ll-game').evaluate(board=>{
    const played=board.querySelector('.ll-played-cards .ll-card').getBoundingClientRect();
    return [...board.querySelectorAll('.ll-seat-cards .ll-card')].some(card=>{
