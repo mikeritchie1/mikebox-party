@@ -46,7 +46,7 @@
       const row = Math.floor(i / 9), col = i % 9, p = pawns.get(i), move = moves.get(i);
       const edgeColor = g.players.find(s => [row === 0, col === 8, row === 8, col === 0][s.side]);
       const coordinate = `${'ABCDEFGHI'[col]}${row + 1}`;
-      const pawn = p ? `<span class="corridor-pawn" title="${esc(p.name)}" aria-label="${esc(p.name)}" role="img" style="--pawn:${seatColor(p.id)}"></span>` : '';
+      const pawn = p ? `<span class="corridor-pawn ${!g.finished && p.id === g.actorId ? 'is-active' : ''}" title="${esc(p.name)}" aria-label="${esc(p.name)}" role="img" style="--pawn:${seatColor(p.id)}"></span>` : '';
       const style = edgeColor ? `style="--goal:${seatColor(edgeColor.id)}"` : '';
       return move ? `<button class="corridor-cell corridor-step" ${style} data-corridor-move="${actionKey(move)}" aria-label="Move to ${coordinate}" ${busy ? 'disabled' : ''}></button>`
         : `<div class="corridor-cell" ${style}>${pawn}</div>`;
@@ -60,13 +60,13 @@
       <button class="rail-button" data-corridor-mode="advance" aria-pressed="${mode === 'advance'}"><small>Move pawn</small></button>
       ${selected ? `
         <button class="rail-button" data-corridor-mode="${mode}"><small>Change wall</small></button>
-        <button class="rail-button" data-corridor-confirm ${busy ? 'disabled' : ''}><small>Place wall</small></button>` : `
+        <button class="rail-button" data-corridor-confirm ${busy ? 'disabled' : ''}><small>Place</small></button>` : `
         <button class="rail-button" data-corridor-mode="horizontal" aria-pressed="${mode === 'horizontal'}" ${canWall ? '' : 'disabled'}><small>Horizontal wall</small></button>
         <button class="rail-button" data-corridor-mode="vertical" aria-pressed="${mode === 'vertical'}" ${canWall ? '' : 'disabled'}><small>Vertical wall</small></button>`}` : '';
     app.innerHTML = `<section class="game-page corridor-game" aria-label="Corridor game" style="--preview-wall:${self ? seatColor(self.id) : 'currentColor'}">
-      <p class="corridor-status" role="status">${status}</p>
       <div class="corridor-table player-roster">${roster}<div class="corridor-board" aria-label="Nine by nine board">
         <div class="corridor-tiles">${tiles}</div>${walls}${wallMoves}</div></div>
+      <p class="corridor-status" role="status">${status}</p>
       ${ownWalls}
       ${cardActionRail(actions, { sort: false })}
       ${g.finished ? resultWindow(resultPeople([g.winner], 'wins!')) : ''}

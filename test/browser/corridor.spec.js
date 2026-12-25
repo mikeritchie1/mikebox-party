@@ -72,7 +72,11 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await active.getByRole('button', { name: 'Horizontal wall' }).click();
     await active.getByRole('button', { name: 'Preview horizontal wall at D4' }).click();
     await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
-    await active.getByRole('button', { name: 'Place wall' }).click();
+    await active.getByRole('button', { name: 'Preview horizontal wall at E5' }).click();
+    await expect(active.getByRole('button', { name: 'Preview horizontal wall at D4' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(active.getByRole('button', { name: 'Preview horizontal wall at E5' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
+    await active.getByRole('button', { name: 'Place', exact: true }).click();
     await expect(spectator.locator('.corridor-wall.horizontal')).toHaveCount(1);
     await expect(spectator.getByRole('img', { name: /: 8 walls$/ })).toBeVisible();
     await expect(active.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(8);
