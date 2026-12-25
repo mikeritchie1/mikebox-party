@@ -51,7 +51,26 @@ test('eight phone seats stay above play and hand-only mode switches between hand
   g.players[0].hand=[];g.players[0].faceUp=[c(9),c(10)];await publish();await expect(page.locator('.sh-hand-table')).toBeVisible();await expect(page.locator('.sh-hand-table [data-card="clubs-9"]')).toBeVisible();await expect(page.locator('.hand')).toHaveCount(0);
   await page.screenshot({path:'test-results/shithead-table-hand.png'});
   await page.locator('.sh-hand-table [data-card="clubs-9"]').click();
+  await page.locator('[data-s-action="play-selected"]').click();
   await expect(page.locator('.flying-card[data-flight-kind="play"][data-visible-card="clubs-9"]')).toBeVisible();
   await expect.poll(()=>g.pile.length).toBe(1);g.actor=0;await publish();await page.locator('[data-s-action=take]').click();await expect(page.locator('.hand [data-card="clubs-9"]')).toBeVisible();await expect(page.locator('.sh-hand-table')).toHaveCount(0);
+ }finally{await context.close();await party.close();}
+});
+test('selecting matching cards in Shithead waits for Play and dims incompatible cards',async({browser})=>{
+ const party=createPartyServer({botDelay:60000});await new Promise(r=>party.http.listen(0,'127.0.0.1',r));const context=await browser.newContext({viewport:{width:1280,height:720}}),page=await context.newPage();
+ try{
+  await lobby(page,`http://127.0.0.1:${party.http.address().port}`);await start(page);
+  const g=party.rooms.get(await page.evaluate(()=>state.code)).game;
+  g.phase='play';g.actor=0;g.players[0].hand=[c(11),c(11,'hearts'),c(12)];g.pile=[];g.activity++;
+  await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  const jack=page.locator('.hand [data-card="clubs-11"]'),other=page.locator('.hand [data-card="hearts-11"]'),queen=page.locator('.hand [data-card="clubs-12"]');
+  await expect(jack).toBeEnabled();await expect(queen).toBeEnabled();
+  expect(await jack.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
+  await jack.click({position:{x:8,y:10}});await expect(jack).toHaveAttribute('aria-pressed','true');await expect(queen).toBeDisabled();await expect(other).toBeEnabled();
+  expect(g.pile).toHaveLength(0);expect(await queen.evaluate(e=>getComputedStyle(e).filter)).toContain('brightness');
+  await other.click({position:{x:8,y:10}});await expect(other).toHaveAttribute('aria-pressed','true');
+  await jack.click({position:{x:8,y:10}});await expect(jack).not.toHaveAttribute('aria-pressed','true');
+  await jack.click({position:{x:8,y:10}});await page.locator('[data-s-action="play-selected"]').click();
+  await expect.poll(()=>g.pile.length).toBe(2);expect(g.pile.map(card=>card.id).sort()).toEqual(['clubs-11','hearts-11']);
  }finally{await context.close();await party.close();}
 });

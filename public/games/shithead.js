@@ -1,5 +1,5 @@
 window.ShitheadGame=(()=>{
-  let ctx=null,gameId=null,activity=null,sending=false,planningCard=null;
+  let ctx=null,gameId=null,activity=null,sending=false,planningCard=null,selectedCards=[];
   const maxHand=(n,decks=1)=>Math.max(0,Math.floor(52*decks/Math.max(2,n))-6);
   function tileArt(){return '<div class="sh-tile-art" aria-hidden="true"><span>7<small>♣</small></span><span>10<small>♦</small></span><span>A<small>♠</small></span></div>';}
   function lobbyOptions(state,host){
@@ -11,18 +11,28 @@ window.ShitheadGame=(()=>{
     const g=ctx.state.game,planning=g.phase==='planning'&&!p.ready&&g.hand.length>0;
     const canFlip=own&&g.legal.some(a=>a.type==='flip');
     return `<div class="sh-table-cards ${own?'sh-own-table':''}" aria-label="${own?'Your':ctx.esc(p.name)+"'s"} table cards"><div class="sh-down-row">${Array.from({length:p.faceDownCount},(_,i)=>canFlip?`<button class="card-back sh-back" data-s-action="flip" data-slot="${i}" aria-label="Flip face-down card ${i+1}"></button>`:'<span class="card-back sh-back" aria-label="Face-down card"></span>').join('')}</div><div class="sh-up-row">${p.faceUp.map(c=>{
-      const playable=own&&(planning||g.source==='faceUp'&&g.legal.some(a=>a.cardIds?.includes(c.id)));
+      const playable=own&&(planning||g.source==='faceUp'&&selectable(c));
       const markup=ctx.card(c,{playable,tabletop:!own}).replace('playing-card ','playing-card sh-card ');
-      return planningCard===c.id?markup.replace('sh-card ','sh-card sh-selected '):markup;
+      return planningCard===c.id||selectedCards.includes(c.id)?markup.replace('sh-card ','sh-card sh-selected ').replace('data-action="play"','aria-pressed="true" data-action="play"'):markup;
     }).join('')}</div></div>`;
+  }
+  function selectable(c){
+    const g=ctx.state.game,all=[...g.hand,...(g.players.find(p=>p.id===ctx.state.selfId)?.faceUp||[])],first=all.find(card=>card.id===selectedCards[0]);
+    return g.legal.some(a=>a.type==='play'&&a.cardIds?.includes(c.id))&&(!first||first.rank===c.rank);
+  }
+  function selectCard(id){
+    if(!ctx)return;const g=ctx.state.game,self=g.players.find(p=>p.id===ctx.state.selfId),cards=g.source==='hand'?g.hand:g.source==='faceUp'?self?.faceUp:[];
+    const chosen=cards?.find(c=>c.id===id);if(!chosen||!selectable(chosen))return;
+    selectedCards=selectedCards.includes(id)?selectedCards.filter(cardId=>cardId!==id):[...selectedCards,id];
+    render(ctx);ctx.bindHandBrowsing();ctx.fit();
   }
   function planCard(id){
     if(!ctx)return;const g=ctx.state.game,p=g.players.find(p=>p.id===ctx.state.selfId);
     if(g.phase!=='planning'||p?.ready)return;
-    if(planningCard===id){planningCard=null;render(ctx);return;}
+    if(planningCard===id){planningCard=null;render(ctx);ctx.bindHandBrowsing();ctx.fit();return;}
     const hand=g.hand.some(c=>c.id===id),previousHand=g.hand.some(c=>c.id===planningCard);
     if(planningCard&&hand!==previousHand){const move={type:'swap',handId:hand?id:planningCard,faceUpId:hand?planningCard:id};planningCard=null;send(move);}
-    else {planningCard=id;render(ctx);ctx.fit?.();}
+    else {planningCard=id;render(ctx);ctx.bindHandBrowsing();ctx.fit();}
   }
   function status(){
     const {state,esc}=ctx,g=state.game,self=g.players.find(p=>p.id===state.selfId),actor=g.players.find(p=>p.id===g.actorId),mine=g.actorId===state.selfId;
@@ -36,7 +46,7 @@ window.ShitheadGame=(()=>{
   }
   function render(context){
     ctx=context;const {state,app,esc}=ctx,g=state.game,self=g.players.find(p=>p.id===state.selfId);
-    if(gameId!==g.id||activity!==g.activity){planningCard=null;gameId=g.id;activity=g.activity;}
+    if(gameId!==g.id||activity!==g.activity){planningCard=null;selectedCards=[];gameId=g.id;activity=g.activity;}
     const others=g.players.filter(p=>p.id!==state.selfId),top=g.pile.at(-1),canTake=g.legal.some(a=>a.type==='take'),mine=g.actorId===state.selfId;
     const hand=[...g.hand].sort((a,b)=>ctx.sortMode==='rank'?a.rank-b.rank||a.suit.localeCompare(b.suit):a.suit.localeCompare(b.suit)||a.rank-b.rank);
     const planning=g.phase==='planning',tableHand=self&&!g.hand.length&&!self.out;
@@ -50,11 +60,12 @@ window.ShitheadGame=(()=>{
       }).join('')}</div>
       <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount)}</div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack">${top?g.pile.slice(-3).map(c=>ctx.card(c,{tabletop:true})).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
       <div class="game-status" role="status">${status()}</div>
-      ${ctx.cardActionRail(`${planning&&self&&!self.ready?'<button class="rail-button" data-s-action="ready">Ready</button>':''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}`)}
-      ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>planning?!self.ready:g.source==='hand'&&g.legal.some(a=>a.cardIds?.includes(c.id))):''}
+      ${ctx.cardActionRail(`${planning&&self&&!self.ready?'<button class="rail-button" data-s-action="ready">Ready</button>':''}${selectedCards.length?'<button class="rail-button" data-s-action="play-selected">Play</button>':''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}`)}
+      ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>planning?!self.ready:g.source==='hand'&&selectable(c)):''}
       ${g.finished?ctx.resultWindow(result):''}
     </section>`;
     if(planningCard)app.querySelectorAll(`[data-card="${planningCard}"]`).forEach(c=>c.classList.add('sh-selected'));
+    for(const id of selectedCards)app.querySelectorAll(`[data-card="${CSS.escape(id)}"]`).forEach(c=>{c.classList.add('sh-selected');c.setAttribute('aria-pressed','true');});
     if(g.phase==='ace-target'&&mine)ctx.choosePlayers(g.legal.map(a=>a.targetId),id=>send({type:'target',targetId:id}),{required:true});
   }
   async function send(move){
@@ -65,6 +76,7 @@ window.ShitheadGame=(()=>{
     const button=event.target.closest('[data-s-action]');if(!button||button.disabled||!ctx)return;
     if(button.dataset.sAction==='ready')send({type:'ready'});
     if(button.dataset.sAction==='take')send({type:'take'});
+    if(button.dataset.sAction==='play-selected'&&selectedCards.length)send({type:'play',cardIds:[...selectedCards]});
     if(button.dataset.sAction==='flip')send({type:'flip',slot:+button.dataset.slot});
   });
   document.addEventListener('click',async event=>{
@@ -76,6 +88,6 @@ window.ShitheadGame=(()=>{
     if(!event.target.matches('[data-s-win]'))return;
     try{await request('set-options',{...state.options,winCondition:event.target.dataset.sWin});}catch(error){toast(error.message);}
   });
-  function help(){return `<h2 id="modal-title">Shithead · House rules</h2><ol class="rules-list"><li>Before play, you normally have 45 seconds to swap hand cards with your face-up cards. Choose one card in each row to swap. Click Ready to lock in your cards; play starts when everyone is ready or time runs out.</li><li>Each player gets three face-down cards and three face-up cards. Auto deals the largest equal hand from the rest of one or two 52-card decks; leftovers are set aside. The host can choose a smaller hand. There is no draw pile or refilling.</li><li>On your turn, play one or more cards of the same rank, matching or beating the pile. Click a card to play, or hold to browse and flick up. If you cannot play, pick up the whole pile and the next player starts.</li><li>Clear your hand first, then your face-up cards, then flip one face-down card at a time. A failed flip makes you pick up the pile and the flipped card. Clear that hand before flipping again.</li><li><b>2:</b> playable on anything; resets the pile to two. <b>5:</b> playable on anything; invisible, so the card below it still sets the rank. <b>7:</b> the next ordinary card must be seven or lower. <b>10:</b> playable on anything; burns the pile and you lead again.</li><li><b>Four in a row:</b> four consecutive cards of one rank burn the pile. The player who completes the four leads again. Fives interrupt a sequence of another rank.</li><li><b>Ace:</b> choose an opponent. Only A, 2, 5 or 10 can defend. An ace or five sends it back to the other person in the same pair. A two ends the exchange and resumes clockwise play; a ten burns and lets its player lead. Picking up also ends the exchange. Seven cannot defend an ace.</li><li>You are out immediately when all your hand and table cards are gone, even after an ace or five. A returned attack skips an out player and goes clockwise to the next remaining opponent. Finished players skip future turns. By default, the first player to clear all their cards wins and the game ends. The host can instead choose “Last player left loses” to continue until one player remains with cards.</li><li>Turns last 20 seconds by default; the lobby can change or disable turn timers. A timeout picks up the pile; on an empty pile, a card is played for you. Face-down cards stay hidden until played.</li></ol><button class="button dark full" data-action="close">Got it</button>`;}
-  return {tileArt,lobbyOptions,render,help,planCard,unmount(){ctx=null;planningCard=null;gameId=null;activity=null;}};
+  function help(){return `<h2 id="modal-title">Shithead · House rules</h2><ol class="rules-list"><li>Before play, you normally have 45 seconds to swap hand cards with your face-up cards. Choose one card in each row to swap. Click Ready to lock in your cards; play starts when everyone is ready or time runs out.</li><li>Each player gets three face-down cards and three face-up cards. Auto deals the largest equal hand from the rest of one or two 52-card decks; leftovers are set aside. The host can choose a smaller hand. There is no draw pile or refilling.</li><li>On your turn, play one or more cards of the same rank, matching or beating the pile. Select one or more matching cards, then press Play. Tap a selected card again to deselect it. If you cannot play, pick up the whole pile and the next player starts.</li><li>Clear your hand first, then your face-up cards, then flip one face-down card at a time. A failed flip makes you pick up the pile and the flipped card. Clear that hand before flipping again.</li><li><b>2:</b> playable on anything; resets the pile to two. <b>5:</b> playable on anything; invisible, so the card below it still sets the rank. <b>7:</b> the next ordinary card must be seven or lower. <b>10:</b> playable on anything; burns the pile and you lead again.</li><li><b>Four in a row:</b> four consecutive cards of one rank burn the pile. The player who completes the four leads again. Fives interrupt a sequence of another rank.</li><li><b>Ace:</b> choose an opponent. Only A, 2, 5 or 10 can defend. An ace or five sends it back to the other person in the same pair. A two ends the exchange and resumes clockwise play; a ten burns and lets its player lead. Picking up also ends the exchange. Seven cannot defend an ace.</li><li>You are out immediately when all your hand and table cards are gone, even after an ace or five. A returned attack skips an out player and goes clockwise to the next remaining opponent. Finished players skip future turns. By default, the first player to clear all their cards wins and the game ends. The host can instead choose “Last player left loses” to continue until one player remains with cards.</li><li>Turns last 20 seconds by default; the lobby can change or disable turn timers. A timeout picks up the pile; on an empty pile, a card is played for you. Face-down cards stay hidden until played.</li></ol><button class="button dark full" data-action="close">Got it</button>`;}
+  return {tileArt,lobbyOptions,render,help,planCard,selectCard,unmount(){ctx=null;planningCard=null;selectedCards=[];gameId=null;activity=null;}};
 })();

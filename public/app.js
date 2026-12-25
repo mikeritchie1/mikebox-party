@@ -1345,7 +1345,7 @@ function renderShitheadGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.ShitheadGame.render({app,state,request,esc,avatar,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,fit:fitGameLayout});
+  window.ShitheadGame.render({app,state,request,esc,avatar,cardActionRail,discardPile,choosePlayers,host:host(),offset:serverClockOffset,toast,card,renderCardHand,timerBar,sortMode,handOnly,resultWindow,resultPeople,bindHandBrowsing,fit:fitGameLayout});
   bindHandBrowsing();observeGameLayout();
 }
 function renderLoveLetterGame(){
@@ -1517,7 +1517,7 @@ document.addEventListener('click', async event => {
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
     if (action === 'play') {
       if(state.gameId==='love-letter'){window.LoveLetterGame.selectCard(button.dataset.card);return;}
-      if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else await request('move',{type:'play',cardIds:[button.dataset.card]});return;}
+      if(state.gameId==='shithead'){if(state.game.phase==='planning')window.ShitheadGame.planCard(button.dataset.card);else window.ShitheadGame.selectCard(button.dataset.card);return;}
       clearPlayerPicker();
       const moves=state.game.legal.filter(a=>a.cardId===button.dataset.card);
       const move=moves[0],defend=moves.find(a=>a.type==='defend'),passOn=moves.find(a=>a.type==='pass-on');
