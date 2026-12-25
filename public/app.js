@@ -789,19 +789,30 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   }
   const flipDiscard=kind==='discard'&&renderCard!==opponentCardBack&&c?.rank!==undefined;
   if(kind==='discard')renderCard=opponentCardBack;
-  const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
-  const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
+  const matchDeal=kind==='deal'&&state.gameId==='shithead'&&target?.matches('.playing-card')&&c;
+  const template=document.createElement('template');if(!matchDeal)template.innerHTML=renderCard(c,{tabletop:true});
+  const node=matchDeal?target.cloneNode(true):template.content.firstElementChild;
+  if(matchDeal){
+    node.classList.remove('draw-arriving','playable','sh-selected');node.removeAttribute('disabled');node.removeAttribute('data-card');node.removeAttribute('data-visible-card');
+    const copy=(from,to,properties)=>{const style=getComputedStyle(from);for(const property of properties)to.style.setProperty(property,style.getPropertyValue(property));};
+    copy(target,node,['background','border-color','border-radius','color','font-family']);
+    const originals=target.querySelectorAll('.card-corner,.card-corner small,.card-center'),copies=node.querySelectorAll('.card-corner,.card-corner small,.card-center');
+    originals.forEach((original,index)=>copy(original,copies[index],['font-size','font-family','font-weight','line-height','top','right','bottom','left','gap','color']));
+  }
+  node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
   if(target?.matches('.hand .playing-card')&&!node.classList.contains('card-back'))node.style.filter=getComputedStyle(target).filter;
   const covered=target?.classList.contains('cover-card');
-  const sourceSized=kind==='collect'||kind==='deal',width=sourceSized?from.w:covered?target.offsetWidth:to.w,height=sourceSized?from.h:covered?target.offsetHeight:to.h;
-  const angle=covered?Math.atan2(new DOMMatrix(getComputedStyle(target).transform).b,new DOMMatrix(getComputedStyle(target).transform).a)*180/Math.PI:0;
+  const pileTarget=kind==='play'&&state.gameId==='shithead'&&target?.closest('.sh-pile-stack');
+  const rotated=covered||pileTarget;
+  const sourceSized=kind==='collect'||kind==='deal'&&!matchDeal,width=sourceSized?from.w:matchDeal||rotated?target.offsetWidth:to.w,height=sourceSized?from.h:matchDeal||rotated?target.offsetHeight:to.h;
+  const angle=rotated?Math.atan2(new DOMMatrix(getComputedStyle(target).transform).b,new DOMMatrix(getComputedStyle(target).transform).a)*180/Math.PI:0;
   const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
   Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
   const dx=from.x+from.w/2-to.x-to.w/2,dy=from.y+from.h/2-to.y-to.h/2;
   const start=`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`;
   node.style.opacity=delay?'0':'1';
-  const finalScale=`scale(${covered?target.offsetWidth/width:to.w/width},${covered?target.offsetHeight/height:to.h/height})`;
+  const finalScale=`scale(${matchDeal||rotated?target.offsetWidth/width:to.w/width},${matchDeal||rotated?target.offsetHeight/height:to.h/height})`;
   const frames=[{transform:start,opacity:1}];
   if(kind==='play'&&state.gameId==='shithead')frames.push({transform:`translate(${dx*.35}px,${dy*.35}px) rotate(${angle}deg) ${finalScale}`,opacity:1,offset:.65});
   frames.push({transform:`translate(0,0) rotate(${angle}deg) ${finalScale}`,opacity:1});

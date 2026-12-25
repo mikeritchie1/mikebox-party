@@ -29,6 +29,8 @@ body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="waiting"] :is(.han
 body.in-game :is(.sh-game,.ll-game)[data-opening] .hand .playing-card{pointer-events:none}
 body.in-game :is(.sh-game,.ll-game)[data-opening=""] .hand .playing-card{pointer-events:auto}
 body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="dealing"] .hand .playing-card{filter:none!important}
+body.in-game .game-page.sh-game:is([data-opening="dealing"],[data-phase="planning"]) .hand .playing-card:not(.playable):not(.hand-preview),body.in-game .game-page.sh-game:is([data-opening="dealing"],[data-phase="planning"]) .sh-own-table .playing-card:disabled{filter:none!important;opacity:1}
+body.in-game .sh-game:is([data-opening="dealing"],[data-phase="planning"]) .hand .playing-card:disabled:not(.trump-card){background:#fffbed}
 @keyframes sh-opening-deal{from{opacity:0;transform:translateY(-22px) scale(.8)}to{opacity:1;transform:none}}
 body.in-game .game-page .game-status{padding:0 8px;transform:none;align-self:center}
 body.in-game .battlefield{align-items:flex-end;padding-top:0;padding-bottom:var(--battle-bottom-gap,10px)}

@@ -531,6 +531,7 @@ test('taking in Shithead and Durak is announced before the move and pauses with 
   else Object.assign(g,{phase:'defend',actor:0,attacker:1,defender:0,attackers:[1],taking:false,passed:[],table:[{attack:card,defense:null}]});
   g.activity++;await ask(host,'update-profile',{name:'Host',avatar:'fox'});
   assert.equal((await ask(host,'move',{type:'take'})).ok,true);
+  assert.ok(room.pendingTake.endsAt-Date.now()>350);
   assert.equal(host.state.takingPlayerId,id);assert.equal(gameId==='shithead'?g.pile.length:g.taking,gameId==='shithead'?1:false);
   assert.equal((await ask(host,'move',{type:'take'})).ok,false);
   await ask(host,'pause-game');await new Promise(resolve=>setTimeout(resolve,350));

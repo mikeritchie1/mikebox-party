@@ -192,7 +192,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     room.botPlan = null;
     room.lastBotMove = null;
   }
-  function scheduleTake(room,id,remaining=Math.max(1,Math.round(900*timerScale))) {
+  function scheduleTake(room,id,remaining=Math.max(1,Math.round(1500*timerScale))) {
     const game=room.game,activity=game.activity;
     room.pendingTake={id,game,activity,endsAt:Date.now()+remaining};
     clearTimeout(room.turnTimer);clearTimeout(room.botTimer);

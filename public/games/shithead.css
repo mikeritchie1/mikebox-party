@@ -139,5 +139,5 @@ body.in-game .sh-game .sh-own-table{width:calc(var(--sh-card-w)*3 + 28px)}
 body.in-game .sh-game .sh-own-table :is(.sh-down-row,.sh-up-row){gap:14px}
 body.in-game .sh-game .sh-opponent .sh-back{background-image:var(--back-pattern);border-color:#f8edda}
 body.in-game .sh-game .sh-opponent .sh-back::before{display:none}
-body.in-game .sh-game .sh-pile-stack > .table-card{transform:none}
+body.in-game .sh-game .sh-pile-stack > .table-card{transform:translate(var(--sh-pile-x),var(--sh-pile-y)) rotate(var(--sh-pile-angle))}
 body.in-game .sh-game .sh-deck-placeholder{height:calc(var(--pile-card-w,60px)*1.43)}

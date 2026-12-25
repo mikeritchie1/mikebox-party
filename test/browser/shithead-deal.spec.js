@@ -21,7 +21,9 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await page.getByRole('button',{name:'Resume',exact:true}).click();
   const revealing=page.locator('.flying-card[data-flight-kind="deal"][data-flip="draw"]').first();
   await expect(revealing).toBeAttached();await expect(revealing.locator('.flight-flip-side.card-back')).toHaveCount(1);
-  expect(await revealing.evaluate(node=>Math.abs(parseFloat(node.style.width)-document.querySelector('.draw-pile .card-back').offsetWidth))).toBeLessThanOrEqual(1);
+  expect(await revealing.evaluate(node=>{const target=document.querySelector(`[data-visible-card="${node.dataset.dealCard}"], .hand [data-card="${node.dataset.dealCard}"], .sh-own-table [data-card="${node.dataset.dealCard}"]`);return Math.abs(parseFloat(node.style.width)-target.offsetWidth);})).toBeLessThanOrEqual(1);
+  await expect.poll(()=>page.evaluate(()=>[...document.querySelectorAll('.flying-card[data-deal-card]')].some(node=>document.querySelector(`.hand [data-card="${node.dataset.dealCard}"]`)))).toBe(true);
+  expect(await page.evaluate(()=>{const flight=[...document.querySelectorAll('.flying-card[data-deal-card]')].find(node=>document.querySelector(`.hand [data-card="${node.dataset.dealCard}"]`)),target=document.querySelector(`.hand [data-card="${flight.dataset.dealCard}"]`);return ['.card-corner','.card-center'].every(selector=>getComputedStyle(flight.querySelector(selector)).fontSize===getComputedStyle(target.querySelector(selector)).fontSize)&&getComputedStyle(flight).filter==='none'&&getComputedStyle(target).filter==='none';})).toBe(true);
   await expect(page.locator('.flying-card[data-flight-kind="unused"]')).toBeAttached();
   await expect(page.locator('.flying-card[data-flight-kind="unused"] .sh-moving-count')).toHaveText('36');
   const discardBefore=await page.locator('.discard-pile').boundingBox();
@@ -35,6 +37,7 @@ test('Shithead deals from a temporary deck and sends leftovers to discard',async
   await expect(page.locator('.sh-opponent .opponent-count')).toHaveText('2');
   await expect(page.locator('.sh-own-table .sh-down-row .card-back')).toHaveCount(3);
   await expect(page.locator('.sh-own-table .sh-up-row .playing-card')).toHaveCount(3);
+  await expect(page.locator('.sh-own-table .sh-up-row .playing-card').first()).toHaveCSS('filter','none');
   await expect(page.locator('.hand .playing-card:visible')).toHaveCount(2);
   await expect(page.locator('.hand .playing-card.playable').first()).toHaveCSS('outline-color','rgb(121, 216, 152)');
   await expect(page.locator('.sh-own-table .sh-up-row .playing-card.playable').first()).toHaveCSS('outline-color','rgb(121, 216, 152)');

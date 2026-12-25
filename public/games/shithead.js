@@ -26,6 +26,11 @@ window.ShitheadGame=(()=>{
     selectedCards=selectedCards.includes(id)?selectedCards.filter(cardId=>cardId!==id):[...selectedCards,id];
     syncCardSelection(selectedCards);render(ctx);ctx.bindHandBrowsing();ctx.fit();
   }
+  function pileCard(c){
+    const hash=[...c.id].reduce((value,char)=>(value*31+char.charCodeAt(0))>>>0,0);
+    const angle=[-8,-5,5,8][hash%4],x=(hash>>>3)%7-3,y=(hash>>>6)%5-2;
+    return ctx.card(c,{tabletop:true}).replace('data-visible-card=',`style="--sh-pile-angle:${angle}deg;--sh-pile-x:${x}px;--sh-pile-y:${y}px" data-visible-card=`);
+  }
   function planCard(id){
     if(!ctx)return;const g=ctx.state.game,p=g.players.find(p=>p.id===ctx.state.selfId);
     if(g.phase!=='planning'||p?.ready)return;
@@ -55,12 +60,12 @@ window.ShitheadGame=(()=>{
     const winner=g.players.find(p=>p.id===g.winner);
     const loser=g.players.find(p=>p.id===g.loser);
     const result=winner?ctx.resultPeople([winner.id],'wins!'):loser?ctx.resultPeople([loser.id],'is the Shithead!'):ctx.resultPeople(g.winners,'Everyone is out!');
-    app.innerHTML=`<section class="game-page sh-game ${planning?'sh-planning':''} ${tableHand?'sh-table-hand':''} ${!self?'sh-spectating':''}" data-opening="${state.opening?.phase||''}" style="--sh-seats:${g.players.length}">
+    app.innerHTML=`<section class="game-page sh-game ${planning?'sh-planning':''} ${tableHand?'sh-table-hand':''} ${!self?'sh-spectating':''}" data-opening="${state.opening?.phase||''}" data-phase="${g.phase}" style="--sh-seats:${g.players.length}">
       <div class="opponents sh-opponents player-roster" style="--opponent-count:${Math.max(1,others.length)}">${others.map(p=>{
         const seat=state.players.find(s=>s.id===p.id);
         return `<article class="opponent sh-opponent ${!state.opening&&p.id===g.actorId?'current-player':''} ${p.out?'sh-out':''}" data-player-id="${p.id}"><div class="opponent-identity"><strong>${esc(p.name)}</strong><span class="sh-avatar">${ctx.avatar(seat,state.players.indexOf(seat))}${planning&&p.ready?'<span class="sh-ready-badge" aria-label="Ready">&#128077;</span>':''}</span></div><div class="opponent-cards" aria-label="${hideOpeningCounts?0:p.count} cards">${Array.from({length:Math.min(p.count,12)},()=>'<i aria-hidden="true"></i>').join('')}<span class="opponent-count">${hideOpeningCounts?0:p.count}</span></div>${tables(p)}${ctx.timerBar(p.id)}${ctx.host&&!seat.bot&&!seat.connected?`<button class="sh-replace" data-action="replace" data-id="${p.id}">Replace with bot</button>`:''}</article>`;
       }).join('')}</div>
-      <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount+(state.opening?0:g.unusedCount))}<div class="pile-area sh-deck-space" ${!state.opening?'aria-hidden="true"':''}>${state.opening?`<div class="draw-pile"><div class="card-back"><span class="pile-count" aria-label="Cards in deck">${state.deckSize}</span></div></div>`:'<div class="sh-deck-placeholder"></div>'}</div></div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack ${selectedCards.length?'sh-pile-target':''}" ${selectedCards.length?'role="button" tabindex="0" aria-label="Play selected cards to pile"':''}>${top?g.pile.slice(-3).map(c=>ctx.card(c,{tabletop:true})).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
+      <i class="table-size-probe" aria-hidden="true"></i><div class="game-table"><div class="table-center"><div class="piles-group">${ctx.discardPile(g.burnedCount+(state.opening?0:g.unusedCount))}<div class="pile-area sh-deck-space" ${!state.opening?'aria-hidden="true"':''}>${state.opening?`<div class="draw-pile"><div class="card-back"><span class="pile-count" aria-label="Cards in deck">${state.deckSize}</span></div></div>`:'<div class="sh-deck-placeholder"></div>'}</div></div><div class="battlefield sh-pile" aria-label="Play pile">${self&&!(ctx.handOnly&&tableHand)?`<div class="sh-own-table-area">${tables(self,true)}</div>`:''}<div class="sh-pile-stack ${selectedCards.length?'sh-pile-target':''}" ${selectedCards.length?'role="button" tabindex="0" aria-label="Play selected cards to pile"':''}>${top?g.pile.slice(-3).map(pileCard).join(''):'<div class="empty-pile"></div>'}</div></div></div></div>
       <div class="game-status" role="status">${status()}</div>
       ${ctx.cardActionRail(state.opening?'':`${planning&&self&&!self.ready?'<button class="rail-button" data-s-action="ready">Ready</button>':''}${canTake?'<button class="rail-button take-button" data-s-action="take">Take</button>':''}${selectedCards.length?'<button class="rail-button" data-s-action="play-selected">Play</button>':''}`)}
       ${self?tableHand&&ctx.handOnly?`<div class="hand-section sh-table-hand-section">${ctx.timerBar(state.selfId,true)}<div class="sh-hand-table">${tables(self,true)}</div></div>`:ctx.renderCardHand(hand,c=>!state.opening&&(planning?!self.ready:g.source==='hand'&&selectable(c)),!state.opening&&(planning&&!self.ready||g.phase==='play'&&mine&&g.source==='hand')?'sh-hand-active':''):''}
@@ -92,7 +97,7 @@ window.ShitheadGame=(()=>{
       const face=entry.zone==='faceUp'?game.players.find(p=>p.id===entry.playerId)?.faceUp[entry.slot]:own&&entry.zone==='hand'?game.hand.find(c=>c.id===entry.cardId):null;
       const origin=hidden?{...to,y:-to.h-16}:from;
       const flight=ctx.fly(face,origin,to,'deal',Math.max(0,starts-elapsed),target,face?ctx.card:opponentCardBack,620*scale,face?'draw':null);
-      if(flight){flight.arrivalOf=game.id;flight.shOpening=true;if(elapsed>starts)for(const animation of flight.node.getAnimations())animation.currentTime=elapsed-starts;if(state.paused)for(const animation of flight.node.getAnimations())animation.pause();}
+      if(flight){if(face)flight.node.dataset.dealCard=face.id;flight.arrivalOf=game.id;flight.shOpening=true;if(elapsed>starts)for(const animation of flight.node.getAnimations())animation.currentTime=elapsed-starts;if(state.paused)for(const animation of flight.node.getAnimations())animation.pause();}
     });
     const dealEnd=rawDeal*scale;
     if(game.unusedCount&&elapsed<total){
