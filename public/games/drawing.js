@@ -152,7 +152,7 @@ window.DrawingGame=(()=>{
     const button=(direction,label,action)=>`<button class="rail-button booklet-nav booklet-${direction}" ${r?'data-book':'data-turn'}="${action}">${label}</button>`;
     const owner=r?.ownerId || (composing && g.bookletOwners[ctx.state.selfId]);
     const binding=owner?` data-book-owner="${ctx.esc(owner)}" style="--book-color:${bookColor(owner)}"`:'';
-    return `<div class="drawing-workspace has-booklet-nav">${back?button('back','Back','back'):''}<div class="drawing-page"${binding}><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer"><span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining"><i></i></div>':''}</div>${next?button('next',finish?'Finish':'Next',finish?'finish-book':'next'):''}${entry}</div>`;
+    return `<div class="drawing-workspace has-booklet-nav">${back?button('back','Back','back'):''}<div class="drawing-page"${binding}><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer"><span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining" hidden><i></i></div>':''}</div>${next?button('next',finish?'Finish':'Next',finish?'finish-book':'next'):''}${entry}</div>`;
   }
   function bookColor(id){
     return ctx.seatColor(id);
@@ -185,7 +185,8 @@ window.DrawingGame=(()=>{
     return `<div class="book-cover" data-book-owner="${ctx.esc(id)}" style="--book-color:${bookColor(id)}"><div class="cover-label"><span class="drawing-seat-avatar">${bookletAvatar(id)}${mark}${volunteerBadge(id)}</span><h2>${ctx.esc(owner.name)}'s booklet</h2></div></div>`;
   }
   function heldBooklet(owner,action='') {
-    const timer=ctx.state.game.timer?'<div class="drawing-page-timer held-booklet-timer" role="timer" aria-label="Time remaining"><i></i></div>':'';
+    const g=ctx.state.game;
+    const timer=g.timer&&['text','drawing'].includes(g.phase)?'<div class="drawing-page-timer held-booklet-timer" role="timer" aria-label="Time remaining" hidden><i></i></div>':'';
     return `<div class="held-booklet held-cover">${cover(owner)}${timer}</div>${action}`;
   }
   function revealedPage(reveal,g){
@@ -217,7 +218,7 @@ window.DrawingGame=(()=>{
   }
   function tick(){
     const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timers=ctx.app.querySelectorAll('.drawing-page-timer');
-    for(const timer of timers){timer.hidden=!ctx.state.game.timer;timer.setAttribute('aria-label',Number.isFinite(seconds)?`${seconds} seconds remaining`:'No time limit');timer.classList.toggle('urgent',seconds<=10);timer.querySelector('i').style.transform=`scaleX(${Math.min(1,remaining/(ctx.state.game.timer?.duration||1))})`;}
+    for(const timer of timers){timer.hidden=!ctx.state.game.timer||!['text','drawing'].includes(ctx.state.game.phase);timer.setAttribute('aria-label',Number.isFinite(seconds)?`${seconds} seconds remaining`:'No time limit');timer.classList.toggle('urgent',seconds<=10);timer.querySelector('i').style.transform=`scaleX(${Math.min(1,remaining/(ctx.state.game.timer?.duration||1))})`;}
     const ready=ctx.app.querySelector('#drawing-ready');
     if(ready)ready.disabled=pending||seconds===0||ctx.state.game.phase==='settling';
     if(seconds===0){const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=true;}

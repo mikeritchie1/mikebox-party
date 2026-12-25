@@ -651,7 +651,7 @@ body.drawing-theme .drawing-game.is-focused > .drawing-actions {
 .drawing-game.is-focused .drawing-actions > .drawing-ready {
   position:static;transform:none;grid-row:3;grid-column:1;margin:0;justify-self:center;
 }
-.held-booklet > .held-booklet-timer {top:0;bottom:auto;z-index:2;border-radius:5px 12px 0 0}
+.held-booklet > .held-booklet-timer {top:-10px;bottom:auto;z-index:2;border-radius:3px}
 .drawing-game:is(.booklet-turning,.booklet-opening) :is(.booklet-nav,.drawing-actions > .rail-button:not([data-book="start-book"])) {pointer-events:none}
 .drawing-game:is(.booklet-turning,.booklet-opening,.booklet-closing) .drawing-ready {pointer-events:none}
 .held-booklet {
