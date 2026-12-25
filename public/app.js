@@ -120,26 +120,30 @@ socket.on('time-up', () => {
   });
 });
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
+function playMenuSound(menu) {
+  if (!roomVoice.soundOn || audioContext?.state !== 'running') return;
+  const start=audioContext.currentTime,duration=menu ? .12 : .075;
+  const tone=audioContext.createOscillator(),volume=audioContext.createGain();
+  tone.type='triangle';
+  tone.frequency.setValueAtTime(menu?440:720,start);
+  tone.frequency.exponentialRampToValueAtTime(menu?660:480,start+duration);
+  volume.gain.setValueAtTime(.001,start);
+  volume.gain.exponentialRampToValueAtTime(.09,start+.008);
+  volume.gain.exponentialRampToValueAtTime(.001,start+duration);
+  tone.connect(volume).connect(soundOutput);
+  tone.start(start);tone.stop(start+duration);
+  tone.onended=()=>{tone.disconnect();volume.disconnect();};
+}
 document.addEventListener('click', async event => {
-  const control=event.target.closest('button, summary, [role="button"], .site-header a, dialog a');
-  if(!control||control.matches(':disabled,[aria-disabled="true"]')||event.defaultPrevented)return;
+  const control=event.target.closest('button, summary, a[href], input:is([type="button"],[type="submit"],[type="reset"],[type="checkbox"],[type="radio"]), select, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
+  if(!control||control.matches(':disabled')||control.closest('[aria-disabled="true"], [inert]')||event.defaultPrevented)return;
   const menu=control.matches('.game-tile, summary, a, [data-action="back"], [data-action="close"], [data-action="rules"], [data-action="how"], [data-ll-reference]');
   await unlockAudio();
   if (control.matches('[data-action="emoji"]')) {
     playSound(reactionSoundBuffer);
     return;
   }
-  if(audioContext?.state!=='running')return;
-  const start=audioContext.currentTime,duration=menu ? .10 : .045;
-  const tone=audioContext.createOscillator(),volume=audioContext.createGain();
-  tone.frequency.setValueAtTime(menu?440:720,start);
-  tone.frequency.exponentialRampToValueAtTime(menu?660:420,start+duration);
-  volume.gain.setValueAtTime(.001,start);
-  volume.gain.exponentialRampToValueAtTime(.055,start+.006);
-  volume.gain.exponentialRampToValueAtTime(.001,start+duration);
-  tone.connect(volume).connect(soundOutput);
-  tone.start(start);tone.stop(start+duration);
-  tone.onended=()=>{tone.disconnect();volume.disconnect();};
+  playMenuSound(menu);
 },true);
 function knockoutSound() {
   const start=audioContext.currentTime,end=start+.22;
