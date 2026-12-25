@@ -20,6 +20,8 @@ test('players choose valid transfer targets and a chained joker returns the next
       await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeVisible();await page.getByRole('button',{name:'Ready',exact:true}).click();
       await expect(page.getByRole('button',{name:'Ready',exact:true})).toHaveAttribute('aria-pressed','true');
     }
+    const spectatorContext=await browser.newContext();contexts.push(spectatorContext);const spectator=await spectatorContext.newPage();
+    const code=await pages[0].locator('.room-code').innerText();await spectator.goto(`${base}/?watch=${code}`);
     await pages[0].getByRole('button',{name:'Play game'}).click();await expect(pages[1].locator('.hand')).toBeVisible();
     const room=[...party.rooms.values()][0],game=createGame(room.players);room.game=game;
     const hands=[[c(10)],[j('black'),{id:'spades-9',suit:'spades',rank:9}],[j('red'),c(11),c(12)],[c(8),c(9)]];
@@ -30,11 +32,14 @@ test('players choose valid transfer targets and a chained joker returns the next
     await pages[1].locator('[data-card=joker-black]').click();await pages[1].locator('[data-action=durak-play-selected]').click();
     await expect(pages[1].locator('[data-player-choice]')).toHaveCount(2);
     await expect(pages[0].locator('.choice-player')).toHaveCount(2);
+    await expect(spectator.locator('.choice-player')).toHaveCount(2);
+    await expect(spectator.locator('[data-player-choice]')).toHaveCount(0);
     await expect(pages[0].locator('[data-player-choice]')).toHaveCount(0);
     await expect(pages[0].locator('.choice-player').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(pages[1].locator(`[data-player-choice="${ids[0]}"]`)).toHaveCount(0);
     await pages[1].locator(`[data-player-choice="${ids[2]}"]`).click();
     await expect(pages[0].locator(`.choice-player[data-choice-id="${ids[2]}"]`)).toHaveClass(/chosen/);
+    await expect(spectator.locator(`.choice-player[data-choice-id="${ids[2]}"]`)).toHaveClass(/chosen/);
     await expect(pages[0].locator(`.choice-player[data-choice-id="${ids[2]}"] .avatar`)).toHaveCSS('animation-name','choice-bounce');
     await expect(pages[0].locator(`.choice-player[data-choice-id="${ids[3]}"]`)).toHaveCSS('filter','brightness(0.42)');
     expect(room.game.defender).toBe(1);

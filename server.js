@@ -218,13 +218,18 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       choice.selectedId=move.targetId;choice.selectedAt=Date.now();emitPlayerChoice(room);
       room.choiceTimer=setTimeout(()=>{
         if(room.game!==game||room.playerChoice!==choice||game.activity!==choice.activity){if(room.playerChoice===choice){clearPlayerChoice(room);broadcast(room);}return;}
-        clearPlayerChoice(room);
-        try{(engine(room).submitMove||engine(room).act)(game,id,move,context(room));waitForShitheadCardFlight(room,move);}
-        catch(error){console.error('Bot target choice failed:',error);}
-        if(game.activity!==choice.activity)room.resumeClock=null;
-        room.botPlan=null;room.lastBotMove={game,activity:game.activity,id,type:move.type};broadcast(room);
+        // Start the shared return animation before resolving the bot's move.
+        room.playerChoice=null;emitPlayerChoice(room);
+        room.choiceTimer=setTimeout(()=>{
+          if(room.game!==game||game.activity!==choice.activity){room.choiceHold=false;broadcast(room);return;}
+          room.choiceHold=false;
+          try{(engine(room).submitMove||engine(room).act)(game,id,move,context(room));waitForShitheadCardFlight(room,move);}
+          catch(error){console.error('Bot target choice failed:',error);}
+          if(game.activity!==choice.activity)room.resumeClock=null;
+          room.botPlan=null;room.lastBotMove={game,activity:game.activity,id,type:move.type};broadcast(room);
+        },Math.max(1,Math.round(400*timerScale)));room.choiceTimer.unref();
       },Math.max(1,Math.round(1250*timerScale)));room.choiceTimer.unref();
-    },Math.max(1,Math.round(900*timerScale)));room.choiceTimer.unref();
+    },Math.max(1,Math.round(1500*timerScale)));room.choiceTimer.unref();
   }
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
@@ -493,7 +498,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       choice.selectedId=data.id;choice.selectedAt=Date.now();room.choiceHold=true;
       if(room.turnEndsAt){room.resumeClock={duration:room.turnDuration,remaining:Math.max(1,room.turnEndsAt-Date.now()),alarmPlayed:false};clearTimeout(room.turnTimer);room.turnEndsAt=null;}
       clearTimeout(room.botTimer);emitPlayerChoice(room);broadcast(room);
-      room.choiceTimer=setTimeout(()=>{if(room.playerChoice!==choice)return;room.choiceHold=false;room.playerChoice=null;emitPlayerChoice(room);broadcast(room);},1250);room.choiceTimer.unref();
+      room.choiceTimer=setTimeout(()=>{if(room.playerChoice!==choice)return;room.playerChoice=null;emitPlayerChoice(room);room.choiceTimer=setTimeout(()=>{room.choiceHold=false;broadcast(room);},400);room.choiceTimer.unref();},1250);room.choiceTimer.unref();
       return {};
     });
     on('player-choice-cancel', () => {const {room,player}=current();if(room.playerChoice?.actorId===player.id&&!room.choiceHold){clearPlayerChoice(room);broadcast(room);}return {};});

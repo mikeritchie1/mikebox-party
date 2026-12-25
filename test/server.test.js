@@ -57,7 +57,8 @@ test('player choices are shared, validated and held before play resumes',async t
  const selected=new Promise(resolve=>host.once('player-choice',resolve));
  assert.equal((await ask(guest,'player-choice-select',{id:target})).ok,true);assert.equal((await selected).selectedId,target);
  assert.equal((await ask(guest,'move',{type:'transfer',cardId:'joker-black',targetId:target})).ok,false);
- await new Promise(resolve=>setTimeout(resolve,1320));assert.equal(room.playerChoice,null);assert.equal(room.choiceHold,false);
+ await new Promise(resolve=>setTimeout(resolve,1320));assert.equal(room.playerChoice,null);assert.equal(room.choiceHold,true);
+ await new Promise(resolve=>setTimeout(resolve,400));assert.equal(room.choiceHold,false);
  assert.equal((await ask(guest,'move',{type:'transfer',cardId:'joker-black',targetId:target})).ok,true);
 });
 

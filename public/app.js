@@ -1245,7 +1245,7 @@ document.addEventListener('click',event=>{
   if(!button||!picker||picker.selecting||!picker.ids.includes(button.dataset.playerChoice))return;
   event.preventDefault();event.stopImmediatePropagation();
   const id=button.dataset.playerChoice;picker.selecting=true;
-  Promise.resolve(picker.openPromise).then(()=>request('player-choice-select',{id})).then(()=>new Promise(resolve=>setTimeout(resolve,1300))).then(()=>{
+  Promise.resolve(picker.openPromise).then(()=>request('player-choice-select',{id})).then(()=>new Promise(resolve=>setTimeout(resolve,1700))).then(()=>{
     if(playerPicker===picker)playerPicker=null;
     return picker.select(id);
   }).catch(error=>{picker.selecting=false;toast(error.message);});
