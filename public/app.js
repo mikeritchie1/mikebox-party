@@ -249,8 +249,8 @@ function setSpectatorsOpen(open) {
 }
 function voiceButtons(){
   const sound = roomVoice.soundOn, mic = roomVoice.microphoneOn;
-  return `<button class="icon-button voice-toggle" data-action="toggle-sound" aria-label="Sound" title="Sound ${sound?'on':'off'}" aria-pressed="${sound}">${sound?'&#128266;':'&#128263;'}</button>
-    <button class="icon-button voice-toggle" data-action="toggle-mic" aria-label="Microphone" title="Microphone ${mic?'on':'off'}" aria-pressed="${mic}">&#127908;</button>`;
+  return `<button class="icon-button voice-toggle" data-action="toggle-sound" aria-label="Sound" title="Sound ${sound?'on':'off'}" aria-pressed="${sound}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/>${sound?'<path d="M16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/>':'<path d="m16 9 5 6m0-6-5 6"/>'}</svg></button>
+    <button class="icon-button voice-toggle" data-action="toggle-mic" aria-label="Microphone" title="Microphone ${mic?'on':'off'}" aria-pressed="${mic}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/>${mic?'':'<path d="M3 3l18 18"/>'}</svg></button>`;
 }
 function skinPicker() { return `<div class="voice-controls">${voiceButtons()}</div><div class="customization-control ${skinMenuOpen?'expanded':''} ${gameSkinsOpen?'skins-expanded':''}"><button class="icon-button customization-toggle" data-action="skin-toggle" aria-label="${skinMenuOpen?'Close customization':'Customization'}" aria-expanded="${skinMenuOpen}">${icon('settings',21)}</button><div class="customization-games" ${!skinMenuOpen?'inert':''} aria-hidden="${!skinMenuOpen}"><button class="game-skins-toggle" data-action="game-skins" aria-label="Durak skins" aria-expanded="${gameSkinsOpen}"><span aria-hidden="true">♠</span></button><div class="custom-skin-row" ${!skinMenuOpen||!gameSkinsOpen?'inert':''} aria-hidden="${!skinMenuOpen||!gameSkinsOpen}">${cardSkins.map(s=>`<button class="skin-option" data-skin="${s.id}" data-action="choose-skin" aria-label="${s.name}" aria-pressed="${s.id===cardSkin}"><span class="skin-swatch"></span><small>${s.name}</small></button>`).join('')}</div></div></div>`; }
 function setSkinMenu(open) {
@@ -1459,14 +1459,9 @@ document.body.classList.toggle('phone-device', /Android|iPhone|iPod|iPad/i.test(
 const portrait=matchMedia('(orientation: portrait)');
 function sidewaysStage(){
   const classes=document.body.classList;
-  return portrait.matches&&innerWidth<=1100&&classes.contains('phone-device')&&(classes.contains('in-game')||classes.contains('drawing-playing'));
+  return portrait.matches&&innerWidth<=1100&&classes.contains('phone-device');
 }
-orientationNotice.innerHTML=`${icon('rotate',48)}<strong>Turn your phone sideways</strong><button class="button" data-action="fullscreen">Fullscreen</button>`;
-function updateOrientation(){
-  const rotate=state?.status==='playing'&&portrait.matches&&document.body.classList.contains('phone-device')&&!document.body.classList.contains('in-game')&&state.gameId!=='drawing'&&state.gameId!=='pandemic';
-  orientationNotice.hidden=!rotate;
-  gameStage.inert=rotate;
-}
+function updateOrientation(){ orientationNotice.hidden=true; gameStage.inert=false; }
 portrait.addEventListener('change',updateOrientation);
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
