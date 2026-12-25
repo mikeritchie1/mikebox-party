@@ -752,3 +752,11 @@ body.drawing-theme .drawing-game .drawing-brush-settings button[aria-pressed=tru
   outline:2px solid #8062ad;outline-offset:-2px;background:#eee5ff;color:#51317f;
 }
 body.drawing-theme .drawing-game .drawing-actions > :is(button,.emoji-control) {grid-column:1;justify-self:center;margin-inline:0}
+
+body.drawing-theme .drawing-game :is([data-book="start-book"],.drawing-unready) {
+  white-space:nowrap;
+  overflow-wrap:normal;
+  hyphens:none;
+  font-size:clamp(7px, calc(var(--book-rail-size) * .15), 11px);
+}
+body.drawing-theme .drawing-game:not(.is-focused) > .drawing-tools {display:none}
