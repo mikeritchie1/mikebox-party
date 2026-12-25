@@ -600,7 +600,7 @@ function renderLobby() {
   siteHeader.insertBefore(controls,profile);
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
   const playersBySlot = new Map(state.players.map((player, index) => [player.slot ?? index, player]));
-  app.innerHTML=`${state.gameId!=='durak'?'':`<div class="lobby-decor lobby-decor-left" aria-hidden="true">${artCards()}</div><div class="lobby-decor lobby-decor-right" aria-hidden="true">${artCards()}</div>`}<section class="simple-lobby">
+  app.innerHTML=`<section class="simple-lobby">
     <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players</p></div><div class="room-invite"><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
     <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}<div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div></div>
     <div class="lobby-controls">
@@ -952,7 +952,7 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
 function renderCardHand(hand,playable,classes='',renderCard=card){
 return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>renderCard(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
 }
-function reactionPicker(){return `<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
+function reactionPicker(){return `${host()?'<button class="rail-button pause-button" data-action="pause-game" aria-label="Pause game" title="Pause game">&#10074;&#10074;</button>':''}<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
 function cardActionRail(actions=''){
   return `<aside class="game-actions card-action-rail">${reactionPicker()}
     ${state.selfId?`<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode==='rank'?'Numbers':'Suits'}">${sortMode==='rank'?'123':symbols.spades+symbols.hearts}<small>${sortMode==='rank'?'Numbers':'Suits'}</small></button>`:''}
@@ -1298,14 +1298,14 @@ portrait.addEventListener('change',updateOrientation);
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
 const cardTurnChoices=['default',null,15,30,45,60],cardTurnLabels=['Default','No time limit','15 seconds','30 seconds','45 seconds','1 minute'];
-function cardTurnOptions(){const index=Math.max(0,cardTurnChoices.indexOf(state.options.turnSeconds));return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-action="card-time-minus" aria-label="Previous turn duration" ${!host()||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${cardTurnLabels[index]}</output><button data-action="card-time-plus" aria-label="Next turn duration" ${!host()||index===cardTurnChoices.length-1?'disabled':''}>&#8250;</button></div>`;}
+function cardTurnOptions(){const choices=state.gameId==='love-letter'?[null,15,30,45,60]:cardTurnChoices,labels=state.gameId==='love-letter'?['No time limit','15 seconds','30 seconds','45 seconds','1 minute']:cardTurnLabels,index=Math.max(0,choices.indexOf(state.options.turnSeconds));return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-action="card-time-minus" aria-label="Previous turn duration" ${!host()||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${labels[index]}</output><button data-action="card-time-plus" aria-label="Next turn duration" ${!host()||index===choices.length-1?'disabled':''}>&#8250;</button></div>`;}
 const gameScreens={
   'card-table':{
     lobbyOptions:()=>window.CardTableGame.lobbyOptions(state,host()),
     render:()=>renderCardTableGame(),
     rules:()=>openModal(window.CardTableGame.help())
   },
-  'love-letter':{tileArt:()=>'<div class="ll-tile-art" aria-hidden="true">&#9829;</div>',lobbyOptions:()=>window.LoveLetterGame.lobbyOptions(state,host()),render:()=>renderLoveLetterGame(),rules:()=>openModal(window.LoveLetterGame.help()),unmount:()=>window.LoveLetterGame.unmount()},
+  'love-letter':{tileArt:()=>'<div class="ll-tile-art" aria-hidden="true">&#9829;</div>',lobbyOptions:()=>cardTurnOptions()+window.LoveLetterGame.lobbyOptions(state,host()),render:()=>renderLoveLetterGame(),rules:()=>openModal(window.LoveLetterGame.help()),unmount:()=>window.LoveLetterGame.unmount()},
   durak:{tileArt:()=>artCards(false,true),lobbyOptions:()=>`${deckOptions()}${cardTurnOptions()}<div class="starting-hand ${state.options.startingHand*state.players.length>state.deckSize?'invalid-deal':''}"><span>Starting hand</span><button data-action="starting-minus" aria-label="Decrease starting hand" ${!host()||state.options.startingHand<=1?'disabled':''}>-</button><output>${state.options.startingHand}</output><button data-action="starting-plus" aria-label="Increase starting hand" ${!host()||state.options.startingHand>=54*(state.options.decks??1)?'disabled':''}>+</button></div><label><input id="option-jokers" type="checkbox" ${state.options.jokers?'checked':''} ${!host()?'disabled':''}>Jokers included</label><div class="attack-options"><label><input id="option-neighbors" type="checkbox" ${state.options.attackMode==='neighbors'?'checked':''} ${!host()?'disabled':''}>Neighbors attack</label><label><input id="option-everyone" type="checkbox" ${state.options.attackMode==='everyone'?'checked':''} ${!host()?'disabled':''}>Everyone attacks</label></div>`,render:()=>renderGame(),rules:()=>durakRules(),unmount:()=>gameResizeObserver?.disconnect()},
   drawing:{tileArt:()=>'<div class="drawing-art" aria-hidden="true">&#9998;<span>&#12336;</span></div>',lobbyOptions:()=>window.DrawingGame.lobbyOptions(state,host()),render:()=>renderDrawingGame(),rules:()=>openModal(window.DrawingGame.help()),unmount:()=>window.DrawingGame.unmount()},
   shithead:{tileArt:()=>window.ShitheadGame.tileArt(),lobbyOptions:()=>deckOptions()+cardTurnOptions()+window.ShitheadGame.lobbyOptions(state,host()),render:()=>renderShitheadGame(),rules:()=>openModal(window.ShitheadGame.help()),unmount:()=>window.ShitheadGame.unmount()},
@@ -1395,6 +1395,9 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else {mountGameHeaderToggle();activeScreen.render();}
+  gameStage.querySelector('.pause-overlay')?.remove();
+  if(state?.status==='playing'&&host()&&!app.querySelector('.pause-button'))app.insertAdjacentHTML('beforeend','<button class="rail-button card-table-pause" data-action="pause-game" aria-label="Pause game">&#10074;&#10074;</button>');
+  if(state?.paused){if(modal.open)modal.close();gameStage.insertAdjacentHTML('beforeend',`<div class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="pause-panel"><h2 id="pause-title">Game Paused</h2>${host()?'<div class="dialog-actions"><button class="button dark" data-action="resume-game">Resume</button><button class="button outline" data-action="pause-lobby">Go to lobby</button></div>':'<p>Waiting for host to resume.</p>'}</div></div>`);}
   renderPlayerPicker();
   updateOrientation();
   const hand = document.querySelector('.hand');
@@ -1486,7 +1489,10 @@ document.addEventListener('click', async event => {
       if(!move)throw new Error('That move is no longer available.');
       await request('move',move);modal.close();
     }
-    if(action==='card-time-minus'||action==='card-time-plus'){const index=Math.max(0,cardTurnChoices.indexOf(state.options.turnSeconds));await request('set-options',{...state.options,turnSeconds:cardTurnChoices[Math.max(0,Math.min(cardTurnChoices.length-1,index+(action==='card-time-plus'?1:-1)))]});}
+    if(action==='pause-game')await request('pause-game');
+    if(action==='resume-game')await request('resume-game');
+    if(action==='pause-lobby')await request('back-to-lobby');
+    if(action==='card-time-minus'||action==='card-time-plus'){const choices=state.gameId==='love-letter'?[null,15,30,45,60]:cardTurnChoices,index=Math.max(0,choices.indexOf(state.options.turnSeconds));await request('set-options',{...state.options,turnSeconds:choices[Math.max(0,Math.min(choices.length-1,index+(action==='card-time-plus'?1:-1)))]});}
     if(action==='decks-minus'||action==='decks-plus'){const decks=(state.options.decks??1)+(action==='decks-plus'?1:-1);await request('set-options',{...state.options,decks,startingHand:state.gameId==='shithead'?null:Math.min(state.options.startingHand,54*decks)});}
     if(action==='pandemic-difficulty')await request('set-options',{...state.options,difficulty:+button.dataset.difficulty});
     if (action === 'starting-minus' || action === 'starting-plus') await request('set-options',{...state.options,startingHand:state.options.startingHand+(action==='starting-plus'?1:-1)});

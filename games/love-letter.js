@@ -1,7 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto';
 import { CARD_MOTION_SCALE } from '../game.js';
 export const TOKEN_TARGETS=Object.freeze([1,3,5,10]);
-export const DEFAULT_OPTIONS=Object.freeze({targetScore:5});
+export const DEFAULT_OPTIONS=Object.freeze({targetScore:5,turnSeconds:30});
 const TARGETED_CARDS=[1,2,3,5,6];
 const EFFECT_DURATION={2:5200,3:4200,4:1900,6:2700};
 export const CHARACTERS=Object.freeze([
@@ -15,7 +15,7 @@ export const CHARACTERS=Object.freeze([
  {value:8,name:'Princess',count:1,effect:'Playing or discarding the Princess eliminates you.'},
 ]);
 export const deckSizeFor=()=>16;
-export function validateOptions(data={}){const targetScore=data.targetScore??DEFAULT_OPTIONS.targetScore;if(!TOKEN_TARGETS.includes(targetScore))throw new Error('Choose 1, 3, 5 or 10 tokens to win.');return {targetScore};}
+export function validateOptions(data={}){const targetScore=data.targetScore??DEFAULT_OPTIONS.targetScore,turnSeconds=data.turnSeconds===undefined?30:data.turnSeconds;if(!TOKEN_TARGETS.includes(targetScore))throw new Error('Choose 1, 3, 5 or 10 tokens to win.');if(![null,15,30,45,60].includes(turnSeconds))throw new Error('Choose a valid turn time.');return {targetScore,turnSeconds};}
 export const makeDeck=()=>CHARACTERS.flatMap(c=>Array.from({length:c.count},(_,i)=>({id:`ll-${c.value}-${i}`,value:c.value,name:c.name})));
 const note=(g,text)=>{g.log=[text,...g.log].slice(0,10);};
 const draw=(g,p,c)=>{if(c){p.hand.push(c);g.drawEvents.push({playerId:p.id,cardId:c.id});g.drawSequence++;}};
@@ -28,8 +28,8 @@ function startRound(g,starter,random=randomInt){
 }
 export function createGame(seats,random=randomInt,options=DEFAULT_OPTIONS){
  if(seats.length<2||seats.length>4)throw new Error('Love Letter needs 2-4 players.');
- const {targetScore}=validateOptions(options);
- const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore,log:[],drawSequence:0,drawEvents:[]};
+ const {targetScore,turnSeconds}=validateOptions(options);
+ const g={id:randomUUID(),activity:0,players:seats.map(p=>({id:p.id,name:p.name,score:0,hand:[],discards:[],out:false,protected:false})),round:0,phase:'play',actor:0,finished:false,winners:[],roundWinners:[],targetScore,turnSeconds,log:[],drawSequence:0,drawEvents:[]};
  startRound(g,random(seats.length),random);return g;
 }
 function eliminate(g,p){p.discards.push(...p.hand);p.hand=[];p.out=true;p.protected=false;g.lastPlay.eliminatedId=p.id;note(g,`${p.name} is out of this round.`);}
@@ -134,11 +134,13 @@ export function turnClock(g){
  if(stage==='target')return {kind:'target',duration:g.pendingPlay.move?.guess?2400:Math.round(1100*CARD_MOTION_SCALE),playerIds:[]};
  if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
  if(stage==='verdict')return {kind:'verdict',duration:1750,playerIds:[]};
+ if(!g.finished&&g.phase==='play'&&g.turnSeconds!==null)return {kind:'turn',duration:(g.turnSeconds??30)*1000,playerIds:[g.players[g.actor].id]};
  return null;
 }
 export function expireTurn(g){
  if(g.presentation){g.presentation=null;g.activity++;return g;}
  const pending=g.pendingPlay;
+ if(pending&&['choose','guess'].includes(pending.stage)){const move=botAction(g);if(move)submitMove(g,g.players[g.actor].id,move);return g;}
  if(!pending){
   const move=botAction(g);if(move)act(g,g.players[g.actor].id,move);
   return g;

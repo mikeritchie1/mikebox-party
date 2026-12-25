@@ -12,6 +12,10 @@ body .site-header .game-header-controls [data-action=leave]{background:#a83d40!i
 body .site-header .game-header-controls [data-action=leave]:hover{background:#c44b4e!important}
 /* The hand is its own stack: hovering never changes its left-to-right order. */
 body.in-game .hand-section{isolation:isolate;z-index:1}
+.pause-overlay{position:fixed;inset:0;z-index:10000;background:#0b1614c9;display:flex;align-items:center;justify-content:center;padding:20px}
+.pause-panel{background:#fffaf0;color:#26342c;border-radius:16px;padding:28px;max-width:440px;text-align:center;box-shadow:0 12px 36px #0006}
+.pause-panel h2{margin:0 0 14px}.pause-panel p{margin:0}.pause-panel .dialog-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.card-table-pause{position:absolute;right:20px;top:80px;z-index:10}
 body.in-game .hand{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.in-game .hand .playing-card,body.in-game .hand .playing-card:hover,body.in-game .hand .playing-card:focus-visible{position:relative;z-index:var(--card-layer,1)!important}
 body.in-game .hand .playing-card.hand-preview{transform:translateY(-22px)!important;filter:brightness(1.04)}

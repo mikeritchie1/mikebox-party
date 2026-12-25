@@ -165,7 +165,7 @@ window.LoveLetterGame=(()=>{
  });
  document.addEventListener('click',event=>{
   const button=event.target.closest('button');
-  if(button?.dataset.llTokens){const index=tokenTargets.indexOf(state.options.targetScore??5),next=tokenTargets[Math.max(0,Math.min(tokenTargets.length-1,index+Number(button.dataset.llTokens)))];if(!button.disabled)request('set-options',{targetScore:next}).catch(error=>toast(error.message));return;}
+  if(button?.dataset.llTokens){const index=tokenTargets.indexOf(state.options.targetScore??5),next=tokenTargets[Math.max(0,Math.min(tokenTargets.length-1,index+Number(button.dataset.llTokens)))];if(!button.disabled)request('set-options',{...state.options,targetScore:next}).catch(error=>toast(error.message));return;}
   if(!ctx)return;
   const front=event.target.closest('[data-ll-inspect]');
   if(front){

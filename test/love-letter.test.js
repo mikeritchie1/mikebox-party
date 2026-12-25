@@ -23,9 +23,18 @@ test('classic edition has exactly sixteen unique cards and correct 2–4 player 
  for(const n of [0,1,5,6,8])assert.throws(()=>createGame(seats(n)),/2-4/);
 });
 test('token targets support 1, 3, 5 and 10 with five by default, and reject unsupported values',()=>{
- assert.deepEqual(validateOptions(),{targetScore:5});
+ assert.deepEqual(validateOptions(),{targetScore:5,turnSeconds:30});
  for(const targetScore of TOKEN_TARGETS)assert.equal(createGame(seats(2),undefined,{targetScore}).targetScore,targetScore);
  for(const targetScore of [0,2,4,6,7,-1,10.5,'5',NaN])assert.throws(()=>validateOptions({targetScore}),/tokens/);
+});
+test('turn duration can be configured or disabled and timeout chooses a legal action',()=>{
+ for(const turnSeconds of [null,15,30,45,60]){
+  const g=createGame(seats(2),()=>0,{turnSeconds});
+  assert.equal(turnClock(g)?.duration??null,turnSeconds===null?null:turnSeconds*1000);
+ }
+ assert.throws(()=>validateOptions({turnSeconds:10}));
+ const g=fixture([1,8],6);submitMove(g,'p0',{type:'reveal-card',cardId:g.players[0].hand[0].id});expireTurn(g);
+ assert.equal(g.pendingPlay.stage,'choose');expireTurn(g);assert.equal(g.pendingPlay.stage,'target');
 });
 test('each turn draws one card, discards one and resolves only the discarded character',()=>{
  const g=fixture([4,8]),previous=g.players[1].hand[0],next=g.deck[0];play(g,4);
@@ -73,7 +82,7 @@ test('Guard publishes the target before the confirmed guess and waits before sco
  submitMove(g,'p0',{type:'select-target',targetId:'p1'});
  assert.equal(gameView(g,null).pendingPlay.targetId,'p1');
  assert.equal(gameView(g,null).pendingPlay.guess,undefined);
- assert.equal(turnClock(g),null);
+ assert.equal(turnClock(g).duration,30000);
  assert.throws(()=>submitMove(g,'p0',{type:'play',cardId:id,targetId:'p2',guess:5}));
  submitMove(g,'p0',{type:'play',cardId:id,targetId:'p1',guess:5});
  assert.equal(gameView(g,null).pendingPlay.guess,5);

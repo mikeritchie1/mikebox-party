@@ -27,6 +27,23 @@ async function start(socket) {
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 30));
 
+test('only the host can pause, preserving the turn clock and blocking moves until resume',async t=>{
+ const {connect,party}=await setup(t,{timerScale:.04,botDelay:60000}),host=await connect(),guest=await connect();
+ const {code}=await ask(host,'create-room',{game:'durak',name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await start(host);
+ const room=party.rooms.get(code);
+ assert.equal((await ask(guest,'pause-game')).ok,false);
+ assert.equal((await ask(host,'pause-game')).ok,true);
+ const remaining=room.resumeClock.remaining,activity=room.game.activity;
+ await new Promise(r=>setTimeout(r,700));
+ assert.equal(room.game.activity,activity);assert.equal(room.paused,true);
+ assert.equal((await ask(guest,'move',{type:'pass'})).ok,false);
+ assert.equal((await ask(guest,'resume-game')).ok,false);
+ assert.equal((await ask(host,'resume-game')).ok,true);
+ assert.equal(room.paused,false);assert.ok(room.turnEndsAt-Date.now()<=remaining&&room.turnEndsAt-Date.now()>remaining-100);
+ assert.equal((await ask(host,'pause-game')).ok,true);
+ assert.equal((await ask(host,'back-to-lobby')).ok,true);assert.equal(room.status,'lobby');assert.equal(room.paused,false);
+});
+
 test('lobby seats keep their positions through moves, joins, bots and reconnects', async t => {
   const { connect, party } = await setup(t);
   const host = await connect(), guest = await connect(), newcomer = await connect();

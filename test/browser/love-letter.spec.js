@@ -13,6 +13,8 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
  try{
   await host.goto(base);await host.getByRole('button',{name:'Love Letter',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
   await expect(host.locator('.ll-token-options output')).toHaveText('5');
+  await expect(host.getByLabel('Turn duration',{exact:true})).toHaveText('30 seconds');
+  await host.getByRole('button',{name:'Previous turn duration'}).click();await expect(host.getByLabel('Turn duration',{exact:true})).toHaveText('15 seconds');
   await host.getByRole('button',{name:'Decrease tokens to win'}).click();await expect(host.locator('.ll-token-options output')).toHaveText('3');await host.getByRole('button',{name:'Decrease tokens to win'}).click();await expect(host.locator('.ll-token-options output')).toHaveText('1');await expect(host.getByRole('button',{name:'Decrease tokens to win'})).toBeDisabled();
   for(const value of ['3','5','10']){await host.getByRole('button',{name:'Increase tokens to win'}).click();await expect(host.locator('.ll-token-options output')).toHaveText(value);}await expect(host.getByRole('button',{name:'Increase tokens to win'})).toBeDisabled();await host.getByRole('button',{name:'Decrease tokens to win'}).click();
   await expect(host.locator('.lobby-player-range')).toHaveText('2–4 players');await expect(host.locator('.ll-lobby-note,.seats-heading')).toHaveCount(0);const code=await host.locator('.room-code').innerText();
@@ -21,6 +23,10 @@ test('classic Love Letter uses original cards, shared dimensions, private hands 
   await tv.goto(`${base}/?watch=${code}`);
   for(const p of [host,guest])await p.getByRole('button',{name:'Ready',exact:true}).click();await host.getByRole('button',{name:'Play game',exact:true}).click();
   await expect(host.locator('.ll-game')).toBeVisible();await expect(guest.locator('.ll-game')).toBeVisible();
+  await host.getByRole('button',{name:'Pause game'}).click();
+  await expect(guest.getByRole('dialog',{name:'Game Paused'})).toContainText('Waiting for host to resume');
+  await expect(guest.getByRole('button',{name:'Resume'})).toHaveCount(0);
+  await host.getByRole('button',{name:'Resume',exact:true}).click();await expect(guest.getByRole('dialog',{name:'Game Paused'})).toHaveCount(0);
   await expect(host.locator('.ll-game .avatar > .online')).toHaveCount(0);
   await expect(guest.locator('.ll-game .avatar > .online')).toHaveCount(0);
   await expect(tv.locator('.hand')).toHaveCount(0);expect(await tv.evaluate(()=>state.game.hand)).toEqual([]);
