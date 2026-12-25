@@ -41,14 +41,14 @@ test('aligned dashboards, fixed lobby controls, phase bars, Pass badges and fina
     await host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
     await expect(host.locator('.draw-pile.last-trump .trump-under')).toBeVisible();await expect(host.locator('.draw-pile>.card-back')).toHaveCount(0);
     await host.locator('[data-card=clubs-6]').click();await host.locator('[data-action=durak-play-selected]').click();await expect(defender.locator('.own-timer')).toBeVisible();
-    expect(await defender.evaluate(()=>state.game.timer.duration)).toBe(25000);
+    expect(await defender.evaluate(()=>state.game.timer.duration)).toBe(30000);
     const scale=()=>defender.locator('.own-timer>span').evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).a);
     const first=await scale();await expect.poll(scale).toBeLessThan(first-.004);
     expect(await defender.locator('.own-timer').evaluate(e=>e.offsetHeight)).toBeGreaterThan(await host.locator(`[data-player-id="${ids[1]}"] .turn-timer`).evaluate(e=>e.offsetHeight));
     await expect(host.locator('[data-action=pass]')).toHaveCount(0);
     await defender.screenshot({path:'test-results/defense-countdown-phone.png'});
     await defender.locator('[data-card=clubs-7]').click();await defender.locator('[data-action=durak-play-selected]').click();await expect(host.locator('[data-action=pass]')).toBeVisible();
-    expect(await host.evaluate(()=>state.game.timer.duration)).toBe(15000);const deadline=room.turnEndsAt;
+    expect(await host.evaluate(()=>state.game.timer.duration)).toBe(30000);const deadline=room.turnEndsAt;
     await host.locator('[data-action=pass]').click();await expect(defender.locator(`[data-player-id="${ids[0]}"] .passed-badge`)).toBeVisible();
     await expect(host.locator('.own-timer')).toHaveCount(0);
     expect(await host.locator(`[data-player-id="${ids[2]}"] .turn-timer`).evaluate(e=>{const a=e.getBoundingClientRect(),b=e.firstElementChild.getBoundingClientRect();return {top:Math.round((b.top-a.top)*100)/100,height:Math.round(b.height*100)/100,barHeight:a.height,margin:getComputedStyle(e.firstElementChild).marginTop}})).toEqual({top:0,height:4,barHeight:4,margin:'0px'});

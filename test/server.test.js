@@ -115,7 +115,7 @@ test('server clocks expire openings and defenses, reset on cards, and keep the s
   const {code}=await ask(host,'create-room',{name:'Host'});await ask(defender,'join-room',{code,name:'Defender'});await ask(right,'join-room',{code,name:'Right'});await start(host);
   const room=party.rooms.get(code),g=room.game;
   const until=async predicate=>{const end=Date.now()+3000;while(!predicate()){assert.ok(Date.now()<end,'clock event did not arrive');await new Promise(r=>setTimeout(r,10));}};
-  const original=g.attacker;assert.equal(host.state.game.timer.duration,600);
+  const original=g.attacker;assert.equal(host.state.game.timer.duration,1200);
   await until(()=>g.round===2);assert.equal(g.attacker,(original+1)%3);
   const c=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
   async function reset(){
@@ -124,12 +124,12 @@ test('server clocks expire openings and defenses, reset on cards, and keep the s
     await ask(host,'update-profile',{name:'Host',avatar:'fox'});
   }
   await reset();await ask(host,'move',{type:'attack',cardId:'clubs-6'});
-  assert.equal(host.state.game.timer.duration,1000);const first=room.turnEndsAt;
+  assert.equal(host.state.game.timer.duration,1200);const first=room.turnEndsAt;
   await tick();await ask(host,'update-profile',{name:'Host',avatar:'fox'});assert.equal(room.turnEndsAt,first);
   assert.equal((await ask(host,'move',{type:'pass'})).ok,false);
   await tick();await ask(right,'move',{type:'attack',cardId:'spades-6'});assert.ok(room.turnEndsAt>first);
   const second=room.turnEndsAt;await tick();await ask(defender,'move',{type:'defend',cardId:'clubs-7'});assert.ok(room.turnEndsAt>second);
-  await ask(defender,'move',{type:'defend',cardId:'spades-7'});assert.equal(host.state.game.timer.duration,600);
+  await ask(defender,'move',{type:'defend',cardId:'spades-7'});assert.equal(host.state.game.timer.duration,1200);
   const addingDeadline=room.turnEndsAt;await ask(host,'move',{type:'pass'});assert.equal(room.turnEndsAt,addingDeadline);
   await until(()=>right.state.game.passedIds.length===1);assert.deepEqual(right.state.game.passedIds,[room.players[0].id]);
   const round=g.round;await ask(right,'move',{type:'pass'});

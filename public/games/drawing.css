@@ -182,7 +182,7 @@ body.drawing-theme .drawing-game .drawing-page-number{font-size:16px;font-weight
 body.drawing-theme.in-lobby .seats-heading,body.drawing-theme.in-lobby .seats-heading>span,body.drawing-theme.in-lobby .lobby-player-range{color:#67503b!important;opacity:1}
 body.drawing-theme.in-lobby .lobby-toolbar h1{color:var(--drawing-accent)!important;text-shadow:none!important}
 body.drawing-theme .drawing-turn-options{color:#382e25;font-size:14px}
-.drawing-turn-options output{min-width:110px;text-align:center;font-weight:700}
+.drawing-turn-options output{min-width:0;text-align:center;font-weight:700}
 @media(pointer:coarse), (max-width:700px), (max-height:540px){
  body{--roster-avatar-size:34px;--roster-name-size:10px}
  body.drawing-theme .drawing-game.is-focused>.drawing-workspace{top:0}

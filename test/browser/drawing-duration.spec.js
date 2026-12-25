@@ -7,8 +7,11 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   await expect(host.getByLabel('Turn duration',{exact:true})).toHaveText('1 minute');await expect(host.locator('.drawing-round-length')).toHaveCount(0);await expect(guest.getByRole('button',{name:'Next turn duration'})).toBeDisabled();
   await expect(host.locator('.lobby-player-range')).toHaveCSS('color','rgb(103, 80, 59)');await expect(host.locator('.lobby-toolbar h1')).toHaveCSS('color','rgb(174, 70, 22)');
   await host.getByRole('button',{name:'Previous turn duration'}).click();await expect(guest.getByLabel('Turn duration',{exact:true})).toHaveText('30 seconds');
-  for(const label of ['1 minute','1.5 minutes','2 minutes','No time limit']){await host.getByRole('button',{name:'Next turn duration'}).click();await expect(guest.getByLabel('Turn duration',{exact:true})).toHaveText(label);}
+  await host.getByRole('button',{name:'Previous turn duration'}).click();await expect(guest.getByLabel('Turn duration',{exact:true})).toHaveText('No time limit');
+  await expect(host.getByRole('button',{name:'Previous turn duration'})).toBeDisabled();
+  for(const label of ['30 seconds','1 minute','1.5 minutes','2 minutes']){await host.getByRole('button',{name:'Next turn duration'}).click();await expect(guest.getByLabel('Turn duration',{exact:true})).toHaveText(label);}
   await expect(host.getByRole('button',{name:'Next turn duration'})).toBeDisabled();
+  for(let i=0;i<4;i++)await host.getByRole('button',{name:'Previous turn duration'}).click();
   await host.locator('[data-action=ready]').click();await guest.locator('[data-action=ready]').click();await host.locator('[data-action=start]').click();
   await expect(host.locator('.phase-opening .held-booklet')).toContainText("Player's booklet");
   await expect(host.locator('.phase-opening .drawing-workspace')).toHaveCount(0);

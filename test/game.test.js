@@ -34,7 +34,7 @@ test('matching ranks pass an untouched attack left, chain, reset neighbors and k
   act(g,'p1',{type:'pass-on',cardId:'diamonds-6'});
   assert.equal(g.defender,2);assert.equal(g.actor,2);assert.equal(g.attacker,1);assert.equal(g.refillAttacker,0);assert.ok(g.activity>activity);
   assert.deepEqual(g.attackers,[1,3]);assert.equal(g.table.length,2);assert.equal(g.table[1].defense,null);
-  assert.deepEqual(turnClock(g).playerIds,['p2']);assert.equal(turnClock(g).duration,25000);
+  assert.deepEqual(turnClock(g).playerIds,['p2']);assert.equal(turnClock(g).duration,30000);
   act(g,'p2',{type:'pass-on',cardId:'spades-6'});
   assert.equal(g.defender,3);assert.equal(g.table.length,3);assert.deepEqual(g.attackers,[2,0]);assert.equal(g.limit,4);
   for(const [suit,target]of [['clubs',0],['diamonds',1],['spades',2]])act(g,'p3',{type:'defend',cardId:`${suit}-7`,target});
@@ -156,14 +156,14 @@ test('a final successful defense can end in a draw', () => {
   assert.deepEqual(gameView(g,null).winners,['p0','p1']);
 });
 
-test('phase clocks use 25 seconds for defense and 15 for attackers, with Pass only after covering',()=>{
+test('phase clocks default to 30 seconds, with Pass only after covering',()=>{
   const g=fixture([[card(6),card(10)],[card(7),card(11)],[card(8),card(12)]]);
-  assert.deepEqual(turnClock(g),{duration:15000,playerIds:['p0'],kind:'attack'});
+  assert.deepEqual(turnClock(g),{duration:30000,playerIds:['p0'],kind:'attack'});
   const opening=g.activity;act(g,'p0',{type:'attack',cardId:'clubs-6'});assert.ok(g.activity>opening);
-  assert.deepEqual(turnClock(g),{duration:25000,playerIds:['p1'],kind:'defend'});
+  assert.deepEqual(turnClock(g),{duration:30000,playerIds:['p1'],kind:'defend'});
   assert.ok(!legalActions(g,'p0').some(a=>a.type==='pass'));
   act(g,'p1',{type:'defend',cardId:'clubs-7'});
-  assert.deepEqual(turnClock(g),{duration:15000,playerIds:['p0','p2'],kind:'attack'});
+  assert.deepEqual(turnClock(g),{duration:30000,playerIds:['p0','p2'],kind:'attack'});
   const activity=g.activity;act(g,'p0',{type:'pass'});assert.equal(g.activity,activity);
   assert.deepEqual(gameView(g,'p1').passedIds,['p0']);assert.deepEqual(turnClock(g).playerIds,['p2']);
   act(g,'p2',{type:'pass'});assert.equal(g.discard.length,2);assert.equal(g.round,2);

@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
 export const suitSymbol = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', jokers: '🃏' };
 export const rankLabel = rank => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: 'JK', 16: 'JK' }[rank] || String(rank));
-export const DEFAULT_OPTIONS = Object.freeze({ jokers: true, attackMode: 'neighbors', startingHand: 6, decks: 1, turnSeconds:'default' });
+export const DEFAULT_OPTIONS = Object.freeze({ jokers: true, attackMode: 'neighbors', startingHand: 6, decks: 1, turnSeconds:30 });
 export const deckSizeFor = (players, options = DEFAULT_OPTIONS) => ((players > 6 ? 52 : 36) + (options.jokers ? 2 : 0)) * (options.decks ?? 1);
 
 export function makeDeck(full = false, jokers = false, decks = 1) {

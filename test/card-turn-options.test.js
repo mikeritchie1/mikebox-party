@@ -4,6 +4,8 @@ import {games} from '../games/index.js';
 
 test('card game turn settings validate and control player clocks',()=>{
   const seats=[{id:'a',name:'A'},{id:'b',name:'B'}];
+  assert.equal(games.durak.defaults.turnSeconds,30);
+  assert.throws(()=>games.durak.validateOptions({...games.durak.defaults,turnSeconds:'default'}));
   for(const id of ['durak','shithead']){
     const engine=games[id];
     for(const turnSeconds of [null,15,30,45,60]){
