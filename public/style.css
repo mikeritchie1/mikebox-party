@@ -218,3 +218,6 @@ body.in-lobby .lobby-add-bot:hover{background:#697cbb}
 @media(max-width:600px){.room-tile{min-height:270px;padding:13px;gap:10px}.room-tile-code{font-size:18px;letter-spacing:2px}.room-status{font-size:7px;padding:4px}.room-players{gap:8px 5px;min-height:124px}.room-player{gap:4px}.room-player-avatar{width:21px;height:21px;font-size:15px}.room-player-name{font-size:8px}.room-host strong{font-size:11px}.room-tile-footer{font-size:8px;flex-wrap:wrap}.room-join-label{font-size:9px}}
 .room-browser>.host-tile,.room-browser>.room-tile{min-width:0;width:100%;align-self:start}
 @media(max-width:600px){.simple-home.room-browser{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+dialog .confirm-restart{background:#2965a8;color:#fff}
+dialog .confirm-restart:hover{background:#347ac3}

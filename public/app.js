@@ -702,7 +702,7 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
   const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
   if(target?.matches('.hand .playing-card')&&!node.classList.contains('card-back'))node.style.filter=getComputedStyle(target).filter;
-  const fromBack=kind==='deal'&&node.classList.contains('card-back'),width=fromBack?from.w:to.w,height=fromBack?from.h:to.h;
+  const sourceSized=kind==='collect'||kind==='deal'&&node.classList.contains('card-back'),width=sourceSized?from.w:to.w,height=sourceSized?from.h:to.h;
   const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
   Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
@@ -742,6 +742,14 @@ function queueDurakArrivals(data,before,geometry,previousStatus,priorOpening) {
   const now=performance.now();
   function enqueue(kind,playerId,cardId,face,from,delay,duration,faceUp=false) {
     const entry={gameId:game.id,kind,playerId,cardId,face,from,duration,faceUp,landsAt:now+delay+cardMotionDuration(duration)};
+    // Keep each public table card in place until its staggered flight begins.
+    if(kind==='collect'&&face&&from&&!geometry.handView&&geometry.table.has(face.id)){
+      const template=document.createElement('template');template.innerHTML=card(face,{tabletop:true});
+      const source=template.content.firstElementChild;source.classList.add('flying-card','pickup-source');
+      source.removeAttribute('data-visible-card');source.setAttribute('aria-hidden','true');
+      Object.assign(source.style,{left:`${from.x}px`,top:`${from.y}px`,width:`${from.w}px`,height:`${from.h}px`});
+      source.style.setProperty('--flight-width',`${from.w}px`);gameStage.append(source);entry.source=source;
+    }
     durakArrivals.push(entry);
     entry.timer=setTimeout(()=>startDurakArrival(entry),delay);
   }
@@ -788,7 +796,7 @@ function showDurakArrivals(page, through=-Infinity) {
 
 function startDurakArrival(entry) {
   const page=app.querySelector('.durak-page');
-  if(!page||state?.game?.id!==entry.gameId)return;
+  if(!page||state?.game?.id!==entry.gameId){entry.source?.remove();return;}
   const own=entry.playerId===state.selfId;
   const row=page.querySelector(`[data-player-id="${entry.playerId}"] .opponent-cards`);
   let target,to;
@@ -811,10 +819,11 @@ function startDurakArrival(entry) {
     deck.classList.toggle('last-trump',count===1);
     deck.innerHTML=durakDeckContents(state.game,count);
   }
-  if(!to){landDurakArrival(entry);return;}
+  if(!to){entry.source?.remove();landDurakArrival(entry);return;}
   const from=handView?beyondHand(to):source??beyondHand(to);
   const hidePickup=entry.kind==='collect'&&!own;
   const flight=flyTableCard(entry.face,from,to,entry.kind,0,null,hidePickup||!entry.face?opponentCardBack:card,entry.duration,hidePickup&&entry.face?'collect':null);
+  entry.source?.remove();
   if(own&&entry.kind==='deal'&&entry.face&&!entry.faceUp)animateCardFlip(flight.node,flight.animation,'draw');
   if(own&&entry.face){const playable=state.opening||state.game.legal.some(a=>a.cardId===entry.cardId);flight.node.style.filter=playable?'none':'brightness(.78)';}
   flight.arrivalOf=entry.gameId;
@@ -1457,7 +1466,7 @@ function render() {
   const arrivalGameId = state?.gameId==='durak'&&state.status==='playing'?state.game?.id:null;
   durakArrivals=durakArrivals.filter(entry=>{
     if(entry.gameId===arrivalGameId)return true;
-    clearTimeout(entry.timer);
+    clearTimeout(entry.timer);entry.source?.remove();
     return false;
   });
   clearCardFlights(handGameId,arrivalGameId);
@@ -1552,12 +1561,18 @@ document.addEventListener('click', async event => {
   if (action === 'share') return copy(joinUrl(), 'Invite link copied. Send it to your people.');
   if (action === 'code') return copy(state.code, 'Room code copied.');
   if (action === 'tv') { window.open(`/?watch=${state.code}`, '_blank', 'noopener'); return; }
-  if (action === 'leave') return openModal(`<div class="leave-confirm"><h2 id="modal-title">Are you sure?</h2><div class="dialog-actions"><button class="button confirm-stay" data-action="close">Stay here</button>${host()&&state?.status==='playing'?'<button class="button confirm-lobby" data-action="return-lobby">Return to lobby</button><button class="button confirm-lobby" data-action="restart-from-menu">Restart</button>':''}<button class="button confirm-leave" data-action="confirm-leave">Leave room</button></div></div>`, {closable:false});
+  if (action === 'leave') return openModal(`<div class="leave-confirm"><h2 id="modal-title">Are you sure?</h2><div class="dialog-actions"><button class="button confirm-stay" data-action="close">Stay here</button>${host()&&state?.status==='playing'?'<button class="button confirm-lobby" data-action="return-lobby">Return to lobby</button><button class="button confirm-restart" data-action="restart-from-menu">Restart</button>':''}<button class="button confirm-leave" data-action="confirm-leave">Leave room</button></div></div>`, {closable:false});
   if (busy) return;
   busy = true;
   try {
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
-    if (action === 'restart-from-menu') {await request('restart-game');modal.close();}
+    if (action === 'restart-from-menu') {
+      try{await request('restart-game');}catch(error){
+        if(error.message==='Finish this game first.')throw new Error('The game server needs to be restarted to enable restarting an active game.');
+        throw error;
+      }
+      modal.close();
+    }
     if (action === 'confirm-leave') { await request('leave-room'); clearSession(); modal.close(); home(); }
     if (action === 'toggle-role') await request('set-spectating',{spectator:!state.spectating});
     if(action==='choose-card-action'){

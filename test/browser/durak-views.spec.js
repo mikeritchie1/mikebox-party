@@ -161,6 +161,7 @@ test('Durak spectators sit around the table while a phone animates its private h
     await expect(tv.locator('.flying-card[data-flight-kind="collect"]')).toHaveCount(0);
     const pickup=tv.locator('.flying-card[data-flight-kind="collect"]').first();
     await expect(pickup).toHaveClass(/card-back/);
+    expect(await pickup.evaluate(node=>{const source=node.getAnimations()[0].effect.getKeyframes()[0];return Math.abs(parseFloat(node.style.width)-parseFloat(source.transform.match(/scale\(([^,]+)/)?.[1]||1)*parseFloat(node.style.width))<1;})).toBe(true);
     await expect(pickup).toHaveAttribute('data-flip','collect');
     await expect(pickup.locator('.flight-flip-side.playing-card')).toHaveCount(1);
     await expect(defenderCount).toHaveText('2');
