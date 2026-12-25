@@ -811,12 +811,12 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   target?.classList.add('draw-arriving');gameStage.append(node);
   const dx=from.x+from.w/2-to.x-to.w/2,dy=from.y+from.h/2-to.y-to.h/2;
   const start=`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`;
-  node.style.opacity=delay?'0':'1';
+  node.style.opacity=delay&&kind!=='play'?'0':'1';
   const finalScale=`scale(${matchDeal||rotated?target.offsetWidth/width:to.w/width},${matchDeal||rotated?target.offsetHeight/height:to.h/height})`;
   const frames=[{transform:start,opacity:1}];
   if(kind==='play'&&state.gameId==='shithead')frames.push({transform:`translate(${dx*.35}px,${dy*.35}px) rotate(${angle}deg) ${finalScale}`,opacity:1,offset:.65});
   frames.push({transform:`translate(0,0) rotate(${angle}deg) ${finalScale}`,opacity:1});
-  const animation=node.animate(frames,{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
+  const animation=node.animate(frames,{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:kind==='play'?'both':'forwards'});
   if(flipDiscard)animateCardFlip(node,animation,'discard',c);
   if(flip)animateCardFlip(node,animation,flip,c,to.x+to.w/2<from.x+from.w/2?-1:1);
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
@@ -997,7 +997,7 @@ function animateTableMoves(before,after,geometry){
   if (geometry.handView) {
     for (const [index,c] of played.entries()) {
       const from = geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin;
-      if (from) flyTableCard(c, from, beyondHand(from), 'play', index*140, null, card, 520);
+      if (from) flyTableCard(c, from, beyondHand(from), 'play', index*260, null, card, 520);
     }
     if(sh&&collecting&&collector===state.selfId){
       const pickedUp=[...new Map([...removed,...played].map(c=>[c.id,c])).values()];
@@ -1016,7 +1016,7 @@ function animateTableMoves(before,after,geometry){
     ? {x:pile.x+(pile.w-cardWidth)/2,y:pile.y+pile.h-cardWidth*1.43-8,w:cardWidth,h:cardWidth*1.43}
     : pile;
   const playDuration=sh?380:600;
-  const clearDelay=cardMotionDuration(playDuration)+Math.max(0,played.length-1)*140;
+  const clearDelay=cardMotionDuration(playDuration)+Math.max(0,played.length-1)*260;
   played.forEach((c,i)=>{
     const owner=sh?last?.playerId||before.actorId:durakPlay?.playerId||before.actorId;
     const from=geometry.hand.get(c.id)||geometry.faceUp.get(c.id)||flipOrigin||geometry.players.get(owner)||(owner===state.selfId?cardRect(app.querySelector('.sh-own-table,.hand')):null);
@@ -1024,7 +1024,7 @@ function animateTableMoves(before,after,geometry){
     const fromCovered=durakPlay?.coveredId&&geometry.table.get(durakPlay.coveredId)?.rect;
     const to=cardRect(target)||(fromCovered?{...fromCovered,y:fromCovered.y+fromCovered.h*.2}:landing);
     const hiddenSource=owner!==state.selfId&&!geometry.faceUp.has(c.id)&&!flipOrigin;
-    flyTableCard(c,from,to,'play',i*140,target,card,playDuration,hiddenSource?'reveal':null);
+    flyTableCard(c,from,to,'play',i*260,target,card,playDuration,hiddenSource?'reveal':null);
     if(!newIds.has(c.id)&&(discarded||sh&&collecting))flyTableCard(c,to,discarded?cardRect(app.querySelector('.discard-pile>.card-back')):playerHand(collector),discarded?'discard':'collect',clearDelay+i*35,null,!discarded&&collector!==state.selfId?opponentCardBack:card,380,!discarded&&collector!==state.selfId?'collect':null);
   });
   removed.forEach((c,i)=>{
@@ -1604,6 +1604,21 @@ function renderPandemicGame(){
   controls.innerHTML=gameHeaderActions();
   window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
 }
+function syncTurnHighlights(){
+  const g=state?.game,active=new Set();
+  if(state?.status==='playing'&&g&&!state.opening){
+    if(state.gameId==='drawing'){
+      if(['text','drawing'].includes(g.phase)){for(const player of g.players)if(!g.readyIds.includes(player.id))active.add(player.id);}
+      else if(g.phase==='volunteering'&&g.volunteerId)active.add(g.volunteerId);
+      else if(g.phase==='reveal'&&g.reveal?.ownerId)active.add(g.reveal.ownerId);
+    }else if(!g.finished&&!(state.gameId==='shithead'&&g.phase==='planning')&&!(state.gameId==='pandemic'&&g.setup)&&g.actorId)active.add(g.actorId);
+  }
+  for(const seat of app.querySelectorAll('[data-player-id]'))seat.toggleAttribute('data-turn-active',active.has(seat.dataset.playerId));
+  document.querySelector('.dashboard-avatar-control')?.toggleAttribute('data-turn-active',active.has(state?.selfId));
+  app.querySelector('.game-page,.pandemic-page,.drawing-game')?.toggleAttribute('data-own-turn',active.has(state?.selfId));
+}
+let turnHighlightFrame;
+new MutationObserver(()=>{if(!turnHighlightFrame)turnHighlightFrame=requestAnimationFrame(()=>{turnHighlightFrame=null;syncTurnHighlights();});}).observe(app,{childList:true,subtree:true});
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');
@@ -1631,6 +1646,7 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else {mountGameHeaderToggle();activeScreen.render();}
+  syncTurnHighlights();
   if(state?.status==='playing'&&host()&&!app.querySelector('.pause-button'))app.insertAdjacentHTML('beforeend','<button class="rail-button card-table-pause" data-action="pause-game" aria-label="Pause game">&#10074;&#10074;</button>');
   if(state?.paused){
     const role=host()?'host':'guest';

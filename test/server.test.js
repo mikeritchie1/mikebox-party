@@ -542,3 +542,41 @@ test('taking in Shithead and Durak is announced before the move and pauses with 
   await ask(host,'back-to-lobby');host.disconnect();
  }
 });
+
+test('bot target choices are shared before the target move resolves',async t=>{
+ const {connect,party}=await setup(t,{botDelay:20,timerScale:.4}),host=await connect(),guest=await connect();
+ const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(guest,'join-room',{code,name:'Guest'});await ask(host,'add-bot',{slot:2});await start(host);
+ const room=party.rooms.get(code),g=room.game,events=[];host.on('player-choice',choice=>events.push(choice&&structuredClone(choice)));
+ Object.assign(g,{phase:'ace-target',actor:2,acePair:null,pile:[],finished:false});g.activity++;
+ await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+ const deadline=Date.now()+3000;while(!events.some(choice=>choice?.selectedId)&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+ const opened=events.find(choice=>choice&&!choice.selectedId),selected=events.find(choice=>choice?.selectedId);
+ assert.ok(opened);assert.equal(opened.actorId,room.players[2].id);assert.deepEqual(opened.ids,room.players.slice(0,2).map(p=>p.id));
+ assert.ok(selected);assert.ok(opened.ids.includes(selected.selectedId));assert.equal(g.phase,'ace-target');
+ while(room.choiceHold&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(room.playerChoice,null);assert.equal(g.players[g.actor].id,selected.selectedId);assert.equal(g.phase,'play');
+});
+
+test('bot joker and Love Letter target choices use the shared player picker',async t=>{
+ const {connect,party}=await setup(t,{botDelay:20,timerScale:.2});
+ for(const gameId of ['durak','love-letter']){
+  const host=await connect(),guest=await connect();const {code}=await ask(host,'create-room',{game:gameId,name:'Host'});
+  await ask(guest,'join-room',{code,name:'Guest'});await ask(host,'add-bot',{slot:2});await start(host);
+  const room=party.rooms.get(code),g=room.game,bot=room.players[2].id,events=[];host.on('player-choice',choice=>events.push(choice&&structuredClone(choice)));
+  if(gameId==='durak'){
+   Object.assign(g,{actor:2,defender:2,attacker:0,attackers:[0,1],phase:'defend',table:[{attack:{id:'clubs-8',rank:8,suit:'clubs'},defense:null}],taking:false,passed:[],limit:6,resolvingPass:false});
+   g.players[2].hand=[{id:'joker-red',rank:16,suit:'jokers'}];
+  }else{
+   Object.assign(g,{actor:2,phase:'play',finished:false,presentation:null,pendingPlay:null});
+   g.players[2].hand=[{id:'bot-priest',value:2,name:'Priest'},{id:'bot-princess',value:8,name:'Princess'}];
+  }
+  g.activity++;await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+  const deadline=Date.now()+6000;while(!events.some(choice=>choice?.selectedId)&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+  const opened=events.find(choice=>choice&&!choice.selectedId),selected=events.find(choice=>choice?.selectedId);
+  assert.ok(opened,`${gameId} did not announce a choice`);assert.equal(opened.actorId,bot);assert.equal(opened.ids.length,2);
+  assert.ok(selected,`${gameId} did not announce the selected player`);assert.ok(opened.ids.includes(selected.selectedId));
+  while(room.choiceHold&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(room.playerChoice,null);
+  await ask(host,'back-to-lobby');host.disconnect();guest.disconnect();
+ }
+});

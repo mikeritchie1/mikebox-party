@@ -152,7 +152,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     if(room.gameId!=='shithead'||!['play','flip'].includes(move?.type))return;
     const count=move.type==='play'?Math.max(1,move.cardIds?.length||1):1;
     room.botFlightGame=room.game;
-    room.botFlightEndsAt=Date.now()+Math.round((380*CARD_MOTION_SCALE+(count-1)*140+200)*timerScale);
+    room.botFlightEndsAt=Date.now()+Math.round((380*CARD_MOTION_SCALE+(count-1)*260+200)*timerScale);
   }
   function playSelectedOnTimeout(room,game,clock,activity){
     let played=false;
@@ -208,9 +208,27 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     },remaining);
     room.pendingTakeTimer.unref();
   }
+  function showBotPlayerChoice(room,game,id,move,ids){
+    const choice={actorId:id,ids,activity:game.activity,selectedId:null};
+    room.playerChoice=choice;room.choiceHold=true;
+    if(room.turnEndsAt){room.resumeClock={duration:room.turnDuration,remaining:Math.max(1,room.turnEndsAt-Date.now()),alarmPlayed:false};clearTimeout(room.turnTimer);room.turnEndsAt=null;}
+    emitPlayerChoice(room);broadcast(room);
+    room.choiceTimer=setTimeout(()=>{
+      if(room.game!==game||room.playerChoice!==choice||game.activity!==choice.activity){if(room.playerChoice===choice){clearPlayerChoice(room);broadcast(room);}return;}
+      choice.selectedId=move.targetId;choice.selectedAt=Date.now();emitPlayerChoice(room);
+      room.choiceTimer=setTimeout(()=>{
+        if(room.game!==game||room.playerChoice!==choice||game.activity!==choice.activity){if(room.playerChoice===choice){clearPlayerChoice(room);broadcast(room);}return;}
+        clearPlayerChoice(room);
+        try{(engine(room).submitMove||engine(room).act)(game,id,move,context(room));waitForShitheadCardFlight(room,move);}
+        catch(error){console.error('Bot target choice failed:',error);}
+        if(game.activity!==choice.activity)room.resumeClock=null;
+        room.botPlan=null;room.lastBotMove={game,activity:game.activity,id,type:move.type};broadcast(room);
+      },Math.max(1,Math.round(1250*timerScale)));room.choiceTimer.unref();
+    },Math.max(1,Math.round(900*timerScale)));room.choiceTimer.unref();
+  }
   function scheduleBot(room) {
     clearTimeout(room.botTimer);
-    if (room.paused || room.opening || room.choiceHold || room.pendingTake || !room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
+    if (room.paused || room.opening || room.choiceHold || room.playerChoice || room.pendingTake || !room.game || room.game.finished || (room.turnEndsAt&&Date.now()>=room.turnEndsAt) || ![...io.sockets.sockets.values()].some(s => s.data.code === room.code)) return;
     const gameEngine = engine(room);
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
@@ -237,9 +255,17 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const last = room.lastBotMove;
     const repeated = last?.game === game && last.activity === activity && last.id === id && last.type === type;
     room.botTimer = setTimeout(() => {
-      if (room.game !== game || game.activity !== activity) return;
+      if (room.game !== game || game.activity !== activity || room.playerChoice) return;
       try {
         if(move?.type==='take'&&['durak','shithead'].includes(room.gameId)){scheduleTake(room,id);broadcast(room);return;}
+        if(room.gameId==='love-letter'&&!game.pendingPlay&&move?.targetId){
+          gameEngine.submitMove(game,id,{type:'reveal-card',cardId:move.cardId},context(room));
+          room.botPlan=null;broadcast(room);return;
+        }
+        if(move?.targetId&&((room.gameId==='durak'&&move.type==='transfer')||(room.gameId==='shithead'&&move.type==='target')||(room.gameId==='love-letter'&&game.pendingPlay?.stage==='choose'))){
+          const ids=[...new Set(gameEngine.legalActions(game,id,context(room)).filter(action=>action.type===move.type&&(!move.cardId||action.cardId===move.cardId)).map(action=>action.targetId).filter(Boolean))];
+          if(ids.includes(move.targetId)){showBotPlayerChoice(room,game,id,move,ids);return;}
+        }
         (gameEngine.submitMove||gameEngine.act)(game,id,move,context(room));
         waitForShitheadCardFlight(room,move);
         room.botPlan = null;
@@ -470,7 +496,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       room.choiceTimer=setTimeout(()=>{if(room.playerChoice!==choice)return;room.choiceHold=false;room.playerChoice=null;emitPlayerChoice(room);broadcast(room);},1250);room.choiceTimer.unref();
       return {};
     });
-    on('player-choice-cancel', () => {const {room,player}=current();if(room.playerChoice?.actorId===player.id&&!room.choiceHold)clearPlayerChoice(room);return {};});
+    on('player-choice-cancel', () => {const {room,player}=current();if(room.playerChoice?.actorId===player.id&&!room.choiceHold){clearPlayerChoice(room);broadcast(room);}return {};});
     on('create-room', data => {
       if (rooms.size >= 300) throw new Error('The server is full. Try again later.');
       const player = newSeat(data.name, false, data.avatar, data.avatarImage);
