@@ -12,6 +12,8 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await expect.poll(() => corridor.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await corridor.click();
     await host.getByRole('button', { name: 'Host game' }).click();
+    await expect(host.locator('body')).toHaveClass(/corridor-theme/);
+    await expect(host.locator('.seat').first()).toHaveCSS('background-color', 'rgb(74, 48, 30)');
     const count = host.getByLabel('Walls per player');
     await expect(count).toHaveText('10');
     await expect(host.getByLabel('Turn duration', { exact: true })).toHaveText('No time limit');
@@ -37,6 +39,7 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await expect(count).toHaveText('10');
     await host.getByRole('button', { name: 'Decrease walls' }).click();
     await expect(count).toHaveText('9');
+    const seatColors = await host.locator('.seat .avatar').evaluateAll(avatars => avatars.map(avatar => getComputedStyle(avatar).backgroundColor));
     await spectator.goto('/?watch=' + code);
     await host.getByRole('button', { name: 'Ready', exact: true }).click();
     await guest.getByRole('button', { name: 'Ready', exact: true }).click();
@@ -44,8 +47,26 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     for (const p of [host, guest, spectator]) {
       await expect(p.locator('.corridor-cell')).toHaveCount(81);
       await expect(p.locator('.corridor-pawn')).toHaveCount(2);
-      await expect(p.getByText('9 walls', { exact: true })).toHaveCount(2);
+      await expect(p.getByRole('img', { name: /: 9 walls$/ })).toHaveCount(2);
+      await expect(p.locator('.corridor-wall-pieces i')).toHaveCount(18);
+      await expect(p.locator('.corridor-pawn')).toHaveText(['', '']);
+      const pawnColors = await p.locator('.corridor-pawn').evaluateAll(pawns => pawns.map(pawn => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--pawn)';
+        pawn.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      }));
+      expect(pawnColors.sort()).toEqual([...seatColors].sort());
     }
+    for (const p of [host, guest]) {
+      await expect(p.locator('.corridor-seat')).toHaveCount(1);
+      await expect(p.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(9);
+      const rightGap = await p.locator('.card-action-rail').evaluate(rail => innerWidth - rail.getBoundingClientRect().right);
+      expect(rightGap).toBeLessThanOrEqual(25);
+    }
+    await expect(spectator.locator('.corridor-seat[data-turn-active] .avatar')).toHaveCSS('box-shadow', /rgb\(121, 216, 152\)/);
     const hostTurn = await host.evaluate(() => state.game.actorId === state.selfId);
     const active = hostTurn ? host : guest, next = hostTurn ? guest : host;
     await active.getByRole('button', { name: 'Horizontal wall' }).click();
@@ -53,7 +74,8 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
     await active.getByRole('button', { name: 'Place wall' }).click();
     await expect(spectator.locator('.corridor-wall.horizontal')).toHaveCount(1);
-    await expect(spectator.getByText('8 walls')).toBeVisible();
+    await expect(spectator.getByRole('img', { name: /: 8 walls$/ })).toBeVisible();
+    await expect(active.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(8);
     await next.getByRole('button', { name: /^Move to / }).first().click();
     await expect(active.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
     await expect(spectator.getByRole('button', { name: /^Move to / })).toHaveCount(0);

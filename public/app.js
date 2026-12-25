@@ -615,7 +615,7 @@ async function createLobby() {
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {
-  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme');
+  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme','corridor-theme');
   // Room-list updates must not replace the library and interrupt its entrance.
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
@@ -1172,9 +1172,9 @@ function renderCardHand(hand,playable,classes='',renderCard=card){
 return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>renderCard(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
 }
 function reactionPicker(){return `${host()?'<button class="rail-button pause-button" data-action="pause-game" aria-label="Pause game" title="Pause game">&#10074;&#10074;</button>':''}<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
-function cardActionRail(actions=''){
+function cardActionRail(actions='', { sort = true } = {}){
   return `<aside class="game-actions card-action-rail">${reactionPicker()}
-    ${state.selfId?`<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode==='rank'?'Numbers':'Suits'}">${sortMode==='rank'?'123':symbols.spades+symbols.hearts}<small>${sortMode==='rank'?'Numbers':'Suits'}</small></button>`:''}
+    ${sort&&state.selfId?`<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode==='rank'?'Numbers':'Suits'}">${sortMode==='rank'?'123':symbols.spades+symbols.hearts}<small>${sortMode==='rank'?'Numbers':'Suits'}</small></button>`:''}
     <div class="turn-actions">${actions}</div></aside>`;
 }
 function discardPile(count){
@@ -1587,7 +1587,9 @@ let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
 function renderCorridorGame(){
-  document.body.classList.remove('in-game','tv-mode','hand-only');
+  document.body.classList.add('in-game');
+  document.body.classList.toggle('tv-mode', !state.selfId);
+  document.body.classList.remove('hand-only');
   renderBrand(true);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){
@@ -1595,7 +1597,7 @@ function renderCorridorGame(){
     siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML=gameHeaderActions();
-  window.CorridorGame.render({app,state,request,esc,avatar,timerBar,reactionPicker,toast,resultWindow,resultPeople,host:host()});
+  window.CorridorGame.render({app,state,request,esc,avatar,seatColor,timerBar,cardActionRail,toast,resultWindow,resultPeople,host:host()});
 }
 function renderCardTableGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only');
@@ -1674,6 +1676,7 @@ let turnHighlightFrame;
 new MutationObserver(()=>{if(!turnHighlightFrame)turnHighlightFrame=requestAnimationFrame(()=>{turnHighlightFrame=null;syncTurnHighlights();});}).observe(app,{childList:true,subtree:true});
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
+  document.body.classList.toggle('corridor-theme',state?.gameId==='corridor');
   document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
   document.body.classList.toggle('drawing-playing',state?.status==='playing'&&state.gameId==='drawing');
