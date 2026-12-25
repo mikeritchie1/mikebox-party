@@ -782,9 +782,14 @@ function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duratio
   const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
   Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
-  const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/width},${from.h/height})`;
+  const dx=from.x+from.w/2-to.x-to.w/2,dy=from.y+from.h/2-to.y-to.h/2;
+  const start=`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`;
   node.style.opacity=delay?'0':'1';
-  const animation=node.animate([{transform:start,opacity:1},{transform:`translate(0,0) rotate(${angle}deg) scale(${covered?target.offsetWidth/width:to.w/width},${covered?target.offsetHeight/height:to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
+  const finalScale=`scale(${covered?target.offsetWidth/width:to.w/width},${covered?target.offsetHeight/height:to.h/height})`;
+  const frames=[{transform:start,opacity:1}];
+  if(kind==='play'&&state.gameId==='shithead')frames.push({transform:`translate(${dx*.35}px,${dy*.35}px) rotate(${angle}deg) ${finalScale}`,opacity:1,offset:.65});
+  frames.push({transform:`translate(0,0) rotate(${angle}deg) ${finalScale}`,opacity:1});
+  const animation=node.animate(frames,{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
   if(flipDiscard)animateCardFlip(node,animation,'discard',c);
   if(flip)animateCardFlip(node,animation,flip,c,to.x+to.w/2<from.x+from.w/2?-1:1);
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
@@ -1015,6 +1020,7 @@ function animateStateCards(before,after,geometry,previousStatus){
   if(!after||reducedMotion)return;
   if (['durak','shithead'].includes(state.gameId) && before?.id === after.id) {
     for (const node of app.querySelectorAll('.battlefield [data-visible-card]')) {
+      if(state.gameId==='shithead'&&node.closest('.sh-pile-stack'))continue;
       const from = geometry.table.get(node.dataset.visibleCard)?.rect;
       if (from) animateCardReflow(node, from, 300);
     }

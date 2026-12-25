@@ -9,6 +9,8 @@ test('planning swaps visible cards, shares Ready badges, preserves deadline and 
  try{
   await lobby(host,base,0);const code=await host.locator('.room-code').innerText();await guest.goto(`${base}/?room=${code}`);await guest.locator('#join-name').fill('Guest');await guest.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();await guest.locator('[data-action=ready]').click();await start(host);
   await expect(host.locator('.game-status')).toContainText('Planning',{timeout:12000});const room=party.rooms.get(code),deadline=room.turnEndsAt,p=room.game.players[0],hand=p.hand[0].id,up=p.faceUp[0].id;
+  expect(await host.locator('.sh-own-table .sh-up-row .playing-card').evaluateAll(cards=>cards.slice(1).every((card,index)=>card.getBoundingClientRect().left-cards[index].getBoundingClientRect().right>=8))).toBe(true);
+  expect(await guest.locator('.sh-opponent .sh-back').first().evaluate(node=>({background:getComputedStyle(node).backgroundImage,border:getComputedStyle(node).borderTopColor}))).toEqual(await guest.locator('.opponent-cards i').first().evaluate(node=>({background:getComputedStyle(node).backgroundImage,border:getComputedStyle(node).borderTopColor})));
   await host.locator(`.hand [data-card="${hand}"]`).click({position:{x:12,y:12}});await host.locator(`.sh-own-table [data-card="${up}"]`).click();await expect(host.locator(`.hand [data-card="${up}"]`)).toBeVisible();expect(p.faceUp.some(c=>c.id===hand)).toBe(true);expect(room.turnEndsAt).toBe(deadline);
   await host.locator('[data-s-action=ready]').click();await expect(guest.locator('.sh-ready-badge')).toHaveCount(1);await expect(guest.locator('.sh-ready-badge')).toBeVisible();expect(room.game.phase).toBe('planning');await guest.locator('[data-s-action=ready]').click();await expect(host.locator('.game-status')).not.toContainText('Planning');expect(room.game.phase).toBe('play');
   await host.getByRole('button',{name:'Customization',exact:true}).click();await host.getByRole('button',{name:'Durak skins',exact:true}).click();await host.locator('[data-skin=blue]').click();
@@ -69,6 +71,8 @@ test('selecting matching cards in Shithead waits for Play and dims incompatible 
   expect(await jack.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
   await jack.click({position:{x:8,y:10}});await expect(jack).toHaveAttribute('aria-pressed','true');await expect(queen).toBeDisabled();await expect(other).toBeEnabled();
   expect(g.pile).toHaveLength(0);expect(await queen.evaluate(e=>getComputedStyle(e).filter)).toContain('brightness');
+  await expect(queen).toHaveCSS('outline-color','rgb(121, 216, 152)');
+  expect(await jack.evaluate(node=>+getComputedStyle(node).zIndex)).toBeLessThan(await queen.evaluate(node=>+getComputedStyle(node).zIndex));
   await other.click({position:{x:8,y:10}});await expect(other).toHaveAttribute('aria-pressed','true');
   await jack.click({position:{x:8,y:10}});await expect(jack).not.toHaveAttribute('aria-pressed','true');
   await jack.click({position:{x:8,y:10}});await page.locator('[data-s-action="play-selected"]').click();

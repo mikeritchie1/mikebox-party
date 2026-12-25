@@ -508,3 +508,16 @@ function engineSelection(game,id){
  if(id==='shithead')return ['clubs-8','hearts-8'];
  const move=game.legal.find(action=>action.cardId);return move?[move.cardId]:[];
 }
+
+test('Shithead bots wait for the preceding card flight',async t=>{
+ const {connect,party}=await setup(t,{botDelay:10,timerScale:.1}),host=await connect();
+ const {code}=await ask(host,'create-room',{game:'shithead',name:'Host'});await ask(host,'add-bot',{slot:1});await start(host);
+ const room=party.rooms.get(code),game=room.game;
+ const card=(rank,suit='clubs')=>({id:`${suit}-${rank}`,rank,suit});
+ game.phase='play';game.actor=0;game.pile=[];game.acePair=null;game.players[0].hand=[card(8),card(10)];game.players[1].hand=[card(9),card(11)];game.activity++;
+ await ask(host,'update-profile',{name:'Host',avatar:'fox'});
+ assert.equal((await ask(host,'move',{type:'play',cardIds:['clubs-8']})).ok,true);
+ const sent=Date.now();await new Promise(resolve=>setTimeout(resolve,50));assert.equal(game.lastPlay.playerId,room.players[0].id);
+ const deadline=sent+2500;while(game.lastPlay.playerId!==room.players[1].id&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(game.lastPlay.playerId,room.players[1].id);assert.ok(Date.now()-sent>=90);
+});

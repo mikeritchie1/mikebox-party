@@ -148,13 +148,19 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     if(room.gameId==='love-letter'&&ids.length===1&&legal.some(move=>move.cardId===ids[0])&&!g.pendingPlay)return {type:'reveal-card',cardId:ids[0]};
     return null;
   }
+  function waitForShitheadCardFlight(room,move){
+    if(room.gameId!=='shithead'||!['play','flip'].includes(move?.type))return;
+    const count=move.type==='play'?Math.max(1,move.cardIds?.length||1):1;
+    room.botFlightGame=room.game;
+    room.botFlightEndsAt=Date.now()+Math.round((380*CARD_MOTION_SCALE+(count-1)*140+200)*timerScale);
+  }
   function playSelectedOnTimeout(room,game,clock,activity){
     let played=false;
     for(const id of clock.playerIds){
       const selection=room.cardSelections?.get(id);
       if(!selection||selection.game!==game||selection.activity!==activity)continue;
       const move=selectedCardMove(room,id,selection.ids);if(!move)continue;
-      try{(engine(room).submitMove||engine(room).act)(game,id,move,context(room));played=true;}catch{/* A selection can become illegal before the deadline. */}
+      try{(engine(room).submitMove||engine(room).act)(game,id,move,context(room));waitForShitheadCardFlight(room,move);played=true;}catch{/* A selection can become illegal before the deadline. */}
     }
     room.cardSelections?.clear();return played;
   }
@@ -218,11 +224,12 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if (room.game !== game || game.activity !== activity) return;
       try {
         (gameEngine.submitMove||gameEngine.act)(game,id,move,context(room));
+        waitForShitheadCardFlight(room,move);
         room.botPlan = null;
         room.lastBotMove = { game, activity: game.activity, id, type };
         broadcast(room);
       } catch (error) { console.error('Bot move failed:', error); }
-    }, repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay);
+    }, Math.max(repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay, room.botFlightGame===game?Math.max(0,room.botFlightEndsAt-Date.now()):0));
     room.botTimer.unref();
   }
   function scheduleOpening(room,phase,remaining){
@@ -602,6 +609,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
       const gameEngine=engine(room);
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
+      waitForShitheadCardFlight(room,data);
       room.cardSelections?.delete(player.id);
       clearBotSequence(room);
       broadcast(room);

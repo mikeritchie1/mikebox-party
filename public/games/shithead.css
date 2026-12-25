@@ -132,3 +132,11 @@ body.in-game .sh-game :is(.hand .playing-card.playable,.sh-own-table .playing-ca
 body.in-game .sh-game .sh-own-table .sh-back[data-s-action="flip"]{outline:3px solid #79d898;outline-offset:1px}
 body.in-game .game-page.sh-game .sh-opponent{padding-bottom:10px!important}
 body.in-game .sh-game .sh-opponent .turn-timer{bottom:0}
+
+/* Preserve hand stacking and keep the three outlined table cards distinct. */
+body.in-game .sh-game .sh-hand-active .hand .playing-card{outline:3px solid #79d898;outline-offset:1px}
+body.in-game .sh-game .sh-own-table{width:calc(var(--sh-card-w)*3 + 28px)}
+body.in-game .sh-game .sh-own-table :is(.sh-down-row,.sh-up-row){gap:14px}
+body.in-game .sh-game .sh-opponent .sh-back{background-image:var(--back-pattern);border-color:#f8edda}
+body.in-game .sh-game .sh-opponent .sh-back::before{display:none}
+body.in-game .sh-game .sh-pile-stack > .table-card{transform:none}

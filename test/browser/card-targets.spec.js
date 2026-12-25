@@ -26,8 +26,11 @@ for(const game of ['durak','shithead'])test(`${game} plays selected cards by cli
   }else{
    await page.locator('.hand [data-card="clubs-8"]').click();await page.locator('.hand [data-card="hearts-8"]').click();
    await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['clubs-8','hearts-8']);
-   await page.evaluate(()=>{window.playDelays=[];const fly=flyTableCard;flyTableCard=(card,from,to,kind,...rest)=>{const flight=fly(card,from,to,kind,...rest);if(kind==='play'&&flight)window.playDelays.push(flight.animation.effect.getTiming().delay);return flight;};});
-   await page.locator('.sh-pile-target').click();await expect.poll(()=>page.evaluate(()=>window.playDelays)).toEqual([0,140]);await expect.poll(()=>g.pile.map(card=>card.id)).toEqual(['clubs-6','clubs-8','hearts-8']);
+   await page.evaluate(()=>{window.playDelays=[];window.playFrames=[];const fly=flyTableCard;flyTableCard=(card,from,to,kind,...rest)=>{const flight=fly(card,from,to,kind,...rest);if(kind==='play'&&flight){window.playDelays.push(flight.animation.effect.getTiming().delay);window.playFrames.push(flight.animation.effect.getKeyframes().map(frame=>frame.transform));}return flight;};});
+   await page.locator('.sh-pile-target').click();await expect.poll(()=>page.evaluate(()=>window.playDelays)).toEqual([0,140]);
+   expect(await page.evaluate(()=>window.playFrames.every(frames=>{const middle=new DOMMatrix(frames[1]),end=new DOMMatrix(frames[2]);return Math.abs(middle.a-end.a)<.001&&Math.abs(middle.d-end.d)<.001;}))).toBe(true);
+   expect(await page.locator('.sh-pile-stack [data-visible-card="clubs-6"]').evaluate(node=>({transform:getComputedStyle(node).transform,reflow:node.getAnimations().some(a=>a.id==='card-reflow')}))).toEqual({transform:'none',reflow:false});
+   await expect.poll(()=>g.pile.map(card=>card.id)).toEqual(['clubs-6','clubs-8','hearts-8']);
   }
  }finally{await page.goto('about:blank');await party.close();}
 });
