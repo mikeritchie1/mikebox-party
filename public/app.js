@@ -529,7 +529,7 @@ function renderHome() {
     const pages=Math.max(1,Math.ceil(gameCatalog.length/8));gamePage=Math.max(0,Math.min(gamePage,pages-1));
     const games=gameCatalog.slice(gamePage*8,gamePage*8+8);
     const pager=pages>1?`<div class="room-pagination"><button data-action="games-previous" aria-label="Previous games" ${gamePage===0?'disabled':''}>${icon('arrow',17)}</button><span>${gamePage+1}/${pages}</span><button data-action="games-next" aria-label="Next games" ${gamePage===pages-1?'disabled':''}>${icon('arrow',17)}</button></div>`:'';
-    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1>${pager}</div><section class="simple-home game-library" aria-label="Choose a game">${games.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}"><img class="game-cover" src="/images/games/${g.id}.webp" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}</h2></button>`).join('')}</section>`;
+    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1>${pager}</div><section class="simple-home game-library" aria-label="Choose a game">${games.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}"><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}</h2></button>`).join('')}</section>`;
     if(entering)animateDashboardTiles();
     return;
   }
