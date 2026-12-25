@@ -92,11 +92,12 @@ async function playSound(bufferPromise) {
 function playReadySound() { return playSound(readySoundBuffer); }
 socket.on('time-up', () => {
   if (!audioContext || audioContext.state !== 'running') return;
-  const now=audioContext.currentTime,tone=audioContext.createOscillator(),gain=audioContext.createGain();
-  tone.type='sawtooth';tone.frequency.setValueAtTime(115,now);
-  gain.gain.setValueAtTime(.001,now);gain.gain.linearRampToValueAtTime(.09,now+.015);gain.gain.setValueAtTime(.09,now+.32);gain.gain.linearRampToValueAtTime(.001,now+.4);
-  tone.connect(gain).connect(audioContext.destination);tone.start(now);tone.stop(now+.4);
-  tone.onended=()=>{tone.disconnect();gain.disconnect();};
+  const now=audioContext.currentTime;
+  [[880,.09],[1760,.025]].forEach(([frequency,level])=>{
+    const tone=audioContext.createOscillator(),gain=audioContext.createGain();tone.type='sine';tone.frequency.setValueAtTime(frequency,now);
+    gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(level,now+.01);gain.gain.exponentialRampToValueAtTime(.001,now+.7);
+    tone.connect(gain).connect(audioContext.destination);tone.start(now);tone.stop(now+.71);tone.onended=()=>{tone.disconnect();gain.disconnect();};
+  });
 });
 document.addEventListener('pointerdown', unlockAudio, { passive: true });
 document.addEventListener('click', async event => {
@@ -691,12 +692,15 @@ function beyondHand(rect) {
 }
 function flyTableCard(c,from,to,kind,delay=0,target=null,renderCard=card,duration=380){
   if(!from||!to)return;
+  if(kind==='discard')renderCard=opponentCardBack;
   const template=document.createElement('template');template.innerHTML=renderCard(c,{tabletop:true});
   const node=template.content.firstElementChild;node.classList.add('flying-card');node.dataset.flightKind=kind;node.setAttribute('aria-hidden','true');node.inert=true;
-  Object.assign(node.style,{left:`${to.x}px`,top:`${to.y}px`,width:`${to.w}px`,height:`${to.h}px`});node.style.setProperty('--flight-width',`${to.w}px`);
+  const fromBack=kind==='deal'&&node.classList.contains('card-back'),width=fromBack?from.w:to.w,height=fromBack?from.h:to.h;
+  const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
+  Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
   target?.classList.add('draw-arriving');gameStage.append(node);
-  const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/to.w},${from.h/to.h})`;
-  const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+  const start=`translate(${from.x+from.w/2-to.x-to.w/2}px,${from.y+from.h/2-to.y-to.h/2}px) scale(${from.w/width},${from.h/height})`;
+  const animation=node.animate([{transform:start,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(duration),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
   const leavingHandOf=kind==='play'&&to.y+to.h<0?state.game?.id:null;
   const flight={node,animation,target,leavingHandOf};trackLoveLetterFlight(flight);cardFlights.push(flight);
   const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};animation.finished.then(finish,finish);
@@ -729,8 +733,7 @@ function queueDurakArrivals(data,before,geometry,previousStatus) {
   if(newDeal&&game.draw?.cards.length){
     const timing=game.draw.opening||game.draw.refill;
     game.draw.cards.forEach((draw,index)=>{
-      const own=draw.playerId===data.selfId;
-      const face=own?game.hand.find(c=>c.id===draw.cardId):draw.faceUp?game.trumpCard:null;
+      const face=draw.faceUp?game.trumpCard:null;
       enqueue('deal',draw.playerId,draw.cardId,face,draw.faceUp?geometry.trump:geometry.deck,
         (timing?.delay??0)+index*(timing?.interval??65),timing?.flight??610);
     });
@@ -918,18 +921,17 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     const from=(draw.faceUp?geometry.trump:geometry.deck)||cardRect(app.querySelector('.draw-pile>.card-back')||app.querySelector('.draw-pile .trump-under')||app.querySelector('.draw-pile>.empty-pile'))||(loveLetter?window.LoveLetterGame.drawOrigin():null);
     if(!from)return;
     let node;
-    if(own){node=target.cloneNode(true);node.removeAttribute('data-action');node.disabled=true;}
-    else if(draw.faceUp){const template=document.createElement('template');template.innerHTML=card(after.trumpCard,{tabletop:true});node=template.content.firstElementChild;}
+    if(draw.faceUp){const template=document.createElement('template');template.innerHTML=card(after.trumpCard,{tabletop:true});node=template.content.firstElementChild;}
     else{node=document.createElement('div');node.className='card-back';}
     node.removeAttribute('data-card');if(draw.cardId)node.dataset.drawCard=draw.cardId;
     node.classList.add('flying-card');node.classList.remove('draw-arriving','playable','cover-card');node.setAttribute('aria-hidden','true');
     if(own||loveLetter)target.classList.add('draw-arriving');
-    const width=own?target.offsetWidth:to.w,height=own?target.offsetHeight:to.h;
+    const width=draw.faceUp?to.w:from.w,height=draw.faceUp?to.h:from.h;
     const x=to.x+(to.w-width)/2,y=to.y+(to.h-height)/2;
     Object.assign(node.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});node.style.setProperty('--flight-width',`${width}px`);
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:height)}) rotate(${draw.faceUp?90:-6}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/(draw.faceUp?height:width)},${from.h/(draw.faceUp?width:height)}) rotate(${draw.faceUp?90:0}deg)`,opacity:delay?0:1},{offset:.08,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height}) rotate(0deg)`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'both'});
     const flight={node,animation,target:own||loveLetter?target:null};if(loveLetter)trackLoveLetterFlight(flight);cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);};
     animation.finished.then(finish,finish);
