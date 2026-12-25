@@ -791,10 +791,10 @@ function durakDeckCount(game) {
 
 function durakDeckContents(game,count) {
   if(!count)return '<div class="empty-pile"><span class="pile-count" aria-label="0 cards in deck">0</span></div>';
-  const trump=`<div class="trump-under">${card(game.trumpCard,{tabletop:true})}</div>`;
+  const trump=`<div class="trump-under"${count===1?' aria-label="1 card in deck"':''}>${card(game.trumpCard,{tabletop:true})}</div>`;
   return trump+(count>1
     ?`<div class="card-back"><span class="pile-count" aria-label="${count} cards in deck">${count}</span></div>`
-    :'<span class="pile-count final-trump-count" aria-label="1 card in deck">1</span>');
+    :'');
 }
 
 function landDurakArrival(entry) {

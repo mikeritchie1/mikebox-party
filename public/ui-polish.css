@@ -19,10 +19,11 @@ body.in-game .hand-section{isolation:isolate;z-index:1}
 body.in-game .hand{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.in-game .hand .playing-card,body.in-game .hand .playing-card:hover,body.in-game .hand .playing-card:focus-visible{position:relative;z-index:var(--card-layer,1)!important}
 body.in-game .hand .playing-card.hand-preview{transform:translateY(-22px)!important;filter:brightness(1.04)}
-body.in-game .game-page .hand .playing-card.playable:not(.sh-selected):not(.durak-selected):not(.hand-preview){transform:none!important;box-shadow:0 5px 12px #09281955!important}
+body.in-game .game-page .hand .playing-card.playable:not(.sh-selected):not(.durak-selected):not(.hand-preview){transform:none!important}
 body.in-game .game-page .hand .playing-card:not(.playable):not(.hand-preview),body.in-game .sh-game .sh-own-table .playing-card:disabled{filter:brightness(.78)!important;opacity:1}
 body.in-game .sh-game .hand .playing-card.sh-selected:not(.hand-preview),body.in-game .sh-game .sh-own-table .playing-card.sh-selected{transform:translateY(-8px)!important}
 body.in-game .durak-page .hand .playing-card.durak-selected:not(.hand-preview){transform:translateY(-8px)!important;outline:3px solid #f1d392;outline-offset:2px}
+body.in-game :is(.durak-page,.sh-game) .piles-group .pile-caption{font-family:Georgia,'Times New Roman',serif;font-size:clamp(10px,1.15vw,16px);font-weight:700;font-style:italic;line-height:1.2;letter-spacing:.02em;color:#f5e1aa;text-shadow:0 1px 2px #10251f,0 0 10px #e8c87055}
 body.in-game .game-page .game-status{padding:0 8px;transform:none;align-self:center}
 body.in-game .battlefield{align-items:flex-end;padding-top:0;padding-bottom:var(--battle-bottom-gap,10px)}
 body.in-game .battlefield>.card-pair,body.in-game .battlefield>.joker-play{height:var(--battle-pair-height,calc(var(--table-card-w)*1.97))}

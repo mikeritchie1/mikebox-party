@@ -304,7 +304,6 @@ body.in-game .durak-page .hand .playing-card:nth-child(1 of .playing-card:not([h
 body .flying-card{position:absolute!important;z-index:40;pointer-events:none;margin:0!important;min-height:0;padding:0;transform-origin:center;box-shadow:0 5px 14px #09281966}
 body .flying-card.card-back{box-shadow:none}
 .flying-card .card-corner{font-size:calc(var(--flight-width)*.26);left:7%;top:6%;gap:1px}.flying-card .card-corner small{font-size:.8em}.flying-card .card-corner.bottom{left:auto;top:auto;right:7%;bottom:6%}.flying-card .card-center{font-size:calc(var(--flight-width)*.6)}
-.final-trump-count{position:absolute!important;left:0;bottom:0;padding:2px 5px;background:#ead295!important;color:#173f34!important;font-size:12px!important;border-radius:5px;text-shadow:none!important;z-index:2}
 @media(orientation:landscape) and (max-height:540px){body.in-game .opponent .avatar .passed-badge{width:16px;height:16px;top:-5px;right:-5px;font-size:11px}}
 @media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .opponent .avatar .passed-badge{width:16px;height:16px;top:-5px;right:-5px;font-size:11px}}
 
