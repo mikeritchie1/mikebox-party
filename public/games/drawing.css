@@ -244,14 +244,6 @@ body.drawing-theme .drawing-game .drawing-seat-avatar > .avatar > i { display: n
   background: linear-gradient(90deg, #29190d58 0 18%, transparent 18%), var(--book-color);
   box-shadow: 1px 2px #eee4d2, 2px 3px #866f67;
 }
-.drawing-booklet::after {
-  content: '';
-  display: block;
-  width: 45%;
-  height: 25%;
-  margin: 17% auto 0;
-  border-block: 1px solid #fff2ce;
-}
 .drawing-booklet-flight { position: absolute; z-index: 70; pointer-events: none; }
 .booklet-exchanging > .held-booklet,
 .booklet-exchanging [data-booklet-station] { visibility: hidden; }
@@ -525,19 +517,21 @@ body.drawing-theme .drawing-game .drawing-page:has(.drawing-page-content > .book
 .book-cover,.arrival-cover {position:absolute;inset:0;border-radius:inherit}
 .arrival-cover {z-index:8}
 .book-cover {
-  display:grid;place-items:center;container-type:size;
+  display:grid;place-items:start center;container-type:size;
   background:linear-gradient(90deg,#32180860 0 3%,#fff4 3.3%,transparent 4%,#421b1238 5%,transparent 6%),
     repeating-linear-gradient(120deg,#fff1 0 1px,transparent 1px 5px),var(--book-color);
   box-shadow:inset 0 -5px #35140930,inset 0 2px #fff6;
 }
 .book-cover:before {content:'';position:absolute;inset:5% 4% 5% 9%;border:2px dashed #fff9;border-radius:8px}
+/* Keep the cover artwork proportional in the hand, in flight, and on the page. */
 .cover-label {
-  display:grid;justify-items:center;gap:3cqh;padding:5cqh 6cqw;max-width:76%;text-align:center;
-  background:#fffae9;border:5px double #995f39;border-radius:10px;transform:rotate(-2deg);
-  box-shadow:0 5px 0 #3f1c1730,0 12px 22px #4d221322;
+  display:grid;justify-items:center;align-self:start;margin-top:2cqh;
+  gap:1.5cqh;padding:1.2cqh 4cqw 1.8cqh;max-width:76%;text-align:center;
+  background:#fffae9;border:.6cqw double #995f39;border-radius:2cqw;transform:rotate(-2deg);
+  box-shadow:0 1.5cqh 0 #3f1c1730,0 3.6cqh 4.4cqw #4d221322;
 }
-.cover-label h2 {font:italic bold clamp(16px,6cqw,52px)/1.1 Georgia,serif;overflow-wrap:anywhere;max-width:100%}
-.cover-label .avatar {width:23cqh;height:23cqh;font-size:15cqh;box-shadow:0 0 0 3px white,0 0 0 5px var(--book-color)}
+.cover-label h2 {font:italic bold 5cqw/1.1 Georgia,serif;overflow-wrap:anywhere;max-width:100%}
+.cover-label .avatar {width:13cqh;height:13cqh;font-size:9cqh;box-shadow:0 0 0 .6cqw white,0 0 0 1cqw var(--book-color)}
 .drawing-game .drawing-page:has(.book-cover) .drawing-page-number {display:none}
 .drawing-game.booklet-turning .drawing-tools {visibility:hidden}
 .drawing-game.booklet-turning .drawing-workspace {pointer-events:none}
@@ -644,10 +638,6 @@ body.drawing-theme .drawing-game .held-booklet-action {
   z-index:5;
 }
 body.drawing-theme .drawing-game .held-booklet-action[data-book="start-book"] {width:max(76px,var(--book-rail-size))}
-.held-cover .book-cover {align-items:start;padding-top:clamp(7px, 2cqh, 16px)}
-.held-cover .cover-label {gap:5px;padding:4px 20px 6px;border-width:3px}
-.held-cover .cover-label .avatar {width:clamp(24px, 13cqh, 48px);height:clamp(24px, 13cqh, 48px);font-size:clamp(16px, 9cqh, 32px)}
-.held-cover .cover-label h2 {font-size:clamp(14px, 5cqw, 27px)}
 @container (max-width:90px) {
   .booklet-exchange .cover-label {display:none}
 }
