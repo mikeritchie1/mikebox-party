@@ -320,6 +320,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       if(!room.game||room.status!=='playing'||room.paused)return;
       if(phase==='waiting'&&['drawing','corridor'].includes(room.gameId)){
         scheduleOpening(room,'placing');
+      }else if(phase==='waiting'&&room.gameId==='calendar'){
+        scheduleOpening(room,'dealing',Math.max(1,Math.round((room.players.length*3*115+550)*timerScale)));
       }else if(phase==='waiting'&&cardOpenings.includes(room.gameId)){
         engine(room).startPresentation?.(room.game,timerScale);
         const game=room.game;

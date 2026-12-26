@@ -1,13 +1,75 @@
 window.ColanderGame = (() => {
   const rounds = ['Describe it', 'One word', 'Charades'];
   const rules = ['Describe the phrase without saying it.', 'Give exactly one word as your clue.', 'Act it out without talking.'];
-  const teams = ['Team Coral', 'Team Teal'];
-  let ctx, gameKey, words, page, busy, previous, clock;
+  const teams = ['Team Red', 'Team Blue'];
+  let ctx, gameKey, words, page, busy, filing, previous, clock, dealClock;
+  const dealFlights = new Set();
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function unmount() {
     clearInterval(clock);
+    clearInterval(dealClock);
+    dealFlights.forEach(flight => flight.cancel());
     ctx = null;
     gameKey = null;
+  }
+
+  function flyPaper(source, destination, { delay = 0, duration = 460, elapsed = 0, fold = false, dealing = false, text = '' } = {}) {
+    if (reducedMotion() || elapsed >= delay + duration) return Promise.resolve();
+    const from = ctx.rect(source), to = ctx.rect(destination);
+    if (!from || !to) return Promise.resolve();
+    const slip = document.createElement('i');
+    slip.className = 'calendar-flying-slip';
+    slip.setAttribute('aria-hidden', 'true');
+    Object.assign(slip.style, { left: from.x + 'px', top: from.y + 'px', width: from.w + 'px', height: from.h + 'px' });
+    slip.textContent = text;
+    ctx.app.closest('.game-stage').append(slip);
+    const dx = to.x + (to.w - from.w) / 2 - from.x;
+    const dy = to.y + (to.h - from.h) / 2 - from.y;
+    const frames = [
+      { transform: 'none', opacity: 1, visibility: 'visible' },
+      { transform: `translate(${dx * .52}px,${dy * .52 - 18}px) rotate(-9deg) scale(${fold ? .48 : .9})`, opacity: 1, visibility: 'visible' },
+      { transform: `translate(${dx}px,${dy}px) rotate(${fold ? 15 : -4}deg) scale(${fold ? .13 : .8})`, opacity: fold ? 0 : 1, visibility: 'visible' }
+    ];
+    const flight = slip.animate(frames, { delay, duration, easing: 'ease-in-out' });
+    if (dealing) dealFlights.add(flight);
+    flight.currentTime = elapsed;
+    return flight.finished.catch(() => {}).finally(() => { dealFlights.delete(flight); slip.remove(); });
+  }
+
+  function dealPapers(board, state) {
+    const opening = state.opening;
+    const seats = [...board.querySelectorAll('.calendar-team')].flatMap((team, index) => {
+      const row = [...team.querySelectorAll('[data-player-id]')];
+      return index === 0 ? row.reverse() : row;
+    });
+    const total = seats.length * 3;
+    const duration = opening.endsAt - opening.startedAt;
+    const step = duration / (total + 4);
+    const flightTime = step * 3;
+    const elapsed = () => Math.max(0, (opening.pausedAt ?? Date.now() + ctx.offset) - opening.startedAt);
+    const deck = board.querySelector('.calendar-deck-paper');
+    const output = board.querySelector('.calendar-deck output');
+    const motion = [];
+    for (let index = 0; index < total; index++) {
+      const seat = seats[index % seats.length];
+      const target = seat.dataset.playerId === state.selfId
+        ? board.querySelector('.calendar-receiving') : seat.querySelector('.calendar-seat-paper');
+      motion.push({ target, delay: index * step });
+    }
+    if (!opening.pausedAt) {
+      motion.forEach(({ target, delay }) => flyPaper(deck, target, { delay, duration: flightTime, elapsed: elapsed(), dealing: true }));
+    }
+    const tick = () => {
+      const time = elapsed();
+      output.value = Math.max(0, total - motion.filter(item => time >= item.delay).length);
+      deck.style.visibility = Number(output.value) ? '' : 'hidden';
+      for (const target of new Set(motion.map(item => item.target))) {
+        target.dataset.papers = motion.filter(item => item.target === target && time >= item.delay + flightTime).length;
+      }
+    };
+    tick();
+    dealClock = setInterval(tick, 35);
   }
 
   function render(context) {
@@ -21,13 +83,14 @@ window.ColanderGame = (() => {
       words = ['', '', ''];
       page = 0;
       busy = false;
+      filing = false;
       previous = null;
     }
     const me = game.players.find(player => player.id === state.selfId);
     const actor = state.players.find(player => player.id === game.actorId);
     const mine = actor?.id === me?.id && !!me;
     const submitted = game.submittedIds.includes(me?.id);
-    const deposit = previous && game.submittedIds.some(id => !previous.submittedIds.includes(id));
+    const deposits = previous ? game.submittedIds.filter(id => id !== me?.id && !previous.submittedIds.includes(id)) : [];
     const drawn = game.clue && previous?.clue?.id !== game.clue.id;
     const scored = previous?.remaining > game.remaining && ['turn', 'summary', 'finished'].includes(game.phase);
     const totals = teams.map((_, index) => game.scores.reduce((sum, row) => sum + row[index], 0));
@@ -35,23 +98,24 @@ window.ColanderGame = (() => {
     const teamPanels = teams.map((team, index) => `<section class="calendar-team">
       <h2>${team} <span>${totals[index]}</span></h2>
       <div class="calendar-roster">${state.players.filter(player => game.players.find(seat => seat.id === player.id)?.team === index).map(player => `
-        <div class="calendar-seat opponent" data-player-id="${esc(player.id)}">${avatar(player, player.slot)}<strong>${esc(player.name)}</strong>
+        <div class="calendar-seat opponent" data-player-id="${esc(player.id)}">${avatar(player, player.slot)}<strong>${esc(player.name)}</strong><i class="calendar-seat-paper" data-papers="${state.opening || game.phase !== 'writing' || game.submittedIds.includes(player.id) ? 0 : player.id === me?.id ? 3 - page : 3}" aria-hidden="true"></i>
         ${game.phase === 'writing' && game.submittedIds.includes(player.id) ? '<span aria-label="Slips submitted">✓</span>' :
           game.phase === 'writing' && player.bot ? `<span aria-label="Slips written">${game.botWritten[player.id] ?? 0}/3</span>` : ''}</div>`).join('')}</div>
       ${clueStage ? `<p class="calendar-stack ${scored && game.team === index ? 'calendar-land' : ''}">${game.scores[game.round][index] ? '<i aria-hidden="true"></i>' : ''}${game.scores[game.round][index]} this round</p>` : ''}
-    </section>`).join('');
+    </section>`);
     const scoreboard = `<table class="calendar-scores"><thead><tr><th scope="col">Round</th>${teams.map(team => `<th scope="col">${team}</th>`).join('')}</tr></thead>
       <tbody>${game.scores.slice(0, game.round + 1).map(([coral, teal], index) => `<tr><th scope="row">${rounds[index]}</th><td>${coral}</td><td>${teal}</td></tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td>${totals[0]}</td><td>${totals[1]}</td></tr></tfoot></table>`;
     const button = (action, label, disabled = false) => `<button class="button dark" data-calendar="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`;
     let content = '';
-    if (state.opening) content = '<p>Players taking their seats</p>';
+    if (state.opening) content = state.opening.phase === 'dealing'
+      ? '<div class="calendar-receiving" data-papers="0" aria-hidden="true"></div><p>Dealing the slips</p>'
+      : '<p>Players taking their seats</p>';
     else if (game.phase === 'writing') {
       content = me && !submitted ? `<form class="calendar-slip">
         <p>Slip ${page + 1} of 3</p><label for="calendar-word">Type a word or phrase</label>
         <input id="calendar-word" maxlength="80" value="${esc(words[page])}" required autocomplete="off">
-        <div class="calendar-controls">${page ? '<button type="button" class="button outline" data-calendar="back">Back</button>' : ''}
-        <button class="button dark" type="submit" ${busy || state.paused ? 'disabled' : ''}>${page === 2 ? 'Ready' : 'Next'}</button></div>
+        <div class="calendar-controls"><button class="button dark" type="submit" ${busy || filing || state.paused ? 'disabled' : ''}>${page === 2 ? 'Ready' : 'Next'}</button></div>
         </form>` : `<p>${game.submittedIds.length} of ${game.players.length} players have added their slips.</p>`;
     } else if (game.phase === 'shuffle') content = '<p>Shuffling the slips</p>';
     else if (game.phase === 'summary') {
@@ -66,17 +130,26 @@ window.ColanderGame = (() => {
         <p>${game.remaining} slips left</p>`;
     }
     const bowl = `<div class="calendar-bowl-area" aria-hidden="true">
-      ${(game.phase === 'writing' ? game.submittedIds.length : game.remaining) ? '<i class="calendar-bowl-slips"></i>' : ''}
-      ${deposit ? '<i class="calendar-fold"></i>'.repeat(3) : ''}
+      ${(game.phase === 'writing' ? game.submittedIds.length || page : game.remaining) ? '<i class="calendar-bowl-slips"></i>' : ''}
       <div class="calendar-bowl ${game.phase === 'shuffle' ? 'calendar-shake' : ''} ${!game.round ? 'calendar-first-shuffle' : ''}"></div></div>`;
     const final = game.finished ? resultWindow(`<h2>${totals[0] === totals[1] ? 'It’s a tie!' : teams[totals[0] > totals[1] ? 0 : 1] + ' wins!'}</h2>${scoreboard}`) : '';
-    app.innerHTML = `<section class="calendar-game game-page">
+    app.innerHTML = `<section class="calendar-game game-page ${me ? 'calendar-player' : 'calendar-spectator'}">
+      ${teamPanels[0]}
       <div class="calendar-stage">
         ${game.phase !== 'writing' ? `<p>Round ${game.round + 1} of ${game.roundCount}</p><h1>${rounds[game.round]}</h1><p>${rules[game.round]}</p>` : '<h1>Fill the colander</h1>'}
         ${bowl}${content}
-      </div><div class="calendar-teams">${teamPanels}</div>
+        ${state.opening || game.phase === 'writing' ? `<div class="calendar-deck"><i class="calendar-deck-paper" aria-hidden="true" ${state.opening ? '' : 'hidden'}></i><output aria-label="Slips in deck">${state.opening ? game.players.length * 3 : 0}</output></div>` : ''}
+      </div>${teamPanels[1]}
       <aside class="game-actions">${reactionPicker()}</aside>${final}</section>`;
     previous = game;
+    clearInterval(dealClock);
+    dealFlights.forEach(flight => flight.cancel());
+    const board = app.querySelector('.calendar-game');
+    if (state.opening?.phase === 'dealing') dealPapers(board, state);
+    for (const id of deposits) {
+      const source = board.querySelector(`[data-player-id="${CSS.escape(id)}"] .calendar-seat-paper`);
+      for (let index = 0; index < 3; index++) flyPaper(source, board.querySelector('.calendar-bowl'), { delay: index * 110, fold: true });
+    }
     const form = app.querySelector('.calendar-slip:is(form)');
     if (form) {
       const input = form.querySelector('input');
@@ -85,9 +158,16 @@ window.ColanderGame = (() => {
         input.setSelectionRange(focusedInput.selectionStart, focusedInput.selectionEnd);
       }
       input.addEventListener('input', () => { words[page] = input.value; });
-      form.addEventListener('submit', event => {
+      form.addEventListener('submit', async event => {
         event.preventDefault();
+        if (filing || busy || ctx.state.paused) return;
         if (!words[page].trim()) { input.focus(); return; }
+        filing = true;
+        form.style.visibility = 'hidden';
+        await flyPaper(form, board.querySelector('.calendar-bowl'), { fold: true, text: words[page] });
+        if (gameKey !== key) return;
+        filing = false;
+        form.style.visibility = '';
         if (page === 2) send('submit', { words: words.slice() });
         else { page++; render(ctx); app.querySelector('#calendar-word')?.focus(); }
       });
@@ -127,11 +207,7 @@ window.ColanderGame = (() => {
     const button = event.target.closest('[data-calendar]');
     if (!ctx || !button || button.disabled) return;
     const type = button.dataset.calendar;
-    if (type === 'back') {
-      page--;
-      render(ctx);
-      ctx.app.querySelector('#calendar-word')?.focus();
-    } else send(type, type === 'correct' ? { slipId: ctx.state.game.clue?.id } : {});
+    send(type, type === 'correct' ? { slipId: ctx.state.game.clue?.id } : {});
   });
 
   function help() {

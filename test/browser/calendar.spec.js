@@ -7,7 +7,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
   await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${party.http.address().port}`;
   const contexts = await Promise.all(Array.from({ length: 5 }, (_, index) => browser.newContext({
-    reducedMotion: 'reduce',
+    reducedMotion: index === 0 || index === 4 ? 'no-preference' : 'reduce',
     ...(index === 1 ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {})
   })));
   try {
@@ -24,12 +24,29 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     }
     await spectator.goto(`${base}/?watch=${code}`);
     await expect(spectator.locator('.room-code')).toBeVisible();
+    await spectator.evaluate(() => {
+      window.paperDealSeen = false;
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('.calendar-flying-slip')) {
+          window.paperDealSeen = true;
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.querySelector('.game-stage'), { childList: true, subtree: true });
+    });
     for (const page of pages.slice(0, 4)) await page.getByRole('button', { name: 'Ready', exact: true }).click();
     await host.getByRole('button', { name: 'Play game', exact: true }).click();
+    await expect.poll(() => spectator.evaluate(() => window.paperDealSeen)).toBe(true);
+    await expect(spectator.locator('.calendar-spectator .calendar-team h2')).toHaveText([/Team Red/, /Team Blue/]);
+    await expect(spectator.getByLabel('Slips in deck')).toHaveText('0', { timeout: 5000 });
     for (const [index, page] of pages.slice(0, 4).entries()) {
       for (let slip = 0; slip < 3; slip++) {
         await page.getByLabel('Type a word or phrase').fill(`Secret ${index}-${slip}`);
         await page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Next', exact: true }).click();
+        if (index === 0 && slip === 0) {
+          await expect(page.locator('.calendar-flying-slip')).toHaveText('Secret 0-0');
+          await expect(page.getByText('Slip 2 of 3')).toBeVisible();
+        }
       }
       await expect(page.locator('#calendar-word')).toHaveCount(0);
     }
@@ -66,7 +83,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     expect(roundTwo).toEqual(expect.arrayContaining(roundOne));
     await next.getByRole('button', { name: 'Next round' }).click();
     expect(await collect(last)).toEqual(expect.arrayContaining(roundTwo));
-    await expect(spectator.getByRole('heading', { name: 'Team Teal wins!' })).toBeVisible();
+    await expect(spectator.getByRole('heading', { name: 'Team Blue wins!' })).toBeVisible();
     await expect(spectator.locator('.calendar-scores tfoot td')).toHaveText(['13', '23']);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
