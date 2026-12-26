@@ -49,6 +49,21 @@ body.in-game #app .calendar-game {
 .calendar-stage h1 {font-family: Georgia, serif; font-size: clamp(25px, 5vw, 48px)}
 .calendar-stage .calendar-round-rule {font-size:clamp(14px,2vw,26px);font-weight:700}
 .calendar-stage:has(.calendar-round-rule) {align-content:start;padding-top:4px}
+.calendar-stage.calendar-writing {
+  --writing-bowl-height: clamp(54px,14dvmin,125px);
+  grid-template-rows: minmax(0,1fr) auto minmax(0,1fr);
+  align-content: stretch;
+  padding-block: 0;
+}
+.calendar-writing h1 {grid-row:1;align-self:end;font-size:clamp(20px,4dvmin,42px)}
+.calendar-writing .calendar-bowl-area {grid-row:2;margin:0}
+.calendar-writing .calendar-bowl {height:var(--writing-bowl-height)}
+.calendar-writing > :is(p,form) {grid-row:3;align-self:start}
+@media (max-height: 540px), (orientation: portrait) and (max-width: 540px) {
+  .calendar-stage.calendar-writing {grid-template-rows:minmax(0,.7fr) auto minmax(0,1.3fr)}
+  .calendar-writing form.calendar-slip {gap:4px;padding:6px 10px 9px}
+  .calendar-writing form :is(input,button) {min-height:32px;padding-block:4px}
+}
 .calendar-identity {
   display:flex;
   flex-direction:column;
@@ -119,12 +134,9 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 }
 .calendar-seat-paper {position:relative; display:block; width:49px; height:24px}
 .calendar-seat-paper > i {position:absolute; top:5px; width:19px; height:15px; box-shadow:0 1px 2px #6e493650}
-.calendar-seat-paper > i:nth-child(1) {left:4px}
-.calendar-seat-paper > i:nth-child(2) {left:15px}
+.calendar-seat-paper > i:nth-child(1) {left:15px}
+.calendar-seat-paper > i:nth-child(2) {left:4px}
 .calendar-seat-paper > i:nth-child(3) {left:26px}
-.calendar-seat-paper[data-papers="1"] > i:first-child {left:15px}
-.calendar-seat-paper[data-papers="2"] > i:first-child {left:10px}
-.calendar-seat-paper[data-papers="2"] > i:nth-child(2) {left:20px}
 .calendar-seat-paper[data-papers="1"] > i:nth-child(n+2),
 .calendar-seat-paper[data-papers="2"] > i:nth-child(3) {visibility:hidden}
 .calendar-seat-paper output {
@@ -151,10 +163,10 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   pointer-events:none;
 }
 .calendar-local-hand > i {width:68px;height:78px;flex:0 1 68px}
+.calendar-local-hand > i:nth-child(2) {order:-1}
 :is(.calendar-seat-paper,.calendar-local-hand)[data-papers="0"] {visibility:hidden}
 .calendar-local-hand[data-papers="1"] > i:nth-child(n+2),
-.calendar-local-hand[data-papers="2"] > i:nth-child(3) {display:none}
-.calendar-game:has(.calendar-local-hand) .calendar-stage {padding-bottom:clamp(44px,10dvh,70px)}
+.calendar-local-hand[data-papers="2"] > i:nth-child(3) {visibility:hidden}
 .calendar-flying-slip {
   position: absolute;
   z-index: 90;
@@ -167,11 +179,20 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   overflow-wrap: anywhere;
   color: #49241f;
 }
-.calendar-bowl-area {position: relative; margin: 20px 10px 10px; width: min(82%,clamp(175px,28vw,360px)); perspective: 420px}
+.calendar-bowl-area {position: relative; margin: 20px 10px 10px; width: min(82%,clamp(175px,28vw,360px)); isolation:isolate}
+.calendar-bowl-area::before {
+  content:'';
+  position:absolute;
+  inset:-16% 0 auto;
+  height:39%;
+  border:4px solid #a3e1cf;
+  border-radius:50%;
+  background:radial-gradient(ellipse at center,#276456,#173c36);
+}
 .calendar-bowl-hidden {visibility: hidden}
 .calendar-bowl-count {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   top: 50%;
   left: 50%;
   translate: -50% -50%;
@@ -184,15 +205,29 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 }
 .calendar-bowl-slips {
   position: absolute;
-  inset: -8px auto auto 44%;
-  width: 27px;
-  height: 15px;
-  transform: rotate(-12deg);
-  background: #fff3d5;
-  box-shadow: 20px 6px #d6b989, -17px 3px #e6cca2;
+  z-index:1;
+  top:-7%;
+  left:50%;
+  translate:-50% -50%;
+  width:26%;
+  aspect-ratio:1.65;
 }
+.calendar-bowl-slips > i {
+  position:absolute;
+  inset:0;
+  border:1px solid #b38d67;
+  border-radius:2px;
+  background: #fff3d5;
+  box-shadow:0 2px 2px #4f361e77;
+}
+.calendar-bowl-slips > i:nth-child(1) {transform:rotate(-9deg)}
+.calendar-bowl-slips > i:nth-child(2) {transform:translate(56%,9%) rotate(15deg);background:#f0ddba}
+.calendar-bowl-slips > i:nth-child(3) {transform:translate(-63%,13%) rotate(-18deg);background:#e9ccaa}
+.calendar-bowl-slips > i:nth-child(4) {transform:translate(33%,19%) rotate(-16deg);background:#f9e5c5}
+.calendar-bowl-slips > i:nth-child(5) {transform:translate(-32%,17%) rotate(8deg)}
 .calendar-bowl {
   position: relative;
+  z-index:2;
   height: clamp(76px,16dvh,145px);
   border-radius: 12px 12px 49% 49%;
   background: radial-gradient(circle, #123a35 2px, transparent 2.6px) 0 4px / 14px 13px,

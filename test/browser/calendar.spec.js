@@ -36,6 +36,15 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
       });
       observer.observe(document.querySelector('.game-stage'), { childList: true, subtree: true });
     });
+    await host.evaluate(() => {
+      window.setupBowl = null;
+      const observer = new MutationObserver(() => {
+        if (state.opening?.phase !== 'dealing') return;
+        window.setupBowl = cardRect(document.querySelector('.calendar-bowl-area'));
+        observer.disconnect();
+      });
+      observer.observe(document.querySelector('#app'), { childList: true, subtree: true });
+    });
     for (const page of pages.slice(0, 4)) await page.getByRole('button', { name: 'Ready', exact: true }).click();
     await host.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect.poll(() => spectator.evaluate(() => window.paperDealSeen)).toBe(true);
@@ -43,6 +52,14 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await expect(spectator.locator('.calendar-spectator .calendar-team h2')).toHaveText([/Team Red/, /Team Blue/]);
     const bowlCount = spectator.getByLabel('Slips in colander');
     await expect(bowlCount).toHaveText('0', { timeout: 5000 });
+    await expect(host.locator('form.calendar-slip')).toBeVisible();
+    const placement = await host.evaluate(() => ({
+      before: window.setupBowl,
+      after: cardRect(document.querySelector('.calendar-bowl-area')),
+      editor: cardRect(document.querySelector('form.calendar-slip'))
+    }));
+    expect(placement.after).toEqual(placement.before);
+    expect(placement.editor.y).toBeGreaterThan(placement.after.y + placement.after.h);
     const hands = spectator.getByLabel('Slips in hand');
     await expect(hands).toHaveText(['3', '3', '3', '3']);
     await expect(spectator.locator('.calendar-team').nth(0).locator('.avatar').first()).toHaveCSS('background-color', 'rgb(237, 84, 84)');
@@ -55,6 +72,19 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
         if (index === 0 && slip === 0) {
           await expect(page.locator('.calendar-flying-slip')).toHaveText('Secret 0-0');
           await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', '1');
+          const lift = await page.locator('form.calendar-slip').evaluate(form =>
+            form.getAnimations().some(animation => animation.effect.getKeyframes()[0].transform?.startsWith('translate')));
+          expect(lift).toBe(true);
+          const incoming = spectator.locator('.calendar-flying-slip[data-paper-motion="deposit"]');
+          await expect(incoming).toBeVisible();
+          const flight = await incoming.evaluate(slip => {
+            const effect = slip.getAnimations()[0].effect;
+            const end = new DOMMatrix(effect.getKeyframes().at(-1).transform);
+            return { duration: effect.getTiming().duration, scale: Math.hypot(end.a,end.b), text: slip.textContent };
+          });
+          expect(flight).toMatchObject({ duration: 750, text: '' });
+          expect(flight.scale).toBeGreaterThan(1);
+          await expect(spectator.locator('.calendar-bowl-slips i:visible')).toHaveCount(1);
           await expect(hands.first()).toHaveText('2');
         }
         await expect(bowlCount).toHaveText(String(index * 3 + slip + 1));

@@ -2,7 +2,8 @@ window.ColanderGame = (() => {
   const rounds = ['Describe it', 'One word', 'Charades'];
   const rules = ['Describe the word or phrase without saying it.', 'Give exactly one word as your clue.', 'Act it out without talking.'];
   const teams = ['Team Red', 'Team Blue'];
-  let ctx, gameKey, words, page, busy, filing, previous, previousOpening, clock, dealClock;
+  let ctx, gameKey, words, page, busy, filing, previous, previousOpening, clock, dealClock, lift;
+  const flights = new Set();
   const dealFlights = new Set();
   const dealSounds = new Set();
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,17 +11,17 @@ window.ColanderGame = (() => {
   function unmount() {
     clearInterval(clock);
     clearInterval(dealClock);
-    dealFlights.forEach(flight => flight.cancel());
+    flights.forEach(flight => flight.cancel());
     dealSounds.forEach(clearTimeout);
     dealSounds.clear();
     ctx = null;
     gameKey = null;
   }
 
-  function flyPaper(source, destination, { delay = 0, duration = 460, elapsed = 0, fold = false, dealing = false, text = '', fromRect } = {}) {
+  function flyPaper(source, destination, { delay = 0, duration = 460, elapsed = 0, deposit = false, dealing = false, text = '', fromRect } = {}) {
     if (elapsed >= delay + duration) return Promise.resolve();
     const from = fromRect ?? ctx.rect(source), to = ctx.rect(destination);
-    if (!from || !to) return Promise.resolve();
+    if (!from?.w || !from.h || !to?.w || !to.h) return Promise.resolve();
     if (elapsed <= delay) {
       const sound = ctx.paperSound;
       if (delay === elapsed) sound();
@@ -32,27 +33,28 @@ window.ColanderGame = (() => {
     if (reducedMotion()) return Promise.resolve();
     const slip = document.createElement('i');
     slip.className = 'calendar-flying-slip';
+    slip.dataset.paperMotion = deposit ? 'deposit' : dealing ? 'deal' : 'score';
     slip.setAttribute('aria-hidden', 'true');
     Object.assign(slip.style, { left: from.x + 'px', top: from.y + 'px', width: from.w + 'px', height: from.h + 'px' });
     slip.textContent = text;
     ctx.app.closest('.game-stage').append(slip);
     const dx = to.x + (to.w - from.w) / 2 - from.x;
     const dy = to.y + (to.h - from.h) / 2 - from.y;
-    const landingScale = fromRect ? `scale(${to.w/from.w},${to.h/from.h})` : 'scale(.8)';
-    const frames = fold ? [
-      { transform: 'none', visibility: 'visible', offset: 0 },
-      { transform: 'translateY(-28px) rotate(-9deg) scale(.52)', visibility: 'visible', offset: .3 },
-      { transform: `translate(${dx}px,${to.y - from.y - from.h / 2 - 12}px) rotate(11deg) scale(.18)`, visibility: 'visible', clipPath: 'inset(0 0 0 0)', offset: .72 },
-      { transform: `translate(${dx}px,${to.y - from.y - from.h / 2 + 12}px) rotate(11deg) scale(.18)`, visibility: 'visible', clipPath: 'inset(0 0 100% 0)', offset: 1 }
-    ] : [
-      { transform: 'none', opacity: 1, visibility: 'visible' },
-      { transform: `translate(${dx * .52}px,${dy * .52 - 18}px) rotate(-9deg) scale(.9)`, opacity: 1, visibility: 'visible' },
-      { transform: `translate(${dx}px,${dy}px) rotate(-4deg) ${landingScale}`, opacity: 1, visibility: 'visible' }
+    const scaleX = to.w / from.w, scaleY = to.h / from.h;
+    const frames = [
+      { transform: 'none', visibility: 'visible' },
+      { transform: `translate(${dx * .55}px,${dy * .55 - 22}px) rotate(-9deg) scale(${(1 + scaleX) / 2},${(1 + scaleY) / 2})`, visibility: 'visible', offset: .55 },
+      { transform: `translate(${dx}px,${dy}px) rotate(-4deg) scale(${scaleX},${scaleY})`, visibility: 'visible' }
     ];
     const flight = slip.animate(frames, { delay, duration, easing: 'ease-in-out' });
+    flights.add(flight);
     if (dealing) dealFlights.add(flight);
     flight.currentTime = elapsed;
-    return flight.finished.catch(() => {}).finally(() => { dealFlights.delete(flight); slip.remove(); });
+    return flight.finished.catch(() => {}).finally(() => { flights.delete(flight); dealFlights.delete(flight); slip.remove(); });
+  }
+
+  function showBowlPapers(stack, count) {
+    stack.querySelectorAll('i').forEach((paper, index) => { paper.hidden = index >= count; });
   }
 
   function dealPapers(board, state) {
@@ -74,14 +76,15 @@ window.ColanderGame = (() => {
       const hand = seat.querySelector('.calendar-seat-paper');
       const target = seat.dataset.playerId === state.selfId
         ? board.querySelector('.calendar-local-hand') : hand;
-      motion.push({ target, hand, delay: (index + 4) * step });
+      const card = target.querySelectorAll('i')[Math.floor(index / seats.length)];
+      motion.push({ target, hand, card, delay: (index + 4) * step });
     }
     if (!opening.pausedAt) {
-      motion.forEach(({ target, delay }) => flyPaper(deck, target, { delay, duration: flightTime, elapsed: elapsed(), dealing: true }));
+      motion.forEach(({ card, delay }) => flyPaper(deck, card, { delay, duration: flightTime, elapsed: elapsed(), dealing: true }));
     }
     if (!reducedMotion() && elapsed() < step * 3) {
       const arrival = board.querySelector('.calendar-bowl-area').animate(
-        [{opacity:0,transform:'translateY(14px) scale(.7)'},{opacity:1,transform:'none'}],
+        [{opacity:0},{opacity:1}],
         {duration:step*3,easing:'ease-out'}
       );
       if (opening.pausedAt) arrival.pause();
@@ -90,7 +93,7 @@ window.ColanderGame = (() => {
     const tick = () => {
       const time = elapsed();
       output.value = Math.max(0, total - motion.filter(item => time >= item.delay).length);
-      deck.style.visibility = Number(output.value) ? '' : 'hidden';
+      showBowlPapers(deck, Number(output.value));
       for (const target of new Set(motion.flatMap(item => [item.target,item.hand]))) {
         const count = motion.filter(item => (item.target === target || item.hand === target) && time >= item.delay + flightTime).length;
         target.dataset.papers = count;
@@ -105,20 +108,27 @@ window.ColanderGame = (() => {
   function moveIdentity(node, from, rect, delay = 0) {
     if (!node || !from || reducedMotion()) return;
     const to = rect(node);
-    if (!to?.width || !to.height) return;
-    node.animate([
+    if (!to?.w || !to.h || !from.w || !from.h) return;
+    return node.animate([
       {transform:`translate(${from.x-to.x}px,${from.y-to.y}px) scale(${from.w/to.w},${from.h/to.h})`},
       {transform:'none'}
     ], {duration:380,delay,fill:'backwards',easing:'cubic-bezier(.2,.75,.25,1)'});
   }
 
-  function liftSlip(form, source) {
-    if (!source) return;
-    ctx.paperSound();
-    if (reducedMotion()) return;
-    moveIdentity(form,ctx.rect(source),ctx.rect);
+  function liftSlip(form, from, restart) {
+    if (restart) {
+      lift = from?.w && from.h ? { from, started: performance.now() } : null;
+      if (lift) ctx.paperSound();
+    }
+    if (!lift || reducedMotion()) return;
+    const elapsed = performance.now() - lift.started;
+    if (elapsed >= 380) return;
+    const motion = moveIdentity(form,lift.from,ctx.rect);
+    if (!motion) return;
+    motion.currentTime = elapsed;
     for (const child of form.children) {
-      child.animate([{opacity:0},{opacity:1}],{delay:245,duration:135,fill:'backwards'});
+      const fade = child.animate([{opacity:0},{opacity:1}],{delay:245,duration:135,fill:'backwards'});
+      fade.currentTime = elapsed;
     }
   }
 
@@ -129,6 +139,11 @@ window.ColanderGame = (() => {
     const oldIdentities = new Map([...app.querySelectorAll('[data-calendar-identity]')]
       .map(node=>[node.dataset.calendarIdentity,ctx.rect(node)]));
     const oldForm = app.querySelector('.calendar-slip:is(form)');
+    const localHand = app.querySelector('.calendar-local-hand');
+    const nextPaper = localHand && ctx.rect(localHand.children[Number(localHand.dataset.papers) - 1]);
+    const seatPapers = new Map([...app.querySelectorAll('.calendar-seat')].map(seat => [
+      seat.dataset.playerId, [...seat.querySelectorAll('.calendar-seat-paper i')].map(ctx.rect)
+    ]));
     const oldClue = ctx.rect(app.querySelector('.calendar-clue'));
     const focusedInput = document.activeElement?.id === 'calendar-word' ? document.activeElement : null;
     const key = game.id + ':' + state.selfId;
@@ -137,13 +152,15 @@ window.ColanderGame = (() => {
       words = ['', '', ''];
       page = 0;
       busy = false;
-      filing = false;
+      filing = null;
       previous = null;
       previousOpening = null;
+      lift = null;
     }
     const me = game.players.find(player => player.id === state.selfId);
     const previousActor = previous?.actorId;
     page = game.deposited[me?.id] ?? 0;
+    const filingPage = filing === page;
     const actor = state.players.find(player => player.id === game.actorId);
     const mine = actor?.id === me?.id && !!me;
     const submitted = game.submittedIds.includes(me?.id);
@@ -184,8 +201,8 @@ window.ColanderGame = (() => {
     else if (game.phase === 'writing') {
       content = me && !submitted ? `<form class="calendar-slip" data-slip-index="${page}">
         <label for="calendar-word">Type a word or phrase</label>
-        <input id="calendar-word" maxlength="80" value="${esc(words[page])}" required autocomplete="off" ${busy || filing ? 'disabled' : ''}>
-        <div class="calendar-controls"><button class="button dark" type="submit" ${busy || filing || state.paused ? 'disabled' : ''}>${page === 2 ? 'Ready' : 'Done'}</button></div>
+        <input id="calendar-word" maxlength="80" value="${esc(words[page])}" required autocomplete="off" ${busy || filingPage ? 'disabled' : ''}>
+        <div class="calendar-controls"><button class="button dark" type="submit" ${busy || filingPage || state.paused ? 'disabled' : ''}>${page === 2 ? 'Ready' : 'Done'}</button></div>
         </form>` : `<p>${game.submittedIds.length} of ${game.players.length} players have added their slips.</p>`;
     } else if (game.phase === 'shuffle') content = '<p>Shuffling the slips</p>';
     else if (game.phase === 'summary') {
@@ -202,13 +219,13 @@ window.ColanderGame = (() => {
     const bowlCount = state.opening ? game.players.length*3 : game.phase==='writing'
       ? Object.values(game.deposited).reduce((sum,count)=>sum+count,0) : game.remaining;
     const bowl = `<div class="calendar-bowl-area ${state.opening?.phase==='waiting' ? 'calendar-bowl-hidden' : ''}">
-      <i class="calendar-bowl-slips" aria-hidden="true" style="visibility:${bowlCount ? '' : 'hidden'}"></i>
+      <div class="calendar-bowl-slips" aria-hidden="true">${Array.from({length:5},(_,index)=>`<i ${index>=bowlCount?'hidden':''}></i>`).join('')}</div>
       <div class="calendar-bowl ${game.phase === 'shuffle' ? 'calendar-shake' : ''} ${!game.round ? 'calendar-first-shuffle' : ''}" aria-hidden="true"></div>
       <output class="calendar-bowl-count" aria-label="Slips in colander">${bowlCount}</output></div>`;
     const final = game.finished ? resultWindow(`<h2>${totals[0] === totals[1] ? 'It’s a tie!' : teams[totals[0] > totals[1] ? 0 : 1] + ' wins!'}</h2>${scoreboard}`) : '';
     app.innerHTML = `<section class="calendar-game game-page ${me ? 'calendar-player' : 'calendar-spectator'}">
       ${teamPanels[0]}
-      <div class="calendar-stage">
+      <div class="calendar-stage ${game.phase === 'writing' ? 'calendar-writing' : ''}">
         ${game.phase !== 'writing' ? `<h1>Round ${game.round + 1} of ${game.roundCount}</h1><p class="calendar-round-rule">${rules[game.round]}</p>` : state.opening ? '' : '<h1>Fill the colander</h1>'}
         ${clueStage && actor ? identity(actor, game.team, true) : ''}
         ${bowl}${content}
@@ -246,16 +263,18 @@ window.ColanderGame = (() => {
       }
     }
     for (const [id,count] of deposits) {
-      const source = board.querySelector(`[data-player-id="${CSS.escape(id)}"] .calendar-seat-paper`);
-      const cards = source?.querySelectorAll('i');
-      const left = 3-game.deposited[id];
-      for (let index = 0; index < count; index++) flyPaper(cards?.[left+count-index-1] ?? source, board.querySelector('.calendar-bowl'), { delay: index * 110, fold: true });
+      const cards = seatPapers.get(id);
+      const beforeCount = 3 - game.deposited[id] + count;
+      for (let index = 0; index < count; index++) {
+        flyPaper(null, board.querySelector('.calendar-bowl-slips'), {
+          fromRect: cards?.[beforeCount-index-1], delay: index * 130, duration: 750, deposit: true
+        });
+      }
     }
     const form = app.querySelector('.calendar-slip:is(form)');
     if (form) {
-      if (oldForm?.dataset.slipIndex !== form.dataset.slipIndex) {
-        liftSlip(form,board.querySelector('.calendar-local-hand i'));
-      }
+      form.style.visibility = filingPage ? 'hidden' : '';
+      liftSlip(form,nextPaper,oldForm?.dataset.slipIndex !== form.dataset.slipIndex);
       const input = form.querySelector('input');
       if (focusedInput) {
         input.focus({ preventScroll: true });
@@ -264,18 +283,20 @@ window.ColanderGame = (() => {
       input.addEventListener('input', () => { words[page] = input.value; });
       form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (filing || busy || ctx.state.paused) return;
+        if (filing !== null || busy || ctx.state.paused) return;
         if (!words[page].trim()) { input.focus(); return; }
         const index = page, word = words[page];
-        filing = true;
+        filing = index;
         form.style.visibility = 'hidden';
         input.disabled = true;
-        await flyPaper(form, board.querySelector('.calendar-bowl'), { fold: true, text: word });
+        await flyPaper(form, board.querySelector('.calendar-bowl-slips'), { deposit: true, duration: 620, text: word });
         if (gameKey !== key) return;
-        filing = false;
-        form.style.visibility = '';
         await send('deposit', { index, word });
-        if (gameKey === key) app.querySelector('#calendar-word')?.focus({preventScroll:true});
+        if (gameKey !== key) return;
+        filing = null;
+        const currentForm = app.querySelector('form.calendar-slip');
+        if (currentForm) currentForm.style.visibility = '';
+        currentForm?.querySelector('input')?.focus({preventScroll:true});
       });
     }
     clearInterval(clock);
