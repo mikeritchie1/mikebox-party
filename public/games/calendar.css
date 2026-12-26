@@ -1,3 +1,28 @@
+body.colander-theme {
+  --chrome-bg: #fff0e9;
+  --chrome-ink: #49241f;
+  --chrome-edge: #9e514b;
+  --felt-ink: #49241f;
+  --felt-muted: #62322d;
+  --felt-gold: #49241f;
+  --felt-edge: #9e514b;
+  background: #ed9a91 !important;
+  color: #49241f;
+}
+body.colander-theme :is(.site-header, #app, .simple-lobby) {
+  background: transparent !important;
+  color: #49241f;
+}
+body.colander-theme :is(.brand, .brand-mikebox, .brand-party-word, .brand-game-title, .profile-name, .header-room, .room-code, .lobby-title h1) {
+  color: #49241f;
+  text-shadow: none;
+}
+body.colander-theme :is(.seat, .empty-seat-slot, .starting-hand button, .site-header .icon-button, .header-toggle, .calendar-game .rail-button) {
+  background: #fff0e9;
+  color: #49241f;
+  border: 1px solid #9e514b;
+}
+body.colander-theme :is(.site-header, #app) :focus-visible {outline-color: #16483e}
 body.in-game #app .calendar-game {
   display: grid;
   grid-template: auto / minmax(0, 1fr) minmax(180px, 290px);
@@ -5,9 +30,12 @@ body.in-game #app .calendar-game {
   gap: 18px;
   padding: 20px clamp(54px, 8vw, 100px) 24px 20px;
   overflow: auto;
-  color: #fff7dc;
-  background: radial-gradient(ellipse at 45% 30%, #366f5e, #18392f 80%);
+  color: #49241f;
+  background: radial-gradient(ellipse at 45% 30%, #ffc0b1, #ed9a91 80%) !important;
 }
+.calendar-stage .button.dark {background: #194e43; color: #fff8ee; border: 1px solid #123c33}
+.calendar-stage .button.dark:not(:disabled):hover {background: #266756}
+.calendar-stage .button.outline {background: #fff7e6; color: #49241f; border-color: #9e514b}
 .calendar-stage {
   display: grid;
   justify-items: center;
@@ -20,12 +48,12 @@ body.in-game #app .calendar-game {
 .calendar-stage h1 {font-family: Georgia, serif; font-size: clamp(25px, 5vw, 48px)}
 .calendar-teams {display: grid; gap: 12px; align-content: center}
 .calendar-team {
-  border: 1px solid #f3b8a680;
+  border: 1px solid #8c4943;
   border-radius: 15px;
   padding: 12px;
-  background: #533734;
+  background: #fce6df;
 }
-.calendar-team:nth-child(2) {background: #154740; border-color: #8adac280}
+.calendar-team:nth-child(2) {background: #def1e9; color: #173c34; border-color: #4e8678}
 .calendar-team h2 {display: flex; justify-content: space-between; font-size: 16px}
 .calendar-roster {display: grid; gap: 5px; margin-top: 8px}
 body.in-game .calendar-seat.opponent {
@@ -38,7 +66,7 @@ body.in-game .calendar-seat.opponent {
   background: transparent;
 }
 .calendar-seat strong {overflow-wrap: anywhere}
-.calendar-stack {margin-top: 8px; color: #ffdf97}
+.calendar-stack {margin-top: 8px}
 .calendar-stack i {
   display: inline-block;
   width: 18px;

@@ -1,4 +1,4 @@
-window.CalendarGame = (() => {
+window.ColanderGame = (() => {
   const rounds = ['Describe it', 'One word', 'Charades'];
   const rules = ['Describe the phrase without saying it.', 'Give exactly one word as your clue.', 'Act it out without talking.'];
   const teams = ['Team Coral', 'Team Teal'];
@@ -72,7 +72,7 @@ window.CalendarGame = (() => {
     const final = game.finished ? resultWindow(`<h2>${totals[0] === totals[1] ? 'It’s a tie!' : teams[totals[0] > totals[1] ? 0 : 1] + ' wins!'}</h2>${scoreboard}`) : '';
     app.innerHTML = `<section class="calendar-game game-page">
       <div class="calendar-stage">
-        ${game.phase !== 'writing' ? `<p>Round ${game.round + 1} of 3</p><h1>${rounds[game.round]}</h1><p>${rules[game.round]}</p>` : '<h1>Fill the colander</h1>'}
+        ${game.phase !== 'writing' ? `<p>Round ${game.round + 1} of ${game.roundCount}</p><h1>${rounds[game.round]}</h1><p>${rules[game.round]}</p>` : '<h1>Fill the colander</h1>'}
         ${bowl}${content}
       </div><div class="calendar-teams">${teamPanels}</div>
       <aside class="game-actions">${reactionPicker()}</aside>${final}</section>`;
@@ -135,7 +135,7 @@ window.CalendarGame = (() => {
   });
 
   function help() {
-    return '<h2 id="modal-title">How to play Calendar</h2><ol class="quick-rules"><li>Write three private words or phrases and put them in the colander.</li><li>Teams alternate 30-second turns and rotate clue givers. The clue giver taps Correct each time their team guesses out loud.</li><li>Use the same slips for three rounds. Describe freely in round one, give one word in round two, and act without talking in round three.</li><li>Each correct guess earns one point. The team with the most points across all three rounds wins.</li></ol><button class="button dark full" data-action="close">Close</button>';
+    return '<h2 id="modal-title">How to play Colander</h2><ol class="quick-rules"><li>Write three private words or phrases and put them in the colander.</li><li>Teams alternate timed turns and rotate clue givers. The clue giver taps Correct each time their team guesses out loud.</li><li>Use the same slips in each round. Describe freely in round one, give one word in round two, and act without talking in round three.</li><li>Each correct guess earns one point. The team with the most points across all rounds wins.</li></ol><button class="button dark full" data-action="close">Close</button>';
   }
   return { render, unmount, help };
 })();

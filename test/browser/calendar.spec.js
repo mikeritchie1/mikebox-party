@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createPartyServer } from '../../server.js';
 
-test('Calendar keeps clues private, rotates teams and scores the same slips across three rounds', async ({ browser }) => {
+test('Colander keeps clues private, rotates teams and scores the same slips across three rounds', async ({ browser }) => {
   test.setTimeout(60000);
   const party = createPartyServer({ timerScale: .15 });
   await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
@@ -14,7 +14,7 @@ test('Calendar keeps clues private, rotates teams and scores the same slips acro
     const pages = await Promise.all(contexts.map(context => context.newPage()));
     const [host, guest, next, last, spectator] = pages;
     await host.goto(base);
-    await host.getByRole('button', { name: 'Calendar', exact: true }).click();
+    await host.getByRole('button', { name: 'Colander', exact: true }).click();
     await host.getByRole('button', { name: 'Host game' }).click();
     const code = await host.locator('.room-code').innerText();
     for (const [index, page] of [guest, next, last].entries()) {
@@ -74,12 +74,19 @@ test('Calendar keeps clues private, rotates teams and scores the same slips acro
   }
 });
 
-test('Calendar bots write unique slips and finish all three rounds while the host watches', async ({ page }) => {
+test('Colander bots write unique slips and finish the configured rounds while the host watches', async ({ page }) => {
   const party = createPartyServer({ timerScale: .02 });
   await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
   try {
     await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=calendar`);
     await page.getByRole('button', { name: 'Host game' }).click();
+    await expect(page.locator('.lobby-player-range')).toContainText('Two teams');
+    await expect(page.getByLabel('Number of rounds', { exact: true })).toHaveText('3');
+    await expect(page.getByLabel('Turn duration', { exact: true })).toHaveText('30 seconds');
+    await page.getByRole('button', { name: 'Decrease rounds' }).click();
+    await expect(page.getByLabel('Number of rounds', { exact: true })).toHaveText('2');
+    await page.getByRole('button', { name: 'Next turn duration' }).click();
+    await expect(page.getByLabel('Turn duration', { exact: true })).toHaveText('45 seconds');
     await page.getByRole('button', { name: 'Playing', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Spectating', exact: true })).toBeVisible();
     for (let count = 1; count <= 4; count++) {
@@ -91,7 +98,8 @@ test('Calendar bots write unique slips and finish all three rounds while the hos
     const game = [...party.rooms.values()][0].game;
     expect(game.slips).toHaveLength(12);
     expect(new Set(game.slips.map(slip => slip.text)).size).toBe(12);
-    expect(game.scores.map(row => row[0] + row[1])).toEqual([12, 12, 12]);
+    expect(game.options).toEqual({ rounds: 2, turnSeconds: 45 });
+    expect(game.scores.map(row => row[0] + row[1])).toEqual([12, 12, 0]);
     expect(await page.evaluate(() => state.game.clue)).toBeUndefined();
   } finally {
     await party.close();

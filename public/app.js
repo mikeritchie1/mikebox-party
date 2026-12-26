@@ -623,7 +623,7 @@ async function createLobby() {
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
 function renderHome() {
-  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme','corridor-theme');
+  document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme','corridor-theme','colander-theme');
   // Room-list updates must not replace the library and interrupt its entrance.
   if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
@@ -696,7 +696,7 @@ function renderLobby() {
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
   const playersBySlot = new Map(state.players.map((player, index) => [player.slot ?? index, player]));
   app.innerHTML=`<section class="simple-lobby">
-    <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players</p></div><div class="room-invite"><div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
+    <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players${state.gameId==='calendar'?' &middot; Two teams':''}</p></div><div class="room-invite"><div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
     <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}</div>
     <div class="lobby-controls">
       <button class="button lobby-leave" data-action="leave">Leave</button>
@@ -1575,10 +1575,10 @@ portrait.addEventListener('change',updateOrientation);
 function deckOptions(){return `<div class="starting-hand deck-options"><span>Decks</span><button data-action="decks-minus" aria-label="Decrease decks" ${!host()||state.options.decks===1?'disabled':''}>-</button><output aria-label="Number of decks">${state.options.decks??1}</output><button data-action="decks-plus" aria-label="Increase decks" ${!host()||state.options.decks===2?'disabled':''}>+</button></div>`;}
 const cardTurnChoices=[null,15,30,45,60],shitheadTurnChoices=[null,'default',15,30,45,60];
 const cardTurnLabel=value=>value===null?'No time limit':value==='default'?'Default':value===60?'1 minute':`${value} seconds`;
-const turnChoicesForGame=()=>state.gameId==='shithead'?shitheadTurnChoices:cardTurnChoices;
+const turnChoicesForGame=()=>state.gameId==='calendar'?[15,30,45,60]:state.gameId==='shithead'?shitheadTurnChoices:cardTurnChoices;
 function cardTurnOptions(){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-action="card-time-minus" aria-label="Previous turn duration" ${!host()||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${cardTurnLabel(choices[index])}</output><button data-action="card-time-plus" aria-label="Next turn duration" ${!host()||index===choices.length-1?'disabled':''}>&#8250;</button></div>`;}
 const gameScreens={
-  calendar:{lobbyOptions:()=>'<p>Two teams · Three rounds · 30-second turns</p>',render:()=>renderCalendarGame(),rules:()=>openModal(window.CalendarGame.help()),unmount:()=>window.CalendarGame.unmount()},
+  calendar:{lobbyOptions:()=>`<div class="starting-hand"><span>Number of rounds</span><button data-action="colander-rounds" data-delta="-1" aria-label="Decrease rounds" ${!host()||state.options.rounds===1?'disabled':''}>-</button><output aria-label="Number of rounds">${state.options.rounds}</output><button data-action="colander-rounds" data-delta="1" aria-label="Increase rounds" ${!host()||state.options.rounds===3?'disabled':''}>+</button></div>${cardTurnOptions()}`,render:()=>renderColanderGame(),rules:()=>openModal(window.ColanderGame.help()),unmount:()=>window.ColanderGame.unmount()},
   corridor:{lobbyOptions:()=>cardTurnOptions()+window.CorridorGame.lobbyOptions(state,host()),render:()=>renderCorridorGame(),rules:()=>openModal(window.CorridorGame.help())},
   'card-table':{
     lobbyOptions:()=>window.CardTableGame.lobbyOptions(state,host()),
@@ -1595,7 +1595,7 @@ function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
-function renderCalendarGame(){
+function renderColanderGame(){
   document.body.classList.add('in-game');
   document.body.classList.toggle('tv-mode',!state.selfId);
   document.body.classList.remove('hand-only');
@@ -1607,7 +1607,7 @@ function renderCalendarGame(){
     siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML=gameHeaderActions();
-  window.CalendarGame.render({app,state,request,esc,avatar,toast,resultWindow,reactionPicker,offset:serverClockOffset});
+  window.ColanderGame.render({app,state,request,esc,avatar,toast,resultWindow,reactionPicker,offset:serverClockOffset});
 }
 function renderCorridorGame(){
   document.body.classList.add('in-game');
@@ -1746,6 +1746,7 @@ function syncOpeningReveal(){
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
+  document.body.classList.toggle('colander-theme',state?.gameId==='calendar');
   document.body.classList.toggle('corridor-theme',state?.gameId==='corridor');
   document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');
@@ -1899,6 +1900,7 @@ document.addEventListener('click', async event => {
     if(action==='pause-lobby')await request('back-to-lobby');
     if(action==='card-time-minus'||action==='card-time-plus'){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));await request('set-options',{...state.options,turnSeconds:choices[Math.max(0,Math.min(choices.length-1,index+(action==='card-time-plus'?1:-1)))]});}
     if(action==='decks-minus'||action==='decks-plus'){const decks=(state.options.decks??1)+(action==='decks-plus'?1:-1);await request('set-options',{...state.options,decks,startingHand:state.gameId==='shithead'?null:Math.min(state.options.startingHand,54*decks)});}
+    if(action==='colander-rounds')await request('set-options',{...state.options,rounds:state.options.rounds+Number(button.dataset.delta)});
     if(action==='corridor-walls')await request('set-options',{...state.options,startingWalls:state.options.startingWalls+Number(button.dataset.delta)});
     if(action==='pandemic-difficulty')await request('set-options',{...state.options,difficulty:+button.dataset.difficulty});
     if (action === 'starting-minus' || action === 'starting-plus') await request('set-options',{...state.options,startingHand:state.options.startingHand+(action==='starting-plus'?1:-1)});

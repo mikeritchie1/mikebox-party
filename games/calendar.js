@@ -1,7 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
-export const DEFAULT_OPTIONS = Object.freeze({});
-export const validateOptions = () => ({});
+export const DEFAULT_OPTIONS = Object.freeze({ rounds: 3, turnSeconds: 30 });
+export function validateOptions({ rounds = 3, turnSeconds = 30 } = {}) {
+  if (![1, 2, 3].includes(rounds)) throw new Error('Choose one to three rounds.');
+  if (![15, 30, 45, 60].includes(turnSeconds)) throw new Error('Choose a valid turn length.');
+  return { rounds, turnSeconds };
+}
 export const deckSizeFor = () => null;
 export const canDeal = players => players.length >= 4 && players.length <= 8;
 const botPhrases = [
@@ -13,11 +17,11 @@ const botPhrases = [
   'Rubber duck', 'Grocery cart', 'Water slide', 'Kite festival', 'Pillow fight'
 ];
 
-export function createGame(seats, random = randomInt) {
-  if (!canDeal(seats)) throw new Error('Calendar needs four to eight players.');
+export function createGame(seats, random = randomInt, settings) {
+  if (!canDeal(seats)) throw new Error('Colander needs four to eight players.');
   const players = seats.map(({ id, name }, index) => ({ id, name, team: index % 2 }));
   return {
-    id: randomUUID(), players, random, actor: 0, team: 0, nextSeats: [0, 0],
+    id: randomUUID(), players, random, options: validateOptions(settings), actor: 0, team: 0, nextSeats: [0, 0],
     round: 0, scores: [[0, 0], [0, 0], [0, 0]], submissions: new Map(),
     botDrafts: new Map(), slips: [], bowl: [], phase: 'writing', activity: 0, finished: false
   };
@@ -63,7 +67,7 @@ export function botDelay(game) {
 
 export function act(game, id, move, context = {}) {
   const { hostId, connectedIds, botIds = [] } = context;
-  if (move.gameId !== game.id) throw new Error('The Calendar game has changed.');
+  if (move.gameId !== game.id) throw new Error('The Colander game has changed.');
   if (move.type === 'skip-offline' && move.activity === game.activity && game.phase === 'ready' && id === hostId &&
       connectedIds && !connectedIds.includes(game.players[game.actor].id) && !botIds.includes(game.players[game.actor].id)) {
     game.team = 1 - game.team;
@@ -72,7 +76,7 @@ export function act(game, id, move, context = {}) {
     return;
   }
   if (!legalActions(game, id, context).some(action => action.type === move.type && action.slipId === move.slipId) ||
-      move.activity !== game.activity && move.type !== 'submit') throw new Error('That Calendar action is unavailable.');
+      move.activity !== game.activity && move.type !== 'submit') throw new Error('That Colander action is unavailable.');
   if (move.type === 'write') {
     const words = game.botDrafts.get(id) ?? [];
     const used = new Set([...game.botDrafts.values()].flat());
@@ -100,7 +104,7 @@ export function act(game, id, move, context = {}) {
     game.scores[game.round][game.team]++;
     if (!game.bowl.length) {
       game.team = 1 - game.team;
-      game.finished = game.round === 2;
+      game.finished = game.round + 1 === game.options.rounds;
       game.phase = game.finished ? 'finished' : 'summary';
       game.activity++;
     }
@@ -113,7 +117,7 @@ export function act(game, id, move, context = {}) {
 
 export function turnClock(game) {
   if (game.phase === 'shuffle') return { kind: 'shuffle', duration: game.round === 0 ? 2400 : 1500, playerIds: [] };
-  if (game.phase === 'turn') return { kind: 'clue', duration: 30000, playerIds: [game.players[game.actor].id] };
+  if (game.phase === 'turn') return { kind: 'clue', duration: game.options.turnSeconds * 1000, playerIds: [game.players[game.actor].id] };
   return null;
 }
 
@@ -129,7 +133,7 @@ export function expireTurn(game) {
 export function gameView(game, id) {
   const legal = legalActions(game, id);
   return {
-    id: game.id, phase: game.phase, activity: game.activity, round: game.round,
+    id: game.id, roundCount: game.options.rounds, phase: game.phase, activity: game.activity, round: game.round,
     players: game.players, team: game.team,
     actorId: ['ready', 'turn'].includes(game.phase) ? game.players[game.actor].id : null,
     submittedIds: [...game.submissions.keys()], remaining: game.bowl.length,
