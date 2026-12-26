@@ -23,7 +23,7 @@ export function createGame(seats, random = randomInt, settings) {
   return {
     id: randomUUID(), players, random, options: validateOptions(settings), actor: 0, team: 0, nextSeats: [0, 0],
     round: 0, scores: [[0, 0], [0, 0], [0, 0]], submissions: new Map(),
-    botDrafts: new Map(), drafts: new Map(), slips: [], bowl: [], phase: 'writing', activity: 0, finished: false
+    botDrafts: new Map(), drafts: new Map(), slips: [], bowl: [], scoreSlots: [[], []], phase: 'writing', activity: 0, finished: false
   };
 }
 
@@ -36,6 +36,7 @@ function nextTurn(game) {
 
 function shuffle(game) {
   game.bowl = game.slips.slice();
+  game.scoreSlots = [[], []];
   for (let index = game.bowl.length - 1; index > 0; index--) {
     const other = game.random(index + 1);
     [game.bowl[index], game.bowl[other]] = [game.bowl[other], game.bowl[index]];
@@ -101,7 +102,8 @@ export function act(game, id, move, context = {}) {
         words.some(word => typeof word !== 'string' || !word.trim() || word.length > 80)) {
       throw new Error('Write a word or phrase on each of the three slips.');
     }
-    const slips = words.map(word => ({ id: randomUUID(), text: word.trim() }));
+    const firstSlot = game.players.findIndex(player => player.id === id) * 3;
+    const slips = words.map((word, index) => ({ id: randomUUID(), text: word.trim(), slot: firstSlot + index }));
     game.drafts.delete(id);
     game.submissions.set(id, slips);
     if (game.submissions.size === game.players.length) {
@@ -113,7 +115,7 @@ export function act(game, id, move, context = {}) {
     game.phase = 'turn';
     game.activity++;
   } else if (move.type === 'correct') {
-    game.bowl.shift();
+    game.scoreSlots[game.team].push(game.bowl.shift().slot);
     game.scores[game.round][game.team]++;
     if (!game.bowl.length) {
       game.team = 1 - game.team;
@@ -145,16 +147,21 @@ export function expireTurn(game) {
 
 export function gameView(game, id) {
   const legal = legalActions(game, id);
+  const deposited = Object.fromEntries(game.players.map(player=>[
+    player.id, Math.max(game.submissions.get(player.id)?.length ?? 0, game.drafts.get(player.id)?.length ?? 0, game.botDrafts.get(player.id)?.length ?? 0)
+  ]));
+  const held = game.phase === 'turn' ? game.bowl[0] : null;
+  const bowlSlots = game.phase === 'writing'
+    ? game.players.flatMap((player,index) => Array.from({length:deposited[player.id]}, (_,slot) => index * 3 + slot))
+    : game.bowl.slice(held ? 1 : 0).map(slip => slip.slot).sort((a,b) => a-b);
   return {
     id: game.id, roundCount: game.options.rounds, phase: game.phase, activity: game.activity, round: game.round,
     players: game.players, team: game.team,
     actorId: ['ready', 'turn'].includes(game.phase) ? game.players[game.actor].id : null,
     submittedIds: [...game.submissions.keys()], remaining: game.bowl.length,
-    deposited: Object.fromEntries(game.players.map(player=>[
-      player.id, Math.max(game.submissions.get(player.id)?.length ?? 0, game.drafts.get(player.id)?.length ?? 0, game.botDrafts.get(player.id)?.length ?? 0)
-    ])),
+    deposited, bowlSlots, heldSlot: held?.slot, scoreSlots: game.scoreSlots,
     botWritten: Object.fromEntries([...game.botDrafts].map(([id, words]) => [id, words.length])),
     scores: game.scores, finished: game.finished, legal,
-    clue: legal.some(action => action.type === 'correct') ? game.bowl[0] : undefined
+    clue: held && legal.some(action => action.type === 'correct') ? {id:held.id,text:held.text} : undefined
   };
 }

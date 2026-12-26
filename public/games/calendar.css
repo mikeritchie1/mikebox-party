@@ -40,7 +40,7 @@ body.in-game #app .calendar-game {
   --calendar-bowl-height: clamp(54px,14dvmin,125px);
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);
   justify-items: center;
   gap: 10px;
   min-width: 0;
@@ -55,22 +55,26 @@ body.in-game #app .calendar-game {
   min-width: 0;
   width: 100%;
 }
-.calendar-stage-intro {align-self:end}
+.calendar-stage-intro {align-self:start;grid-row:1}
+.calendar-setup .calendar-bowl-area {grid-row:2}
+.calendar-setup .calendar-stage-content {grid-row:3}
+.calendar-play {grid-template-rows:auto auto minmax(0,1fr) auto;row-gap:clamp(6px,1.6dvmin,16px)}
+.calendar-play .calendar-clue-giver {grid-row:2}
+.calendar-play .calendar-stage-content {grid-row:3;align-self:center}
+.calendar-play .calendar-bowl-area {grid-row:4;margin-bottom:8px}
+.calendar-turn-controls {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px}
 .calendar-stage-content {align-self:start}
-.calendar-stage h1 {font-family:Georgia,serif;font-size:clamp(20px,4dvmin,42px)}
+.calendar-stage h1 {font-family:Georgia,serif;font-size:clamp(24px,5.3dvmin,52px)}
 .calendar-stage .calendar-round-rule {font-size:clamp(13px,2dvmin,23px);font-weight:700}
-.calendar-stage-intro:has(.calendar-clue-giver) {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:clamp(8px,2vw,26px);
-}
 @media (max-height: 540px), (orientation: portrait) and (max-width: 540px) {
-  .calendar-stage {grid-template-rows:minmax(0,.7fr) auto minmax(0,1.3fr)}
+  .calendar-setup {grid-template-rows:minmax(0,.7fr) auto minmax(0,1.3fr)}
   .calendar-writing form.calendar-slip {gap:4px;padding:6px 10px 9px}
   .calendar-writing form :is(input,button) {min-height:32px;padding-block:4px}
-  .calendar-turn-content {grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
-  .calendar-turn-content > p {grid-column:1/-1}
+  .calendar-play {gap:4px}
+  .calendar-stage-intro,.calendar-turn-content {gap:3px}
+  .calendar-turn-content .calendar-clue:not(.calendar-clue-back) {padding:5px 10px 8px}
+  .calendar-turn-controls .calendar-clock {font-size:20px}
+  .calendar-play .button.dark {min-height:30px;padding:4px 10px}
   .calendar-stage-content .calendar-scores :is(th,td) {padding:2px 5px}
 }
 .calendar-identity {
@@ -194,7 +198,7 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   overflow-wrap: anywhere;
   color: #49241f;
 }
-.calendar-bowl-area {position: relative; margin: 0; width: min(82%,clamp(175px,28vw,360px)); isolation:isolate}
+.calendar-bowl-area {transform-origin:top left;position: relative; margin: 0; width: min(82%,clamp(175px,28vw,360px)); isolation:isolate}
 .calendar-bowl-art {position:relative}
 .calendar-bowl-art::before {
   content:'';
@@ -219,28 +223,26 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   text-shadow: 0 0 6px #103c33,0 2px 5px #103c33,0 0 14px #194c42;
   font-variant-numeric: tabular-nums;
 }
-.calendar-bowl-slips {
-  position: absolute;
-  z-index:1;
-  top:-7%;
-  left:50%;
+.calendar-bowl-slips {position:absolute;z-index:1;inset:0;pointer-events:none}
+.calendar-bowl-slips > i {
+  --paper-color:#fff3d5;
+  position:absolute;
+  left:var(--slot-x);
+  top:var(--slot-y);
   translate:-50% -50%;
-  width:26%;
+  width:22%;
   aspect-ratio:1.65;
 }
-.calendar-bowl-slips > i {
+.calendar-bowl-slips > i::before {
+  content:'';
   position:absolute;
   inset:0;
+  rotate:var(--paper-angle);
   border:1px solid #b38d67;
   border-radius:2px;
-  background: #fff3d5;
+  background:var(--paper-color);
   box-shadow:0 2px 2px #4f361e77;
 }
-.calendar-bowl-slips > i:nth-child(1) {transform:rotate(-9deg)}
-.calendar-bowl-slips > i:nth-child(2) {transform:translate(56%,9%) rotate(15deg);background:#f0ddba}
-.calendar-bowl-slips > i:nth-child(3) {transform:translate(-63%,13%) rotate(-18deg);background:#e9ccaa}
-.calendar-bowl-slips > i:nth-child(4) {transform:translate(33%,19%) rotate(-16deg);background:#f9e5c5}
-.calendar-bowl-slips > i:nth-child(5) {transform:translate(-32%,17%) rotate(8deg)}
 .calendar-bowl {
   position: relative;
   z-index:2;
