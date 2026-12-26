@@ -26,10 +26,15 @@ window.ColanderGame = (() => {
     ctx.app.closest('.game-stage').append(slip);
     const dx = to.x + (to.w - from.w) / 2 - from.x;
     const dy = to.y + (to.h - from.h) / 2 - from.y;
-    const frames = [
+    const frames = fold ? [
+      { transform: 'none', visibility: 'visible', offset: 0 },
+      { transform: 'translateY(-28px) rotate(-9deg) scale(.52)', visibility: 'visible', offset: .3 },
+      { transform: `translate(${dx}px,${to.y - from.y - from.h / 2 - 12}px) rotate(11deg) scale(.18)`, visibility: 'visible', clipPath: 'inset(0 0 0 0)', offset: .72 },
+      { transform: `translate(${dx}px,${to.y - from.y - from.h / 2 + 12}px) rotate(11deg) scale(.18)`, visibility: 'visible', clipPath: 'inset(0 0 100% 0)', offset: 1 }
+    ] : [
       { transform: 'none', opacity: 1, visibility: 'visible' },
-      { transform: `translate(${dx * .52}px,${dy * .52 - 18}px) rotate(-9deg) scale(${fold ? .48 : .9})`, opacity: 1, visibility: 'visible' },
-      { transform: `translate(${dx}px,${dy}px) rotate(${fold ? 15 : -4}deg) scale(${fold ? .13 : .8})`, opacity: fold ? 0 : 1, visibility: 'visible' }
+      { transform: `translate(${dx * .52}px,${dy * .52 - 18}px) rotate(-9deg) scale(.9)`, opacity: 1, visibility: 'visible' },
+      { transform: `translate(${dx}px,${dy}px) rotate(-4deg) scale(.8)`, opacity: 1, visibility: 'visible' }
     ];
     const flight = slip.animate(frames, { delay, duration, easing: 'ease-in-out' });
     if (dealing) dealFlights.add(flight);
@@ -53,9 +58,10 @@ window.ColanderGame = (() => {
     const motion = [];
     for (let index = 0; index < total; index++) {
       const seat = seats[index % seats.length];
+      const hand = seat.querySelector('.calendar-seat-paper');
       const target = seat.dataset.playerId === state.selfId
-        ? board.querySelector('.calendar-receiving') : seat.querySelector('.calendar-seat-paper');
-      motion.push({ target, delay: (index + 4) * step });
+        ? board.querySelector('.calendar-receiving') : hand;
+      motion.push({ target, hand, delay: (index + 4) * step });
     }
     if (!opening.pausedAt) {
       motion.forEach(({ target, delay }) => flyPaper(deck, target, { delay, duration: flightTime, elapsed: elapsed(), dealing: true }));
@@ -72,8 +78,11 @@ window.ColanderGame = (() => {
       const time = elapsed();
       output.value = Math.max(0, total - motion.filter(item => time >= item.delay).length);
       deck.style.visibility = Number(output.value) ? '' : 'hidden';
-      for (const target of new Set(motion.map(item => item.target))) {
-        target.dataset.papers = motion.filter(item => item.target === target && time >= item.delay + flightTime).length;
+      for (const target of new Set(motion.flatMap(item => [item.target,item.hand]))) {
+        const count = motion.filter(item => (item.target === target || item.hand === target) && time >= item.delay + flightTime).length;
+        target.dataset.papers = count;
+        const counter = target.querySelector('output');
+        if (counter) counter.value = count;
       }
     };
     tick();
@@ -107,11 +116,19 @@ window.ColanderGame = (() => {
     const totals = teams.map((_, index) => game.scores.reduce((sum, row) => sum + row[index], 0));
     const clueStage = ['ready', 'turn'].includes(game.phase);
     const teamPanels = teams.map((team, index) => `<section class="calendar-team">
-      <h2>${team} <span>${totals[index]}</span></h2>
+      <h2><span aria-hidden="true">&#9760;</span> ${team}</h2>
+      ${game.phase !== 'writing' ? `<strong class="calendar-team-total" aria-label="Team score">${totals[index]}</strong>` : ''}
       <div class="calendar-roster">${state.players.filter(player => game.players.find(seat => seat.id === player.id)?.team === index).map(player => `
-        <div class="calendar-seat opponent" data-player-id="${esc(player.id)}">${avatar({...player,slot:index}, index)}<strong>${esc(player.name)}</strong><i class="calendar-seat-paper" data-papers="${state.opening || game.phase !== 'writing' ? 0 : 3-game.deposited[player.id]}" aria-hidden="true"></i>
-        ${game.phase === 'writing' && game.submittedIds.includes(player.id) ? '<span aria-label="Slips submitted">✓</span>' :
-          game.phase === 'writing' && player.bot ? `<span aria-label="Slips written">${game.botWritten[player.id] ?? 0}/3</span>` : ''}</div>`).join('')}</div>
+        <div class="calendar-seat opponent" data-player-id="${esc(player.id)}">
+          <span class="calendar-seat-avatar">${avatar({...player,slot:index}, index)}
+            ${game.phase === 'writing' && game.submittedIds.includes(player.id) ? '<span class="calendar-ready-badge" role="img" aria-label="Ready">&#10003;</span>' : ''}
+          </span>
+          <strong>${esc(player.name)}</strong>
+          ${state.opening || ['writing','shuffle'].includes(game.phase) ? `<span class="calendar-seat-paper" data-papers="${state.opening ? 0 : 3-game.deposited[player.id]}">
+            <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+            <output aria-label="Slips in hand">${state.opening ? 0 : 3-game.deposited[player.id]}</output>
+          </span>` : ''}
+        </div>`).join('')}</div>
       ${clueStage ? `<p class="calendar-stack ${scored && game.team === index ? 'calendar-land' : ''}">${game.scores[game.round][index] ? '<i aria-hidden="true"></i>' : ''}${game.scores[game.round][index]} this round</p>` : ''}
     </section>`);
     const scoreboard = `<table class="calendar-scores"><thead><tr><th scope="col">Round</th>${teams.map(team => `<th scope="col">${team}</th>`).join('')}</tr></thead>
@@ -160,7 +177,9 @@ window.ColanderGame = (() => {
     if (state.opening?.phase === 'dealing') dealPapers(board, state);
     for (const [id,count] of deposits) {
       const source = board.querySelector(`[data-player-id="${CSS.escape(id)}"] .calendar-seat-paper`);
-      for (let index = 0; index < count; index++) flyPaper(source, board.querySelector('.calendar-bowl'), { delay: index * 110, fold: true });
+      const cards = source?.querySelectorAll('i');
+      const left = 3-game.deposited[id];
+      for (let index = 0; index < count; index++) flyPaper(cards?.[left+count-index-1] ?? source, board.querySelector('.calendar-bowl'), { delay: index * 110, fold: true });
     }
     const form = app.querySelector('.calendar-slip:is(form)');
     if (form) {
