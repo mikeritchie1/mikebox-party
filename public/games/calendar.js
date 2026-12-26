@@ -27,7 +27,7 @@ window.CalendarGame = (() => {
     const actor = state.players.find(player => player.id === game.actorId);
     const mine = actor?.id === me?.id && !!me;
     const submitted = game.submittedIds.includes(me?.id);
-    const deposit = submitted && previous && !previous.submittedIds.includes(me.id);
+    const deposit = previous && game.submittedIds.some(id => !previous.submittedIds.includes(id));
     const drawn = game.clue && previous?.clue?.id !== game.clue.id;
     const scored = previous?.remaining > game.remaining && ['turn', 'summary', 'finished'].includes(game.phase);
     const totals = teams.map((_, index) => game.scores.reduce((sum, row) => sum + row[index], 0));
@@ -36,7 +36,8 @@ window.CalendarGame = (() => {
       <h2>${team} <span>${totals[index]}</span></h2>
       <div class="calendar-roster">${state.players.filter(player => game.players.find(seat => seat.id === player.id)?.team === index).map(player => `
         <div class="calendar-seat opponent" data-player-id="${esc(player.id)}">${avatar(player, player.slot)}<strong>${esc(player.name)}</strong>
-        ${game.phase === 'writing' && game.submittedIds.includes(player.id) ? '<span aria-label="Slips submitted">✓</span>' : ''}</div>`).join('')}</div>
+        ${game.phase === 'writing' && game.submittedIds.includes(player.id) ? '<span aria-label="Slips submitted">✓</span>' :
+          game.phase === 'writing' && player.bot ? `<span aria-label="Slips written">${game.botWritten[player.id] ?? 0}/3</span>` : ''}</div>`).join('')}</div>
       ${clueStage ? `<p class="calendar-stack ${scored && game.team === index ? 'calendar-land' : ''}">${game.scores[game.round][index] ? '<i aria-hidden="true"></i>' : ''}${game.scores[game.round][index]} this round</p>` : ''}
     </section>`).join('');
     const scoreboard = `<table class="calendar-scores"><thead><tr><th scope="col">Round</th>${teams.map(team => `<th scope="col">${team}</th>`).join('')}</tr></thead>
@@ -58,10 +59,10 @@ window.CalendarGame = (() => {
     } else if (clueStage) {
       content = `<p>${esc(actor?.name)} gives clues for ${teams[game.team]}.</p>
         ${game.phase === 'ready'
-          ? mine ? button('start', 'Start', state.paused) : state.isHost && !actor?.connected ? button('skip-offline', 'Pass to the next team', state.paused) : '<p>Waiting for the clue giver to start.</p>'
+          ? mine ? button('start', 'Start', state.paused) : state.isHost && !actor?.connected && !actor?.bot ? button('skip-offline', 'Pass to the next team', state.paused) : '<p>Waiting for the clue giver to start.</p>'
           : `<output class="calendar-clock" aria-label="Seconds remaining"></output>
             ${mine && game.clue ? `<div class="calendar-slip calendar-clue ${drawn ? 'calendar-draw' : ''}"><strong>${esc(game.clue.text)}</strong></div>${button('correct', 'Correct', state.paused)}`
-              : `<p>${me?.team === game.team ? 'Guess out loud.' : 'Listen to the guessing team.'}</p>`}`}
+              : `<p>${actor?.bot ? 'The bot is simulating guesses.' : me?.team === game.team ? 'Guess out loud.' : 'Listen to the guessing team.'}</p>`}`}
         <p>${game.remaining} slips left</p>`;
     }
     const bowl = `<div class="calendar-bowl-area" aria-hidden="true">

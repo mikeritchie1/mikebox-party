@@ -683,7 +683,7 @@ function lobbySeat(player, slot) {
   const join = state.spectating;
   return `<div class="empty-seat-slot" data-slot="${slot}">
     ${state.selfMemberId ? `<button data-action="move-slot" data-slot="${slot}" aria-label="${join ? 'Join' : 'Move to'} empty slot ${slot+1}">${join ? 'Join slot' : 'Move slot'}</button>` : ''}
-    ${host() && state.gameId!=='calendar' ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">+ Add bot</button>` : ''}
+    ${host() ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">+ Add bot</button>` : ''}
   </div>`;
 }
 function renderLobby() {

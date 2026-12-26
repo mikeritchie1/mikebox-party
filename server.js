@@ -264,14 +264,16 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     }
     if (!gameEngine.botAction) return;
     const actor = room.game.players[room.game.actor]?.id;
-    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&!(room.gameId==='shithead'&&room.game.phase==='planning'&&room.game.players.find(p=>p.id===id)?.ready)&&gameEngine.legalActions(room.game,id).length);
+    const botContext = context(room);
+    const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&!(room.gameId==='shithead'&&room.game.phase==='planning'&&room.game.players.find(p=>p.id===id)?.ready)&&gameEngine.legalActions(room.game,id,botContext).length);
     if (!id) return;
     const game = room.game;
     const activity = game.activity;
     try {
       // Durak tracks visits when choosing a move, so choose only once per state.
       if (room.botPlan?.game !== game || room.botPlan.activity !== activity || room.botPlan.id !== id) {
-        room.botPlan = { game, activity, id, move: gameEngine.botAction(game,id) };
+        room.botPlan = { game, activity, id, move: gameEngine.botAction(game,id,botContext),
+          dueAt: gameEngine.botDelay ? Date.now() + Math.round(gameEngine.botDelay(game)*timerScale) : null };
       }
     } catch (error) {
       console.error('Bot move failed:', error);
@@ -282,7 +284,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const last = room.lastBotMove;
     const repeated = last?.game === game && last.activity === activity && last.id === id && last.type === type;
     room.botTimer = setTimeout(() => {
-      if (room.game !== game || game.activity !== activity || room.playerChoice) return;
+      if (room.game !== game || game.activity !== activity || room.playerChoice ||
+          (gameEngine.botDelay && room.turnEndsAt && Date.now() >= room.turnEndsAt)) return;
       try {
         if(move?.type==='take'&&['durak','shithead'].includes(room.gameId)){scheduleTake(room,id);broadcast(room);return;}
         if(room.gameId==='love-letter'&&!game.pendingPlay&&move?.targetId){
@@ -299,7 +302,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
         room.lastBotMove = { game, activity: game.activity, id, type };
         broadcast(room);
       } catch (error) { console.error('Bot move failed:', error); }
-    }, Math.max(repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay, room.botFlightGame===game?Math.max(0,room.botFlightEndsAt-Date.now()):0));
+    }, room.botPlan.dueAt !== null ? Math.max(0,room.botPlan.dueAt-Date.now()) : Math.max(repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay, room.botFlightGame===game?Math.max(0,room.botFlightEndsAt-Date.now()):0));
     room.botTimer.unref();
   }
   const cardOpenings=['durak','shithead','love-letter','card-table'];
@@ -610,7 +613,6 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('add-bot', data => {
       const { room } = current(true);
-      if (room.gameId === 'calendar') throw new Error('Calendar uses human players.');
       if (room.status !== 'lobby') throw new Error('Add bots in the lobby.');
       if (room.players.length >= capacity(room)) throw new Error(`Your room already has ${capacity(room)} players.`);
       const slot = openSlot(room, data.slot);
@@ -640,7 +642,6 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('replace-bot', data => {
       const { room, player:hostPlayer } = current(true);
-      if (room.gameId === 'calendar') throw new Error('Calendar uses human players.');
       drawingParticipant(room,hostPlayer);
       const player = room.players.find(p => p.id === data.id);
       if (!player || player.bot || player.socketId || room.status !== 'playing') throw new Error('Only an offline player in a game can be replaced.');
@@ -728,6 +729,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('resume-game', () => {
       const {room}=current(true);if(!room.paused)throw new Error('The game is not paused.');
       const elapsed=Date.now()-room.pausedAt,g=room.game;
+      if(room.botPlan?.dueAt != null)room.botPlan.dueAt+=elapsed;
       for(const key of ['openingDealEndsAt','cardArrivalEndsAt'])if(g[key])g[key]+=elapsed;
       if(g.presentation?.endsAt){g.presentation.endsAt+=elapsed;g.presentation.started+=elapsed;}
       if(room.opening){const startedAt=room.opening.startedAt+elapsed;scheduleOpening(room,room.opening.phase,room.openingRemaining);room.opening.startedAt=startedAt;}

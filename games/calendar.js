@@ -3,15 +3,23 @@ import { randomInt, randomUUID } from 'node:crypto';
 export const DEFAULT_OPTIONS = Object.freeze({});
 export const validateOptions = () => ({});
 export const deckSizeFor = () => null;
-export const canDeal = players => players.length >= 4 && players.length <= 8 && players.every(player => !player.bot);
+export const canDeal = players => players.length >= 4 && players.length <= 8;
+const botPhrases = [
+  'Paper airplane', 'Space station', 'Bubble bath', 'Sleeping bag', 'Traffic jam',
+  'Ice cream truck', 'Treasure map', 'Roller coaster', 'Penguin', 'Hula hoop',
+  'Pizza delivery', 'Snow globe', 'Garden gnome', 'Birthday cake', 'Car wash',
+  'Weather forecast', 'Rocking chair', 'Magic wand', 'Popcorn', 'Sand castle',
+  'Fireworks', 'Lighthouse', 'Drum solo', 'School bus', 'Moonwalk', 'Leapfrog',
+  'Rubber duck', 'Grocery cart', 'Water slide', 'Kite festival', 'Pillow fight'
+];
 
 export function createGame(seats, random = randomInt) {
-  if (!canDeal(seats)) throw new Error('Calendar needs four to eight human players.');
+  if (!canDeal(seats)) throw new Error('Calendar needs four to eight players.');
   const players = seats.map(({ id, name }, index) => ({ id, name, team: index % 2 }));
   return {
     id: randomUUID(), players, random, actor: 0, team: 0, nextSeats: [0, 0],
     round: 0, scores: [[0, 0], [0, 0], [0, 0]], submissions: new Map(),
-    slips: [], bowl: [], phase: 'writing', activity: 0, finished: false
+    botDrafts: new Map(), slips: [], bowl: [], phase: 'writing', activity: 0, finished: false
   };
 }
 
@@ -31,33 +39,53 @@ function shuffle(game) {
   game.phase = 'shuffle';
 }
 
-export function legalActions(game, id) {
+export function legalActions(game, id, { botIds = [], connectedIds = [] } = {}) {
   if (!game.players.some(player => player.id === id)) return [];
-  if (game.phase === 'writing' && !game.submissions.has(id)) return [{ type: 'submit' }];
-  if (game.phase === 'summary') return [{ type: 'next-round' }];
+  const bot = botIds.includes(id);
+  if (game.phase === 'writing' && !game.submissions.has(id)) {
+    return [{ type: bot && (game.botDrafts.get(id)?.length ?? 0) < 3 ? 'write' : 'submit' }];
+  }
+  if (game.phase === 'summary' && (!bot || !connectedIds.length)) return [{ type: 'next-round' }];
   if (id !== game.players[game.actor].id) return [];
   if (game.phase === 'ready') return [{ type: 'start' }];
   if (game.phase === 'turn') return [{ type: 'correct', slipId: game.bowl[0].id }];
   return [];
 }
 
-export function act(game, id, move, { hostId, connectedIds } = {}) {
+export function botAction(game, id, context) {
+  return { ...legalActions(game, id, context)[0], gameId: game.id, activity: game.activity };
+}
+
+export function botDelay(game) {
+  if (game.phase === 'turn') return 3000 + game.random(4001);
+  return game.phase === 'summary' ? 2400 : 750 + game.random(651);
+}
+
+export function act(game, id, move, context = {}) {
+  const { hostId, connectedIds, botIds = [] } = context;
   if (move.gameId !== game.id) throw new Error('The Calendar game has changed.');
   if (move.type === 'skip-offline' && move.activity === game.activity && game.phase === 'ready' && id === hostId &&
-      connectedIds && !connectedIds.includes(game.players[game.actor].id)) {
+      connectedIds && !connectedIds.includes(game.players[game.actor].id) && !botIds.includes(game.players[game.actor].id)) {
     game.team = 1 - game.team;
     nextTurn(game);
     game.activity++;
     return;
   }
-  if (!legalActions(game, id).some(action => action.type === move.type && action.slipId === move.slipId) ||
+  if (!legalActions(game, id, context).some(action => action.type === move.type && action.slipId === move.slipId) ||
       move.activity !== game.activity && move.type !== 'submit') throw new Error('That Calendar action is unavailable.');
-  if (move.type === 'submit') {
-    if (!Array.isArray(move.words) || move.words.length !== 3 ||
-        move.words.some(word => typeof word !== 'string' || !word.trim() || word.length > 80)) {
+  if (move.type === 'write') {
+    const words = game.botDrafts.get(id) ?? [];
+    const used = new Set([...game.botDrafts.values()].flat());
+    const available = botPhrases.filter(phrase => !used.has(phrase));
+    words.push(available[game.random(available.length)]);
+    game.botDrafts.set(id, words);
+  } else if (move.type === 'submit') {
+    const words = botIds.includes(id) ? game.botDrafts.get(id) : move.words;
+    if (!Array.isArray(words) || words.length !== 3 ||
+        words.some(word => typeof word !== 'string' || !word.trim() || word.length > 80)) {
       throw new Error('Write a word or phrase on each of the three slips.');
     }
-    const slips = move.words.map(word => ({ id: randomUUID(), text: word.trim() }));
+    const slips = words.map(word => ({ id: randomUUID(), text: word.trim() }));
     game.submissions.set(id, slips);
     if (game.submissions.size === game.players.length) {
       game.slips = [...game.submissions.values()].flat();
@@ -105,6 +133,7 @@ export function gameView(game, id) {
     players: game.players, team: game.team,
     actorId: ['ready', 'turn'].includes(game.phase) ? game.players[game.actor].id : null,
     submittedIds: [...game.submissions.keys()], remaining: game.bowl.length,
+    botWritten: Object.fromEntries([...game.botDrafts].map(([id, words]) => [id, words.length])),
     scores: game.scores, finished: game.finished, legal,
     clue: legal.some(action => action.type === 'correct') ? game.bowl[0] : undefined
   };

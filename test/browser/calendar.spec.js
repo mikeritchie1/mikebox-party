@@ -73,3 +73,27 @@ test('Calendar keeps clues private, rotates teams and scores the same slips acro
     await party.close();
   }
 });
+
+test('Calendar bots write unique slips and finish all three rounds while the host watches', async ({ page }) => {
+  const party = createPartyServer({ timerScale: .02 });
+  await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
+  try {
+    await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=calendar`);
+    await page.getByRole('button', { name: 'Host game' }).click();
+    await page.getByRole('button', { name: 'Playing', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Spectating', exact: true })).toBeVisible();
+    for (let count = 1; count <= 4; count++) {
+      await page.getByRole('button', { name: /Add bot to empty slot/ }).first().click();
+      await expect(page.locator('.seat')).toHaveCount(count);
+    }
+    await page.getByRole('button', { name: 'Play game', exact: true }).click();
+    await expect(page.locator('.game-result')).toBeVisible({ timeout: 15000 });
+    const game = [...party.rooms.values()][0].game;
+    expect(game.slips).toHaveLength(12);
+    expect(new Set(game.slips.map(slip => slip.text)).size).toBe(12);
+    expect(game.scores.map(row => row[0] + row[1])).toEqual([12, 12, 12]);
+    expect(await page.evaluate(() => state.game.clue)).toBeUndefined();
+  } finally {
+    await party.close();
+  }
+});
