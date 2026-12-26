@@ -49,12 +49,12 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await expect(spectator.locator('.calendar-team').nth(1).locator('.avatar').first()).toHaveCSS('background-color', 'rgb(67, 150, 243)');
     for (const [index, page] of pages.slice(0, 4).entries()) {
       for (let slip = 0; slip < 3; slip++) {
-        await expect(page.getByText(`Slip ${slip+1} of 3`, {exact:true})).toBeVisible();
+        await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', String(slip));
         await page.getByLabel('Type a word or phrase').fill(`Secret ${index}-${slip}`);
-        await page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Next', exact: true }).click();
+        await page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Done', exact: true }).click();
         if (index === 0 && slip === 0) {
           await expect(page.locator('.calendar-flying-slip')).toHaveText('Secret 0-0');
-          await expect(page.getByText('Slip 2 of 3')).toBeVisible();
+          await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', '1');
           await expect(hands.first()).toHaveText('2');
         }
         await expect(bowlCount).toHaveText(String(index * 3 + slip + 1));
@@ -63,6 +63,8 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
       if (index === 0) await expect(spectator.locator('.calendar-seat-avatar .calendar-ready-badge')).toHaveCount(1);
     }
     await host.getByRole('button', { name: 'Start', exact: true }).click();
+    const clueGiver = spectator.locator('.calendar-clue-giver strong');
+    await expect(clueGiver).toHaveText('Player');
     await expect(host.locator('.calendar-clue')).toContainText('Secret');
     const deadline = await host.evaluate(() => state.game.timer.endsAt);
     for (const page of pages.slice(1)) {
@@ -73,6 +75,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await expect.poll(() => host.evaluate(() => state.game.remaining)).toBe(11);
     expect(await host.evaluate(() => state.game.timer.endsAt)).toBe(deadline);
     await expect(guest.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(clueGiver).toHaveText('Guest 0');
     const collect = async page => {
       await page.getByRole('button', { name: 'Start', exact: true }).click();
       await expect(page.locator('.calendar-clue')).toBeVisible();

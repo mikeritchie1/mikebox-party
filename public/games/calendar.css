@@ -47,6 +47,27 @@ body.in-game #app .calendar-game {
   text-align: center;
 }
 .calendar-stage h1 {font-family: Georgia, serif; font-size: clamp(25px, 5vw, 48px)}
+.calendar-stage .calendar-round-rule {font-size:clamp(15px,2.25vw,32px)}
+.calendar-identity {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  text-align:center;
+  transform-origin:top left;
+}
+.calendar-clue-giver {
+  gap:5px;
+  font-size:clamp(21px,4vw,48px);
+  font-weight:800;
+  line-height:1;
+}
+.calendar-clue-giver .avatar {
+  width:clamp(36px,8dvh,72px);
+  height:clamp(36px,8dvh,72px);
+  font-size:clamp(22px,5dvh,36px);
+  box-shadow:0 0 0 3px #79d898;
+}
 .calendar-team {
   display: flex;
   flex-direction: column;
@@ -89,7 +110,7 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   color:white;
   font:bold 12px/1 system-ui,sans-serif;
 }
-.calendar-seat-paper > i, .calendar-receiving, .calendar-flying-slip {
+.calendar-seat-paper > i, .calendar-local-hand > i, .calendar-flying-slip {
   background: #fff6de;
   border: 1px solid #997365;
   border-radius: 2px 3px 5px 1px;
@@ -97,25 +118,42 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 }
 .calendar-seat-paper {position:relative; display:block; width:49px; height:24px}
 .calendar-seat-paper > i {position:absolute; top:5px; width:19px; height:15px; box-shadow:0 1px 2px #6e493650}
-.calendar-seat-paper > i:nth-child(1) {left:4px;rotate:-17deg}
-.calendar-seat-paper > i:nth-child(2) {left:15px;top:3px}
-.calendar-seat-paper > i:nth-child(3) {left:26px;rotate:17deg}
-.calendar-seat-paper[data-papers="1"] > i:first-child {left:15px;rotate:0deg}
+.calendar-seat-paper > i:nth-child(1) {left:4px}
+.calendar-seat-paper > i:nth-child(2) {left:15px}
+.calendar-seat-paper > i:nth-child(3) {left:26px}
+.calendar-seat-paper[data-papers="1"] > i:first-child {left:15px}
+.calendar-seat-paper[data-papers="2"] > i:first-child {left:10px}
+.calendar-seat-paper[data-papers="2"] > i:nth-child(2) {left:20px}
 .calendar-seat-paper[data-papers="1"] > i:nth-child(n+2),
 .calendar-seat-paper[data-papers="2"] > i:nth-child(3) {visibility:hidden}
 .calendar-seat-paper output {
   position:absolute;
-  top:0;
+  top:50%;
   left:50%;
-  translate:-50% -32%;
+  translate:-50% -50%;
   color:#482822;
   text-shadow:0 0 3px #fff6de,0 0 4px #fff6de;
   font:bold 13px/1 system-ui,sans-serif;
 }
-.calendar-receiving {width: min(75%, 240px); height: 52px}
-:is(.calendar-seat-paper,.calendar-receiving)[data-papers="0"] {visibility: hidden}
-:is(.calendar-seat-paper,.calendar-receiving)[data-papers="1"] {box-shadow: none}
-:is(.calendar-seat-paper,.calendar-receiving)[data-papers="2"] {box-shadow: 2px 2px #d6b989}
+.calendar-local-hand {
+  position:absolute;
+  bottom:0;
+  left:50%;
+  translate:-50%;
+  z-index:2;
+  display:flex;
+  justify-content:center;
+  gap:5px;
+  width:min(230px,42%);
+  height:clamp(28px,8dvh,54px);
+  overflow:hidden;
+  pointer-events:none;
+}
+.calendar-local-hand > i {width:68px;height:78px;flex:0 1 68px}
+:is(.calendar-seat-paper,.calendar-local-hand)[data-papers="0"] {visibility:hidden}
+.calendar-local-hand[data-papers="1"] > i:nth-child(n+2),
+.calendar-local-hand[data-papers="2"] > i:nth-child(3) {display:none}
+.calendar-game:has(.calendar-local-hand) .calendar-stage {padding-bottom:clamp(44px,10dvh,70px)}
 .calendar-flying-slip {
   position: absolute;
   z-index: 90;
@@ -184,6 +222,7 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 .calendar-bowl::before {left: -17px}
 .calendar-bowl::after {right: -17px}
 .calendar-slip {
+  transform-origin:top left;
   display: grid;
   gap: 8px;
   width: min(100%, 380px);

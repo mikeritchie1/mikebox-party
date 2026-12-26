@@ -62,6 +62,7 @@ export function botAction(game, id, context) {
 }
 
 export function botDelay(game) {
+  if (game.phase === 'writing') return 2000;
   if (game.phase === 'turn') return 3000 + game.random(4001);
   return game.phase === 'summary' ? 2400 : 750 + game.random(651);
 }
@@ -84,7 +85,9 @@ export function act(game, id, move, context = {}) {
     const available = botPhrases.filter(phrase => !used.has(phrase));
     words.push(available[game.random(available.length)]);
     game.botDrafts.set(id, words);
-  } else if (move.type === 'submit' || move.type === 'deposit') {
+    if (words.length < 3) return;
+  }
+  if (['write','submit','deposit'].includes(move.type)) {
     let words = botIds.includes(id) ? game.botDrafts.get(id) : move.words;
     if (move.type === 'deposit') {
       const draft = game.drafts.get(id) ?? [];
@@ -148,7 +151,7 @@ export function gameView(game, id) {
     actorId: ['ready', 'turn'].includes(game.phase) ? game.players[game.actor].id : null,
     submittedIds: [...game.submissions.keys()], remaining: game.bowl.length,
     deposited: Object.fromEntries(game.players.map(player=>[
-      player.id, game.submissions.get(player.id)?.length ?? game.drafts.get(player.id)?.length ?? 0
+      player.id, Math.max(game.submissions.get(player.id)?.length ?? 0, game.drafts.get(player.id)?.length ?? 0, game.botDrafts.get(player.id)?.length ?? 0)
     ])),
     botWritten: Object.fromEntries([...game.botDrafts].map(([id, words]) => [id, words.length])),
     scores: game.scores, finished: game.finished, legal,
