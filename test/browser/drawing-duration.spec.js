@@ -16,7 +16,15 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   await expect(host.locator('.phase-opening .held-booklet')).toContainText("Player's booklet");
   await expect(host.locator('.phase-opening .drawing-workspace')).toHaveCount(0);
   await expect(host.locator('.booklet-opening .booklet-cover-flight')).toBeVisible();
-  await host.locator('#drawing-phrase').fill('A cozy cottage');await host.locator('#drawing-ready').click();
+  const phrase=host.locator('#drawing-phrase'),ready=host.locator('#drawing-ready');
+  await expect(ready).toBeDisabled();
+  await phrase.fill(' ');
+  await expect(ready).toBeDisabled();
+  await phrase.fill('A');
+  await expect(ready).toBeEnabled();
+  await phrase.clear();
+  await expect(ready).toBeDisabled();
+  await phrase.fill('A cozy cottage');await ready.click();
   await expect(guest.locator('.drawing-seat-avatar').getByRole('img',{name:'Ready'})).toHaveText('✓');
   await expect(host.locator('.booklet-cover-flight')).toBeVisible();
   await expect(host.locator('.held-booklet')).toBeVisible();

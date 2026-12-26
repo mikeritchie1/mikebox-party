@@ -38,6 +38,19 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     });
     await host.evaluate(() => {
       window.setupBowl = null;
+      window.shuffle = { cues: 0, papersMoving: false, position: null };
+      const cue = playOpeningCue;
+      playOpeningCue = () => {
+        if (state.game?.phase === 'shuffle') window.shuffle.cues++;
+        cue();
+      };
+      socket.on('state', next => {
+        if (next.game?.phase !== 'shuffle') return;
+        window.shuffle.position = cardRect(document.querySelector('.calendar-bowl-area'));
+        window.shuffle.papersMoving = [...document.querySelectorAll('.calendar-bowl-slips i')]
+          .some(paper => paper.getAnimations().some(animation =>
+            animation.effect.getKeyframes().some(frame => frame.translate !== '0px')));
+      });
       const observer = new MutationObserver(() => {
         if (state.opening?.phase !== 'dealing') return;
         window.setupBowl = cardRect(document.querySelector('.calendar-bowl-area'));
@@ -67,8 +80,14 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     for (const [index, page] of pages.slice(0, 4).entries()) {
       for (let slip = 0; slip < 3; slip++) {
         await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', String(slip));
-        await page.getByLabel('Type a word or phrase').fill(`Secret ${index}-${slip}`);
-        await page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Done', exact: true }).click();
+        const input = page.getByLabel('Type a word or phrase');
+        const submit = page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Done', exact: true });
+        await expect(submit).toBeDisabled();
+        await input.fill(' ');
+        await expect(submit).toBeDisabled();
+        await input.fill(`Secret ${index}-${slip}`);
+        await expect(submit).toBeEnabled();
+        await submit.click();
         if (index === 0 && slip === 0) {
           await expect(page.locator('.calendar-flying-slip')).toHaveText('Secret 0-0');
           await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', '1');
@@ -93,6 +112,11 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
       if (index === 0) await expect(spectator.locator('.calendar-seat-avatar .calendar-ready-badge')).toHaveCount(1);
     }
     await host.getByRole('button', { name: 'Start', exact: true }).click();
+    const shuffled = await host.evaluate(() => window.shuffle);
+    expect(shuffled.cues).toBeGreaterThan(0);
+    expect(shuffled.papersMoving).toBe(true);
+    expect(shuffled.position).toEqual(placement.before);
+    expect(await host.locator('.calendar-bowl-area').evaluate(card => cardRect(card))).toEqual(placement.before);
     const clueGiver = spectator.locator('.calendar-clue-giver strong');
     await expect(clueGiver).toHaveText('Player');
     await expect(host.locator('.calendar-clue')).toContainText('Secret');
@@ -122,11 +146,14 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     };
     const roundOne = await collect(guest);
     expect(roundOne).toHaveLength(11);
+    await expect(spectator.locator('[data-score-team="1"] [data-score-slip]:visible')).toHaveCount(11);
+    expect(await host.locator('.calendar-bowl-area').evaluate(card => cardRect(card))).toEqual(placement.before);
     await expect(spectator.locator('.calendar-scores tfoot td')).toHaveText(['1', '11']);
     await guest.getByRole('button', { name: 'Next round' }).click();
     const roundTwo = await collect(next);
     expect(new Set(roundTwo).size).toBe(12);
     expect(roundTwo).toEqual(expect.arrayContaining(roundOne));
+    await expect(spectator.locator('[data-score-team="0"] [data-score-slip]:visible')).toHaveCount(12);
     await next.getByRole('button', { name: 'Next round' }).click();
     expect(await collect(last)).toEqual(expect.arrayContaining(roundTwo));
     await expect(spectator.getByRole('heading', { name: 'Team Blue wins!' })).toBeVisible();
@@ -158,7 +185,12 @@ test('Colander bots write unique slips and finish the configured rounds while th
     }
     await page.evaluate(()=>{
       window.botDeposits=[];
+      window.botTurn={seen:false,hasSimulationText:false};
       socket.on('state',next=>{
+        if(next.game?.phase==='turn'){
+          window.botTurn.seen=true;
+          window.botTurn.hasSimulationText ||= document.querySelector('.calendar-stage')?.textContent.includes('simulating guesses');
+        }
         if(!next.game?.deposited)return;
         const total=Object.values(next.game.deposited).reduce((sum,count)=>sum+count,0);
         if(total && window.botDeposits.at(-1)!==total)window.botDeposits.push(total);
@@ -166,6 +198,7 @@ test('Colander bots write unique slips and finish the configured rounds while th
     });
     await page.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect(page.locator('.game-result')).toBeVisible({ timeout: 15000 });
+    expect(await page.evaluate(()=>window.botTurn)).toEqual({seen:true,hasSimulationText:false});
     const game = [...party.rooms.values()][0].game;
     expect(game.slips).toHaveLength(12);
     expect(new Set(game.slips.map(slip => slip.text)).size).toBe(12);

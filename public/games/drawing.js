@@ -220,7 +220,7 @@ window.DrawingGame=(()=>{
     const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timers=ctx.app.querySelectorAll('.drawing-page-timer');
     for(const timer of timers){timer.hidden=!ctx.state.game.timer||!['text','drawing'].includes(ctx.state.game.phase);timer.setAttribute('aria-label',Number.isFinite(seconds)?`${seconds} seconds remaining`:'No time limit');timer.classList.toggle('urgent',seconds<=10);timer.querySelector('i').style.transform=`scaleX(${Math.min(1,remaining/(ctx.state.game.timer?.duration||1))})`;}
     const ready=ctx.app.querySelector('#drawing-ready');
-    if(ready)ready.disabled=pending||seconds===0||ctx.state.game.phase==='settling';
+    if(ready)ready.disabled=pending||seconds===0||ctx.state.game.phase==='settling'||(ctx.state.game.phase==='text'&&!ctx.state.game.submitted&&!text.trim());
     if(seconds===0){const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=true;}
   }
   function motion(node,frames,options,cleanup=()=>{}){
@@ -430,7 +430,7 @@ window.DrawingGame=(()=>{
         :`<div class="revealed-phrase"><strong>${ctx.esc(source.text)||'Anything you like'}</strong></div>`);
     }else{
       const draw=g.phase==='drawing';
-      const readyButton=`<button class="drawing-ready ${g.submitted?'drawing-unready ':''}${draw?'booklet-nav booklet-next':''}" id="drawing-ready" type="${draw?'button':'submit'}">${g.submitted?'Unready':'Ready'}</button>`;
+      const readyButton=`<button class="drawing-ready ${g.submitted?'drawing-unready ':''}${draw?'booklet-nav booklet-next':''}" id="drawing-ready" type="${draw?'button':'submit'}" ${!draw&&!g.submitted&&!text.trim()?'disabled':''}>${g.submitted?'Unready':'Ready'}</button>`;
       body=draw?paper('<div class="drawing-task">Click on page to draw</div><canvas class="drawing-canvas" aria-label="Drawing canvas" tabindex="0"></canvas>',readyButton)+tools()
         :paper(`<form class="drawing-word-form phrase-entry"><label for="drawing-phrase">${source?'What does this drawing show?':'Type a word or phrase'}</label><input id="drawing-phrase" aria-label="Word or phrase" maxlength="${g.phraseLimit}" autocomplete="off" value="${ctx.esc(text)}">${readyButton}</form>`);
     }
@@ -445,7 +445,7 @@ window.DrawingGame=(()=>{
     surface=ctx.app.querySelector('canvas');if(surface){bindCanvas();fit();}
     else if(ctx.app.querySelector('.revealed-phrase')){observer=new ResizeObserver(fitPhrase);observer.observe(ctx.app.querySelector('.drawing-page'));fitPhrase();}
     ctx.app.querySelector('[data-draw-focus]')?.addEventListener('click',()=>setFocus(!focused));
-    const input=ctx.app.querySelector('#drawing-phrase');input?.addEventListener('input',()=>{text=input.value;scheduleSave();});
+    const input=ctx.app.querySelector('#drawing-phrase');input?.addEventListener('input',()=>{text=input.value;tick();scheduleSave();});
     ctx.app.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();submit();});
     ctx.app.querySelector('#drawing-ready[type="button"]')?.addEventListener('click',submit);
     ctx.app.querySelectorAll('[data-turn]').forEach(button=>button.onclick=()=>{
@@ -554,7 +554,7 @@ window.DrawingGame=(()=>{
   async function submit(){
     const {round,phase,submitted}=ctx.state.game;
     if(!['text','drawing'].includes(phase)||pending||Date.now()+ctx.offset>=deadline||ctx.app.querySelector('.booklet-turning,.booklet-opening,.booklet-closing'))return;
-    if(!submitted&&phase==='text'&&!text.trim())return ctx.toast('Write a word or phrase first.');
+    if(!submitted&&phase==='text'&&!text.trim())return;
     if(!submitted)draft={text,strokes,redo};
     pending=true;clearTimeout(saveTimer);saveTimer=null;const b=ctx.app.querySelector('#drawing-ready');if(b)b.disabled=true;
     const input=ctx.app.querySelector('#drawing-phrase');if(input)input.disabled=true;
