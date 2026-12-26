@@ -138,6 +138,7 @@ function playMenuSound(menu) {
 document.addEventListener('click', async event => {
   const control=event.target.closest('button, summary, a[href], input:is([type="button"],[type="submit"],[type="reset"],[type="checkbox"],[type="radio"]), select, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
   if(!control||control.matches(':disabled')||control.closest('[aria-disabled="true"], [inert]')||event.defaultPrevented)return;
+  if(control.matches('.corridor-step,[data-corridor-confirm],[data-corridor-move^="pass:"]'))return;
   const menu=control.matches('.game-tile, summary, a, [data-action="back"], [data-action="close"], [data-action="rules"], [data-action="how"], [data-ll-reference]');
   await unlockAudio();
   if (control.matches('[data-action="emoji"]')) {
