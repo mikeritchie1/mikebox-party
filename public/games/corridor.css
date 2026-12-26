@@ -44,7 +44,7 @@ body.in-game.corridor-theme .corridor-game{
   display:grid;width:min(100%,850px);grid-template:" . north . " auto "west board east" auto " . south . " auto / minmax(0,1fr) var(--board-size) minmax(0,1fr);
   align-items:center;gap:6px 8px;
 }
-.corridor-board{grid-area:board;position:relative;aspect-ratio:1;border-radius:8px;outline:3px solid #9c7650;background:#382619;box-shadow:0 8px 24px #20110699;isolation:isolate}
+.corridor-board{grid-area:board;position:relative;aspect-ratio:1;border-radius:5px;background:#2e1a11;box-shadow:0 0 0 2px #21130c,0 0 0 7px #754523,0 0 0 9px #4c2917,0 10px 24px #20110699;isolation:isolate}
 .corridor-north{grid-area:north}.corridor-east{grid-area:east}.corridor-south{grid-area:south}.corridor-west{grid-area:west}
 .corridor-seat{position:relative;min-width:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:4px}
 .corridor-seat .avatar{border:1px solid var(--chrome-edge);flex:none}
@@ -56,17 +56,19 @@ body.in-game.corridor-theme .corridor-game{
 .corridor-supply{position:relative;display:grid;place-items:center;width:min(100%,120px);height:24px}
 .corridor-own-walls .corridor-supply{width:100%;height:32px}
 .corridor-wall-pieces{display:flex;justify-content:center;gap:2px;width:100%}
-.corridor-wall-pieces i{width:5px;min-width:1px;height:22px;border-radius:2px;background:linear-gradient(90deg,color-mix(in srgb,var(--seat-color),white 30%),var(--seat-color) 46%,color-mix(in srgb,var(--seat-color),black 26%));box-shadow:0 1px 2px #1a0e08}
+.corridor-wall-pieces i{width:5px;min-width:1px;height:22px;border-radius:2px;--wood-stain:var(--seat-color);background:var(--wall-grain);box-shadow:0 1px 2px #1a0e08}
 .corridor-own-walls .corridor-wall-pieces i{width:8px;height:30px}
 .corridor-wall-count{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:16px;font-weight:850;line-height:1;text-shadow:0 1px 3px #21150f,1px 0 2px #21150f,-1px 0 2px #21150f,0 -1px 2px #21150f}
 .corridor-own-walls .corridor-wall-count{font-size:22px}
 body.in-game .corridor-game .rail-button small{font-size:clamp(9px,1.8dvmin,12px);line-height:1.12;white-space:normal;overflow-wrap:anywhere}
 .corridor-tiles{display:grid;grid-template:repeat(9,1fr)/repeat(9,1fr);position:absolute;inset:0}
 .corridor-cell{
- display:grid;place-items:center;position:relative;min-width:0;min-height:0;padding:0;margin:7%;
- border:0;border-radius:12%;background:linear-gradient(145deg,color-mix(in srgb,var(--goal,#e5c99f),white 24%),var(--goal,#e5c99f));
- box-shadow:inset 0 -2px #72583055,inset 0 2px #fff3d5aa;
+ display:grid;place-items:center;position:relative;min-width:0;min-height:0;padding:0;margin:5%;
+ border:0;border-radius:6%;
+ background:repeating-linear-gradient(4deg,#64320d19 0 1px,#fff1bf23 2px,transparent 3px 6px),linear-gradient(145deg,#edb576,#bd7340);
+ box-shadow:inset 0 -2px #71381280,inset 0 2px #ffe1acaa,0 2px 2px #170d09;
 }
+.corridor-cell[style*="--goal"]{box-shadow:inset 0 -3px var(--goal),inset 0 2px #ffe1acaa,0 2px 2px #170d09}
 body.in-game button.corridor-step{cursor:pointer;background:#79d898;box-shadow:inset 0 0 0 2px #79d898}
 body.in-game button.corridor-step:is(:hover,:focus-visible){background:#79d898}
 .corridor-pawn.is-active{outline:3px solid #79d898;box-shadow:0 0 9px 3px #79d898aa}
@@ -74,12 +76,14 @@ body.in-game button.corridor-step:is(:hover,:focus-visible){background:#79d898}
 .corridor-game[data-own-turn] .corridor-own-walls .corridor-wall-pieces i{box-shadow:0 0 0 1px #79d898,0 0 6px 1px #79d898aa}
 .corridor-pawn{
  width:73%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
- background:radial-gradient(circle at 34% 27%,#fff8dc,var(--pawn) 48%,color-mix(in srgb,var(--pawn),#263743 35%));
+ background:radial-gradient(circle at 34% 24%,color-mix(in srgb,var(--pawn),white 42%),var(--pawn) 42%,color-mix(in srgb,var(--pawn),#241309 64%) 92%);
  border:1px solid #342416;
- box-shadow:0 2px 3px #19282099,inset 0 0 0 2px #fff7;
+ box-shadow:0 3px 4px #241309bb,inset 0 -2px 3px #30160760;
 }
+.corridor-game :is(.corridor-wall,.corridor-wall-pieces i){--wall-grain:repeating-linear-gradient(var(--grain-angle,0deg),#32140934 0 1px,transparent 1px 3px,#fff0bc27 3px 4px,transparent 4px 6px),linear-gradient(145deg,color-mix(in srgb,var(--wood-stain),#f5c68a 66%),color-mix(in srgb,var(--wood-stain),#b06a36 44%) 52%,color-mix(in srgb,var(--wood-stain),#4f2713 68%))}
+.corridor-wall-pieces i,.corridor-wall.vertical{--grain-angle:90deg}
 .corridor-wall,.corridor-wall-target{position:absolute;--unit:calc(100% / 9);padding:0;border:0;border-radius:4px;min-height:0}
-.corridor-wall{z-index:1;background:linear-gradient(135deg,color-mix(in srgb,var(--wall-color),white 38%),var(--wall-color) 45%,color-mix(in srgb,var(--wall-color),black 32%));box-shadow:0 1px 3px #000b;pointer-events:none}
+.corridor-wall{z-index:1;--wood-stain:var(--wall-color);background:var(--wall-grain);box-shadow:inset 0 1px #fff1c9aa,0 2px 3px #000b;pointer-events:none}
 .corridor-wall.horizontal{left:calc((var(--col) + .06)*var(--unit));top:calc((var(--row) + 1)*var(--unit));width:calc(1.88*var(--unit));height:calc(.17*var(--unit));transform:translateY(-50%)}
 .corridor-wall.vertical{top:calc((var(--row) + .06)*var(--unit));left:calc((var(--col) + 1)*var(--unit));height:calc(1.88*var(--unit));width:calc(.17*var(--unit));transform:translateX(-50%)}
 .corridor-wall-target{

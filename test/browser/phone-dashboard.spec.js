@@ -7,11 +7,11 @@ test('phone dashboard and header stay square in both orientations', async ({ bro
     await page.goto('/');
     for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size);
-      await expect(page.locator('.game-library .game-tile')).toHaveCount(8);
+      await expect(page.locator('.game-library .game-tile')).toHaveCount(9);
       const metrics = await page.evaluate(() => {
         const stage = document.querySelector('.game-stage').getBoundingClientRect();
         const heading = document.querySelector('.game-picker-top').getBoundingClientRect();
-        const grid = document.querySelector('.game-library').getBoundingClientRect();
+        const grid = document.querySelector('.game-library-frame').getBoundingClientRect();
         const tiles = [...document.querySelectorAll('.game-library .game-tile')].map(tile => tile.getBoundingClientRect());
         const circles = [...document.querySelectorAll('.voice-toggle, .customization-toggle, .online-control .spectator-toggle')].map(button => button.getBoundingClientRect());
         const sideways = innerHeight > innerWidth;

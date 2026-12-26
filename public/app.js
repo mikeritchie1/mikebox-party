@@ -391,7 +391,7 @@ try { lastRoom = JSON.parse(localStorage.getItem('mikebox-last-room')); } catch 
 let userChoseLibrary = false;
 const requestedGame = params.has('game') ? gameDefinition(params.get('game')) : null;
 let selectedGame = requestedGame && !requestedGame.comingSoon ? requestedGame.id : null;
-let roomPage=0,gamePage=0;
+let roomPage=0;
 let dashboardViewKey=null, dashboardTransition=null,dashboardChanging=false;
 function animateDashboardTiles() {
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -625,14 +625,35 @@ async function createLobby() {
 function renderHome() {
   document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme','corridor-theme','colander-theme');
   // Room-list updates must not replace the library and interrupt its entrance.
-  if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.simple-home>.game-tile'))return;
+  if(!selectedGame&&dashboardViewKey==='library'&&app.querySelector('.game-library .game-tile'))return;
   const key=selectedGame||'library';const entering=dashboardViewKey!==key||!app.querySelector('.simple-home');dashboardViewKey=key;
   if (!selectedGame) {
-    const pages=Math.max(1,Math.ceil(gameCatalog.length/8));gamePage=Math.max(0,Math.min(gamePage,pages-1));
-    const games=gameCatalog.slice(gamePage*8,gamePage*8+8);
-    const pager=pages>1?`<div class="room-pagination"><button data-action="games-previous" aria-label="Previous games" ${gamePage===0?'disabled':''}>${icon('arrow',17)}</button><span>${gamePage+1}/${pages}</span><button data-action="games-next" aria-label="Next games" ${gamePage===pages-1?'disabled':''}>${icon('arrow',17)}</button></div>`:'';
-    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1>${pager}</div><section class="simple-home game-library" aria-label="Choose a game">${games.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}${g.comingSoon?'<small>Coming Soon</small>':''}</h2></button>`).join('')}</section>`;
+    app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div>
+      <div class="game-library-frame">
+        <section class="simple-home game-library" aria-label="Choose a game">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}${g.comingSoon?'<small>Coming Soon</small>':''}</h2></button>`).join('')}</section>
+        <button class="game-scroll previous" data-action="games-previous" aria-label="Previous games">${icon('arrow',17)}</button>
+        <button class="game-scroll next" data-action="games-next" aria-label="Next games">${icon('arrow',17)}</button>
+      </div>`;
+    const library = app.querySelector('.game-library');
+    const update = () => {
+      const frame = library.parentElement;
+      if (!frame) return;
+      frame.toggleAttribute('data-previous', library.scrollLeft > 2);
+      frame.toggleAttribute('data-next', library.scrollLeft < library.scrollWidth - library.clientWidth - 2);
+    };
+    library.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(() => {
+      if (library.isConnected) update();
+      else observer.disconnect();
+    });
+    observer.observe(library);
+    update();
     if(entering)animateDashboardTiles();
+    return;
+  }
+  if (gameDefinition(selectedGame)?.entryOnly) {
+    app.innerHTML = `<div class="game-picker-top"><button class="back-games-button" data-action="game-library" aria-label="Back to games">${icon('arrow')}<span>Back</span></button><h1 class="game-script">${esc(gameDefinition(selectedGame).title)}</h1></div>
+      <section class="simple-home room-browser"><button class="host-tile" data-action="join">Join game</button></section>`;
     return;
   }
   const rooms = availableRooms.filter(r => r.game === selectedGame).sort((a,b)=>Number(b.code===lastRoom?.code)-Number(a.code===lastRoom?.code));
@@ -1867,7 +1888,12 @@ document.addEventListener('click', async event => {
   if (action === 'join') return openJoin();
   if (action === 'select-game') { history.replaceState(null,'',`/?game=${button.dataset.game}`); switchDashboard(button.dataset.game); return; }
   if (action === 'game-library') { userChoseLibrary=true; history.replaceState(null,'','/'); switchDashboard(null); return; }
-  if(action==='games-previous'||action==='games-next'){gamePage+=action==='games-next'?1:-1;dashboardViewKey=null;renderHome();return;}
+  if(action==='games-previous'||action==='games-next'){
+    const library=app.querySelector('.game-library');
+    const step=library.firstElementChild.offsetWidth+parseFloat(getComputedStyle(library).columnGap);
+    library.scrollBy({left:step*(action==='games-next'?1:-1),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    return;
+  }
   if(action==='rooms-previous'||action==='rooms-next'){roomPage+=action==='rooms-next'?1:-1;dashboardViewKey=null;renderHome();return;}
   if (action === 'join-listed') return joinListed(button.dataset.code,button.dataset.spectator==='true');
   if (action === 'host') return createLobby();

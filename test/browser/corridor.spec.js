@@ -6,9 +6,7 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
   const guest = await phone.newPage(), spectator = await host.context().newPage();
   try {
     await host.goto('/');
-    const tiles = host.locator('.game-library .game-tile');
-    await expect(tiles.last()).toHaveAccessibleName('Slay the Spire - Coming Soon');
-    await expect(tiles.last()).toBeDisabled();
+    await expect(host.getByRole('button', { name: 'Slay the Spire - Coming Soon', exact: true })).toBeDisabled();
     const corridor = host.getByRole('button', { name: 'Corridor', exact: true });
     await expect.poll(() => corridor.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await corridor.click();
@@ -21,6 +19,7 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await host.getByRole('button', { name: 'Next turn duration' }).click();
     await expect(host.getByLabel('Turn duration', { exact: true })).toHaveText('15 seconds');
     await host.getByRole('button', { name: 'Previous turn duration' }).click();
+    await expect(host.getByLabel('Turn duration', { exact: true })).toHaveText('No time limit');
     await host.getByRole('button', { name: 'Increase walls' }).click();
     await expect(count).toHaveText('11');
     const code = await host.locator('.room-code').innerText();
@@ -89,6 +88,7 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await active.getByRole('button', { name: 'Place', exact: true }).click();
     expect((await wallSound).ok()).toBe(true);
     await expect(spectator.locator('.corridor-wall.vertical')).toHaveCount(1);
+    await expect(spectator.locator('.corridor-wall.vertical')).toHaveCSS('background-image', /repeating-linear-gradient/);
     await expect(spectator.getByRole('img', { name: /: 8 walls$/ })).toBeVisible();
     await expect(active.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(8);
     await next.getByRole('button', { name: 'Place wall', exact: true }).click();

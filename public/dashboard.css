@@ -10,6 +10,71 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 .game-library>.game-tile:focus-visible{outline:3px solid #224a3c;outline-offset:5px}
 @media(hover:hover){.game-library>.game-tile:hover .game-cover{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){.game-library .game-cover{transition:none}}
+.game-library-frame {
+  --peek: 18px;
+  --library-gap: min(10px,var(--dashboard-gap));
+  --library-columns: 4;
+  --library-rows: 2;
+  position: relative;
+  width: var(--dashboard-width);
+  margin-inline: auto;
+}
+body:not(.in-game):not(.in-lobby) #app .game-library-frame .game-library {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-template-rows: repeat(var(--library-rows), auto);
+  grid-auto-columns: calc((100% - (var(--library-columns) - 1) * var(--library-gap)) / var(--library-columns));
+  gap: var(--library-gap);
+  width: auto;
+  margin-inline: calc(-1 * var(--peek));
+  padding-inline: var(--peek);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--peek);
+  mask-image: linear-gradient(to right,var(--left-edge,#000),#000 var(--peek),#000 calc(100% - var(--peek)),var(--right-edge,#000));
+}
+.game-library-frame[data-previous] {--left-edge: transparent}
+.game-library-frame[data-next] {--right-edge: transparent}
+.game-library-frame .game-tile {scroll-snap-align: start}
+body .simple-home.game-library>.werewolf-tile h2 {font-size:clamp(9px,6.5cqw,23px)}
+.game-scroll {
+  display: none;
+  place-items: center;
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  width: 29px;
+  height: 34px;
+  min-height: 34px;
+  border: 1px solid #dfd8c7;
+  border-radius: 8px;
+  color: #28392e;
+  background: #fff8e9;
+  box-shadow: 0 2px 8px #28231935;
+  transform: translateY(-50%);
+}
+.game-scroll.previous {left: -15px}
+.game-scroll.previous svg {rotate: 180deg}
+.game-scroll.next {right: -15px}
+.game-library-frame[data-previous] .previous,.game-library-frame[data-next] .next {display: grid}
+@media (max-width:900px) {
+  .game-library-frame {--peek: 10px;--library-gap: 5px}
+  body .game-library-frame .game-tile {
+    aspect-ratio: auto;
+    height: min(calc((100dvw - var(--dashboard-gutter)*2 - var(--library-gap)*(var(--library-columns) - 1))/var(--library-columns)),calc((100dvh - var(--dashboard-overhead) - var(--library-gap)*(var(--library-rows) - 1))/var(--library-rows)));
+  }
+  .game-scroll.previous {left: -9px}
+  .game-scroll.next {right: -9px}
+}
+@media (max-width:900px) and (orientation:portrait) {
+  .game-library-frame {--library-columns:2;--library-rows:4}
+}
+@media (max-width:900px), (max-height:540px) {
+  body.phone-device .game-library-frame {--library-columns:4;--library-rows:2}
+  body.phone-device .game-library-frame .game-tile {height:auto;aspect-ratio:1}
+}
 @media(orientation:portrait) and (max-width:650px){
  body:not(.in-game):not(.in-lobby){--dashboard-gap:8px}
  body:not(.in-game):not(.in-lobby) #app>.game-picker-top{height:auto;min-height:44px;gap:8px;flex-wrap:wrap}

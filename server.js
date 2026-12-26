@@ -66,6 +66,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   clientAssets.push('games/shithead.js','games/shithead.css','dashboard.css',...['durak','shithead','drawing','pandemic'].map(id=>`images/games/${id}.webp`));
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');
   clientAssets.push('games/corridor.js','games/corridor.css','images/games/corridor.webp');
+  clientAssets.push('images/games/werewolf.webp');
   clientAssets.push('games/calendar.js','games/calendar.css','images/games/calendar.webp');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
@@ -307,7 +308,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   }
   const cardOpenings=['durak','shithead','love-letter','card-table'];
   function revealTiming(phase){
-    const timing=phase==='waiting'?[420,250,360]:[140,220,330];
+    const timing=phase==='waiting'?[420,550,360]:[140,220,330];
     const [lead,step,duration]=timing.map(ms=>Math.max(1,Math.round(ms*timerScale)));
     return {lead,step,duration};
   }

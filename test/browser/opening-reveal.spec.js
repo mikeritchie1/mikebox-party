@@ -10,8 +10,8 @@ const setupItems={
   pandemic:'.pandemic-checklist[aria-label="Setup checklist"]',
 };
 
-for(const {id,comingSoon} of catalog){
-  if(comingSoon||id==='calendar')continue;
+for(const {id,comingSoon,entryOnly} of catalog){
+  if(comingSoon||entryOnly||id==='calendar')continue;
   test(`${id} reveals the roster in slot order before setup`,async({page:host,browser,baseURL})=>{
     const context=await browser.newContext({baseURL});
     try{
