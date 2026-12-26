@@ -58,8 +58,6 @@ body.in-game.hand-only .sh-table-hand-section{display:flex;justify-content:cente
 body.in-game.hand-only .sh-table-hand-section .sh-hand-table{display:block;--table-card-w:var(--hand-card-w)}
 body.in-game.hand-only .sh-table-hand-section .sh-table-cards{--sh-card-w:var(--hand-card-w)}
 body.in-game:not(.hand-only) .sh-table-hand-section{pointer-events:none}
-.confirm-lobby{background:#b89ac8;color:#34213f}
-.leave-confirm .dialog-actions{flex-wrap:wrap}
 @media(min-width:1000px) and (min-height:600px){
  body.in-game:not(.phone-device):not(.hand-only):not(.tv-mode) .game-page.sh-game{grid-template-rows:190px minmax(0,1fr) 48px clamp(180px,28dvh,260px)}
 }

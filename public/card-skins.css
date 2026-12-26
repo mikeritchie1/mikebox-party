@@ -282,9 +282,14 @@ body.in-lobby .ready-button:disabled{opacity:1;background:#747e78;color:#bdc5be;
 body.in-lobby .ready-button:not(.is-ready):enabled{background:#477557;color:#fff5df;box-shadow:0 0 0 2px #82d69b80}
 @media(prefers-reduced-motion:no-preference){
  body.in-lobby .ready-button:not(.is-ready):enabled{animation:lobby-ready-glow 1.7s ease-in-out infinite}
+ body.in-lobby .lobby-play:enabled{animation:lobby-play-glow 1.7s ease-in-out infinite}
  @keyframes lobby-ready-glow{
   0%,100%{background-color:#747e78;box-shadow:0 0 0 2px #82d69b45}
   50%{background-color:#3e8055;box-shadow:0 0 0 2px #82d69b99,0 0 14px 3px #82d69b80}
+ }
+ @keyframes lobby-play-glow{
+  0%,100%{box-shadow:0 3px 0 #102d2455,0 0 0 2px #ffdf8645}
+  50%{box-shadow:0 3px 0 #102d2455,0 0 0 2px #ffdf8699,0 0 14px 3px #ffdf8680}
  }
 }
 body.in-game .opponent.current-player:before{display:none}

@@ -110,9 +110,10 @@ dialog label{font-weight:600}dialog .button{border:1px solid #292f27;box-shadow:
 dialog .button:not(:disabled):hover{transform:translateY(-2px)}dialog .button:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #292f27}
 dialog:has(.leave-confirm){width:min(440px,calc(100% - 34px));padding:42px 25px 34px}
 .leave-confirm h2{text-align:center;margin:0;font-size:39px}
-.leave-confirm .dialog-actions{justify-content:center;gap:15px;margin-top:29px}
+.leave-confirm .dialog-actions{justify-content:center;flex-wrap:wrap;gap:15px;margin-top:29px}
 .leave-confirm .button{min-width:133px;min-height:46px}
 dialog .confirm-stay{background:#287946;color:#fff8e7}dialog .confirm-stay:hover{background:#359253}
+dialog .confirm-lobby{background:#e5efe7;color:#1e4430}dialog .confirm-lobby:hover{background:#d4e7d8}
 dialog .confirm-leave{background:#b83f35;color:#fff8e7}dialog .confirm-leave:hover{background:#d04f43}
 @media(max-width:420px){dialog{padding:36px 25px 25px}dialog h2{font-size:31px}.leave-confirm h2{font-size:35px}.leave-confirm .button{min-width:113px;padding:10px 13px}.leave-confirm .dialog-actions{gap:12px}}
 /* Game library -> host and live rooms. */

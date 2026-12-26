@@ -17,18 +17,16 @@ body.corridor-theme :is(.site-header,#app,.simple-lobby){background:transparent!
 body.corridor-theme :is(.brand,.brand-mikebox,.brand-party-word,.brand-game-title,.header-room,.room-code,.profile-name,.lobby-player-range){color:var(--chrome-ink)}
 body.corridor-theme :is(.brand,.lobby-toolbar h1){text-shadow:1px 2px #29190e}
 body.corridor-theme .lobby-toolbar h1{color:var(--felt-gold)}
-body.corridor-theme :is(.seat,.empty-seat-slot,.header-join-room,.site-header .icon-button,.voice-toggle,.customization-toggle,.spectator-toggle,.starting-hand button,.lobby-controls .button,.game-actions .rail-button,.emoji-picker,.emoji-drawer,.header-toggle){
+body.corridor-theme :is(.seat,.empty-seat-slot,.header-join-room,.site-header .icon-button,.voice-toggle,.customization-toggle,.spectator-toggle,.starting-hand button,.game-actions .rail-button,.emoji-picker,.emoji-drawer,.header-toggle){
   background:var(--chrome-bg);color:var(--chrome-ink);border:1px solid var(--chrome-edge);
 }
-body.corridor-theme :is(.starting-hand button,.empty-seat-slot>button,.lobby-controls .button,.game-actions .rail-button):hover:enabled{background:var(--corridor-raised)}
-body.corridor-theme :is(.lobby-play,.role-button.is-playing,.game-actions [aria-pressed=true],.game-actions [data-corridor-confirm]:enabled){
+body.corridor-theme :is(.starting-hand button,.empty-seat-slot>button,.game-actions .rail-button):hover:enabled{background:var(--corridor-raised)}
+body.corridor-theme :is(.game-actions [aria-pressed=true],.game-actions [data-corridor-confirm]:enabled){
   background:var(--felt-gold);color:#302013;border-color:#f9d797;
 }
-body.corridor-theme .lobby-controls .is-ready,
-body.corridor-theme .lobby-controls .is-ready:hover{background:#426144;color:#f4ffe5;border-color:#a2bc83}
-body.corridor-theme input{accent-color:var(--felt-gold)}
-body.corridor-theme :focus-visible{outline-color:var(--felt-gold)}
-body.corridor-theme :is(.game-result-content,#modal){background:var(--chrome-bg);color:var(--chrome-ink);border-color:var(--chrome-edge)}
+body.corridor-theme :is(.site-header,#app) input{accent-color:var(--felt-gold)}
+body.corridor-theme :is(.site-header,#app) :focus-visible:not(:where(.lobby-controls *)){outline-color:var(--felt-gold)}
+body.corridor-theme .game-result-content{background:var(--chrome-bg);color:var(--chrome-ink);border-color:var(--chrome-edge)}
 .simple-home.room-browser>.corridor-room{background:#533720!important;color:#fff3d9;border-color:#b58b5f}
 .room-browser>.corridor-room :is(.room-host,.room-host strong,.room-player-name,.room-tile-footer,.room-join-label){color:#fff3d9}
 .room-browser>.corridor-room .room-status{background:#ffd48c;color:#302013;border-color:#b58b5f}

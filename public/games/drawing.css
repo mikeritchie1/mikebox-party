@@ -407,18 +407,6 @@ body.drawing-theme .drawing-game .drawing-actions .emoji-drawer {
   background: var(--chrome-bg);
   border-color: var(--chrome-edge);
 }
-body.drawing-theme #modal {
-  background: #fcf7ed;
-  border-color: var(--chrome-edge);
-  color: var(--drawing-ink);
-}
-body.drawing-theme #modal .button.dark,
-body.drawing-theme #modal .confirm-stay {
-  background: var(--drawing-accent);
-  color: white;
-}
-body.drawing-theme #modal .confirm-lobby { background: #efe2d0; color: var(--drawing-ink); }
-
 @media (pointer:fine) and (min-width:701px) and (min-height:541px) {
   body.drawing-theme .drawing-game > .drawing-tools { width: max-content; max-width: calc(100% - 136px); left: 24px; right: 112px; }
   body.drawing-theme .drawing-game.is-focused > .drawing-tools { left: 0; right: 100px; }
