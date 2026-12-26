@@ -26,7 +26,7 @@ body.colander-theme :is(.site-header, #app) :focus-visible {outline-color: #1648
 body.in-game #app .calendar-game {
   display: grid;
   grid-template: auto / minmax(80px, .7fr) minmax(0, 2fr) minmax(80px, .7fr);
-  align-content: start;
+  align-content: stretch;
   gap: 18px;
   padding: 20px clamp(54px, 8vw, 100px) 24px 20px;
   overflow: auto;
@@ -48,13 +48,15 @@ body.in-game #app .calendar-game {
 }
 .calendar-stage h1 {font-family: Georgia, serif; font-size: clamp(25px, 5vw, 48px)}
 .calendar-team {
-  --calendar-team-color: #ad353e;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   color: #542028;
   padding: 10px 0;
 }
-.calendar-team:nth-of-type(2) {--calendar-team-color: #255a9d; color: #183d73}
+.calendar-team:nth-of-type(2) {color: #183d73}
 .calendar-team h2 {display: flex; justify-content: space-between; font-size: 16px}
-.calendar-roster {display: grid; gap: 5px; margin-top: 8px}
+.calendar-roster {display: grid; gap: clamp(12px,4dvh,40px); margin-top: 12px}
 body.in-game .calendar-seat.opponent {
   display: flex;
   align-items: center;
@@ -65,25 +67,13 @@ body.in-game .calendar-seat.opponent {
   background: transparent;
 }
 body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anywhere}
-.calendar-seat .avatar {background: var(--calendar-team-color); color: white}
-.calendar-deck {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 800;
-}
-.calendar-deck-paper, .calendar-seat-paper, .calendar-receiving, .calendar-flying-slip {
+.calendar-seat-paper, .calendar-receiving, .calendar-flying-slip {
   background: #fff6de;
   border: 1px solid #997365;
   border-radius: 2px 3px 5px 1px;
   box-shadow: 2px 2px #d6b989, 4px 4px #ae8d60;
 }
-.calendar-deck-paper, .calendar-seat-paper {width: 22px; height: 15px; flex: 0 0 auto}
-.calendar-deck:has([hidden]) {display: none}
+.calendar-seat-paper {width: 22px; height: 15px; flex: 0 0 auto}
 .calendar-receiving {width: min(75%, 240px); height: 52px}
 :is(.calendar-seat-paper,.calendar-receiving)[data-papers="0"] {visibility: hidden}
 :is(.calendar-seat-paper,.calendar-receiving)[data-papers="1"] {box-shadow: none}
@@ -110,10 +100,26 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   box-shadow: 2px 2px #d6b989, 4px 4px #ae8d60;
   transform: rotate(-8deg);
 }
-.calendar-bowl-area {position: relative; margin: 10px; width: 146px; perspective: 320px}
+.calendar-bowl-area {position: relative; margin: 20px 10px 10px; width: min(82%,clamp(175px,28vw,360px)); perspective: 420px}
+.calendar-bowl-hidden {visibility: hidden}
+.calendar-bowl-count {
+  position: absolute;
+  z-index: 1;
+  top: -14px;
+  left: 50%;
+  translate: -50%;
+  min-width: 30px;
+  padding: 4px 8px;
+  border: 1px solid #154e43;
+  border-radius: 14px;
+  background: #fff3d5;
+  color: #214e45;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .calendar-bowl-slips {
   position: absolute;
-  inset: -8px auto auto 53px;
+  inset: -8px auto auto 44%;
   width: 27px;
   height: 15px;
   transform: rotate(-12deg);
@@ -122,7 +128,7 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 }
 .calendar-bowl {
   position: relative;
-  height: 67px;
+  height: clamp(76px,16dvh,145px);
   border-radius: 12px 12px 49% 49%;
   background: radial-gradient(circle, #123a35 2px, transparent 2.6px) 0 4px / 14px 13px,
     linear-gradient(#77d2bd, #2e8b7a 55%, #24685d);
@@ -171,9 +177,9 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 }
 @media (max-width: 650px) {
   body.in-game #app .calendar-game {gap: 8px; padding-left: 10px}
-  body.in-game #app .calendar-player {grid-template: auto auto / repeat(2,minmax(0,1fr))}
-  .calendar-player .calendar-stage {grid-area: 1 / 1 / 2 / -1}
-  .calendar-player .calendar-team {grid-row: 2}
+  body.in-game:not(.phone-device) #app .calendar-player {grid-template: auto auto / repeat(2,minmax(0,1fr))}
+  body:not(.phone-device) .calendar-player .calendar-stage {grid-area: 1 / 1 / 2 / -1}
+  body:not(.phone-device) .calendar-player .calendar-team {grid-row: 2}
   .calendar-team h2 {font-size: 12px}
   .calendar-roster .calendar-seat {flex-wrap: wrap}
 }

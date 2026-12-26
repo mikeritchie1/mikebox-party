@@ -41,15 +41,20 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await expect.poll(() => spectator.evaluate(() => window.paperDealSeen)).toBe(true);
     expect(await spectator.evaluate(() => window.entranceCueCount)).toBe(4);
     await expect(spectator.locator('.calendar-spectator .calendar-team h2')).toHaveText([/Team Red/, /Team Blue/]);
-    await expect(spectator.getByLabel('Slips in deck')).toHaveText('0', { timeout: 5000 });
+    const bowlCount = spectator.getByLabel('Slips in colander');
+    await expect(bowlCount).toHaveText('0', { timeout: 5000 });
+    await expect(spectator.locator('.calendar-team').nth(0).locator('.avatar').first()).toHaveCSS('background-color', 'rgb(237, 84, 84)');
+    await expect(spectator.locator('.calendar-team').nth(1).locator('.avatar').first()).toHaveCSS('background-color', 'rgb(67, 150, 243)');
     for (const [index, page] of pages.slice(0, 4).entries()) {
       for (let slip = 0; slip < 3; slip++) {
+        await expect(page.getByText(`Slip ${slip+1} of 3`, {exact:true})).toBeVisible();
         await page.getByLabel('Type a word or phrase').fill(`Secret ${index}-${slip}`);
         await page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Next', exact: true }).click();
         if (index === 0 && slip === 0) {
           await expect(page.locator('.calendar-flying-slip')).toHaveText('Secret 0-0');
           await expect(page.getByText('Slip 2 of 3')).toBeVisible();
         }
+        await expect(bowlCount).toHaveText(String(index * 3 + slip + 1));
       }
       await expect(page.locator('#calendar-word')).toHaveCount(0);
     }

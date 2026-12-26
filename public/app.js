@@ -1629,7 +1629,11 @@ function renderColanderGame(){
   }
   controls.innerHTML=gameHeaderActions();
   const team=state.game.players.find(player=>player.id===state.selfId)?.team;
-  if(team!==undefined)siteHeader.querySelector('.profile-avatar').style.backgroundColor=team===0?'#ad353e':'#255a9d';
+  if(team!==undefined){
+    const profile=siteHeader.querySelector('.profile-avatar');
+    profile.style.backgroundColor=`var(--seat-${team})`;
+    profile.classList.add(`avatar-${team}`);
+  }
   window.ColanderGame.render({app,state,request,esc,avatar,toast,resultWindow,reactionPicker,rect:cardRect,offset:serverClockOffset});
 }
 function renderCorridorGame(){

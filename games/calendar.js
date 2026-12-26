@@ -23,7 +23,7 @@ export function createGame(seats, random = randomInt, settings) {
   return {
     id: randomUUID(), players, random, options: validateOptions(settings), actor: 0, team: 0, nextSeats: [0, 0],
     round: 0, scores: [[0, 0], [0, 0], [0, 0]], submissions: new Map(),
-    botDrafts: new Map(), slips: [], bowl: [], phase: 'writing', activity: 0, finished: false
+    botDrafts: new Map(), drafts: new Map(), slips: [], bowl: [], phase: 'writing', activity: 0, finished: false
   };
 }
 
@@ -47,7 +47,8 @@ export function legalActions(game, id, { botIds = [], connectedIds = [] } = {}) 
   if (!game.players.some(player => player.id === id)) return [];
   const bot = botIds.includes(id);
   if (game.phase === 'writing' && !game.submissions.has(id)) {
-    return [{ type: bot && (game.botDrafts.get(id)?.length ?? 0) < 3 ? 'write' : 'submit' }];
+    if (!bot) return [{ type: 'deposit' }, { type: 'submit' }];
+    return [{ type: (game.botDrafts.get(id)?.length ?? 0) < 3 ? 'write' : 'submit' }];
   }
   if (game.phase === 'summary' && (!bot || !connectedIds.length)) return [{ type: 'next-round' }];
   if (id !== game.players[game.actor].id) return [];
@@ -83,13 +84,22 @@ export function act(game, id, move, context = {}) {
     const available = botPhrases.filter(phrase => !used.has(phrase));
     words.push(available[game.random(available.length)]);
     game.botDrafts.set(id, words);
-  } else if (move.type === 'submit') {
-    const words = botIds.includes(id) ? game.botDrafts.get(id) : move.words;
+  } else if (move.type === 'submit' || move.type === 'deposit') {
+    let words = botIds.includes(id) ? game.botDrafts.get(id) : move.words;
+    if (move.type === 'deposit') {
+      const draft = game.drafts.get(id) ?? [];
+      if (move.index !== draft.length || typeof move.word !== 'string' || !move.word.trim() || move.word.length > 80) {
+        throw new Error('Write a word or phrase on the current slip.');
+      }
+      words = [...draft, move.word.trim()];
+      if (words.length < 3) { game.drafts.set(id, words); return; }
+    }
     if (!Array.isArray(words) || words.length !== 3 ||
         words.some(word => typeof word !== 'string' || !word.trim() || word.length > 80)) {
       throw new Error('Write a word or phrase on each of the three slips.');
     }
     const slips = words.map(word => ({ id: randomUUID(), text: word.trim() }));
+    game.drafts.delete(id);
     game.submissions.set(id, slips);
     if (game.submissions.size === game.players.length) {
       game.slips = [...game.submissions.values()].flat();
@@ -137,6 +147,9 @@ export function gameView(game, id) {
     players: game.players, team: game.team,
     actorId: ['ready', 'turn'].includes(game.phase) ? game.players[game.actor].id : null,
     submittedIds: [...game.submissions.keys()], remaining: game.bowl.length,
+    deposited: Object.fromEntries(game.players.map(player=>[
+      player.id, game.submissions.get(player.id)?.length ?? game.drafts.get(player.id)?.length ?? 0
+    ])),
     botWritten: Object.fromEntries([...game.botDrafts].map(([id, words]) => [id, words.length])),
     scores: game.scores, finished: game.finished, legal,
     clue: legal.some(action => action.type === 'correct') ? game.bowl[0] : undefined
