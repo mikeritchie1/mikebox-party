@@ -26,6 +26,7 @@ body.in-game .durak-page .hand-section.is-defending .hand .playing-card.durak-se
 body.in-game .durak-page .hand-section.is-attacking .hand .playing-card.durak-selected{outline-color:#f07d72}
 body.in-game :is(.durak-page,.sh-game) .piles-group .pile-caption{font-family:Georgia,'Times New Roman',serif;font-size:clamp(10px,1.15vw,16px);font-weight:700;font-style:italic;line-height:1.2;letter-spacing:.02em;color:#f5e1aa;text-shadow:0 1px 2px #10251f,0 0 10px #e8c87055}
 body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="waiting"] :is(.hand .playing-card,.opponent-cards,.sh-table-cards,.ll-table){visibility:hidden}
+#app[data-revealing-players] :is([data-opening-piece], [data-booklet-station], .held-booklet, .pandemic-hand-area){visibility:hidden}
 body.in-game :is(.sh-game,.ll-game)[data-opening] .hand .playing-card{pointer-events:none}
 body.in-game :is(.sh-game,.ll-game)[data-opening=""] .hand .playing-card{pointer-events:auto}
 body.in-game :is(.durak-page,.sh-game,.ll-game)[data-opening="dealing"] .hand .playing-card{filter:none!important}

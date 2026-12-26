@@ -30,7 +30,7 @@ window.LoveLetterGame=(()=>{
   const targeted=p.id===state.game.pendingPlay?.targetId;
   const matched=targeted&&state.game.pendingPlay.matchedCard;
   const held=p.count?`<div class="opponent-cards" ${matched?'':`aria-label="${p.count} hidden character cards"`}>${matched?card(matched,{tabletop:true,viewLabel:false}):Array.from({length:p.count},()=>'<i aria-hidden="true"></i>').join('')+`<span class="opponent-count">${p.count}</span>`}</div>`:'';
-  return `<article class="opponent ${p.id===state.game.actorId?'current-player':''} ${targeted?'ll-targeted':''} ${p.out?'ll-eliminated':''}" data-player-id="${p.id}">
+  return `<article class="opponent ${!state.opening&&p.id===state.game.actorId?'current-player':''} ${targeted?'ll-targeted':''} ${p.out?'ll-eliminated':''}" data-player-id="${p.id}">
    <div class="opponent-identity"><strong>${esc(p.name)}</strong><div class="ll-avatar-wrap">${ctx.avatar(seat,state.players.indexOf(seat))}${shieldBadge(state.game,p,'Protected',ctx.icon,state.serverNow)}${tokens(p)}${held}</div></div>
    <div class="ll-seat-cards">${discards(p)}</div>
    ${ctx.host&&!seat?.bot&&!seat?.connected?`<button class="icon-button" data-action="replace" data-id="${p.id}" aria-label="Replace ${esc(p.name)} with bot">${ctx.icon('bot',17)}</button>`:''}

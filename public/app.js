@@ -588,7 +588,7 @@ function receiveRoomState(data) {
     if (!corridorSounds.has(action.type)) corridorSounds.set(action.type, loadSound('corridor-' + action.type));
     playSound(corridorSounds.get(action.type));
   }
-  if(data.gameId!=='drawing'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id))cardSound('deal');
+  if(data.gameId!=='drawing'&&data.opening?.phase!=='waiting'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id||priorOpening==='waiting'))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
     const startingDeal=data.gameId==='love-letter'&&data.opening?.phase==='dealing'&&priorOpening!=='dealing';
     animateStateCards(startingDeal?null:before,after,geometry,startingDeal?'lobby':previousStatus);
@@ -1680,7 +1680,54 @@ function syncTurnHighlights(){
   app.querySelector('.game-page,.pandemic-page,.drawing-game,.corridor-game')?.toggleAttribute('data-own-turn',active.has(state?.selfId));
 }
 let turnHighlightFrame;
-new MutationObserver(()=>{if(!turnHighlightFrame)turnHighlightFrame=requestAnimationFrame(()=>{turnHighlightFrame=null;syncTurnHighlights();});}).observe(app,{childList:true,subtree:true});
+new MutationObserver(()=>{
+  syncOpeningReveal();
+  if(!turnHighlightFrame)turnHighlightFrame=requestAnimationFrame(()=>{turnHighlightFrame=null;syncTurnHighlights();});
+}).observe(app,{childList:true,subtree:true});
+
+const openingReveals=new Map();
+function syncOpeningReveal(){
+  const opening=state?.opening,reveal=opening?.reveal;
+  const waiting=reveal&&opening.phase==='waiting';
+  app.toggleAttribute('data-revealing-players',!!waiting);
+  if(!reveal&&!openingReveals.size)return;
+  const targets=new Map();
+  if(reveal){
+    if(waiting){
+      for(const seat of app.querySelectorAll('[data-player-id]'))targets.set(seat,seat.dataset.playerId);
+      if(state.selfId){
+        for(const identity of siteHeader.querySelectorAll('.dashboard-avatar-control,.profile-name'))targets.set(identity,state.selfId);
+      }
+    }else{
+      for(const piece of app.querySelectorAll('[data-opening-piece],[data-booklet-station],.held-booklet [data-book-owner]')){
+        targets.set(piece,piece.dataset.openingPiece||piece.dataset.bookletStation||piece.dataset.bookOwner);
+      }
+    }
+  }
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const key=reveal?JSON.stringify([state.game.id,opening.phase,opening.startedAt,opening.pausedAt,reduced]):null;
+  for(const [node,entry] of openingReveals){
+    if(key===entry.key&&targets.has(node))continue;
+    entry.animation.cancel();
+    openingReveals.delete(node);
+  }
+  if(!reveal)return;
+  const order=new Map(state.players.map((player,index)=>[player.id,index]));
+  const elapsed=Math.max(0,(opening.pausedAt??Date.now()+serverClockOffset)-opening.startedAt);
+  for(const [node,id] of targets){
+    if(openingReveals.has(node)||!order.has(id))continue;
+    const delay=reveal.lead+order.get(id)*reveal.step;
+    if(elapsed>=delay+reveal.duration)continue;
+    const frames=reduced?[{visibility:'hidden'},{visibility:'visible'}]:[
+      {visibility:'hidden',opacity:0,translate:waiting?'0 10px':'0 -13px',scale:waiting?'.94':'.78'},
+      {visibility:'visible',opacity:1,translate:'0 0',scale:'1'}
+    ];
+    const animation=node.animate(frames,{delay,duration:reduced?1:reveal.duration,fill:'backwards',easing:'cubic-bezier(.18,.8,.28,1)'});
+    if(opening.pausedAt)animation.pause();
+    animation.currentTime=elapsed;
+    openingReveals.set(node,{key,animation});
+  }
+}
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('corridor-theme',state?.gameId==='corridor');
@@ -1709,6 +1756,7 @@ function render() {
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else {mountGameHeaderToggle();activeScreen.render();}
+  syncOpeningReveal();
   for(const flight of cardFlights){
     if(flight.tableGameId!==state?.game?.id||flight.tableActivity!==state?.game?.activity||!flight.tableSelector||flight.target?.isConnected)continue;
     flight.target=app.querySelector(flight.tableSelector);flight.target?.classList.add('draw-arriving');

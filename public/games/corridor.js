@@ -25,14 +25,15 @@
     const g = state.game, key = `${g.id}:${g.activity}:${state.selfId}`;
     if (turn !== key) { turn = key; mode = 'advance'; pending = null; }
     const actor = g.players.find(p => p.id === g.actorId);
-    const mine = g.actorId === state.selfId && !g.finished && !state.paused;
+    const mine = g.actorId === state.selfId && !g.finished && !state.paused && !state.opening;
     const selected = g.legal.find(m => actionKey(m) === pending);
     const pass = mine && g.legal.find(m => m.type === 'pass');
     const canWall = mine && g.legal.some(m => m.type === 'wall');
     const moves = new Map((mine && mode === 'advance' ? g.legal : []).filter(m => m.type === 'advance')
       .map(m => [m.row * 9 + m.col, m]));
     const pawns = new Map(g.players.map(p => [p.row * 9 + p.col, p]));
-    const status = pass ? 'Your pawn is blocked. Pass to the next player.' : g.finished ? 'Game over' : !mine ? `${esc(actor.name)}’s turn` : mode === 'advance' ?
+    const status = state.opening ? (state.opening.phase === 'placing' ? 'Placing pawns' : 'Players taking their seats') :
+      pass ? 'Your pawn is blocked. Pass to the next player.' : g.finished ? 'Game over' : !mine ? `${esc(actor.name)}’s turn` : mode === 'advance' ?
       'Your turn · Choose a highlighted square' : selected ? 'Your turn · Confirm your wall' : 'Your turn · Choose a wall position';
     const self = g.players.find(p => p.id === state.selfId);
     const roster = g.players.filter(p => p !== self).map(p => {
@@ -47,7 +48,7 @@
       const rowGoal = g.players.find(s => (row === 0 && s.side === 0) || (row === 8 && s.side === 2));
       const edgeColor = rowGoal || g.players.find(s => (col === 8 && s.side === 1) || (col === 0 && s.side === 3));
       const coordinate = `${'ABCDEFGHI'[col]}${row + 1}`;
-      const pawn = p ? `<span class="corridor-pawn ${!g.finished && p.id === g.actorId ? 'is-active' : ''}" title="${esc(p.name)}" aria-label="${esc(p.name)}" role="img" style="--pawn:${seatColor(p.id)}"></span>` : '';
+      const pawn = p ? `<span class="corridor-pawn ${!state.opening && !g.finished && p.id === g.actorId ? 'is-active' : ''}" data-opening-piece="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}" role="img" style="--pawn:${seatColor(p.id)}"></span>` : '';
       const style = edgeColor ? `style="--goal:${seatColor(edgeColor.id)}"` : '';
       return move ? `<button class="corridor-cell corridor-step" ${style} data-corridor-move="${actionKey(move)}" aria-label="Move to ${coordinate}" ${busy ? 'disabled' : ''}></button>`
         : `<div class="corridor-cell" ${style}>${pawn}</div>`;
@@ -79,7 +80,7 @@
     const button = event.target.closest('[data-corridor-mode],[data-corridor-move],[data-corridor-confirm]');
     if (!button || busy) return;
     const { state, request, toast } = context;
-    if (state.paused || state.game.actorId !== state.selfId) return;
+    if (state.paused || state.opening || state.game.actorId !== state.selfId) return;
     if (button.dataset.corridorMode) {
       const control = button.dataset.corridorMode;
       if (control === 'rotate') {

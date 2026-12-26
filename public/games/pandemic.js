@@ -204,11 +204,11 @@ window.PandemicGame=(()=>{
       start=end;
     }
   }
-  function setupBoard(game,frame){
+  function setupBoard(game,frame={kind:'prepare',index:-1}){
     const cubes=Object.fromEntries(data.cities.map(({id})=>[id,{blue:0,yellow:0,black:0,red:0}]));
     const supply={blue:24,yellow:24,black:24,red:24};
     const discards=[];
-    const completed=game.setup.steps.slice(0,frame.index+1);
+    const completed=game.setup?.steps.slice(0,frame.index+1)||[];
     for(const step of completed){
       if(step.kind==='infection-cubes'){
         const color=C(step.city).color;
@@ -217,7 +217,7 @@ window.PandemicGame=(()=>{
       }
       if(step.kind==='infection-reveal')discards.push(game.infectionDiscard.find(card=>card.id===step.city));
     }
-    const stock=game.setup.pileSizes.reduce((sum,n)=>sum+n,0);
+    const stock=game.setup?.pileSizes.reduce((sum,n)=>sum+n,0)??game.playerDeckCount-game.options.difficulty;
     const stacked=frame.kind==='first-player'?game.playerDeckCount:frame.kind==='stack'?
       game.setup.pileSizes.slice(0,frame.pile).reduce((sum,n)=>sum+n+1,0):0;
     const playerDeckCount=['prepare','deal'].includes(frame.kind)?stock+game.players.reduce((sum,p)=>sum+p.count,0):
@@ -473,7 +473,7 @@ window.PandemicGame=(()=>{
     const roster=`<div class="pandemic-hand-roster ${g.options.openHands?'open-hands':''}" role="group" aria-label="${g.options.openHands?'Shared hands':'Other players’ hands'}">${ctx.state.players.filter(seat=>seat.id!==self.id).map(seat=>{
       const gp=g.players.find(p=>p.id===seat.id);
       const identity=g.options.openHands?'button':'span';
-      return `<div class="pandemic-hand-seat ${g.actorId===seat.id?'active':''}" data-player-id="${seat.id}">
+      return `<div class="pandemic-hand-seat ${!ctx.state.opening&&g.actorId===seat.id?'active':''}" data-player-id="${seat.id}">
         <${identity} class="pandemic-hand-identity" ${g.options.openHands?`data-p-action="player" data-id="${seat.id}" aria-label="View ${esc(seat.name)}&#8217;s hand" aria-pressed="${expandedHandId===seat.id}"`:''}>${ctx.avatar(seat,ctx.state.players.indexOf(seat))}<strong>${esc(seat.name)}</strong></${identity}>
         <span class="pandemic-opponent-hand" aria-label="${gp.count} cards"><span class="pandemic-opponent-count">${gp.count}</span>${gp.hand?gp.hand.map(card=>cardMarkup(card,{source:'seat',ownerId:gp.id,thumbnail:true,button:false})).join(''):Array.from({length:Math.min(gp.count,7)},()=>'<i class="pandemic-card-back player" aria-hidden="true"></i>').join('')}</span>
       </div>`;
@@ -484,7 +484,8 @@ window.PandemicGame=(()=>{
   function render(context){
     const before=renderedGame;
     ctx=context;if(!data){ctx.app.innerHTML='<div class="loading">Preparing the world map…</div>';load().then(()=>{if(ctx)render(ctx);}).catch(error=>ctx?.toast(error.message));return;}
-    const game=ctx.state.game,frame=setupFrame(game),g=frame?setupBoard(game,frame):game;
+    const game=ctx.state.game,frame=setupFrame(game),intro=ctx.state.opening?.phase==='waiting';
+    const g=frame||intro?setupBoard(game,frame||undefined):game;
     const self=g.players.find(p=>p.id===ctx.state.selfId),role=self&&R(self.role),newGame=gameId!==g.id;
     const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const setupChanged=frame&&(newGame||lastSetupStep!==frame.index);
@@ -499,7 +500,7 @@ window.PandemicGame=(()=>{
     const handScroll=previousHand?.scrollLeft||0;
     if(before?.id===g.id&&before.activity!==g.activity)actionPanel=null;
     const seats=ctx.state.players;
-    const canStep=g.legal.some(a=>a.type==='continue'),showTurn=!frame||frame.kind==='first-player',ownTurn=!!self&&showTurn&&g.actorId===self.id&&!g.finished;
+    const canStep=g.legal.some(a=>a.type==='continue'),showTurn=!intro&&(!frame||frame.kind==='first-player'),ownTurn=!!self&&showTurn&&g.actorId===self.id&&!g.finished;
     const needsAction=ownTurn&&g.phase==='actions'&&g.actionsLeft>0&&!g.pendingConsent&&!g.forecast&&!rolePreview&&!inspectedCard&&!actionPanel;
     const flights=[...ctx.app.querySelectorAll('.p-flight,.pandemic-piece-flight')];
     const metricChanges=moving?changedMetrics(before,g):[];
@@ -508,7 +509,7 @@ window.PandemicGame=(()=>{
     const turnControl=!g.finished&&!g.pendingConsent&&!g.forecast&&canStep?`<button data-p-action="continue">${nextLabel()}</button>`:'';
     const status=turnControl?`<div class="pandemic-turn">${turnControl}</div>`:'';
     const play=inspectedCard?.source==='own'&&cardMoves(g,card.id).length;
-    const actions=`<aside class="pandemic-actions"><button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks">Deck</button>${ctx.reactionPicker()}${play?`<button data-p-action="play-card" data-card-id="${card.id}">Play</button>`:''}</aside>`;
+    const actions=`<aside class="pandemic-actions">${intro?'':`<button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks">Deck</button>`}${ctx.reactionPicker()}${play?`<button data-p-action="play-card" data-card-id="${card.id}">Play</button>`:''}</aside>`;
     renderedGame=g;lastSetupStep=frame?.index;
     ctx.app.innerHTML=`<section class="pandemic-page ${self?'pandemic-hand-mode':'pandemic-spectating'} ${g.finished?'pandemic-finished':''} ${frame?'pandemic-setting-up':''}">
       ${self?`${actions}${status}${playerHandArea(g,self,role,ownTurn)}`:

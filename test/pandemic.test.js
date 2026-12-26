@@ -158,6 +158,15 @@ test('Pandemic sockets use four seats, shared readiness/options, private views, 
   assert.equal(host.state.maxPlayers,4);assert.equal(host.state.options.difficulty,3);assert.equal((await ask(guest,'set-options',{difficulty:6,openHands:false})).ok,false);
   await ask(host,'set-options',{difficulty:4,openHands:false});await ask(host,'add-bot');await ask(host,'add-bot');assert.equal((await ask(host,'add-bot')).ok,false);
   await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});assert.equal((await ask(host,'start-game')).ok,true);
+  assert.equal(host.state.opening.phase,'waiting');
+  assert.equal(host.state.game.setup,null);
+  assert.deepEqual(host.state.game.legal,[]);
+  assert.equal((await ask(host,'move',{type:'end-turn'})).ok,false);
+  const deadline=Date.now()+4000;
+  while(host.state.opening){
+    assert.ok(Date.now()<deadline,'Pandemic setup did not start after introducing players');
+    await new Promise(resolve=>setTimeout(resolve,20));
+  }
   assert.equal(host.state.game.setup.steps.filter(step=>step.kind==='infection-cubes').length,9);
   assert.deepEqual(host.state.game.legal,[]);
   assert.equal((await ask(host,'move',{type:'end-turn'})).ok,false);

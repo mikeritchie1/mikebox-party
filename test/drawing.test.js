@@ -169,7 +169,9 @@ test('drawing rooms share discovery, ready checks, private drafts, spectators, s
   assert.equal((await ask(host,'start-game')).ok,false);
   await ask(host,'set-ready',{ready:true});await ask(guest,'set-ready',{ready:true});await ask(host,'start-game');
   const until=async pred=>{const end=Date.now()+4000;while(!pred()){assert.ok(Date.now()<end);await new Promise(r=>setTimeout(r,10));}};
-  await until(()=>host.state.game.phase==='text');
+  assert.equal(host.state.opening.phase,'waiting');
+  assert.equal((await ask(host,'game-draft',{round:0,text:'Too soon'})).ok,false);
+  await until(()=>!host.state.opening&&host.state.game.phase==='text');
   const room=party.rooms.get(code),initialDeadline=room.turnEndsAt;
   await ask(host,'game-draft',{round:0,text:'saved before timeout'});
   await ask(guest,'move',{type:'submit',round:0,text:'guest phrase'});

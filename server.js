@@ -101,8 +101,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
     const game=room.game&&engine(room).gameView(room.game,playerId);
-    if(game&&cardFlightActive(room))game.legal=[];
-    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening}:null, takingPlayerId:room.pendingTake?.id||null, cardFlightEndsAt:cardFlightActive(room)?room.botFlightEndsAt:null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
+    if(game&&(room.opening||cardFlightActive(room)))game.legal=[];
+    return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening,pausedAt:room.paused?room.pausedAt:null}:null, takingPlayerId:room.pendingTake?.id||null, cardFlightEndsAt:cardFlightActive(room)?room.botFlightEndsAt:null, playerChoice:room.playerChoice||null, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: game ? {...game,timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
@@ -300,12 +300,22 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     }, Math.max(repeated ? Math.min(botDelay, room.gameId === 'durak' ? 600 : 220) : botDelay, room.botFlightGame===game?Math.max(0,room.botFlightEndsAt-Date.now()):0));
     room.botTimer.unref();
   }
+  const cardOpenings=['durak','shithead','love-letter','card-table'];
+  function revealTiming(phase){
+    const timing=phase==='waiting'?[420,250,360]:[140,220,330];
+    const [lead,step,duration]=timing.map(ms=>Math.max(1,Math.round(ms*timerScale)));
+    return {lead,step,duration};
+  }
   function scheduleOpening(room,phase,remaining){
     clearTimeout(room.openingTimer);
-    const startedAt=Date.now();room.opening={phase,startedAt,endsAt:startedAt+remaining};
+    const reveal=phase==='dealing'?null:revealTiming(phase);
+    remaining??=reveal.lead+(room.players.length-1)*reveal.step+reveal.duration;
+    const startedAt=Date.now();room.opening={phase,startedAt,endsAt:startedAt+remaining,reveal};
     room.openingTimer=setTimeout(()=>{
       if(!room.game||room.status!=='playing'||room.paused)return;
-      if(phase==='waiting'){
+      if(phase==='waiting'&&['drawing','corridor'].includes(room.gameId)){
+        scheduleOpening(room,'placing');
+      }else if(phase==='waiting'&&cardOpenings.includes(room.gameId)){
         engine(room).startPresentation?.(room.game,timerScale);
         const game=room.game;
         const duration=room.gameId==='durak'?Math.max(1,game.openingDealEndsAt-Date.now()+Math.round(250*timerScale)):room.gameId==='love-letter'?Math.max(1,Math.round(engine(room).turnClock(game,context(room)).duration*timerScale)):room.gameId==='shithead'?Math.max(1,Math.round(((game.openingCards.length-1)*65+620*CARD_MOTION_SCALE+(game.unused.length?620*CARD_MOTION_SCALE:0))*timerScale)):Math.max(1,Math.round(1600*timerScale));
@@ -313,6 +323,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       }else{
         if(room.gameId==='love-letter'&&room.game.presentation==='deal')engine(room).expireTurn(room.game,context(room));
         room.opening=null;
+        if(phase==='waiting')engine(room).startPresentation?.(room.game,timerScale);
       }
       broadcast(room);
     },remaining);
@@ -320,8 +331,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   }
   function startOpening(room){
     clearTimeout(room.turnTimer);clearTimeout(room.botTimer);clearTimeout(room.openingTimer);clearTimeout(room.pendingTakeTimer);clearTimeout(room.cardFlightTimer);room.botFlightEndsAt=0;room.pendingTake=null;room.turnEndsAt=null;room.opening=null;room.resumeClock=null;
-    if(['durak','shithead','love-letter','card-table'].includes(room.gameId))scheduleOpening(room,'waiting',Math.max(1,Math.round(900*timerScale)));
-    else engine(room).startPresentation?.(room.game,timerScale);
+    if(room.gameId==='drawing')engine(room).startPresentation(room.game);
+    scheduleOpening(room,'waiting');
   }
   function emitPlayerChoice(room){for(const socket of io.sockets.sockets.values())if(socket.data.code===room.code)socket.emit('player-choice',room.playerChoice||null);}
   function clearPlayerChoice(room){clearTimeout(room.choiceTimer);room.playerChoice=null;room.choiceHold=false;emitPlayerChoice(room);}
@@ -651,6 +662,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('game-draft', data => {
       const {room,player}=current();
       if(room.paused||room.choiceHold)throw new Error('The game is paused.');
+      if(room.opening)throw new Error('Wait for the game setup to finish.');
       if(!room.game||!engine(room).saveDraft)throw new Error('No drawing page open.');
       if(room.turnEndsAt&&Date.now()>=room.turnEndsAt)throw new Error('Time ran out.');
       if(engine(room).saveDraft(room.game,player.id,data,{allowTextRevision:true}))broadcast(room);
@@ -672,7 +684,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       const { room, player } = current();
       if(room.paused||room.choiceHold)throw new Error('The game is paused.');
       if (!room.game || room.status !== 'playing') throw new Error('Start the game first.');
-      if(room.opening)throw new Error('Wait for the cards to be dealt.');
+      if(room.opening)throw new Error(cardOpenings.includes(room.gameId)?'Wait for the cards to be dealt.':'Wait for the game setup to finish.');
       if(room.pendingTake)throw new Error('Wait for the cards to be picked up.');
       if(cardFlightActive(room))throw new Error('Wait for the card to land.');
       drawingParticipant(room,player);
