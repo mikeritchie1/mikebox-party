@@ -130,10 +130,10 @@ export function turnClock(g){
  const stage=g.pendingPlay?.stage;
  if(g.presentation==='deal')return {kind:'deal',duration:1400+g.drawEvents.length*260+(g.setAside.length?1490:0),playerIds:[]};
  if(g.presentation==='settle')return {kind:'settle',duration:3100,playerIds:[]};
- if(stage==='reveal')return {kind:'reveal',duration:2200,playerIds:[]};
- if(stage==='target')return {kind:'target',duration:g.pendingPlay.move?.guess?2400:Math.round(1100*CARD_MOTION_SCALE),playerIds:[]};
+ if(stage==='reveal')return {kind:'reveal',duration:1650,playerIds:[]};
+ if(stage==='target')return {kind:'target',duration:g.pendingPlay.move?.guess?1500:Math.round(1100*CARD_MOTION_SCALE),playerIds:[]};
  if(stage==='effect')return {kind:'effect',duration:EFFECT_DURATION[g.pendingPlay.card.value],playerIds:[]};
- if(stage==='verdict')return {kind:'verdict',duration:1750,playerIds:[]};
+ if(stage==='verdict')return {kind:'verdict',duration:1400,playerIds:[]};
  if(!g.finished&&g.phase==='play'&&g.turnSeconds!==null)return {kind:'turn',duration:(g.turnSeconds??30)*1000,playerIds:[g.players[g.actor].id]};
  return null;
 }

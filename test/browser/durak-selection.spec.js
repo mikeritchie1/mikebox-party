@@ -13,13 +13,13 @@ test('Durak selects matching attacks and plays them together',async({page})=>{
   await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
   await expect(page.locator('.hand [data-card="clubs-6"]')).toBeVisible();
   await expect(page.locator('.hand .trump-dot')).toHaveCount(0);
-  await expect(page.locator('.hand [data-card="clubs-6"]')).toHaveCSS('box-shadow',/240, 125, 114/);
+  await expect(page.locator('.hand [data-card="clubs-6"]')).toBeEnabled();
   await page.locator('.hand [data-card="clubs-6"]').click({position:{x:8,y:8}});
   await expect(page.locator('.hand [data-card="clubs-6"]')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('.hand [data-card="clubs-6"]')).toHaveCSS('outline-color','rgb(240, 125, 114)');
+  await expect(page.locator('.durak-attack-target').first()).toHaveCSS('border-top-color','rgb(241, 205, 101)');
   await expect(page.locator('.hand [data-card="clubs-7"]')).toBeDisabled();
   await page.locator('.hand [data-card="diamonds-6"]').click({position:{x:8,y:8}});
-  expect(g.table).toHaveLength(0);await page.locator('[data-action=durak-play-selected]').click();
+  expect(g.table).toHaveLength(0);await page.getByRole('button',{name:'Play selected attack here'}).click();
   await expect.poll(()=>g.table.length).toBe(2);expect(g.table.map(pair=>pair.attack.id)).toEqual(['clubs-6','diamonds-6']);
   g.actor=0;g.defender=0;g.attacker=1;g.players[0].hand=[card(7,'hearts'),card(7)];g.table=[{attack:card(6,'spades'),defense:null}];g.trump='hearts';g.phase='defend';g.activity++;
   g.deck=[g.trumpCard];await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));

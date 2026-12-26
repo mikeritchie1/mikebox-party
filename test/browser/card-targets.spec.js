@@ -39,7 +39,7 @@ for(const game of ['durak','shithead'])test(`${game} plays selected cards by cli
  }finally{await page.goto('about:blank');await party.close();}
 });
 
-test('Love Letter plays the selected card from its discard area',async({page})=>{
+test('Love Letter plays a selected card in the center and discards it after its effect',async({page})=>{
  const party=createPartyServer({botDelay:60000,timerScale:.1});await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
  try{
   await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=love-letter`);await page.getByRole('button',{name:'Host game',exact:true}).click();
@@ -47,7 +47,17 @@ test('Love Letter plays the selected card from its discard area',async({page})=>
   const room=party.rooms.get(await page.evaluate(()=>state.code)),g=room.game;
   g.actor=0;g.phase='play';g.presentation=null;g.pendingPlay=null;g.players[0].hand=[{id:'ll-test-4',value:4,name:'Handmaid'},{id:'ll-test-8',value:8,name:'Princess'}];g.activity++;
   await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
-  await page.locator('.hand [data-card="ll-test-4"]').click();await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['ll-test-4']);await page.getByRole('button',{name:'Play selected card to your discard pile'}).click();
+  await page.evaluate(()=>{
+   window.shieldSounds=[];
+   const sound=cardSound;
+   cardSound=kind=>{if(kind.startsWith('shield-'))window.shieldSounds.push(kind);sound(kind);};
+  });
+  await page.locator('.hand [data-card="ll-test-4"]').click();await expect.poll(()=>room.cardSelections?.get(room.players[0].id)?.ids).toEqual(['ll-test-4']);await page.getByRole('button',{name:'Play selected card in the center'}).click();
   await expect.poll(()=>g.pendingPlay?.card.id).toBe('ll-test-4');
+  await expect.poll(()=>page.evaluate(()=>window.shieldSounds)).toEqual(['shield-on']);
+  await expect.poll(()=>g.players[0].discards.some(c=>c.id==='ll-test-4')).toBe(true);
+  g.players[0].protected=false;g.activity++;
+  await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+  await expect.poll(()=>page.evaluate(()=>window.shieldSounds)).toEqual(['shield-on','shield-off']);
  }finally{await page.goto('about:blank');await party.close();}
 });

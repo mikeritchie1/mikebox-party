@@ -168,6 +168,9 @@ function knockoutSound() {
 function cardSound(kind) {
   if (!audioContext || audioContext.state !== 'running') return;
   if(kind==='knockout')return knockoutSound();
+  if(kind==='player-selected')return cueNotes([587.33,783.99]);
+  if(kind==='shield-on')return cueNotes([523.25,659.25,1046.5]);
+  if(kind==='shield-off')return cueNotes([659.25,392]);
   const duration = kind === 'page' ? .14 : kind === 'discard' ? .16 : kind === 'collect' ? .22 : kind==='deal' ? .055 : .09;
   const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
   const samples = buffer.getChannelData(0);
@@ -182,7 +185,10 @@ function drawingSound(kind){
   if(kind==='page'||kind==='handoff')return cardSound(kind==='page'?'page':'collect');
   if(kind==='volunteer')return playSound(readySoundBuffer);
   if(!audioContext||audioContext.state!=='running')return;
-  const now=audioContext.currentTime,notes=[659.25,880];
+  cueNotes([659.25,880]);
+}
+function cueNotes(notes){
+  const now=audioContext.currentTime;
   notes.forEach((frequency,index)=>{const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=now+index*.075;oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.19);oscillator.connect(gain).connect(soundOutput);oscillator.start(start);oscillator.stop(start+.2);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};});
 }
 function showReaction({ playerId, emoji, spectator = false }) {
@@ -587,6 +593,7 @@ function receiveRoomState(data) {
   }
   queueDurakArrivals(data,before,geometry,previousStatus,priorOpening);
   state = data;sharedPlayerChoice=data.playerChoice||null; render();
+  completePlayerChoice();
   celebrateFinish(before, after, data.gameId);
   const action = after?.lastAction;
   if (data.gameId === 'corridor' && before && after && before.id === after.id && action?.activity === after.activity &&
@@ -781,6 +788,8 @@ function trackLoveLetterFlight(flight){
     flight.selector=`.hand [data-card="${CSS.escape(target.dataset.card)}"]`;
   }else if(target.dataset.visibleCard){
     flight.selector=`[data-visible-card="${CSS.escape(target.dataset.visibleCard)}"]`;
+  }else if(target.matches('.ll-guard-card > .card-back')){
+    flight.selector='.ll-guard-card > .card-back';
   }else if(target.matches('.opponent-cards > i')){
     const seat=target.closest('[data-player-id]');
     const index=[...target.parentElement.querySelectorAll('i')].indexOf(target);
@@ -1179,7 +1188,7 @@ function animateDraws(before,after,geometry,previousStatus,drawDelay) {
     gameStage.append(node);
     const dx=from.x+from.w/2-x-width/2,dy=from.y+from.h/2-y-height/2;
     node.style.opacity=delay?'0':'1';
-    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?780:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
+    const animation=node.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.w/width},${from.h/height})`,opacity:1},{transform:`translate(0,0) scale(${to.w/width},${to.h/height})`,opacity:1}],{duration:cardMotionDuration(loveLetter?570:320),delay,easing:'cubic-bezier(.35,.05,.3,1)',fill:'forwards'});
     if(own&&!draw.faceUp)animateCardFlip(node,animation,'draw');
     const flight={node,animation,target:own||loveLetter?target:null};if(loveLetter)trackLoveLetterFlight(flight);cardFlights.push(flight);
     const finish=()=>{node.remove();flight.target?.classList.remove('draw-arriving');cardFlights=cardFlights.filter(f=>f!==flight);if(loveLetter)syncLoveLetterHandCounts();};
@@ -1245,6 +1254,7 @@ function showPlayerChoice(choice){
   const key=`${choice.actorId}:${choice.activity}:${choice.ids.join(',')}`;
   if(playerChoiceOverlay?.dataset.choiceKey===key){
     hideChoiceSources(choice.ids);
+    if(choice.selectedId&&!playerChoiceOverlay.classList.contains('has-choice'))cardSound('player-selected');
     playerChoiceOverlay.classList.toggle('has-choice',!!choice.selectedId);
     playerChoiceOverlay.querySelectorAll('.choice-player').forEach(node=>{node.classList.toggle('chosen',node.dataset.choiceId===choice.selectedId);if(node.matches('button'))node.disabled=!!choice.selectedId;});
     const title=playerChoiceOverlay.querySelector('.choice-heading');
@@ -1257,7 +1267,7 @@ function showPlayerChoice(choice){
   overlay.innerHTML=`<div class="choice-heading" role="status">${interactive?'Choose a player':`${esc(actor?.name||'A player')} is choosing a player`}</div><div class="choice-players">${choice.ids.map(id=>{
     const index=state.players.findIndex(p=>p.id===id),player=state.players[index];if(!player)return '';
     const tag=interactive?'button':'div',label=id===state.selfId?'Choose yourself':`Choose ${player.name}`;
-    return `<${tag} class="choice-player" data-choice-id="${esc(id)}" ${interactive?`data-player-choice="${esc(id)}" aria-label="${esc(label)}"`:''}>${avatar(player,index)}<span>${esc(player.name)}${id===state.selfId?' (you)':''}</span></${tag}>`;
+    return `<${tag} class="choice-player" data-choice-id="${esc(id)}" ${interactive?`data-player-choice="${esc(id)}" aria-label="${esc(label)}"`:''}><div class="choice-avatar">${avatar(player,index)}</div><span>${esc(player.name)}${id===state.selfId?' (you)':''}</span></${tag}>`;
   }).join('')}</div>${interactive&&playerPicker.extra?`<div class="choice-extra">${playerPicker.extra}</div>`:''}`;
   gameStage.append(overlay);playerChoiceOverlay=overlay;
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)overlay.querySelectorAll('.choice-player').forEach(node=>{
@@ -1284,14 +1294,21 @@ function renderPlayerPicker(){
   if(sharedPlayerChoice)showPlayerChoice(sharedPlayerChoice);
 }
 socket.on('player-choice',choice=>{sharedPlayerChoice=choice;showPlayerChoice(choice);});
+function completePlayerChoice(){
+  const picker=playerPicker;
+  if(!picker?.confirmedId||state?.status!=='playing'||state.choiceSettling||state.playerChoice)return;
+  if(state.game.id!==picker.id||state.game.activity!==picker.activity)return;
+  playerPicker=null;
+  Promise.resolve().then(()=>picker.select(picker.confirmedId)).catch(error=>toast(error.message));
+}
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-player-choice]'),picker=playerPicker;
   if(!button||!picker||picker.selecting||!picker.ids.includes(button.dataset.playerChoice))return;
   event.preventDefault();event.stopImmediatePropagation();
   const id=button.dataset.playerChoice;picker.selecting=true;
-  Promise.resolve(picker.openPromise).then(()=>request('player-choice-select',{id})).then(()=>new Promise(resolve=>setTimeout(resolve,1700))).then(()=>{
-    if(playerPicker===picker)playerPicker=null;
-    return picker.select(id);
+  Promise.resolve(picker.openPromise).then(()=>request('player-choice-select',{id})).then(()=>{
+    picker.confirmedId=id;
+    completePlayerChoice();
   }).catch(error=>{picker.selecting=false;toast(error.message);});
 },true);
 document.addEventListener('keydown',event=>{
@@ -1319,6 +1336,12 @@ function renderGame() {
   const isTurn = g.actorId === state.selfId;
   const defender = state.players.find(p => p.id === g.defenderId);
   const canAttack = g.legal.some(a => a.type === 'attack');
+  const attackSlots = !state.opening && durakSelection.length &&
+    durakSelection.every(id => g.legal.some(move => move.type === 'attack' && move.cardId === id))
+    ? durakSelection.map((id,index) => `<div class="card-pair durak-attack-slot">${index===0
+        ? '<button class="durak-attack-target" data-action="durak-play-attack-here" aria-label="Play selected attack here"></button>'
+        : '<span class="durak-attack-target" aria-hidden="true"></span>'}</div>`).join('')
+    : '';
   const needsDefense = isTurn && g.phase === 'defend';
   const defenderText = g.defenderId === state.selfId ? "You're defending" : `${defender?.name || 'Someone'} is defending`;
   const status = state.opening?'Dealing cards…':g.finished ? g.loser ? `${state.players.find(p => p.id === g.loser)?.name} is the Durak` : 'Draw'
@@ -1352,7 +1375,7 @@ function renderGame() {
       <div class="table-center"><div class="piles-group">
         ${discardPile(g.discardCount)}
         <div class="pile-area deck-pile"><span class="trump-label" aria-label="Trump: ${esc(g.trump)}"><b class="${['hearts','diamonds'].includes(g.trump) ? 'warm-suit' : ''}">${symbols[g.trump]}</b></span><div class="draw-pile ${deckCount===1?'last-trump':''}">${durakDeckContents(g,deckCount)}</div><span class="pile-caption">Deck</span></div>
-      </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map((pair,index) => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true}).replace('data-visible-card=',`data-table-target="${index}" data-visible-card=`)}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : '<div class="empty-table"></div>'}</div></div>
+      </div><div class="battlefield">${(g.leadJokers||[]).map(c=>`<div class="joker-play">${card(c,{tabletop:true})}</div>`).join('')}${(g.transfers||[]).map(t=>`<div class="joker-play">${card(t.card,{tabletop:true})}</div>`).join('')}${g.table.length ? g.table.map((pair,index) => `<div class="card-pair ${!pair.defense && g.phase === 'defend' ? 'needs-defense' : ''}">${card(pair.attack,{tabletop:true}).replace('data-visible-card=',`data-table-target="${index}" data-visible-card=`)}${pair.defense ? card(pair.defense,{tabletop:true,covered:true}) : ''}</div>`).join('') : attackSlots ? '' : '<div class="empty-table"></div>'}${attackSlots}</div></div>
     </div>
     <div class="game-status ${statusClass}" role="status">${esc(status)}${g.passedIds?.includes(state.selfId) ? passBadge(state.selfId) : ''}</div>
     ${cardActionRail(state.opening?'':`${g.legal.some(a=>a.type==='take') ? '<button class="rail-button take-button" data-action="take">Take</button>' : ''}${g.legal.some(a=>a.type==='pass') ? `<button class="rail-button pass-button" data-action="pass">${g.taking ? 'Done' : 'Pass'}</button>` : ''}${durakSelection.length?'<button class="rail-button" data-action="durak-play-selected">Play</button>':''}`)}
@@ -2012,7 +2035,7 @@ document.addEventListener('click', async event => {
     }
     if (action === 'rematch') await request('back-to-lobby');
     if (['take', 'pass'].includes(action)) await request('move', { type: action });
-    if(action==='durak-play-selected'){
+    if(action==='durak-play-selected'||action==='durak-play-attack-here'){
       clearPlayerPicker();
       if(durakSelection.length>1){await request('move',{type:'attack-multiple',cardIds:[...durakSelection]});return;}
       const id=durakSelection[0],moves=state.game.legal.filter(a=>a.cardId===id);

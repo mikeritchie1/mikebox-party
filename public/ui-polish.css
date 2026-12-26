@@ -190,12 +190,13 @@ body.in-game .result-actions .button{min-height:36px;padding:8px 12px;font-size:
 button.choice-player{pointer-events:auto;cursor:pointer}
 .choice-player .avatar{width:clamp(72px,min(16vmax,28vmin),150px);height:clamp(72px,min(16vmax,28vmin),150px);font-size:clamp(44px,min(8vmax,16vmin),88px);box-shadow:0 0 0 3px #fff,0 0 24px 8px #ffffffb8,0 0 48px 12px #ffffff66}
 .choice-player:disabled{opacity:1}
-.choice-player::before{content:'';position:absolute;z-index:-1;left:50%;top:5%;width:160%;aspect-ratio:1;transform:translateX(-50%) scale(.4);background:radial-gradient(circle,#fff8c9 0%,#ffd04faa 30%,transparent 68%);opacity:0;pointer-events:none}
+.choice-avatar{position:relative;isolation:isolate}
+.choice-avatar::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:160%;aspect-ratio:1;transform:translate(-50%,-50%) scale(.4);background:radial-gradient(circle,#fff8c9 0%,#ffd04faa 30%,transparent 68%);opacity:0;pointer-events:none}
 .choice-player.chosen .avatar{transform:scale(1.18);box-shadow:0 0 0 4px #fff4bd,0 0 30px 12px #ffd761,0 0 65px 24px #ffbd3b88;animation:choice-bounce .65s cubic-bezier(.22,1.5,.4,1) both}
-.choice-player.chosen::before{opacity:1;transform:translateX(-50%) scale(1);animation:choice-flare .65s ease-out both}
+.choice-player.chosen .choice-avatar::before{opacity:1;transform:translate(-50%,-50%) scale(1);animation:choice-flare .65s ease-out both}
 .choice-stage.has-choice .choice-player:not(.chosen){scale:.8;filter:brightness(.42);opacity:.8}
 @keyframes choice-bounce{0%{transform:scale(1)}45%{transform:scale(1.35)}75%{transform:scale(1.12)}100%{transform:scale(1.18)}}
-@keyframes choice-flare{from{opacity:0;transform:translateX(-50%) scale(.35)}45%{opacity:1}to{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes choice-flare{from{opacity:0;transform:translate(-50%,-50%) scale(.35)}45%{opacity:1}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 .choice-extra{pointer-events:auto}
 .choice-source-hidden{visibility:hidden!important}
 .game-status>.player-choice-prompt{position:static}
@@ -291,9 +292,13 @@ body.in-game:not(.tv-mode):not(.hand-only) .game-page:is(.durak-page,.sh-game)>.
 .pile-count-overlay{position:absolute;z-index:45;display:grid;place-items:center;pointer-events:none;white-space:nowrap}
 
 body.in-game .battlefield .invalid-table-target{filter:brightness(.55);transition:filter .15s}
-body.in-game .battlefield .legal-table-target,body.in-game .sh-pile-target,body.in-game .ll-discard-target{cursor:pointer;outline:2px solid #f1cd65;outline-offset:3px}
+body.in-game .battlefield .legal-table-target,body.in-game .sh-pile-target,body.in-game .ll-play-target{cursor:pointer;outline:2px solid #f1cd65;outline-offset:3px}
 
-body.in-game .ll-discard-target{min-height:var(--ll-card-h)}
+body.in-game .battlefield .durak-attack-target{
+  display:block;width:var(--table-card-w);height:calc(var(--table-card-w)*1.43);
+  border:2px solid #f1cd65;border-radius:7px;background:#f1cd6514;
+}
+body.in-game .battlefield button.durak-attack-target:hover{background:#f1cd6533}
 
 .online-control .spectator-avatar{min-height:30px;padding:0;cursor:pointer}
 body .site-header .online-control .spectator-toggle{background:var(--chrome-bg)!important;color:var(--chrome-ink)!important;border-color:var(--chrome-edge)!important}
