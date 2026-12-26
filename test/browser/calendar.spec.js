@@ -79,9 +79,28 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await expect(spectator.locator('.calendar-team').nth(1).locator('.avatar').first()).toHaveCSS('background-color', 'rgb(67, 150, 243)');
     for (const [index, page] of pages.slice(0, 4).entries()) {
       for (let slip = 0; slip < 3; slip++) {
+        if (slip) {
+          await expect(page.locator('#calendar-word')).toHaveCount(0);
+          await page.getByRole('button', { name: 'Open next slip' }).click();
+        }
         await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', String(slip));
+        if (index === 0 && slip === 1) {
+          const opening = await page.locator('form.calendar-slip').evaluate(form => ({
+            lifts: form.getAnimations().some(animation => animation.effect.getKeyframes()[0].transform?.startsWith('translate')),
+            unfolds: form.querySelector('.calendar-paper-hinge').getAnimations().some(animation =>
+              animation.effect.getKeyframes()[0].transform === 'rotateX(-180deg)')
+          }));
+          expect(opening).toEqual({ lifts: true, unfolds: true });
+          const faces = await page.evaluate(() => [
+            getComputedStyle(document.querySelector('.calendar-paper-hinge'), '::after'),
+            getComputedStyle(document.querySelector('.calendar-local-hand .calendar-paper'), '::before'),
+            getComputedStyle(document.querySelector('[data-bowl-slot]'), '::before')
+          ].map(face => [face.backgroundImage, face.clipPath]));
+          expect(faces[1]).toEqual(faces[0]);
+          expect(faces[2]).toEqual(faces[0]);
+        }
         const input = page.getByLabel('Type a word or phrase');
-        const submit = page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Done', exact: true });
+        const submit = page.getByRole('button', { name: 'Done', exact: true });
         await expect(submit).toBeDisabled();
         await input.fill(' ');
         await expect(submit).toBeDisabled();
@@ -89,11 +108,10 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
         await expect(submit).toBeEnabled();
         await submit.click();
         if (index === 0 && slip === 0) {
-          await expect(page.locator('.calendar-flying-slip')).toHaveText('Secret 0-0');
-          await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', '1');
-          const lift = await page.locator('form.calendar-slip').evaluate(form =>
-            form.getAnimations().some(animation => animation.effect.getKeyframes()[0].transform?.startsWith('translate')));
-          expect(lift).toBe(true);
+          await expect(page.locator('.calendar-written-phrase')).toHaveText('Secret 0-0');
+          await expect(input).toBeHidden();
+          await expect(submit).toBeHidden();
+          await expect(page.locator('.calendar-flying-slip[data-paper-motion="deposit"]')).toHaveText('');
           const incoming = spectator.locator('.calendar-flying-slip[data-paper-motion="deposit"]');
           await expect(incoming).toBeVisible();
           const flight = await incoming.evaluate(slip => {
@@ -126,6 +144,16 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     const playBowl = await host.locator('.calendar-bowl-area').evaluate(card => cardRect(card));
     expect(playBowl.y).toBeGreaterThan(placement.before.y);
     await expect(spectator.locator('[data-bowl-slot]:visible')).toHaveCount(12);
+    const tucked = await spectator.locator('[data-bowl-slot]').evaluateAll(papers => {
+      const rim = cardRect(document.querySelector('.calendar-bowl'));
+      return papers.every(paper => {
+        const {x,y,w,h} = cardRect(paper);
+        const angle = parseFloat(getComputedStyle(paper).getPropertyValue('--paper-angle')) * Math.PI / 180;
+        const highBottomCorner = y + h / 2 + h / 2 * Math.cos(angle) - w / 2 * Math.abs(Math.sin(angle));
+        return x >= rim.x && x + w <= rim.x + rim.w && y < rim.y && highBottomCorner > rim.y;
+      });
+    });
+    expect(tucked).toBe(true);
     const fullBowl = await spectator.locator('[data-bowl-slot]').evaluateAll(papers=>papers.map(paper=>Number(paper.dataset.bowlSlot)));
     await start.click();
     const drawn = spectator.locator('.calendar-flying-slip[data-paper-motion="draw"]').first();
@@ -176,16 +204,25 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     expect(roundOne).toHaveLength(11);
     await expect(spectator.locator('[data-score-team="1"] [data-score-slip]:visible')).toHaveCount(11);
     expect(await host.locator('.calendar-bowl-area').evaluate(card => cardRect(card))).toEqual(playBowl);
-    await expect(spectator.locator('.calendar-scores tfoot td')).toHaveText(['1', '11']);
+    const redScores = spectator.getByRole('region', {name: 'Team Red score'});
+    const blueScores = spectator.getByRole('region', {name: 'Team Blue score'});
+    await expect(redScores.locator('dd')).toHaveText(['1']);
+    await expect(blueScores.locator('dd')).toHaveText(['11']);
+    await expect(spectator.getByText('Total', {exact:true})).toHaveCount(0);
     await guest.getByRole('button', { name: 'Next round' }).click();
     const roundTwo = await collect(next);
     expect(new Set(roundTwo).size).toBe(12);
     expect(roundTwo).toEqual(expect.arrayContaining(roundOne));
     await expect(spectator.locator('[data-score-team="0"] [data-score-slip]:visible')).toHaveCount(12);
+    await expect(redScores.locator('dd')).toHaveText(['1', '12']);
+    await expect(blueScores.locator('dd')).toHaveText(['11', '0']);
     await next.getByRole('button', { name: 'Next round' }).click();
     expect(await collect(last)).toEqual(expect.arrayContaining(roundTwo));
+    await expect(spectator.locator('.calendar-tally-row')).toBeVisible();
     await expect(spectator.getByRole('heading', { name: 'Team Blue wins!' })).toBeVisible();
     await expect(spectator.locator('.calendar-scores tfoot td')).toHaveText(['13', '23']);
+    await expect(redScores.locator('dd')).toHaveText(['1', '12', '0', '13']);
+    await expect(blueScores.locator('dd')).toHaveText(['11', '0', '12', '23']);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
     await party.close();
