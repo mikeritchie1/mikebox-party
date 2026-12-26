@@ -1634,7 +1634,8 @@ function renderColanderGame(){
     profile.style.backgroundColor=`var(--seat-${team})`;
     profile.classList.add(`avatar-${team}`);
   }
-  window.ColanderGame.render({app,state,request,esc,avatar,toast,resultWindow,reactionPicker,rect:cardRect,offset:serverClockOffset});
+  window.ColanderGame.render({app,state,request,esc,avatar,toast,resultWindow,reactionPicker,rect:cardRect,offset:serverClockOffset,
+    bowlSound:playOpeningCue,paperSound:()=>cardSound('deal')});
 }
 function renderCorridorGame(){
   document.body.classList.add('in-game');

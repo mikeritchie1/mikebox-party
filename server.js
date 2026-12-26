@@ -266,6 +266,25 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     if (!gameEngine.botAction) return;
     const actor = room.game.players[room.game.actor]?.id;
     const botContext = context(room);
+    if(room.gameId==='calendar'&&room.game.phase==='writing'){
+      const game=room.game;
+      const ids=botContext.botIds.filter(id=>gameEngine.legalActions(game,id,botContext).length);
+      if(!ids.length)return;
+      if(room.botPlan?.game!==game||!room.botPlan.writing){
+        room.botPlan={game,writing:true,dueAt:Date.now()+Math.round(gameEngine.botDelay(game)*timerScale)};
+      }
+      room.botTimer=setTimeout(()=>{
+        if(room.game!==game||game.phase!=='writing'||room.paused)return;
+        const current=context(room);
+        room.botPlan=null;
+        for(const id of current.botIds){
+          if(gameEngine.legalActions(game,id,current).length)gameEngine.act(game,id,gameEngine.botAction(game,id,current),current);
+        }
+        broadcast(room);
+      },Math.max(0,room.botPlan.dueAt-Date.now()));
+      room.botTimer.unref();
+      return;
+    }
     const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&!(room.gameId==='shithead'&&room.game.phase==='planning'&&room.game.players.find(p=>p.id===id)?.ready)&&gameEngine.legalActions(room.game,id,botContext).length);
     if (!id) return;
     const game = room.game;
@@ -706,7 +725,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       (gameEngine.submitMove||gameEngine.act)(room.game, player.id, data,context(room));
       waitForShitheadCardFlight(room,{...data,count:pileCount});
       room.cardSelections?.delete(player.id);
-      clearBotSequence(room);
+      if(!room.botPlan?.writing||room.game.phase!=='writing')clearBotSequence(room);
       broadcast(room);
       return {};
     });

@@ -39,7 +39,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     for (const page of pages.slice(0, 4)) await page.getByRole('button', { name: 'Ready', exact: true }).click();
     await host.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect.poll(() => spectator.evaluate(() => window.paperDealSeen)).toBe(true);
-    expect(await spectator.evaluate(() => window.entranceCueCount)).toBe(4);
+    expect(await spectator.evaluate(() => window.entranceCueCount)).toBe(5);
     await expect(spectator.locator('.calendar-spectator .calendar-team h2')).toHaveText([/Team Red/, /Team Blue/]);
     const bowlCount = spectator.getByLabel('Slips in colander');
     await expect(bowlCount).toHaveText('0', { timeout: 5000 });
@@ -73,6 +73,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     }
     await host.getByRole('button', { name: 'Correct', exact: true }).click();
     await expect.poll(() => host.evaluate(() => state.game.remaining)).toBe(11);
+    await expect(spectator.getByLabel('Slips won this round').first()).toHaveText('1');
     expect(await host.evaluate(() => state.game.timer.endsAt)).toBe(deadline);
     await expect(guest.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 8000 });
     await expect(clueGiver).toHaveText('Guest 0');
@@ -125,6 +126,14 @@ test('Colander bots write unique slips and finish the configured rounds while th
       await page.getByRole('button', { name: /Add bot to empty slot/ }).first().click();
       await expect(page.locator('.seat')).toHaveCount(count);
     }
+    await page.evaluate(()=>{
+      window.botDeposits=[];
+      socket.on('state',next=>{
+        if(!next.game?.deposited)return;
+        const total=Object.values(next.game.deposited).reduce((sum,count)=>sum+count,0);
+        if(total && window.botDeposits.at(-1)!==total)window.botDeposits.push(total);
+      });
+    });
     await page.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect(page.locator('.game-result')).toBeVisible({ timeout: 15000 });
     const game = [...party.rooms.values()][0].game;
@@ -132,6 +141,7 @@ test('Colander bots write unique slips and finish the configured rounds while th
     expect(new Set(game.slips.map(slip => slip.text)).size).toBe(12);
     expect(game.options).toEqual({ rounds: 2, turnSeconds: 45 });
     expect(game.scores.map(row => row[0] + row[1])).toEqual([12, 12, 0]);
+    expect(await page.evaluate(()=>window.botDeposits)).toEqual([4,8,12]);
     expect(await page.evaluate(() => state.game.clue)).toBeUndefined();
   } finally {
     await party.close();
