@@ -28,6 +28,8 @@ for(const {id,comingSoon,entryOnly} of catalog){
       await spectator.goto('/?watch='+code);
       await expect(spectator.locator('.room-code')).toBeVisible();
       await spectator.evaluate(({count,setupItems,places})=>{
+        const cues=[];
+        playOpeningCue=()=>cues.push(performance.now());
         const visible=node=>getComputedStyle(node).visibility==='visible';
         const seats=new Map(),pieces=new Map();
         let sawEmptyRoster=false, setupBeforeRoster=false;
@@ -45,7 +47,7 @@ for(const {id,comingSoon,entryOnly} of catalog){
             if(id&&!pieces.has(id))pieces.set(id,performance.now());
           }
           if(seats.size===count&&(places?pieces.size===count:setup.length)){
-            window.openingObservation={sawEmptyRoster,setupBeforeRoster,seats:[...seats],pieces:[...pieces]};
+            window.openingObservation={sawEmptyRoster,setupBeforeRoster,seats:[...seats],pieces:[...pieces],cues};
             cancelAnimationFrame(frame);
           }
         };
@@ -59,6 +61,8 @@ for(const {id,comingSoon,entryOnly} of catalog){
       expect(result.sawEmptyRoster).toBe(true);
       expect(result.setupBeforeRoster).toBe(false);
       expect(result.seats.map(([id])=>id)).toEqual(expected);
+      expect(result.cues).toHaveLength(expected.length);
+      result.seats.forEach(([,time], index)=>expect(Math.abs(time-result.cues[index])).toBeLessThan(180));
       for(const entries of [result.seats,result.pieces]){
         for(let index=1;index<entries.length;index++)expect(entries[index][1]-entries[index-1][1]).toBeGreaterThan(80);
       }

@@ -390,7 +390,7 @@ let lastRoom = null;
 try { lastRoom = JSON.parse(localStorage.getItem('mikebox-last-room')); } catch {}
 let userChoseLibrary = false;
 const requestedGame = params.has('game') ? gameDefinition(params.get('game')) : null;
-let selectedGame = requestedGame && !requestedGame.comingSoon ? requestedGame.id : null;
+let selectedGame = requestedGame && (!requestedGame.comingSoon||requestedGame.entryOnly) ? requestedGame.id : null;
 let roomPage=0;
 let dashboardViewKey=null, dashboardTransition=null,dashboardChanging=false;
 function animateDashboardTiles() {
@@ -630,7 +630,7 @@ function renderHome() {
   if (!selectedGame) {
     app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div>
       <div class="game-library-frame">
-        <section class="simple-home game-library" aria-label="Choose a game">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}${g.comingSoon?'<small>Coming Soon</small>':''}</h2></button>`).join('')}</section>
+        <section class="simple-home game-library" aria-label="Choose a game">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}${g.comingSoon?'<small>Coming Soon</small>':''}</h2></button>`).join('')}</section>
         <button class="game-scroll previous" data-action="games-previous" aria-label="Previous games">${icon('arrow',17)}</button>
         <button class="game-scroll next" data-action="games-next" aria-label="Next games">${icon('arrow',17)}</button>
       </div>`;
@@ -1725,9 +1725,59 @@ new MutationObserver(()=>{
 }).observe(app,{childList:true,subtree:true});
 
 const openingReveals=new Map();
+let openingCueKey, openingCueGame;
+const openingCueTimers=[];
+const playedOpeningCues=new Set();
+
+function playOpeningCue(){
+  if (!roomVoice.soundOn || audioContext?.state !== 'running') return;
+  const duration=.25;
+  const buffer=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*duration),audioContext.sampleRate);
+  const samples=buffer.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+  const source=audioContext.createBufferSource(), filter=audioContext.createBiquadFilter(), gain=audioContext.createGain();
+  const start=audioContext.currentTime;
+  source.buffer=buffer;
+  filter.type='bandpass';
+  filter.Q.value=1.5;
+  filter.frequency.setValueAtTime(480,start);
+  filter.frequency.exponentialRampToValueAtTime(1850,start+.09);
+  filter.frequency.exponentialRampToValueAtTime(650,start+duration);
+  gain.gain.setValueAtTime(.001,start);
+  gain.gain.linearRampToValueAtTime(.23,start+.055);
+  gain.gain.exponentialRampToValueAtTime(.001,start+duration);
+  source.connect(filter).connect(gain).connect(soundOutput);
+  source.start(start);
+  source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+}
+
+function syncOpeningCues(opening){
+  const gameId=opening ? state.game.id : null;
+  const key=opening ? JSON.stringify([gameId,opening.startedAt,opening.pausedAt]) : null;
+  if(key===openingCueKey)return;
+  openingCueKey=key;
+  openingCueTimers.splice(0).forEach(clearTimeout);
+  if(!opening)return;
+  if(openingCueGame!==gameId){
+    openingCueGame=gameId;
+    playedOpeningCues.clear();
+  }
+  if(opening.pausedAt)return;
+  const elapsed=Date.now()+serverClockOffset-opening.startedAt;
+  state.players.forEach((player,index)=>{
+    const delay=opening.reveal.lead+index*opening.reveal.step-elapsed;
+    if(delay < -50 || playedOpeningCues.has(player.id))return;
+    openingCueTimers.push(setTimeout(()=>{
+      playedOpeningCues.add(player.id);
+      playOpeningCue();
+    },Math.max(0,delay)));
+  });
+}
+
 function syncOpeningReveal(){
   const opening=state?.opening,reveal=opening?.reveal;
   const waiting=reveal&&opening.phase==='waiting';
+  syncOpeningCues(waiting ? opening : null);
   app.toggleAttribute('data-revealing-players',!!waiting);
   if(!reveal&&!openingReveals.size)return;
   const targets=new Map();

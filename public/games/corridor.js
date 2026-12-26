@@ -53,7 +53,9 @@
       return move ? `<button class="corridor-cell corridor-step" ${style} data-corridor-move="${actionKey(move)}" aria-label="Move to ${coordinate}" ${busy ? 'disabled' : ''}></button>`
         : `<div class="corridor-cell" ${style}>${pawn}</div>`;
     }).join('');
-    const walls = g.walls.map(w => `<i class="corridor-wall ${w.orientation}" style="${position(w.row,w.col)};--wall-color:${seatColor(w.playerId)}" aria-hidden="true"></i>`).join('');
+    const wall = (w, playerId, preview = false) => `<i class="corridor-wall ${w.orientation}${preview ? ' corridor-wall-preview' : ''}" style="${position(w.row,w.col)};--wall-color:${seatColor(playerId)}" aria-hidden="true"></i>`;
+    const walls = g.walls.map(w => wall(w,w.playerId)).join('');
+    const preview = mine && selected?.type === 'wall' ? wall(selected,self.id,true) : '';
     const wallMode = mode !== 'advance';
     const ownWalls = self ? `<div class="corridor-wall-controls">
       ${pass ? `<button class="rail-button" data-corridor-move="${actionKey(pass)}"><small>Pass</small></button>` :
@@ -65,9 +67,9 @@
       `<button class="corridor-wall-target ${mode} ${actionKey(m) === pending ? 'chosen' : ''}" style="${position(m.row,m.col)}"
         data-corridor-move="${actionKey(m)}" aria-label="Preview ${mode} wall at ${'ABCDEFGH'[m.col]}${m.row + 1}" aria-pressed="${actionKey(m) === pending}"></button>`).join('') : '';
     const actions = mine && selected ? `<button class="rail-button" data-corridor-confirm ${busy ? 'disabled' : ''}><small>Place</small></button>` : '';
-    app.innerHTML = `<section class="game-page corridor-game" aria-label="Corridor game" style="--preview-wall:${self ? seatColor(self.id) : 'currentColor'}">
+    app.innerHTML = `<section class="game-page corridor-game" aria-label="Corridor game">
       <div class="corridor-table player-roster">${roster}<div class="corridor-board" aria-label="Nine by nine board">
-        <div class="corridor-tiles">${tiles}</div>${walls}${wallMoves}</div></div>
+        <div class="corridor-tiles">${tiles}</div>${walls}${wallMoves}${preview}</div></div>
       <p class="corridor-status" role="status">${status}</p>
       ${ownWalls}
       ${cardActionRail(actions, { sort: false })}

@@ -83,12 +83,14 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await expect(active.getByRole('button', { name: 'Preview vertical wall at D4' })).toHaveAttribute('aria-pressed', 'true');
     await active.getByRole('button', { name: 'Preview vertical wall at E5' }).click();
     await expect(active.getByRole('button', { name: 'Preview vertical wall at E5' })).toHaveAttribute('aria-pressed', 'true');
+    const previewFinish = await active.locator('.corridor-wall-preview').evaluate(wall => getComputedStyle(wall).background);
     await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
     const wallSound = active.waitForResponse(response => response.url().endsWith('/sounds/corridor-wall.mp3'));
     await active.getByRole('button', { name: 'Place', exact: true }).click();
     expect((await wallSound).ok()).toBe(true);
     await expect(spectator.locator('.corridor-wall.vertical')).toHaveCount(1);
     await expect(spectator.locator('.corridor-wall.vertical')).toHaveCSS('background-image', /repeating-linear-gradient/);
+    await expect(spectator.locator('.corridor-wall.vertical')).toHaveCSS('background', previewFinish);
     await expect(spectator.getByRole('img', { name: /: 8 walls$/ })).toBeVisible();
     await expect(active.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(8);
     await next.getByRole('button', { name: 'Place wall', exact: true }).click();

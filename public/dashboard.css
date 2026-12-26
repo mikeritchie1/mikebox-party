@@ -10,14 +10,22 @@ body .simple-home.game-library>.game-tile h2{position:absolute;z-index:2;inset:a
 .game-library>.game-tile:focus-visible{outline:3px solid #224a3c;outline-offset:5px}
 @media(hover:hover){.game-library>.game-tile:hover .game-cover{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){.game-library .game-cover{transition:none}}
-.game-library-frame {
-  --peek: 18px;
+#app:has(.game-library-frame) {
+  --library-viewport: 100dvw;
+  --rail-width: 60px;
+  --rail-height: 58px;
+  --rail-gap: 6px;
   --library-gap: min(10px,var(--dashboard-gap));
   --library-columns: 4;
   --library-rows: 2;
-  position: relative;
-  width: var(--dashboard-width);
+}
+body:not(.in-game):not(.in-lobby) #app:has(.game-library-frame) > :is(.game-library-frame,.game-picker-top) {
+  width: min(var(--dashboard-width),calc((var(--library-viewport) - 2*(var(--rail-width) + var(--rail-gap) + var(--library-gap) + 4px)) / (1 + .4 / var(--library-columns))));
   margin-inline: auto;
+}
+.game-library-frame {position:relative;container-type:inline-size}
+.game-library-frame > * {
+  --peek: calc(var(--library-gap) + (100cqw - (var(--library-columns) - 1)*var(--library-gap)) / (5*var(--library-columns)));
 }
 body:not(.in-game):not(.in-lobby) #app .game-library-frame .game-library {
   display: grid;
@@ -45,9 +53,9 @@ body .simple-home.game-library>.werewolf-tile h2 {font-size:clamp(9px,6.5cqw,23p
   position: absolute;
   z-index: 4;
   top: 50%;
-  width: 29px;
-  height: 34px;
-  min-height: 34px;
+  width: var(--rail-width);
+  height: var(--rail-height);
+  min-height: var(--rail-height);
   border: 1px solid #dfd8c7;
   border-radius: 8px;
   color: #28392e;
@@ -55,25 +63,33 @@ body .simple-home.game-library>.werewolf-tile h2 {font-size:clamp(9px,6.5cqw,23p
   box-shadow: 0 2px 8px #28231935;
   transform: translateY(-50%);
 }
-.game-scroll.previous {left: -15px}
+.game-scroll.previous {right:calc(100% + var(--peek) + var(--rail-gap))}
 .game-scroll.previous svg {rotate: 180deg}
-.game-scroll.next {right: -15px}
+.game-scroll.next {left:calc(100% + var(--peek) + var(--rail-gap))}
+.game-scroll svg {width:23px;height:23px}
 .game-library-frame[data-previous] .previous,.game-library-frame[data-next] .next {display: grid}
 @media (max-width:900px) {
-  .game-library-frame {--peek: 10px;--library-gap: 5px}
+  #app:has(.game-library-frame) {--library-gap:5px}
   body .game-library-frame .game-tile {
     aspect-ratio: auto;
-    height: min(calc((100dvw - var(--dashboard-gutter)*2 - var(--library-gap)*(var(--library-columns) - 1))/var(--library-columns)),calc((100dvh - var(--dashboard-overhead) - var(--library-gap)*(var(--library-rows) - 1))/var(--library-rows)));
+    height: min(calc((100cqw - var(--library-gap)*(var(--library-columns) - 1))/var(--library-columns)),calc((100dvh - var(--dashboard-overhead) - var(--library-gap)*(var(--library-rows) - 1))/var(--library-rows)));
   }
-  .game-scroll.previous {left: -9px}
-  .game-scroll.next {right: -9px}
 }
 @media (max-width:900px) and (orientation:portrait) {
-  .game-library-frame {--library-columns:2;--library-rows:4}
+  #app:has(.game-library-frame) {--library-columns:2;--library-rows:4}
 }
 @media (max-width:900px), (max-height:540px) {
-  body.phone-device .game-library-frame {--library-columns:4;--library-rows:2}
+  body.phone-device #app:has(.game-library-frame) {--library-columns:4;--library-rows:2}
   body.phone-device .game-library-frame .game-tile {height:auto;aspect-ratio:1}
+}
+@media (max-width:1100px) and (orientation:portrait) {
+  body.phone-device #app:has(.game-library-frame) {--library-viewport:100dvh;--rail-width:52px;--rail-height:48px}
+}
+@media (orientation:landscape) and (max-height:540px) {
+  #app:has(.game-library-frame) {--rail-width:52px;--rail-height:48px}
+}
+@media (min-width:1000px) and (min-height:600px) {
+  body:not(.phone-device) #app:has(.game-library-frame) {--rail-width:76px;--rail-height:68px}
 }
 @media(orientation:portrait) and (max-width:650px){
  body:not(.in-game):not(.in-lobby){--dashboard-gap:8px}

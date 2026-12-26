@@ -25,6 +25,8 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await spectator.goto(`${base}/?watch=${code}`);
     await expect(spectator.locator('.room-code')).toBeVisible();
     await spectator.evaluate(() => {
+      window.entranceCueCount = 0;
+      playOpeningCue = () => { window.entranceCueCount++; };
       window.paperDealSeen = false;
       const observer = new MutationObserver(() => {
         if (document.querySelector('.calendar-flying-slip')) {
@@ -37,6 +39,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     for (const page of pages.slice(0, 4)) await page.getByRole('button', { name: 'Ready', exact: true }).click();
     await host.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect.poll(() => spectator.evaluate(() => window.paperDealSeen)).toBe(true);
+    expect(await spectator.evaluate(() => window.entranceCueCount)).toBe(4);
     await expect(spectator.locator('.calendar-spectator .calendar-team h2')).toHaveText([/Team Red/, /Team Blue/]);
     await expect(spectator.getByLabel('Slips in deck')).toHaveText('0', { timeout: 5000 });
     for (const [index, page] of pages.slice(0, 4).entries()) {
