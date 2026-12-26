@@ -683,7 +683,7 @@ function lobbySeat(player, slot) {
   const join = state.spectating;
   return `<div class="empty-seat-slot" data-slot="${slot}">
     ${state.selfMemberId ? `<button data-action="move-slot" data-slot="${slot}" aria-label="${join ? 'Join' : 'Move to'} empty slot ${slot+1}">${join ? 'Join slot' : 'Move slot'}</button>` : ''}
-    ${host() ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">+ Add bot</button>` : ''}
+    ${host() && state.gameId!=='calendar' ? `<button data-action="bot" data-slot="${slot}" aria-label="Add bot to empty slot ${slot+1}">+ Add bot</button>` : ''}
   </div>`;
 }
 function renderLobby() {
@@ -1578,6 +1578,7 @@ const cardTurnLabel=value=>value===null?'No time limit':value==='default'?'Defau
 const turnChoicesForGame=()=>state.gameId==='shithead'?shitheadTurnChoices:cardTurnChoices;
 function cardTurnOptions(){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-action="card-time-minus" aria-label="Previous turn duration" ${!host()||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${cardTurnLabel(choices[index])}</output><button data-action="card-time-plus" aria-label="Next turn duration" ${!host()||index===choices.length-1?'disabled':''}>&#8250;</button></div>`;}
 const gameScreens={
+  calendar:{lobbyOptions:()=>'<p>Two teams · Three rounds · 30-second turns</p>',render:()=>renderCalendarGame(),rules:()=>openModal(window.CalendarGame.help()),unmount:()=>window.CalendarGame.unmount()},
   corridor:{lobbyOptions:()=>cardTurnOptions()+window.CorridorGame.lobbyOptions(state,host()),render:()=>renderCorridorGame(),rules:()=>openModal(window.CorridorGame.help())},
   'card-table':{
     lobbyOptions:()=>window.CardTableGame.lobbyOptions(state,host()),
@@ -1594,6 +1595,20 @@ function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
+function renderCalendarGame(){
+  document.body.classList.add('in-game');
+  document.body.classList.toggle('tv-mode',!state.selfId);
+  document.body.classList.remove('hand-only');
+  renderBrand(true);
+  let controls=document.querySelector('.game-header-controls');
+  if(!controls){
+    controls=document.createElement('div');
+    controls.className='game-header-controls';
+    siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
+  }
+  controls.innerHTML=gameHeaderActions();
+  window.CalendarGame.render({app,state,request,esc,avatar,toast,resultWindow,reactionPicker,offset:serverClockOffset});
+}
 function renderCorridorGame(){
   document.body.classList.add('in-game');
   document.body.classList.toggle('tv-mode', !state.selfId);

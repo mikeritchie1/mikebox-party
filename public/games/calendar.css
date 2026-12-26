@@ -1,0 +1,124 @@
+body.in-game #app .calendar-game {
+  display: grid;
+  grid-template: auto / minmax(0, 1fr) minmax(180px, 290px);
+  align-content: start;
+  gap: 18px;
+  padding: 20px clamp(54px, 8vw, 100px) 24px 20px;
+  overflow: auto;
+  color: #fff7dc;
+  background: radial-gradient(ellipse at 45% 30%, #366f5e, #18392f 80%);
+}
+.calendar-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 8px;
+  text-align: center;
+}
+.calendar-stage h1 {font-family: Georgia, serif; font-size: clamp(25px, 5vw, 48px)}
+.calendar-teams {display: grid; gap: 12px; align-content: center}
+.calendar-team {
+  border: 1px solid #f3b8a680;
+  border-radius: 15px;
+  padding: 12px;
+  background: #533734;
+}
+.calendar-team:nth-child(2) {background: #154740; border-color: #8adac280}
+.calendar-team h2 {display: flex; justify-content: space-between; font-size: 16px}
+.calendar-roster {display: grid; gap: 5px; margin-top: 8px}
+body.in-game .calendar-seat.opponent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  min-width: 0;
+  max-width: 100%;
+  background: transparent;
+}
+.calendar-seat strong {overflow-wrap: anywhere}
+.calendar-stack {margin-top: 8px; color: #ffdf97}
+.calendar-stack i {
+  display: inline-block;
+  width: 18px;
+  height: 11px;
+  margin-right: 8px;
+  background: #fff3d5;
+  box-shadow: 2px 2px #d6b989, 4px 4px #ae8d60;
+  transform: rotate(-8deg);
+}
+.calendar-bowl-area {position: relative; margin: 10px; width: 146px; perspective: 320px}
+.calendar-bowl-slips {
+  position: absolute;
+  inset: -8px auto auto 53px;
+  width: 27px;
+  height: 15px;
+  transform: rotate(-12deg);
+  background: #fff3d5;
+  box-shadow: 20px 6px #d6b989, -17px 3px #e6cca2;
+}
+.calendar-bowl {
+  position: relative;
+  height: 67px;
+  border-radius: 12px 12px 49% 49%;
+  background: radial-gradient(circle, #123a35 2px, transparent 2.6px) 0 4px / 14px 13px,
+    linear-gradient(#77d2bd, #2e8b7a 55%, #24685d);
+  border-top: 7px solid #a3e1cf;
+  box-shadow: inset 0 -10px #17473d44, 0 9px 12px #0b221c88;
+}
+.calendar-bowl::before, .calendar-bowl::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  width: 18px;
+  height: 15px;
+  border: 4px solid #75c6b0;
+  border-radius: 10px;
+  z-index: -1;
+}
+.calendar-bowl::before {left: -17px}
+.calendar-bowl::after {right: -17px}
+.calendar-slip {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 380px);
+  padding: 16px 18px 23px;
+  background: repeating-linear-gradient(#fff9e7 0 23px, #dfdfce 23px 24px);
+  color: #273930;
+  clip-path: polygon(0 0,100% 0,100% 96%,93% 99%,86% 96%,77% 100%,70% 97%,62% 99%,56% 96%,48% 100%,41% 97%,33% 100%,25% 96%,17% 99%,8% 96%,0 100%);
+}
+.calendar-slip input {font-size: 16px}
+.calendar-controls {display: flex; justify-content: center; gap: 8px}
+.calendar-clue {font: 700 clamp(19px, 4vw, 31px) Georgia, serif; overflow-wrap: anywhere}
+.calendar-clock {font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums}
+.calendar-scores {border-collapse: collapse; margin: 8px auto; font-size: 14px}
+.calendar-scores :is(th,td) {padding: 6px 10px; border-bottom: 1px solid #94998975}
+.calendar-game .game-result-content {background: #fff3d5; color: #273930}
+.calendar-fold {position: absolute; left: 58px; top: 7px; width: 30px; height: 19px; background: #fff4d7; opacity: 0}
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-fold {animation: calendar-fold-in .65s ease-in both}
+  .calendar-fold:nth-child(2) {animation-delay: .16s; left: 45px}
+  .calendar-fold:nth-child(3) {animation-delay: .32s; left: 72px}
+  .calendar-shake {animation: calendar-shuffle .32s ease-in-out 4}
+  .calendar-shake.calendar-first-shuffle {animation-delay: .95s}
+  .calendar-draw, .calendar-land {animation: calendar-paper-out .28s ease-out}
+}
+@keyframes calendar-fold-in {
+  0% {opacity: 1; transform: translateY(-68px) rotate(-14deg) scale(2)}
+  48% {transform: translateY(-40px) rotateX(55deg) scale(1)}
+  83% {opacity: 1}
+  100% {opacity: 0; transform: translateY(19px) rotate(22deg) scale(.6)}
+}
+@keyframes calendar-shuffle {
+  25% {transform: translateX(-9px) rotate(-8deg)}
+  75% {transform: translateX(9px) rotate(8deg)}
+}
+@keyframes calendar-paper-out {
+  from {opacity: 0; transform: translateY(-12px) scale(.84)}
+}
+@media (max-width: 650px) {
+  body.in-game #app .calendar-game {grid-template: auto auto / minmax(0, 1fr); padding-left: 10px}
+  .calendar-teams {grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px}
+  .calendar-team {padding: 8px}
+}

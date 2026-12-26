@@ -4,6 +4,7 @@ import * as pandemic from './pandemic.js';
 import * as loveLetter from './love-letter.js';
 import * as shithead from './shithead.js';
 import * as corridor from './corridor.js';
+import * as calendar from './calendar.js';
 import * as cardTable from './card-table.js';
 
 // Each game owns its engine. Rooms, sessions, profiles and the lobby stay shared.
@@ -17,6 +18,7 @@ export const games = {
   pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true},
   shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS},
   corridor:{id:'corridor',title:'Corridor',symbol:'\u25a6',minimumPlayers:2,maxPlayers:4,...corridor,defaults:corridor.DEFAULT_OPTIONS,canDeal:()=>true},
+  calendar:{id:'calendar',title:'Calendar',symbol:'\u25a4',minimumPlayers:4,...calendar,defaults:calendar.DEFAULT_OPTIONS},
   'card-table': {id:'card-table',title:'Slay the Spire',comingSoon:true,symbol:'\u2666',minimumPlayers:2,...cardTable,defaults:cardTable.DEFAULT_OPTIONS}
 };
 export function getGame(id='durak') { if(!Object.hasOwn(games,id))throw new Error('Unknown game.');return games[id]; }

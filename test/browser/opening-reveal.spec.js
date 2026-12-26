@@ -11,7 +11,7 @@ const setupItems={
 };
 
 for(const {id,comingSoon} of catalog){
-  if(comingSoon)continue;
+  if(comingSoon||id==='calendar')continue;
   test(`${id} reveals the roster in slot order before setup`,async({page:host,browser,baseURL})=>{
     const context=await browser.newContext({baseURL});
     try{

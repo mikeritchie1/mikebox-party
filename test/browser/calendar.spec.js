@@ -1,0 +1,75 @@
+import { test, expect } from '@playwright/test';
+import { createPartyServer } from '../../server.js';
+
+test('Calendar keeps clues private, rotates teams and scores the same slips across three rounds', async ({ browser }) => {
+  test.setTimeout(60000);
+  const party = createPartyServer({ timerScale: .15 });
+  await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${party.http.address().port}`;
+  const contexts = await Promise.all(Array.from({ length: 5 }, (_, index) => browser.newContext({
+    reducedMotion: 'reduce',
+    ...(index === 1 ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {})
+  })));
+  try {
+    const pages = await Promise.all(contexts.map(context => context.newPage()));
+    const [host, guest, next, last, spectator] = pages;
+    await host.goto(base);
+    await host.getByRole('button', { name: 'Calendar', exact: true }).click();
+    await host.getByRole('button', { name: 'Host game' }).click();
+    const code = await host.locator('.room-code').innerText();
+    for (const [index, page] of [guest, next, last].entries()) {
+      await page.goto(`${base}/?room=${code}`);
+      await page.locator('#join-name').fill('Guest ' + index);
+      await page.getByRole('dialog').getByRole('button', { name: 'Join', exact: true }).click();
+    }
+    await spectator.goto(`${base}/?watch=${code}`);
+    await expect(spectator.locator('.room-code')).toBeVisible();
+    for (const page of pages.slice(0, 4)) await page.getByRole('button', { name: 'Ready', exact: true }).click();
+    await host.getByRole('button', { name: 'Play game', exact: true }).click();
+    for (const [index, page] of pages.slice(0, 4).entries()) {
+      for (let slip = 0; slip < 3; slip++) {
+        await page.getByLabel('Type a word or phrase').fill(`Secret ${index}-${slip}`);
+        await page.getByRole('button', { name: slip === 2 ? 'Ready' : 'Next', exact: true }).click();
+      }
+      await expect(page.locator('#calendar-word')).toHaveCount(0);
+    }
+    await host.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(host.locator('.calendar-clue')).toContainText('Secret');
+    const deadline = await host.evaluate(() => state.game.timer.endsAt);
+    for (const page of pages.slice(1)) {
+      await expect(page.locator('.calendar-clock')).toBeVisible();
+      expect(await page.evaluate(() => JSON.stringify(state.game))).not.toContain('Secret');
+    }
+    await host.getByRole('button', { name: 'Correct', exact: true }).click();
+    await expect.poll(() => host.evaluate(() => state.game.remaining)).toBe(11);
+    expect(await host.evaluate(() => state.game.timer.endsAt)).toBe(deadline);
+    await expect(guest.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 8000 });
+    const collect = async page => {
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
+      await expect(page.locator('.calendar-clue')).toBeVisible();
+      return page.evaluate(async () => {
+        const seen = [];
+        while (state.game.phase === 'turn') {
+          const { id: gameId, activity, clue } = state.game;
+          seen.push(clue.id);
+          await request('move', { type: 'correct', gameId, activity, slipId: clue.id });
+        }
+        return seen;
+      });
+    };
+    const roundOne = await collect(guest);
+    expect(roundOne).toHaveLength(11);
+    await expect(spectator.locator('.calendar-scores tfoot td')).toHaveText(['1', '11']);
+    await guest.getByRole('button', { name: 'Next round' }).click();
+    const roundTwo = await collect(next);
+    expect(new Set(roundTwo).size).toBe(12);
+    expect(roundTwo).toEqual(expect.arrayContaining(roundOne));
+    await next.getByRole('button', { name: 'Next round' }).click();
+    expect(await collect(last)).toEqual(expect.arrayContaining(roundTwo));
+    await expect(spectator.getByRole('heading', { name: 'Team Teal wins!' })).toBeVisible();
+    await expect(spectator.locator('.calendar-scores tfoot td')).toHaveText(['13', '23']);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+    await party.close();
+  }
+});

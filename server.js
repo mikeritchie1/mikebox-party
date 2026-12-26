@@ -66,6 +66,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   clientAssets.push('games/shithead.js','games/shithead.css','dashboard.css',...['durak','shithead','drawing','pandemic'].map(id=>`images/games/${id}.webp`));
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');
   clientAssets.push('games/corridor.js','games/corridor.css','images/games/corridor.webp');
+  clientAssets.push('games/calendar.js','games/calendar.css','images/games/calendar.webp');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
   clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3','sounds/reaction.mp3','sounds/corridor-advance.mp3','sounds/corridor-wall.mp3');
@@ -261,6 +262,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       room.botTimer.unref();
       return;
     }
+    if (!gameEngine.botAction) return;
     const actor = room.game.players[room.game.actor]?.id;
     const id = [actor,...room.game.players.map(p=>p.id)].find(id=>room.players.find(p=>p.id===id)?.bot&&!(room.gameId==='shithead'&&room.game.phase==='planning'&&room.game.players.find(p=>p.id===id)?.ready)&&gameEngine.legalActions(room.game,id).length);
     if (!id) return;
@@ -608,6 +610,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('add-bot', data => {
       const { room } = current(true);
+      if (room.gameId === 'calendar') throw new Error('Calendar uses human players.');
       if (room.status !== 'lobby') throw new Error('Add bots in the lobby.');
       if (room.players.length >= capacity(room)) throw new Error(`Your room already has ${capacity(room)} players.`);
       const slot = openSlot(room, data.slot);
@@ -637,6 +640,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     });
     on('replace-bot', data => {
       const { room, player:hostPlayer } = current(true);
+      if (room.gameId === 'calendar') throw new Error('Calendar uses human players.');
       drawingParticipant(room,hostPlayer);
       const player = room.players.find(p => p.id === data.id);
       if (!player || player.bot || player.socketId || room.status !== 'playing') throw new Error('Only an offline player in a game can be replaced.');
