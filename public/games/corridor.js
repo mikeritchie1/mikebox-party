@@ -1,7 +1,22 @@
 ﻿window.CorridorGame = (() => {
-  let context, turn, mode = 'advance', pending, busy = false;
+  let context, turn, handWall, orientation, pending, busy = false;
   const position = (row, col) => `--row:${row};--col:${col}`;
   const actionKey = move => `${move.type}:${move.row}:${move.col}:${move.orientation || ''}`;
+
+  function flyWall(source, wall) {
+    if (!source || !wall || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const target = context.rect(wall);
+    if (!target?.w || !target.h) return;
+    const x = source.x + source.w / 2 - target.x - target.w / 2;
+    const y = source.y + source.h / 2 - target.y - target.h / 2;
+    const turned = (source.w > source.h) !== (target.w > target.h);
+    const width = turned ? source.h : source.w;
+    const height = turned ? source.w : source.h;
+    wall.animate([
+      { translate: `${x}px ${y}px`, rotate: turned ? '90deg' : '0deg', scale: `${width / target.w} ${height / target.h}` },
+      { translate: '0 0', rotate: '0deg', scale: '1' }
+    ], { duration: 360, easing: 'cubic-bezier(.22,.75,.27,1)' });
+  }
 
   function lobbyOptions(state, host) {
     const walls = state.options.startingWalls;
@@ -20,21 +35,28 @@
   }
 
   function render(next, focusSelector) {
+    const previous = context?.state.game;
     context = next;
     const { app, state, avatar, esc, seatColor, timerBar, host, cardActionRail, resultWindow, resultPeople } = next;
     const g = state.game, key = `${g.id}:${g.activity}:${state.selfId}`;
-    if (turn !== key) { turn = key; mode = 'advance'; pending = null; }
+    const addedWall = previous?.id === g.id && g.walls.length === previous.walls.length + 1 ? g.walls.at(-1) : null;
+    const remoteSupply = addedWall && addedWall.playerId !== state.selfId &&
+      app.querySelector(`[data-player-id="${CSS.escape(addedWall.playerId)}"] .corridor-wall-pieces i:last-child`);
+    const remoteSource = next.rect(remoteSupply);
+    if (turn !== key) { turn = key; handWall = null; orientation = 'horizontal'; pending = null; }
     const actor = g.players.find(p => p.id === g.actorId);
     const mine = g.actorId === state.selfId && !g.finished && !state.paused && !state.opening;
-    const selected = g.legal.find(m => actionKey(m) === pending);
+    const wallMode = handWall != null;
+    const selected = pending && g.legal.find(m => actionKey(m) === actionKey(pending));
     const pass = mine && g.legal.find(m => m.type === 'pass');
     const canWall = mine && g.legal.some(m => m.type === 'wall');
-    const moves = new Map((mine && mode === 'advance' ? g.legal : []).filter(m => m.type === 'advance')
+    const moves = new Map((mine && !wallMode ? g.legal : []).filter(m => m.type === 'advance')
       .map(m => [m.row * 9 + m.col, m]));
     const pawns = new Map(g.players.map(p => [p.row * 9 + p.col, p]));
     const status = state.opening ? (state.opening.phase === 'placing' ? 'Placing pawns' : 'Players taking their seats') :
-      pass ? 'Your pawn is blocked. Pass to the next player.' : g.finished ? 'Game over' : !mine ? `${esc(actor.name)}’s turn` : mode === 'advance' ?
-      'Your turn · Choose a highlighted square' : selected ? 'Your turn · Confirm your wall' : 'Your turn · Choose a wall position';
+      pass ? 'Your pawn is blocked. Pass to the next player.' : g.finished ? 'Game over' : !mine ? `${esc(actor.name)}’s turn` : !wallMode ?
+      'Your turn · Choose a highlighted square' : selected ? 'Your turn · Confirm your wall' :
+        pending ? 'Your turn · Choose a legal wall position' : 'Your turn · Choose a wall position';
     const self = g.players.find(p => p.id === state.selfId);
     const roster = g.players.filter(p => p !== self).map(p => {
       const index = state.players.findIndex(s => s.id === p.id), seat = state.players[index];
@@ -53,20 +75,20 @@
       return move ? `<button class="corridor-cell corridor-step" ${style} data-corridor-move="${actionKey(move)}" aria-label="Move to ${coordinate}" ${busy ? 'disabled' : ''}></button>`
         : `<div class="corridor-cell" ${style}>${pawn}</div>`;
     }).join('');
-    const wall = (w, playerId, preview = false) => `<i class="corridor-wall ${w.orientation}${preview ? ' corridor-wall-preview' : ''}" style="${position(w.row,w.col)};--wall-color:${seatColor(playerId)}" aria-hidden="true"></i>`;
+    const wall = (w, playerId, classes = '') => `<i class="corridor-wall corridor-wood ${w.orientation} ${classes}" style="${position(w.row,w.col)};--wood-stain:${seatColor(playerId)}" aria-hidden="true"></i>`;
     const walls = g.walls.map(w => wall(w,w.playerId)).join('');
-    const preview = mine && selected?.type === 'wall' ? wall(selected,self.id,true) : '';
-    const wallMode = mode !== 'advance';
-    const ownWalls = self ? `<div class="corridor-wall-controls">
-      ${pass ? `<button class="rail-button" data-corridor-move="${actionKey(pass)}"><small>Pass</small></button>` :
-        `<button class="rail-button" data-corridor-mode="toggle" aria-pressed="${wallMode}" ${canWall ? '' : 'disabled'}><small>Place wall</small></button>`}
-      <div class="corridor-own-walls" style="--seat-color:${seatColor(self.id)}">${wallSupply(self, 'Your supply')}${timerBar(self.id)}</div>
-      <button class="rail-button" data-corridor-mode="rotate" aria-label="Rotate wall" ${mine && wallMode ? '' : 'disabled'}><small>Rotate wall</small></button>
-    </div>` : '';
-    const wallMoves = mine && mode !== 'advance' ? g.legal.filter(m => m.orientation === mode).map(m =>
-      `<button class="corridor-wall-target ${mode} ${actionKey(m) === pending ? 'chosen' : ''}" style="${position(m.row,m.col)}"
-        data-corridor-move="${actionKey(m)}" aria-label="Preview ${mode} wall at ${'ABCDEFGH'[m.col]}${m.row + 1}" aria-pressed="${actionKey(m) === pending}"></button>`).join('') : '';
-    const actions = mine && selected ? `<button class="rail-button" data-corridor-confirm ${busy ? 'disabled' : ''}><small>Place</small></button>` : '';
+    const preview = mine && pending ? wall(pending,self.id,`corridor-wall-preview${selected ? '' : ' invalid'}`) : '';
+    const ownWalls = self ? `<div class="corridor-own-walls" style="--wood-stain:${seatColor(self.id)}">
+      <div class="corridor-hand" role="group" aria-label="Your supply: ${self.walls} walls">
+        ${Array.from({ length: self.walls }, (_, index) => `<button class="corridor-hand-wall" data-corridor-hand="${index}" aria-label="Wall ${index + 1}" aria-pressed="${handWall === index}" ${canWall ? '' : 'disabled'}>
+          <i class="corridor-wood${mine && pending && handWall === index ? ' is-on-board' : ''}" aria-hidden="true"></i></button>`).join('')}
+      </div>${timerBar(self.id)}</div>` : '';
+    const wallMoves = mine && wallMode ? g.legal.filter(m => m.orientation === orientation).map(m =>
+      `<button class="corridor-wall-target ${m === selected ? 'chosen' : ''}" style="${position(m.row,m.col)}"
+        data-corridor-move="${actionKey(m)}" aria-label="Preview ${orientation} wall at ${'ABCDEFGH'[m.col]}${m.row + 1}" aria-pressed="${m === selected}"></button>`).join('') : '';
+    const actions = mine && wallMode ? `<button class="rail-button" data-corridor-rotate aria-label="Rotate wall"><small>Rotate</small></button>
+      <button class="rail-button" data-corridor-confirm ${!selected || busy ? 'disabled' : ''}><small>Place</small></button>` :
+      pass ? `<button class="rail-button" data-corridor-move="${actionKey(pass)}"><small>Pass</small></button>` : '';
     app.innerHTML = `<section class="game-page corridor-game" aria-label="Corridor game">
       <div class="corridor-table player-roster">${roster}<div class="corridor-board" aria-label="Nine by nine board">
         <div class="corridor-tiles">${tiles}</div>${walls}${wallMoves}${preview}</div></div>
@@ -75,33 +97,37 @@
       ${cardActionRail(actions, { sort: false })}
       ${g.finished ? resultWindow(resultPeople([g.winner], 'wins!')) : ''}
     </section>`;
+    if (remoteSource) flyWall(remoteSource, app.querySelectorAll('.corridor-board > .corridor-wall')[g.walls.length - 1]);
     if (focusSelector) app.querySelector(focusSelector)?.focus({ preventScroll: true });
   }
 
   document.addEventListener('click', async event => {
-    const button = event.target.closest('[data-corridor-mode],[data-corridor-move],[data-corridor-confirm]');
+    const button = event.target.closest('[data-corridor-hand],[data-corridor-rotate],[data-corridor-move],[data-corridor-confirm]');
     if (!button || busy) return;
     const { state, request, toast } = context;
     if (state.paused || state.opening || state.game.actorId !== state.selfId) return;
-    if (button.dataset.corridorMode) {
-      const control = button.dataset.corridorMode;
-      if (control === 'rotate') {
-        const preview = state.game.legal.find(m => actionKey(m) === pending);
-        mode = mode === 'horizontal' ? 'vertical' : 'horizontal';
-        const rotated = preview && state.game.legal.find(m => m.orientation === mode && m.row === preview.row && m.col === preview.col);
-        pending = rotated ? actionKey(rotated) : null;
-      } else {
-        mode = mode === 'advance' ? 'horizontal' : 'advance';
-        pending = null;
-      }
-      render(context, `[data-corridor-mode="${control}"]`);
+    if (button.hasAttribute('data-corridor-rotate')) {
+      orientation = orientation === 'horizontal' ? 'vertical' : 'horizontal';
+      if (pending) pending = { ...pending, orientation };
+      render(context, '[data-corridor-rotate]');
       return;
     }
-    const move = state.game.legal.find(m => actionKey(m) === (button.dataset.corridorMove || pending));
+    if (button.dataset.corridorHand != null) {
+      const index = Number(button.dataset.corridorHand);
+      handWall = handWall === index ? null : index;
+      orientation = 'horizontal';
+      pending = null;
+      render(context, `[data-corridor-hand="${index}"]`);
+      return;
+    }
+    const move = state.game.legal.find(m => actionKey(m) === (button.dataset.corridorMove || (pending && actionKey(pending))));
     if (!move) return;
     if (move.type === 'wall' && button.dataset.corridorMove) {
-      pending = actionKey(move);
+      const { app, rect } = context;
+      const source = rect(app.querySelector('.corridor-wall-preview') || app.querySelector(`[data-corridor-hand="${handWall}"] i`));
+      pending = move;
       render(context, '[data-corridor-confirm]');
+      flyWall(source, app.querySelector('.corridor-wall-preview'));
       return;
     }
     busy = true;

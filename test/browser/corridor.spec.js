@@ -43,12 +43,20 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await spectator.goto('/?watch=' + code);
     await host.getByRole('button', { name: 'Ready', exact: true }).click();
     await guest.getByRole('button', { name: 'Ready', exact: true }).click();
+    await host.evaluate(() => {
+      window.pawnPlacementSounds = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer) window.pawnPlacementSounds.push(state.opening?.phase);
+        return start.apply(this, args);
+      };
+    });
     await host.getByRole('button', { name: 'Play game', exact: true }).click();
     for (const p of [host, guest, spectator]) {
       await expect(p.locator('.corridor-cell')).toHaveCount(81);
       await expect(p.locator('.corridor-pawn')).toHaveCount(2);
-      await expect(p.getByRole('img', { name: /: 9 walls$/ })).toHaveCount(2);
-      await expect(p.locator('.corridor-wall-pieces i')).toHaveCount(18);
+      await expect(p.getByLabel(/: 9 walls$/)).toHaveCount(2);
+      await expect(p.locator('.corridor-wall-pieces i, .corridor-hand-wall i')).toHaveCount(18);
       await expect(p.locator('.corridor-pawn')).toHaveText(['', '']);
       const pawnColors = await p.locator('.corridor-pawn').evaluateAll(pawns => pawns.map(pawn => {
         const probe = document.createElement('span');
@@ -62,22 +70,29 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     }
     for (const p of [host, guest]) {
       await expect(p.locator('.corridor-seat')).toHaveCount(1);
-      await expect(p.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(9);
+      await expect(p.locator('.corridor-hand-wall')).toHaveCount(9);
       const rightGap = await p.locator('.card-action-rail').evaluate(rail => innerWidth - rail.getBoundingClientRect().right);
       expect(rightGap).toBeLessThanOrEqual(25);
     }
     await expect(spectator.locator('.corridor-seat[data-turn-active] .avatar')).toHaveCSS('box-shadow', /rgb\(121, 216, 152\)/);
+    await expect.poll(() => host.evaluate(() => window.pawnPlacementSounds.filter(phase => phase === 'placing').length)).toBe(2);
     const hostTurn = await host.evaluate(() => state.game.actorId === state.selfId);
     const active = hostTurn ? host : guest, next = hostTurn ? guest : host;
-    const wallMode = active.getByRole('button', { name: 'Place wall', exact: true });
+    const wall = active.getByRole('button', { name: 'Wall 1', exact: true });
     const rotate = active.getByRole('button', { name: 'Rotate wall' });
-    await expect(rotate).toBeDisabled();
-    await wallMode.click();
+    const place = active.getByRole('button', { name: 'Place', exact: true });
+    await expect(rotate).toHaveCount(0);
+    await expect(wall.locator('i')).toHaveCSS('box-shadow', /rgb\(121, 216, 152\)/);
+    await wall.click();
+    await expect(wall).toHaveAttribute('aria-pressed', 'true');
     await expect(active.locator('.corridor-wall-target')).toHaveCount(64);
-    await wallMode.click();
+    await expect(place).toBeDisabled();
+    await rotate.click();
+    await expect(active.getByRole('button', { name: 'Preview vertical wall at D4' })).toBeVisible();
+    await wall.click();
     await expect(active.locator('.corridor-wall-target')).toHaveCount(0);
     await expect(active.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
-    await wallMode.click();
+    await wall.click();
     await active.getByRole('button', { name: 'Preview horizontal wall at D4' }).click();
     await rotate.click();
     await expect(active.getByRole('button', { name: 'Preview vertical wall at D4' })).toHaveAttribute('aria-pressed', 'true');
@@ -86,20 +101,31 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     const previewFinish = await active.locator('.corridor-wall-preview').evaluate(wall => getComputedStyle(wall).background);
     await expect(spectator.locator('.corridor-wall')).toHaveCount(0);
     const wallSound = active.waitForResponse(response => response.url().endsWith('/sounds/corridor-wall.mp3'));
-    await active.getByRole('button', { name: 'Place', exact: true }).click();
+    await spectator.evaluate(() => {
+      window.wallFlights = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        if (this.matches('.corridor-wall')) window.wallFlights.push(frames);
+        return animate.call(this, frames, options);
+      };
+    });
+    await place.click();
     expect((await wallSound).ok()).toBe(true);
     await expect(spectator.locator('.corridor-wall.vertical')).toHaveCount(1);
+    const [[departure, arrival]] = await spectator.evaluate(() => window.wallFlights);
+    expect(departure.translate).not.toBe(arrival.translate);
+    expect(departure.scale.split(' ').map(Number).every(scale => scale < 1)).toBe(true);
     await expect(spectator.locator('.corridor-wall.vertical')).toHaveCSS('background-image', /repeating-linear-gradient/);
     await expect(spectator.locator('.corridor-wall.vertical')).toHaveCSS('background', previewFinish);
     await expect(spectator.getByRole('img', { name: /: 8 walls$/ })).toBeVisible();
-    await expect(active.locator('.corridor-own-walls .corridor-wall-pieces i')).toHaveCount(8);
-    await next.getByRole('button', { name: 'Place wall', exact: true }).click();
+    await expect(active.locator('.corridor-hand-wall')).toHaveCount(8);
+    await next.getByRole('button', { name: 'Wall 1', exact: true }).click();
     await expect(next.getByRole('button', { name: 'Preview horizontal wall at D4' })).toBeVisible();
     await expect(next.getByRole('button', { name: 'Preview horizontal wall at E5' })).toHaveCount(0);
-    await next.getByRole('button', { name: 'Place wall', exact: true }).click();
-    const pawnSound = next.waitForResponse(response => response.url().endsWith('/sounds/corridor-advance.mp3'));
+    await next.getByRole('button', { name: 'Wall 1', exact: true }).click();
+    const soundsBeforeMove = await host.evaluate(() => window.pawnPlacementSounds.length);
     await next.getByRole('button', { name: /^Move to / }).first().click();
-    expect((await pawnSound).ok()).toBe(true);
+    await expect.poll(() => host.evaluate(() => window.pawnPlacementSounds.length)).toBeGreaterThan(soundsBeforeMove);
     await expect(active.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
     await expect(spectator.getByRole('button', { name: /^Move to / })).toHaveCount(0);
   } finally {

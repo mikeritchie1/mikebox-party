@@ -46,7 +46,7 @@ body:not(.in-game):not(.in-lobby) #app .game-library-frame .game-library {
 .game-library-frame[data-previous] {--left-edge: transparent}
 .game-library-frame[data-next] {--right-edge: transparent}
 .game-library-frame .game-tile {scroll-snap-align: start}
-body .simple-home.game-library>.werewolf-tile h2 {font-size:clamp(9px,6.5cqw,23px)}
+.game-library .game-tile h2 small{position:absolute;inset:auto 0 calc(100% + 4px);font-size:clamp(8px,5cqw,16px);line-height:1;letter-spacing:.05em;color:#ffe6a6}
 .game-scroll {
   display: none;
   place-items: center;

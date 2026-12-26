@@ -78,6 +78,11 @@ let readySoundBuffer;
 let gameOverSoundBuffer;
 let reactionSoundBuffer;
 const corridorSounds = new Map();
+function corridorSound(type) {
+  if (!audioContext) return;
+  if (!corridorSounds.has(type)) corridorSounds.set(type, loadSound('corridor-' + type));
+  return corridorSounds.get(type);
+}
 function loadSound(name) {
   return fetch(`/sounds/${name}.mp3`)
     .then(response => {
@@ -586,8 +591,7 @@ function receiveRoomState(data) {
   const action = after?.lastAction;
   if (data.gameId === 'corridor' && before && after && before.id === after.id && action?.activity === after.activity &&
       action.activity !== before.activity && ['advance','wall'].includes(action.type) && audioContext?.state === 'running') {
-    if (!corridorSounds.has(action.type)) corridorSounds.set(action.type, loadSound('corridor-' + action.type));
-    playSound(corridorSounds.get(action.type));
+    playSound(corridorSound(action.type));
   }
   if(data.gameId!=='drawing'&&data.opening?.phase!=='waiting'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id||priorOpening==='waiting'))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
@@ -630,7 +634,7 @@ function renderHome() {
   if (!selectedGame) {
     app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div>
       <div class="game-library-frame">
-        <section class="simple-home game-library" aria-label="Choose a game">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${esc(g.title)}${g.comingSoon?'<small>Coming Soon</small>':''}</h2></button>`).join('')}</section>
+        <section class="simple-home game-library" aria-label="Choose a game">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${g.comingSoon?'<small aria-hidden="true">Coming Soon</small>':''}${esc(g.title)}</h2></button>`).join('')}</section>
         <button class="game-scroll previous" data-action="games-previous" aria-label="Previous games">${icon('arrow',17)}</button>
         <button class="game-scroll next" data-action="games-next" aria-label="Next games">${icon('arrow',17)}</button>
       </div>`;
@@ -1648,7 +1652,7 @@ function renderCorridorGame(){
     siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML=gameHeaderActions();
-  window.CorridorGame.render({app,state,request,esc,avatar,seatColor,timerBar,cardActionRail,toast,resultWindow,resultPeople,host:host()});
+  window.CorridorGame.render({app,state,request,esc,avatar,seatColor,timerBar,cardActionRail,toast,resultWindow,resultPeople,rect:cardRect,host:host()});
 }
 function renderCardTableGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only');
@@ -1730,7 +1734,7 @@ new MutationObserver(()=>{
 }).observe(app,{childList:true,subtree:true});
 
 const openingReveals=new Map();
-let openingCueKey, openingCueGame;
+let openingCueKey, openingCuePhase;
 const openingCueTimers=[];
 const playedOpeningCues=new Set();
 
@@ -1758,23 +1762,27 @@ function playOpeningCue(){
 
 function syncOpeningCues(opening){
   const gameId=opening ? state.game.id : null;
-  const key=opening ? JSON.stringify([gameId,opening.startedAt,opening.pausedAt]) : null;
+  const placing=opening?.phase==='placing';
+  const phaseKey=opening ? JSON.stringify([gameId,opening.phase]) : null;
+  const key=opening ? JSON.stringify([phaseKey,opening.startedAt,opening.pausedAt]) : null;
   if(key===openingCueKey)return;
   openingCueKey=key;
   openingCueTimers.splice(0).forEach(clearTimeout);
   if(!opening)return;
-  if(openingCueGame!==gameId){
-    openingCueGame=gameId;
+  if(openingCuePhase!==phaseKey){
+    openingCuePhase=phaseKey;
     playedOpeningCues.clear();
   }
   if(opening.pausedAt)return;
+  if(placing) corridorSound('advance');
   const elapsed=Date.now()+serverClockOffset-opening.startedAt;
   state.players.forEach((player,index)=>{
     const delay=opening.reveal.lead+index*opening.reveal.step-elapsed;
     if(delay < -50 || playedOpeningCues.has(player.id))return;
     openingCueTimers.push(setTimeout(()=>{
       playedOpeningCues.add(player.id);
-      playOpeningCue();
+      if(placing) playSound(corridorSound('advance'));
+      else playOpeningCue();
     },Math.max(0,delay)));
   });
 }
@@ -1782,7 +1790,7 @@ function syncOpeningCues(opening){
 function syncOpeningReveal(){
   const opening=state?.opening,reveal=opening?.reveal;
   const waiting=reveal&&opening.phase==='waiting';
-  syncOpeningCues(waiting ? opening : null);
+  syncOpeningCues(waiting || (state?.gameId==='corridor' && opening?.phase==='placing') ? opening : null);
   app.toggleAttribute('data-revealing-players',!!waiting);
   if(!reveal&&!openingReveals.size)return;
   const targets=new Map();
