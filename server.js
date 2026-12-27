@@ -268,7 +268,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const gameEngine = engine(room);
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
-      room.botTimer=setTimeout(()=>broadcast(room),setupWait);
+      room.botTimer=setTimeout(()=>broadcast(room),gameEngine.firstPlayerRevealRemaining?.(room.game)||setupWait);
       room.botTimer.unref();
       return;
     }

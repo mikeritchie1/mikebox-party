@@ -7,11 +7,11 @@ export const COLORS=['blue','yellow','black','red'];
 export const CITY=Object.fromEntries(DATA.cities.map(c=>[c.id,c]));
 export const ROLES=Object.fromEntries(DATA.roles.map(r=>[r.id,r]));
 export const EVENTS=Object.fromEntries(DATA.events.map(e=>[e.id,e]));
-export const DEFAULT_OPTIONS=Object.freeze({difficulty:3,openHands:true});
+export const DEFAULT_OPTIONS=Object.freeze({difficulty:4,openHands:true});
 export const RATES=[2,2,2,3,3,4,4];
 export const deckSizeFor=(_n,options=DEFAULT_OPTIONS)=>53+options.difficulty;
 export function validateOptions(data){
-  if(![3,4,6].includes(data.difficulty)||typeof data.openHands!=='boolean')throw new Error('Choose a difficulty and hand visibility.');
+  if(![4,5,6].includes(data.difficulty)||typeof data.openHands!=='boolean')throw new Error('Choose a difficulty and hand visibility.');
   return {difficulty:data.difficulty,openHands:data.openHands};
 }
 function shuffle(cards,random=randomInt){
@@ -75,7 +75,12 @@ export function createGame(seats,random=randomInt,settings={}){
   }
   g.playerDeck=piles.flat();
   g.setupPileSizes=piles.map(pile=>pile.length-1);
-  let population=-1;g.players.forEach((p,i)=>p.hand.forEach(id=>{if(CITY[id]?.population>population){population=CITY[id].population;g.actor=i;}}));
+  g.startingCards=g.players.map(p=>p.hand.reduce((best,id)=>
+    (CITY[id]?.population??-1)>(CITY[best]?.population??-1)?id:best,null));
+  let population=-1;
+  g.startingCards.forEach((id,i)=>{
+    if((CITY[id]?.population??-1)>population){population=CITY[id].population;g.actor=i;}
+  });
   note(g,`${g.players[g.actor].name} starts in Atlanta.`);return g;
 }
 
@@ -95,7 +100,7 @@ export function startPresentation(g,scale){
   steps.push({kind:'epidemics',duration:2400},{kind:'split',interval:splitInterval,duration:size*splitInterval+1050});
   g.setupPileSizes.forEach((_,pile)=>steps.push({kind:'shuffle',pile,duration:1500}));
   g.setupPileSizes.forEach((_,pile)=>steps.push({kind:'stack',pile,duration:850}));
-  steps.push({kind:'first-player',duration:3300});
+  steps.push({kind:'first-player',duration:5600});
   const started=Date.now();
   g.presentation={steps,scale,speed:1,started,endsAt:started+Math.ceil(steps.reduce((sum,step)=>sum+step.duration,0)*scale)};
 }
@@ -113,6 +118,9 @@ export function cyclePresentationSpeed(g){
 }
 export function presentationRemaining(g){
   return g.finished?0:Math.max(0,(g.presentation?.endsAt||0)-Date.now());
+}
+export function firstPlayerRevealRemaining(g){
+  return Math.max(0,(g.presentation?.endsAt||0)-Date.now()-(g.presentation?.steps.at(-1)?.duration||0)*(g.presentation?.scale||1));
 }
 
 function overflow(g){return g.players.find(p=>p.hand.length>7);}
@@ -303,7 +311,8 @@ export function expireTurn(g){return g;}
 export function gameView(g,id){
   const own=g.players.find(p=>p.id===id),pending=g.pendingConsent;
   const setup=presentationRemaining(g)?{
-    steps:g.presentation.steps,scale:g.presentation.scale,speed:g.presentation.speed,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes
+    steps:g.presentation.steps,scale:g.presentation.scale,speed:g.presentation.speed,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes,
+    ...(!firstPlayerRevealRemaining(g)?{startingCards:g.startingCards.map(id=>id?cardInfo(id):null)}:{})
   }:null;
   const phase=g.finished?g.finishedFrom:g.phase;
   const turnPhase=phase==='discard'?g.resumePhase:phase;

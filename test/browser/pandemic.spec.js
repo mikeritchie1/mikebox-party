@@ -11,13 +11,13 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   await expect(host.locator('.empty-seat-slot')).toHaveCount(3);await expect(host.locator('.lobby-player-range')).toHaveText('2–4 players');
   const code=await host.locator('.room-code').innerText();await phone.goto(`${base}/?room=${code}`);await phone.locator('#join-name').fill('Pixel');await phone.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
   await expect(host.locator('#pandemic-shared-hands')).toBeChecked();
-  await expect(host.getByLabel('Difficulty',{exact:true})).toHaveText('Easy \u00b7 3 epidemics');
+  await expect(host.getByLabel('Difficulty',{exact:true})).toHaveText('Easy \u00b7 4 epidemics');
   if(!sharedHands){
     await host.locator('#pandemic-private-hands').check();
     await expect(phone.locator('#pandemic-private-hands')).toBeChecked();
   }
   await host.getByRole('button',{name:'Harder difficulty'}).click();
-  await expect(phone.getByLabel('Difficulty',{exact:true})).toHaveText('Medium \u00b7 4 epidemics');
+  await expect(phone.getByLabel('Difficulty',{exact:true})).toHaveText('Medium \u00b7 5 epidemics');
   await expect(phone.locator(sharedHands?'#pandemic-shared-hands':'#pandemic-private-hands')).toBeChecked();
   await expect(phone.getByRole('button',{name:'Harder difficulty'})).toBeDisabled();await tv.goto(`${base}/?watch=${code}`);
   for(let i=0;i<bots;i++)await host.getByRole('button',{name:/Add bot to empty slot/}).first().click();
@@ -383,6 +383,16 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
     await expect(host.locator('.pandemic-player-content')).toHaveAttribute('inert','');
     await expectDirectInfectionFlight(tv);
     await expect(tv.locator('.pandemic-checklist[aria-label="Setup checklist"] .pandemic-checklist-detail strong')).toHaveText(/ starts$/,{timeout:30000});
+    const reveal=tv.getByRole('region',{name:'Starting player reveal'});
+    const comparison=await reveal.locator('.pandemic-starter-seat').evaluateAll(seats=>seats.map(seat=>({
+      id:seat.dataset.starterId,winner:seat.dataset.starterWinner,population:seat.querySelector('.pandemic-population')?.textContent,
+      moving:seat.querySelector('.pandemic-starter-avatar').getAnimations().length>0
+    })));
+    expect(comparison).toEqual(room.game.players.map((player,index)=>({
+      id:player.id,winner:String(index===room.game.actor),
+      population:DATA.cities.find(city=>city.id===room.game.startingCards[index])?.population.toLocaleString('en-US'),
+      moving:true
+    })));
     await expect(tv.locator('.pandemic-checklist [aria-current="step"]')).toHaveText('First player');
     await expect(tv.locator('.pandemic-checklist li[data-state="complete"]')).toHaveCount(7);
     const setupBox=await tv.locator('.pandemic-checklist').boundingBox();
@@ -408,13 +418,13 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
     expect(stages.filter(text=>text.startsWith('Infect ')).map(text=>Number(text.match(/Place (\d)/)[1]))).toEqual([3,3,3,2,2,2,1,1,1]);
     expect(stages.filter(text=>text.startsWith('Draw an infection card'))).toHaveLength(9);
     expect(stages.filter(text=>text.startsWith('Discard the infection card'))).toHaveLength(0);
-    expect(stages.findIndex(text=>text.startsWith('4 Epidemic cards'))).toBeGreaterThan(stages.findLastIndex(text=>text.startsWith('Infect ')));
-    expect(stages.filter(text=>text.startsWith('Shuffle an Epidemic into pile'))).toHaveLength(4);
-    expect(stages.filter(text=>text.startsWith('Stack pile'))).toHaveLength(4);
+    expect(stages.findIndex(text=>text.startsWith('5 Epidemic cards'))).toBeGreaterThan(stages.findLastIndex(text=>text.startsWith('Infect ')));
+    expect(stages.filter(text=>text.startsWith('Shuffle an Epidemic into pile'))).toHaveLength(5);
+    expect(stages.filter(text=>text.startsWith('Stack pile'))).toHaveLength(5);
     const motions=await tv.evaluate(()=>[...window.setupMotions]);
     expect(motions).toContain('Draw an infection card');
     expect(motions.filter(title=>title.startsWith('Infect '))).toHaveLength(9);
-    expect(motions.filter(title=>title.startsWith('Stack pile'))).toHaveLength(4);
+    expect(motions.filter(title=>title.startsWith('Stack pile'))).toHaveLength(5);
     expect(errors).toEqual([]);
   }finally{await close();}
 });
@@ -638,7 +648,7 @@ test('Pandemic players can switch between their hand and the board without chang
         Math.abs(board.getBoundingClientRect().bottom-board.querySelector('.pandemic-map').getBoundingClientRect().bottom)
       )).toBeLessThan(1);
       await expect(page.locator(`.pandemic-board .pandemic-hand [data-card-id="${card}"]`)).toBeVisible();
-      await expect(page.locator('.pandemic-board .pandemic-opponent')).toHaveCount(page===host?2:1);
+      await expect(page.locator('.pandemic-board .pandemic-opponent')).toHaveCount(1);
       await expect(page.locator('.pandemic-opponent [data-card-id]')).toHaveCount(0);
     }
     await expect(tv.locator('.pandemic-spectating .pandemic-map')).toBeVisible();
@@ -659,7 +669,9 @@ test('Pandemic players can switch between their hand and the board without chang
     await host.locator('[data-p-action=play-card]').click();
     await expect(tv.getByRole('complementary',{name:'Playing Chicago'})).toBeVisible();
     expect(game.players[0].city).toBe('chicago');
-    await host.getByRole('button',{name:/Charter flight.*Atlanta/}).click();
+    await expect(host.locator('.pandemic-city-reachable')).toHaveCount(47);
+    expect(await host.locator('.pandemic-routes path:not(.pandemic-route-active)').count()).toBe(0);
+    await host.getByRole('button',{name:'Select Atlanta for Charter flight'}).press('Enter');
     await expect(tv.locator('[data-motion=play][data-card-id=chicago]')).toBeAttached();
     await expect.poll(()=>game.players[0].city).toBe('atlanta');
     await host.getByRole('button',{name:'Hand only',exact:true}).click();
