@@ -424,6 +424,7 @@ body .voice-controls .voice-toggle {
   box-shadow:0 6px 22px #0005;
 }
 .floating-video-panel video,.floating-video-avatar {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.floating-video-panel video {background:#000}
 .floating-video-avatar {display:grid;place-items:center;font-size:clamp(44px,13vmin,110px)}
 .floating-video-name {
   position:absolute;bottom:0;left:0;right:0;padding:9px 36px 9px 12px;

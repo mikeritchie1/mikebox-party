@@ -56,6 +56,8 @@ test('room voice and opt-in avatar video connect, survive game start, and stop o
     const panel = host.getByRole('complementary', { name: 'Video panel' });
     await expect(panel.locator('.floating-video-name')).toHaveText('Guest');
     await awaitFrames(panel.locator('video'));
+    await expect(panel.locator('video')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(panel.locator('video')).toHaveCSS('object-fit', 'contain');
     await panel.getByRole('button', { name: 'Move video panel' }).press('ArrowLeft');
     const original = await panel.boundingBox();
     await panel.getByRole('button', { name: 'Resize video panel' }).press('ArrowRight');
