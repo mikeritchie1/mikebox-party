@@ -618,8 +618,11 @@ test('Pandemic players can switch between their hand and the board without chang
       await expect(page.locator(`.pandemic-hand [data-card-id="${card}"]`)).toBeVisible();
       await page.getByRole('button',{name:'Show board',exact:true}).click();
       await expect(page.locator('.pandemic-board .pandemic-map')).toBeVisible();
+      expect(await page.locator('.pandemic-board').evaluate(board=>
+        Math.abs(board.getBoundingClientRect().bottom-board.querySelector('.pandemic-map').getBoundingClientRect().bottom)
+      )).toBeLessThan(1);
       await expect(page.locator(`.pandemic-board .pandemic-hand [data-card-id="${card}"]`)).toBeVisible();
-      await expect(page.locator('.pandemic-board .pandemic-opponent')).toHaveCount(1);
+      await expect(page.locator('.pandemic-board .pandemic-opponent')).toHaveCount(page===host?2:1);
       await expect(page.locator('.pandemic-opponent [data-card-id]')).toHaveCount(0);
     }
     await expect(tv.locator('.pandemic-spectating .pandemic-map')).toBeVisible();
@@ -640,12 +643,13 @@ test('Pandemic players can switch between their hand and the board without chang
 });
 
 test('Pandemic opens the full board on phones and supports pinch zoom and panning',async({browser})=>{
-  const {phone,fixture,publish,errors,close}=await setup(browser,{scale:.25,phoneBoard:true});
+  const {phone,room,fixture,publish,errors,close}=await setup(browser,{scale:.25,phoneBoard:true});
   try{
     const game=fixture();
     game.actor=1;
     game.players[1].role='operations-expert';
     game.players[1].city='tokyo';
+    room.hostId=game.players[1].id;
     await publish();
     await expect(phone.locator('.pandemic-board [data-card-id="tokyo"]')).toBeVisible();
     const board=phone.locator('.pandemic-board');
@@ -678,6 +682,8 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     });
     const rail=phone.locator('.pandemic-phone-board > .pandemic-actions');
     const railPosition=await rail.boundingBox();
+    const pause=rail.getByRole('button',{name:'Pause game'});
+    const pausePosition=await pause.boundingBox();
     const reset=rail.getByRole('button',{name:'Reset board view'});
     await expect(reset).toBeHidden();
     const gesture=async(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
@@ -701,6 +707,11 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     await pinch([130,95,60,35,15]);
     await expect.poll(async()=>(await camera()).scale).toBeLessThan(.95);
     await expect(reset).toBeVisible();
+    expect((await reset.boundingBox()).y).toBeLessThan(pausePosition.y);
+    expect(await pause.boundingBox()).toEqual(pausePosition);
+    expect(await board.locator('.pandemic-hand [data-card-id="tokyo"]').evaluate(card=>
+      card.getBoundingClientRect().bottom<=card.closest('.pandemic-phone-board').getBoundingClientRect().bottom
+    )).toBe(true);
     await reset.click();
     await expect.poll(camera).toEqual({x:0,scale:1});
     await expect(reset).toBeHidden();
@@ -709,8 +720,20 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     const reactions=rail.getByRole('button',{name:'Reactions',exact:true});
     const reactionsPosition=await reactions.boundingBox();
     await phone.getByRole('button',{name:'Tokyo card',exact:true}).click();
-    await expect(rail.getByRole('button',{name:'Play',exact:true})).toBeVisible();
+    await expect(rail.getByRole('button',{name:'Play',exact:true})).toHaveClass(/pandemic-action-ready/);
     expect(await reactions.boundingBox()).toEqual(reactionsPosition);
+    expect((await rail.boundingBox()).height).toBeGreaterThan(railPosition.height);
+    const preview=board.getByLabel('Selected card');
+    const previewBox=await preview.boundingBox();
+    await phone.mouse.move(previewBox.x+30,previewBox.y+30);
+    await phone.mouse.down();
+    await phone.mouse.move(previewBox.x+90,previewBox.y+55);
+    await phone.mouse.up();
+    expect((await preview.boundingBox()).x).toBeCloseTo(previewBox.x+60,0);
+    await phone.mouse.click(390,105);
+    await expect(preview).toHaveCount(0);
+    await phone.getByRole('button',{name:'Tokyo card',exact:true}).click();
+    expect((await preview.boundingBox()).x).toEqual(previewBox.x);
     await phone.keyboard.press('Escape');
     await phone.getByRole('button',{name:'Game actions',exact:true}).click();
     await phone.locator('[data-p-action=action-group][data-type=build]').click();
@@ -718,6 +741,16 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     await expect.poll(()=>game.stations).toContain('tokyo');
     await expect(board.locator('.pandemic-metrics').getByRole('img',{name:'4 research stations remaining'})).toBeVisible();
     await expect(board.locator('.pandemic-metric-focus')).toHaveCount(0);
+
+    game.phase='draw';
+    game.playerDeck=['madrid','london',...game.playerDeck.filter(id=>!['madrid','london'].includes(id))];
+    await publish();
+    await phone.getByRole('button',{name:'Draw 2 cards',exact:true}).click();
+    await expect(board.locator('.pandemic-hand [data-card-id="madrid"]')).toHaveClass(/p-arriving/);
+    await expect.poll(()=>board.locator('.pandemic-hand [data-card-id="tokyo"]').evaluate(card=>
+      card.getAnimations().some(animation=>animation.id==='card-reflow')
+    )).toBe(true);
+    await expect(board.locator('.pandemic-hand [data-card-id="madrid"]')).toBeVisible();
 
     await phone.getByRole('button',{name:'Hand only',exact:true}).click();
     await expect(phone.locator('.pandemic-hand-mode [data-card-id="tokyo"]')).toBeVisible();
@@ -732,6 +765,7 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
 test('Pandemic spectators and players can cycle the shared setup speed',async({browser})=>{
   const {tv,phone,host,close}=await setup(browser,{phoneBoard:true});
   try{
+    const width=await tv.getByRole('button',{name:/Setup speed ×1/}).evaluate(button=>button.offsetWidth);
     for(const speed of [1,2,3,1,2]){
       const screen=speed===1?tv:phone;
       await screen.getByRole('button',{name:`Setup speed ×${speed}. Change speed for everyone`}).click();
@@ -739,6 +773,7 @@ test('Pandemic spectators and players can cycle the shared setup speed',async({b
       for(const page of [tv,phone,host]){
         await expect(page.getByRole('button',{name:`Setup speed ×${next}. Change speed for everyone`})).toBeVisible();
       }
+      await expect(tv.getByRole('button',{name:/Setup speed/})).toHaveCSS('width',`${width}px`);
     }
     await expect(tv.getByRole('button',{name:/Setup speed/})).toHaveCount(0,{timeout:9000});
     await expect(tv.getByRole('complementary',{name:'Turn checklist'})).toBeVisible();

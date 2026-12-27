@@ -808,7 +808,10 @@ body.phone-device.pandemic-playing .pandemic-setup-deck{gap:4px}
 body.pandemic-playing .pandemic-page.pandemic-board {
   --hand-w:min(var(--hand-card-w,clamp(64px,16dvh,132px)),calc((100vw - 60px)/6));
   --deck-w:var(--hand-w);
-  --foot:calc(var(--hand-h) + 12px);
+  --foot:0px;
+}
+body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area {
+  left:calc(var(--checklist-edge, 0px) + 8px);
 }
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
   --hand-w:var(--hand-card-w,clamp(48px,17vmin,76px));
@@ -819,6 +822,9 @@ body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
 }
 body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
   inset:auto 8px 4px;min-height:0;z-index:4;pointer-events:none;
+}
+body.pandemic-playing .pandemic-page.pandemic-board .pandemic-map-frame .pandemic-turn {
+  bottom:calc(var(--hand-h) + 14px);
 }
 .pandemic-map-frame .pandemic-turn button {pointer-events:auto}
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area {
@@ -1041,15 +1047,14 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
 
 .game-stage:has(.pandemic-phone-board) {touch-action:pan-x pan-y}
 .pandemic-phone-board {position:absolute;inset:0;overflow:hidden}
-.pandemic-phone-board .pandemic-page {transform-origin:top left;touch-action:none}
-.pandemic-phone-board > .pandemic-actions {
-  inset:50% 4px auto auto;
-  transform:translateY(-50%);
+.pandemic-phone-board .pandemic-page {transform-origin:top left;touch-action:none;overflow:visible}
+body.phone-device.pandemic-playing .pandemic-phone-board > .pandemic-actions {
+  inset:max(38px, calc(50% - 72px)) 4px auto auto;
+  transform:none;
   padding:4px;
   background:#111;
   border-radius:8px;
-  display:grid;
-  grid-template:repeat(5,30px) / 32px;
+  display:flex;
 }
 .pandemic-phone-board > .pandemic-actions[hidden] {display:none}
 .pandemic-phone-board > .pandemic-actions > button {
@@ -1058,15 +1063,19 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
   background:#14384b;color:#ddf2f5;font-size:9px;font-weight:800;
 }
 .pandemic-phone-board > .pandemic-actions > .pandemic-action-ready {background:#42614f;border-color:#a7ecb6}
-.pandemic-phone-board > .pandemic-actions > [data-p-action="reset-view"] {grid-area:1 / 1;font-size:18px}
-.pandemic-phone-board > .pandemic-actions > .emoji-control {grid-area:2 / 1}
-.pandemic-phone-board > .pandemic-actions > [data-p-action="actions"] {grid-area:3 / 1}
-.pandemic-phone-board > .pandemic-actions > [data-p-action="decks"] {grid-area:4 / 1}
-.pandemic-phone-board > .pandemic-actions > [data-p-action="play-card"] {grid-area:5 / 1}
+.pandemic-phone-board > .pandemic-actions > .pause-button {order:-2}
+.pandemic-phone-board > .pandemic-actions > [data-p-action="reset-view"] {
+  position:absolute;bottom:calc(100% - 1px);left:4px;font-size:18px;
+  box-shadow:0 0 0 4px #111;
+}
+.pandemic-phone-board > .pandemic-actions > [data-p-action="play-card"] {font-size:9px;line-height:1}
+.pandemic-page .pandemic-card-preview {touch-action:none;cursor:grab;user-select:none}
+.pandemic-page .pandemic-card-preview:active {cursor:grabbing}
+.pandemic-hand .pandemic-card.p-arriving {display:flex;visibility:hidden}
 .pandemic-setup-speed {
   position:absolute;z-index:96;left:50%;transform:translateX(-50%);
   bottom:12px;padding:5px 12px;border:1px solid #7397aa;border-radius:8px;
-  background:#102d40;color:#edf7fc;min-height:32px;font-weight:800;
+  background:#102d40;color:#edf7fc;min-height:32px;width:88px;font-weight:800;
 }
-.pandemic-board > .pandemic-setup-speed {bottom:calc(var(--foot) + 6px)}
+.pandemic-board > .pandemic-setup-speed {bottom:calc(var(--hand-h) + 14px)}
 .pandemic-phone-board > .pandemic-setup-speed {bottom:calc(var(--hand-card-w, 62px) * 1.04 + 16px)}
