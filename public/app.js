@@ -282,9 +282,14 @@ function setSpectatorsOpen(open) {
   const roster=control.querySelector('.spectator-roster');roster.inert=!open;roster.setAttribute('aria-hidden',String(!open));
 }
 function voiceButtons(){
-  const sound = roomVoice.soundOn, mic = roomVoice.microphoneOn;
+  const sound = roomVoice.soundOn, mic = roomVoice.microphoneOn, camera = roomVoice.cameraOn;
+  const cameraPending = roomVoice.cameraPending;
+  const inRoom = socket.connected && !!state?.selfMemberId;
+  const cameraTitle = !inRoom ? 'Join a room to use your camera' : camera ? 'Turn camera off' :
+    cameraPending ? 'Cancel camera request' : 'Share camera with this room';
   return `<button class="icon-button voice-toggle" data-action="toggle-sound" aria-label="Sound" title="Sound ${sound?'on':'off'}" aria-pressed="${sound}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/>${sound?'<path d="M16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/>':'<path d="m16 9 5 6m0-6-5 6"/>'}</svg></button>
-    <button class="icon-button voice-toggle" data-action="toggle-mic" aria-label="Microphone" title="Microphone ${mic?'on':'off'}" aria-pressed="${mic}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/>${mic?'':'<path d="M3 3l18 18"/>'}</svg></button>`;
+    <button class="icon-button voice-toggle" data-action="toggle-mic" aria-label="Microphone" title="Microphone ${mic?'on':'off'}" aria-pressed="${mic}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/>${mic?'':'<path d="M3 3l18 18"/>'}</svg></button>
+    <button class="icon-button voice-toggle" data-action="toggle-camera" aria-label="Camera" title="${cameraTitle}" aria-pressed="${camera}" aria-busy="${cameraPending}" ${inRoom ? '' : 'disabled'}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>${camera?'':'<path d="M3 3l18 18"/>'}</svg></button>`;
 }
 function skinPicker() { return `<div class="voice-controls">${voiceButtons()}</div><div class="customization-control ${skinMenuOpen?'expanded':''} ${gameSkinsOpen?'skins-expanded':''}"><button class="icon-button customization-toggle" data-action="skin-toggle" aria-label="${skinMenuOpen?'Close customization':'Customization'}" aria-expanded="${skinMenuOpen}">${icon('settings',21)}</button><div class="customization-games" ${!skinMenuOpen?'inert':''} aria-hidden="${!skinMenuOpen}"><button class="game-skins-toggle" data-action="game-skins" aria-label="Durak skins" aria-expanded="${gameSkinsOpen}"><span aria-hidden="true">♠</span></button><div class="custom-skin-row" ${!skinMenuOpen||!gameSkinsOpen?'inert':''} aria-hidden="${!skinMenuOpen||!gameSkinsOpen}">${cardSkins.map(s=>`<button class="skin-option" data-skin="${s.id}" data-action="choose-skin" aria-label="${s.name}" aria-pressed="${s.id===cardSkin}"><span class="skin-swatch"></span><small>${s.name}</small></button>`).join('')}</div></div></div>`; }
 function setSkinMenu(open) {
@@ -2055,6 +2060,7 @@ document.addEventListener('click', async event => {
 
   if (action === 'toggle-sound') { roomVoice.toggleSound(); return; }
   if (action === 'toggle-mic') { roomVoice.toggleMicrophone(); return; }
+  if (action === 'toggle-camera') { roomVoice.toggleCamera(); return; }
   if (action === 'skin-toggle') { setSkinMenu(!skinMenuOpen); return; }
   if (action === 'game-skins') { gameSkinsOpen=!gameSkinsOpen; setSkinMenu(true); return; }
   if (action === 'choose-skin') { cardSkin=button.dataset.skin; document.body.dataset.cardSkin=cardSkin; localStorage.setItem('mikebox-card-skin',cardSkin); document.querySelectorAll('.skin-option').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.skin===cardSkin))); return; }

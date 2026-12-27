@@ -27,12 +27,12 @@ test('phone dashboard and header stay square in both orientations', async ({ bro
     await page.getByRole('button', { name: 'Durak', exact: true }).click();
     await page.getByRole('button', { name: 'Host game', exact: true }).click();
     async function checkHeader() {
-      await expect.poll(async () => (await page.locator('.site-header .voice-toggle:visible').count())).toBe(2);
-      await expect(page.locator('.site-header :is(.voice-toggle, .customization-toggle, .spectator-toggle, [data-action="leave"])')).toHaveCount(5);
+      await expect.poll(async () => (await page.locator('.site-header .voice-toggle:visible').count())).toBe(3);
+      await expect(page.locator('.site-header :is(.voice-toggle, .customization-toggle, .spectator-toggle, [data-action="leave"])')).toHaveCount(6);
       const sizes = await page.evaluate(() => [...document.querySelectorAll('.site-header :is(.voice-toggle, .customization-toggle, .spectator-toggle, [data-action="leave"])')].map(node => {
         const box = node.getBoundingClientRect(); return [box.width, box.height];
       }));
-      expect(sizes.length).toBe(5);
+      expect(sizes.length).toBe(6);
       expect(sizes.every(([width, height]) => Math.abs(width-height)<1 && Math.abs(width-sizes[0][0])<1), JSON.stringify(sizes)).toBe(true);
     }
     for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) { await page.setViewportSize(size); await checkHeader(); }

@@ -1,11 +1,14 @@
 import { chromium, expect, test } from '@playwright/test';
 
-test('room voice connects, survives game start, and stops on leaving', async ({ baseURL }) => {
+test('room voice and opt-in avatar video connect, survive game start, and stop on leaving', async ({ baseURL }) => {
   test.setTimeout(45000);
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   try {
     const pages = await Promise.all(['Host', 'Guest'].map(async name => {
-      const context = await browser.newContext({ permissions: ['microphone'] });
+      const context = await browser.newContext({
+        permissions: ['microphone', 'camera'],
+        ...(name === 'Guest' ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
+      });
       const page = await context.newPage();
       await page.addInitScript(name => {
         localStorage.setItem('mikebox-profile', JSON.stringify({ name, avatar: 'fox' }));
@@ -13,7 +16,8 @@ test('room voice connects, survives game start, and stops on leaving', async ({ 
         window.voiceCaptures = [];
         navigator.mediaDevices.getUserMedia = async constraints => {
           const stream = await capture(constraints);
-          window.voiceCaptures.push(stream);
+          if (constraints.audio) window.voiceCaptures.push(stream);
+          if (constraints.video) (window.cameraCaptures ||= []).push(stream);
           return stream;
         };
       }, name);
@@ -21,7 +25,15 @@ test('room voice connects, survives game start, and stops on leaving', async ({ 
       return page;
     }));
     const [host, guest] = pages;
+    const camera = page => page.getByRole('button', { name: 'Camera', exact: true });
+    const localVideo = page => page.locator('.profile-avatar video[data-local-camera]');
+    const remoteVideo = (page, seat) => page.locator(`${seat} video.avatar-video:not([data-local-camera])`);
+    const awaitFrames = async video => {
+      await expect(video).toBeVisible({ timeout: 12000 });
+      await expect.poll(() => video.evaluate(node => node.videoWidth && node.currentTime)).toBeGreaterThan(0);
+    };
     await expect(host.getByRole('button', { name: 'Microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(camera(host)).toBeDisabled();
     expect(await host.evaluate(() => window.voiceCaptures.length)).toBe(0);
     await host.getByRole('button', { name: 'Durak', exact: true }).click();
     await host.getByRole('button', { name: 'Host game' }).click();
@@ -31,23 +43,88 @@ test('room voice connects, survives game start, and stops on leaving', async ({ 
     for (const page of pages) {
       await expect.poll(() => page.evaluate(() => document.querySelector('audio')?.currentTime || 0), { timeout: 12000 }).toBeGreaterThan(0);
       await expect(page.locator('.seat .voice-speaking')).toHaveCount(1);
+      await expect(camera(page)).toHaveAttribute('aria-pressed', 'false');
+      expect(await page.evaluate(() => window.cameraCaptures?.length || 0)).toBe(0);
       await page.getByRole('button', { name: 'Ready', exact: true }).click();
     }
+    await camera(guest).click();
+    await expect(camera(guest)).toHaveAttribute('aria-pressed', 'true');
+    await awaitFrames(localVideo(guest));
+    await awaitFrames(remoteVideo(host, '.seat'));
+    await expect(remoteVideo(guest, '.seat')).toHaveCount(0);
+    await camera(host).click();
+    await awaitFrames(remoteVideo(guest, '.seat'));
+    await camera(host).click();
+    await expect(remoteVideo(guest, '.seat')).toHaveCount(0);
+    await expect.poll(() => host.evaluate(() => window.cameraCaptures[0].getVideoTracks()[0].readyState)).toBe('ended');
     await host.getByRole('button', { name: 'Play game', exact: true }).click();
     await expect(host.locator('body')).toHaveClass(/in-game/);
     expect(await host.evaluate(() => window.voiceCaptures.length)).toBe(1);
+    await awaitFrames(remoteVideo(host, '.opponent'));
+    expect(await guest.evaluate(() => window.cameraCaptures.length)).toBe(1);
+    await camera(host).click();
+    await awaitFrames(remoteVideo(guest, '.opponent'));
     await host.getByRole('button', { name: 'Hide top bar' }).click();
     await expect(host.getByRole('button', { name: 'Microphone', exact: true })).toBeVisible();
+    await expect(camera(host)).toBeVisible();
     await host.getByRole('button', { name: 'Show top bar' }).click();
     await guest.getByRole('button', { name: 'Microphone', exact: true }).click();
     await expect.poll(() => guest.evaluate(() => window.voiceCaptures[0].getAudioTracks()[0].readyState)).toBe('ended');
     await expect(host.locator('.opponent .voice-speaking')).toHaveCount(0);
+    await awaitFrames(remoteVideo(host, '.opponent'));
     await host.getByRole('button', { name: 'Sound', exact: true }).click();
     await expect.poll(() => host.evaluate(() => document.querySelector('audio')?.muted)).toBe(true);
     await guest.getByRole('button', { name: 'Leave game', exact: true }).click();
     await guest.getByRole('button', { name: 'Leave room', exact: true }).click();
     await expect(host.locator('audio')).toHaveCount(0);
     await expect(guest.locator('audio')).toHaveCount(0);
+    await expect(host.locator('.opponent .avatar-video')).toHaveCount(0);
+    await expect(guest.locator('video.avatar-video')).toHaveCount(0);
+    await expect.poll(() => guest.evaluate(() => window.cameraCaptures[0].getVideoTracks()[0].readyState)).toBe('ended');
+    await expect(camera(guest)).toHaveAttribute('aria-pressed', 'false');
+    await camera(host).click();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('camera permission denial and canceling a pending camera request leave the avatar in place', async ({ baseURL }) => {
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  try {
+    const context = await browser.newContext({ permissions: ['camera'] });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem('mikebox-mic', 'off');
+      const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      let requested = false;
+      navigator.mediaDevices.getUserMedia = constraints => {
+        if (!constraints.video) return capture(constraints);
+        if (!requested) {
+          requested = true;
+          return Promise.reject(new DOMException('', 'NotAllowedError'));
+        }
+        return new Promise(resolve => {
+          window.completeCameraRequest = async () => {
+            window.lateCamera = await capture(constraints);
+            resolve(window.lateCamera);
+          };
+        });
+      };
+    });
+    await page.goto(new URL('/?game=durak', baseURL).href);
+    await page.getByRole('button', { name: 'Host game' }).click();
+    const camera = page.getByRole('button', { name: 'Camera', exact: true });
+    await camera.click();
+    await expect(page.locator('#toast')).toContainText('Camera permission was declined');
+    await expect(camera).toHaveAttribute('aria-pressed', 'false');
+    await camera.click();
+    await expect(camera).toHaveAttribute('aria-busy', 'true');
+    await camera.click();
+    await expect(camera).toHaveAttribute('aria-busy', 'false');
+    await page.evaluate(() => window.completeCameraRequest());
+    await expect.poll(() => page.evaluate(() => window.lateCamera.getVideoTracks()[0].readyState)).toBe('ended');
+    await expect(camera).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('video.avatar-video')).toHaveCount(0);
   } finally {
     await browser.close();
   }
