@@ -28,6 +28,14 @@
   line-height: 1;
 }
 
+.ct-title .emoji-control {
+  width: 46px;
+  height: 42px;
+  flex: 0 0 46px;
+  z-index: 2;
+}
+.ct-title .emoji-drawer { background: var(--ct-surface); border-color: var(--ct-border); }
+
 .ct-title p,
 .ct-zone-header > span,
 .ct-zone-header small,

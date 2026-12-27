@@ -62,7 +62,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       }
       await expect(p.locator('canvas')).toHaveCount(0);
       await p.locator('[data-turn]:enabled').click();
-      await p.getByRole('button',{name:'Draw mode',exact:true}).click();
+      await p.getByRole('button',{name:'Draw Mode',exact:true}).click();
       const canvas=p.locator('canvas'),r=await canvas.boundingBox();
       await p.mouse.move(r.x+r.width*.4,r.y+r.height*.4);await p.mouse.down();await p.mouse.move(r.x+r.width*.6,r.y+r.height*.6,{steps:15});await p.mouse.up();
       await expect.poll(()=>p.evaluate(()=>state.game.round)).toBe(1);
@@ -78,12 +78,14 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       }
     }
     // Looking back cannot replace the draft with the source or discard redo.
-    await pages[0].getByRole('button',{name:'Exit draw mode',exact:true}).click();
     await pages[0].getByRole('button',{name:'Undo',exact:true}).click();
+    await pages[0].getByRole('button',{name:'Exit Draw Mode',exact:true}).click();
     await pages[0].locator('[data-turn]:enabled').click();
     await expect(pages[0].locator('.drawing-workspace .revealed-phrase strong')).toHaveText('Secret 2');
     await pages[0].locator('[data-turn]:enabled').click();
+    await pages[0].getByRole('button',{name:'Draw Mode',exact:true}).click();
     await pages[0].getByRole('button',{name:'Redo',exact:true}).click();
+    await pages[0].getByRole('button',{name:'Exit Draw Mode',exact:true}).click();
     await expect.poll(()=>pages[0].locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v))).toBe(true);
     // A remote readiness update must leave the other person's live ink intact.
     await pages[0].locator('#drawing-ready').click();

@@ -131,12 +131,17 @@ body.in-game .game-actions .pass-button{background:#37864d;color:#f0ffe9;border-
 body.in-game .game-actions .pass-button:hover{background:#459d5b}
 body.in-game .emoji-control{width:46px;height:42px;flex-shrink:0}
 .emoji-drawer{position:absolute;right:0;bottom:0;width:46px;height:42px;display:flex;flex-direction:row-reverse;align-items:center;overflow:hidden;border:1px solid #a6be9355;border-radius:7px;background:#1a4236;box-shadow:0 3px 12px #0c2a2040;transition:width .3s cubic-bezier(.22,.8,.3,1)}
-.emoji-control.expanded .emoji-drawer{width:min(446px,calc(100vw - 60px))}
-body.in-game .emoji-drawer .emoji-toggle{width:44px;height:40px;min-height:40px;min-width:44px;flex:0 0 44px;padding:0;border:0;background:transparent;border-radius:0;z-index:1}
-body.in-game .emoji-control .emoji-picker{position:static;right:auto;bottom:auto;width:auto;max-width:none;min-width:0;height:40px;flex:1;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .3s}
-body.in-game .emoji-control.expanded .emoji-picker{opacity:1;visibility:visible;pointer-events:auto}
-body.in-game .emoji-control .emoji-picker button{width:40px;height:40px;min-height:40px;flex:0 0 40px;padding:3px;font-size:25px}
-@media(orientation:landscape) and (max-height:540px){body.in-game .emoji-control{height:40px}.emoji-drawer{height:40px}body.in-game .emoji-drawer .emoji-toggle{height:38px;min-height:38px}body.in-game .emoji-control .emoji-picker{height:38px}body.in-game .emoji-control .emoji-picker button{height:38px;min-height:38px}}
+.game-stage .emoji-control.expanded > .emoji-drawer{width:min(500px,calc(var(--reaction-viewport-width,100dvw) - 72px))}
+.emoji-drawer .emoji-toggle{width:44px;height:40px;min-height:40px;min-width:44px;flex:0 0 44px;padding:0;border:0;background:transparent;border-radius:0;z-index:1}
+.emoji-options{display:none;align-items:center;flex:1;min-width:0;height:100%}
+.emoji-control.expanded .emoji-options{display:flex}
+.emoji-control .emoji-picker{position:static;right:auto;bottom:auto;width:auto;max-width:none;min-width:0;height:100%;flex:1;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.emoji-control .emoji-picker button{width:40px;height:100%;min-height:0;flex:0 0 40px;padding:0;font-size:25px;line-height:1}
+.emoji-arrow{display:grid;place-items:center;flex:0 0 30px;height:100%;min-height:0;padding:0;font-size:24px;line-height:1}
+.emoji-arrow:hover,.emoji-arrow:focus-visible{background:#8883}
+.emoji-options :focus-visible{outline-offset:-3px}
+@media(orientation:portrait) and (max-width:1100px){body.phone-device .game-stage{--reaction-viewport-width:100dvh}}
+@media(orientation:landscape) and (max-height:540px){body.in-game .emoji-control{height:40px}.emoji-drawer{height:40px}body.in-game .emoji-drawer .emoji-toggle{height:38px;min-height:38px}body.in-game .emoji-control .emoji-picker{height:38px}}
 /* Compact names above hands, with counts printed directly on the backs. */
 body.in-game .opponent{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:88px;padding:5px 8px;position:relative}
 body.in-game .opponent-identity{display:flex;align-items:center;gap:7px}
@@ -204,7 +209,6 @@ body.in-game .game-header-controls [data-action=leave]:hover{background:#359253}
   body.phone-device.in-game .hand{padding-top:10px;padding-bottom:4px;gap:9px}
   body.phone-device.in-game .emoji-control{height:40px}
   body.phone-device.in-game .emoji-drawer{height:40px}
-  body.phone-device.in-game .emoji-control.expanded .emoji-drawer{width:min(446px,calc(100dvh - 60px))}
   body.phone-device.in-game .emoji-picker{max-width:none}
   body.phone-device.in-game.hand-only{--hand-card-w:clamp(65px,min(27dvw,calc((100dvh - 130px)/6)),150px)}
   body.phone-device.in-game.hand-only .game-page{grid-template-rows:minmax(0,1fr) 46px clamp(130px,45dvw,200px) minmax(0,1fr)}

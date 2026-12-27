@@ -53,11 +53,8 @@ let busy = false;
 let sortMode = sessionStorage.getItem('mikebox-sort') || 'rank';
 let emojiOpen = false;
 let headerHidden = sessionStorage.getItem('mikebox-header-hidden') === 'true';
-const reactions = [
-  ['smile', 0x1f600], ['laugh', 0x1f602], ['love', 0x1f60d], ['wow', 0x1f62e],
-  ['sad', 0x1f622], ['angry', 0x1f621], ['cool', 0x1f60e], ['think', 0x1f914],
-  ['clap', 0x1f44f], ['party', 0x1f973],
-].map(([id, code]) => ({ id, symbol: String.fromCodePoint(code) }));
+const reactions = new Map(Object.entries(JSON.parse(document.querySelector('#reaction-catalog').textContent))
+  .map(([id, code]) => [id, String.fromCodePoint(code) + (id === 'heart' ? '\uFE0F' : '')]));
 let audioContext, soundOutput;
 const roomVoice = window.createRoomVoice(socket, {
   getAudioContext: () => {
@@ -74,23 +71,29 @@ const roomVoice = window.createRoomVoice(socket, {
     }
   },
 });
-let readySoundBuffer;
-let gameOverSoundBuffer;
-let reactionSoundBuffer;
-const corridorSounds = new Map();
-function corridorSound(type) {
-  if (!audioContext) return;
-  if (!corridorSounds.has(type)) corridorSounds.set(type, loadSound('corridor-' + type));
-  return corridorSounds.get(type);
-}
+const soundBuffers = new Map();
 function loadSound(name) {
-  return fetch(`/sounds/${name}.mp3`)
+  if (soundBuffers.has(name)) return soundBuffers.get(name);
+  const buffer = fetch(`/sounds/${name}.mp3`)
     .then(response => {
       if (!response.ok) throw new Error('Sound unavailable');
       return response.arrayBuffer();
     })
     .then(bytes => audioContext.decodeAudioData(bytes))
-    .catch(() => null);
+    .catch(() => {
+      soundBuffers.delete(name);
+      return null;
+    });
+  soundBuffers.set(name, buffer);
+  return buffer;
+}
+function resumeAudio() {
+  if (audioContext && ['suspended', 'interrupted'].includes(audioContext.state)) {
+    return audioContext.resume().catch(() => {});
+  }
+}
+function resumeVisibleAudio() {
+  if (document.visibilityState === 'visible') resumeAudio();
 }
 function unlockAudio() {
   try {
@@ -100,22 +103,20 @@ function unlockAudio() {
       soundOutput.gain.value = Number(roomVoice.soundOn);
       soundOutput.connect(audioContext.destination);
     }
-    readySoundBuffer ||= loadSound('ready');
-    gameOverSoundBuffer ||= loadSound('game-over');
-    reactionSoundBuffer ||= loadSound('reaction');
-    if (audioContext.state === 'suspended') return audioContext.resume().catch(() => {});
+    for (const name of ['ready', 'game-over', 'reaction']) loadSound(name);
+    return resumeAudio();
   } catch { /* Audio is optional. */ }
 }
-async function playSound(bufferPromise) {
+async function playSound(name) {
   if (audioContext?.state !== 'running') return;
-  const buffer = await bufferPromise;
+  const buffer = await loadSound(name);
   if (!buffer || audioContext.state !== 'running') return;
   const source = audioContext.createBufferSource();
   source.buffer = buffer;
   source.connect(soundOutput);
   source.start();
 }
-function playReadySound() { return playSound(readySoundBuffer); }
+function playReadySound() { return playSound('ready'); }
 socket.on('time-up', () => {
   if (!audioContext || audioContext.state !== 'running') return;
   const now=audioContext.currentTime;
@@ -125,7 +126,16 @@ socket.on('time-up', () => {
     tone.connect(gain).connect(soundOutput);tone.start(now);tone.stop(now+.71);tone.onended=()=>{tone.disconnect();gain.disconnect();};
   });
 });
-document.addEventListener('pointerdown', unlockAudio, { passive: true });
+document.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse') unlockAudio();
+}, { passive: true, capture: true });
+document.addEventListener('pointerup', event => {
+  if (event.pointerType !== 'mouse') unlockAudio();
+}, { passive: true, capture: true });
+document.addEventListener('keydown', unlockAudio, true);
+document.addEventListener('visibilitychange', resumeVisibleAudio);
+window.addEventListener('pageshow', resumeVisibleAudio);
+window.addEventListener('focus', resumeVisibleAudio);
 function playMenuSound(menu) {
   if (!roomVoice.soundOn || audioContext?.state !== 'running') return;
   const start=audioContext.currentTime,duration=menu ? .12 : .075;
@@ -147,7 +157,7 @@ document.addEventListener('click', async event => {
   const menu=control.matches('.game-tile, summary, a, [data-action="back"], [data-action="close"], [data-action="rules"], [data-action="how"], [data-ll-reference]');
   await unlockAudio();
   if (control.matches('[data-action="emoji"]')) {
-    playSound(reactionSoundBuffer);
+    playSound('reaction');
     return;
   }
   playMenuSound(menu);
@@ -183,7 +193,7 @@ function cardSound(kind) {
 }
 function drawingSound(kind){
   if(kind==='page'||kind==='handoff')return cardSound(kind==='page'?'page':'collect');
-  if(kind==='volunteer')return playSound(readySoundBuffer);
+  if(kind==='volunteer')return playReadySound();
   if(!audioContext||audioContext.state!=='running')return;
   cueNotes([659.25,880]);
 }
@@ -193,11 +203,11 @@ function cueNotes(notes){
 }
 function showReaction({ playerId, emoji, spectator = false }) {
   if (state?.status !== 'playing') return;
-  const reaction = reactions.find(r => r.id === emoji);
-  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-page, .pandemic-hand, .sh-hand, .corridor-game')||document.querySelector('.drawing-game .emoji-toggle') : document.querySelector(`[data-player-id="${playerId}"]`);
+  const reaction = reactions.get(emoji);
+  const anchor = spectator ? document.querySelector(spectatorsOpen ? `[data-spectator-id="${playerId}"]` : '.spectator-toggle') : playerId === state.selfId ? document.querySelector('.hand, .drawing-page, .pandemic-hand, .sh-hand, .corridor-game, .ct-hand')||document.querySelector('.emoji-toggle') : document.querySelector(`[data-player-id="${playerId}"]`);
   if (!reaction || !anchor || !anchor.getClientRects().length) return;
   const rect = anchor.getBoundingClientRect();
-  const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction.symbol;
+  const bubble = document.createElement('div'); bubble.className = `floating-reaction ${spectator?'spectator-reaction':''}`; bubble.textContent = reaction;
   bubble.setAttribute('role', 'status'); bubble.setAttribute('aria-label', `${[...state.players,...(state.spectators||[])].find(p => p.id === playerId)?.name || ''}: ${emoji}`);
   const sideways = sidewaysStage();
   const width = sideways ? innerHeight : innerWidth;
@@ -588,7 +598,7 @@ function receiveRoomState(data) {
       if (state?.code !== data.code || state.game?.id !== after.id || !state.game.finished) return;
       app.querySelector('.durak-page').insertAdjacentHTML('beforeend', gameResult(state.game));
       fitGameLayout();
-      playSound(gameOverSoundBuffer);
+      playSound('game-over');
     }, 1000);
   }
   queueDurakArrivals(data,before,geometry,previousStatus,priorOpening);
@@ -598,7 +608,7 @@ function receiveRoomState(data) {
   const action = after?.lastAction;
   if (data.gameId === 'corridor' && before && after && before.id === after.id && action?.activity === after.activity &&
       action.activity !== before.activity && ['advance','wall'].includes(action.type) && audioContext?.state === 'running') {
-    playSound(corridorSound(action.type));
+    playSound('corridor-' + action.type);
   }
   if(data.gameId!=='drawing'&&data.opening?.phase!=='waiting'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id||priorOpening==='waiting'))cardSound('deal');
   if(!['drawing','card-table'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
@@ -1213,7 +1223,21 @@ function card(c, { playable = false, tabletop = false, covered = false } = {}) {
 function renderCardHand(hand,playable,classes='',renderCard=card){
 return `<div class="hand-section ${classes}">${timerBar(state.selfId,true)}<div class="hand" aria-label="Your cards">${hand.length?hand.map(c=>renderCard(c,{playable:playable(c)})).join(''):'<div class="empty-hand"></div>'}</div></div>`;
 }
-function reactionPicker(){return `${host()?'<button class="rail-button pause-button" data-action="pause-game" aria-label="Pause game" title="Pause game">&#10074;&#10074;</button>':''}<div class="emoji-control ${emojiOpen ? 'expanded' : ''}"><div class="emoji-drawer"><button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : String.fromCodePoint(0x1f600)}</button><div class="emoji-picker" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>${reactions.map(r=>`<button data-action="emoji" data-emoji="${r.id}" aria-label="${r.id}">${r.symbol}</button>`).join('')}</div></div></div>`;}
+function reactionControl(){
+  return `<div class="emoji-control ${emojiOpen ? 'expanded' : ''}">
+    <div class="emoji-drawer">
+      <button class="rail-button emoji-toggle" data-action="emoji-toggle" aria-label="${emojiOpen ? 'Close reactions' : 'Reactions'}" aria-expanded="${emojiOpen}">${emojiOpen ? icon('close',22) : reactions.get('smile')}</button>
+      <div class="emoji-options" role="group" aria-label="Choose reaction" aria-hidden="${!emojiOpen}" ${!emojiOpen ? 'inert' : ''}>
+        <button class="emoji-arrow" data-action="emoji-scroll" data-direction="-1" aria-label="Scroll reactions left">&#8249;</button>
+        <div class="emoji-picker">${[...reactions].map(([id,symbol])=>`<button data-action="emoji" data-emoji="${id}" aria-label="${id}" title="${id}">${symbol}</button>`).join('')}</div>
+        <button class="emoji-arrow" data-action="emoji-scroll" data-direction="1" aria-label="Scroll reactions right">&#8250;</button>
+      </div>
+    </div>
+  </div>`;
+}
+function reactionPicker(){
+  return (host()?'<button class="rail-button pause-button" data-action="pause-game" aria-label="Pause game" title="Pause game">&#10074;&#10074;</button>':'')+reactionControl();
+}
 function cardActionRail(actions='', { sort = true } = {}){
   return `<aside class="game-actions card-action-rail">${reactionPicker()}
     ${sort&&state.selfId?`<button class="rail-button" data-action="sort" aria-label="Sort cards: ${sortMode==='rank'?'Numbers':'Suits'}">${sortMode==='rank'?'123':symbols.spades+symbols.hearts}<small>${sortMode==='rank'?'Numbers':'Suits'}</small></button>`:''}
@@ -1586,8 +1610,8 @@ function setEmojiOpen(open) {
   const toggle = control.querySelector('.emoji-toggle');
   toggle.setAttribute('aria-expanded', String(open));
   toggle.setAttribute('aria-label', open ? 'Close reactions' : 'Reactions');
-  toggle.innerHTML = open ? icon('close',22) : String.fromCodePoint(0x1f600);
-  const picker = control.querySelector('.emoji-picker');
+  toggle.innerHTML = open ? icon('close',22) : reactions.get('smile');
+  const picker = control.querySelector('.emoji-options');
   picker.setAttribute('aria-hidden', String(!open));
   picker.inert = !open;
 }
@@ -1687,7 +1711,7 @@ function renderCardTableGame() {
     siteHeader.insertBefore(controls, document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML = gameHeaderActions(state.selfId?`<button class="icon-button" data-action="hand-toggle" aria-label="${handOnly?'Show table':'Hand only'}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.CardTableGame.render({ app, state, esc, avatar, rect:cardRect, fly:flyTableCard, flip:animateCardFlip, handOnly:handOnly&&!!state.selfId });
+  window.CardTableGame.render({ app, state, esc, avatar, rect:cardRect, fly:flyTableCard, flip:animateCardFlip, reactionControl, handOnly:handOnly&&!!state.selfId });
 }
 function renderDrawingGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only');
@@ -1797,14 +1821,14 @@ function syncOpeningCues(opening){
     playedOpeningCues.clear();
   }
   if(opening.pausedAt)return;
-  if(placing) corridorSound('advance');
+  if(placing&&audioContext) loadSound('corridor-advance');
   const elapsed=Date.now()+serverClockOffset-opening.startedAt;
   state.players.forEach((player,index)=>{
     const delay=opening.reveal.lead+index*opening.reveal.step-elapsed;
     if(delay < -50 || playedOpeningCues.has(player.id))return;
     openingCueTimers.push(setTimeout(()=>{
       playedOpeningCues.add(player.id);
-      if(placing) playSound(corridorSound('advance'));
+      if(placing) playSound('corridor-advance');
       else playOpeningCue();
     },Math.max(0,delay)));
   });
@@ -1879,9 +1903,14 @@ function render() {
   if (state?.status !== 'playing') { gameResizeObserver?.disconnect(); document.body.classList.remove('hand-only', 'header-hidden'); document.querySelector('.site-header').inert = false; document.querySelector('.header-toggle')?.remove(); gameStage.querySelector('.collapsed-voice')?.remove(); document.querySelector('.game-header-controls')?.remove(); renderBrand(false); }
   renderProfile();
   const scroll = document.querySelector('.hand')?.scrollLeft || 0;
+  const reactionScroll = app.querySelector('.emoji-picker')?.scrollLeft || 0;
   if (!state) { spectatorsOpen=false; document.body.classList.remove('in-game', 'tv-mode'); renderHome(); }
   else if (state.status === 'lobby') { document.body.classList.remove('in-game', 'tv-mode'); renderLobby(); }
   else {mountGameHeaderToggle();activeScreen.render();}
+  if (emojiOpen && reactionScroll) {
+    const picker = app.querySelector('.emoji-picker');
+    if (picker) picker.scrollLeft = reactionScroll;
+  }
   syncOpeningReveal();
   for(const flight of cardFlights){
     if(flight.tableGameId!==state?.game?.id||flight.tableActivity!==state?.game?.activity||!flight.tableSelector||flight.target?.isConnected)continue;
@@ -1969,6 +1998,13 @@ document.addEventListener('click', async event => {
     return;
   }
   if (action === 'emoji-toggle') { setEmojiOpen(!emojiOpen); return; }
+  if (action === 'emoji-scroll') {
+    const picker = button.parentElement.querySelector('.emoji-picker');
+    const itemWidth = picker.firstElementChild.offsetWidth;
+    const step = Math.max(1, Math.floor(picker.clientWidth / itemWidth)) * itemWidth;
+    picker.scrollBy({ left: step * Number(button.dataset.direction), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    return;
+  }
   if (action === 'emoji') { try { await request('reaction', { emoji: button.dataset.emoji }); } catch (error) { toast(error.message); } return; }
   if (action === 'hand-toggle') { handOnly = !handOnly; sessionStorage.setItem('mikebox-hand-only', handOnly); render(); return; }
   if (action === 'join') return openJoin();

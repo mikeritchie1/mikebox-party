@@ -9,6 +9,8 @@ import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { getGame, catalog } from './games/index.js';
 import { CARD_MOTION_SCALE } from './game.js';
+const reactionsFile = new URL('./reactions.json', import.meta.url);
+const reactions = JSON.parse(readFileSync(reactionsFile, 'utf8'));
 const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
 const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id),botIds:room.players.filter(p=>p.bot).map(p=>p.id)});
@@ -71,7 +73,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
   clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3','sounds/reaction.mp3','sounds/corridor-advance.mp3','sounds/corridor-wall.mp3');
-  const clientVersion = () => clientAssets.map(file => Math.trunc(statSync(resolve(publicDirectory, file)).mtimeMs).toString(36)).join('-');
+  const clientVersion = () => [...clientAssets.map(file => statSync(resolve(publicDirectory, file))), statSync(reactionsFile)]
+    .map(asset => Math.trunc(asset.mtimeMs).toString(36)).join('-');
   app.get('/api/games', (_req,res)=>res.json(catalog));
   app.get('/api/version', (_req, res) => res.json({ version: clientVersion() }));
   app.get('/', (_req, res) => {
@@ -79,6 +82,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const html = readFileSync(resolve(publicDirectory, 'index.html'), 'utf8')
       .replaceAll('v=table-controls-4', `v=${version}`)
       .replace('<!--GAME_CATALOG-->', `<script id="game-catalog" type="application/json">${JSON.stringify(catalog)}</script>`)
+      .replace('<!--REACTIONS-->', `<script id="reaction-catalog" type="application/json">${JSON.stringify(reactions)}</script>`)
       .replace('<body>', `<body data-client-version="${version}" data-card-motion-scale="${CARD_MOTION_SCALE}">`);
     res.type('html').send(html);
   });
@@ -530,8 +534,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('reaction', data => {
       const { room, player } = current();
       drawingParticipant(room,player);
-      const allowed = ['smile', 'laugh', 'love', 'wow', 'sad', 'angry', 'cool', 'think', 'clap', 'party'];
-      if (room.status !== 'playing' || !room.game || !allowed.includes(data.emoji)) throw new Error('Choose an available reaction.');
+      if (room.status !== 'playing' || !room.game || typeof data.emoji !== 'string' || !Object.hasOwn(reactions, data.emoji)) throw new Error('Choose an available reaction.');
       if (Date.now() - (socket.data.lastReaction || 0) < 900) throw new Error('Wait a moment before another reaction.');
       socket.data.lastReaction = Date.now();
       for (const other of io.sockets.sockets.values()) {

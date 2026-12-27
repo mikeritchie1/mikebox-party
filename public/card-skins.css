@@ -127,7 +127,6 @@ body.in-game .rail-button small{font-size:10px}
 body.in-game .emoji-control{width:60px;height:58px}
 body.in-game .emoji-drawer{width:60px;height:58px;border-radius:12px}
 body.in-game .emoji-drawer .emoji-toggle{width:58px;min-width:58px;flex-basis:58px;height:56px;min-height:56px;font-size:30px}
-body.in-game .emoji-control.expanded .emoji-drawer{width:min(460px,calc(100vw - 60px))}
 .spectator-reaction{z-index:80;animation:spectator-reaction 2.4s ease-out forwards;transform:translate(-50%,0)}
 @keyframes spectator-reaction{0%{opacity:0;transform:translate(-50%,-10%) scale(.7)}12%,35%{opacity:1;transform:translate(-50%,10%) scale(1)}100%{opacity:0;transform:translate(-50%,120%) scale(.9)}}
 @media(orientation:landscape) and (max-height:540px){
@@ -146,7 +145,6 @@ body.in-game .emoji-control.expanded .emoji-drawer{width:min(460px,calc(100vw - 
  body.phone-device.in-game .game-actions .rail-button{min-width:52px;min-height:48px;padding:6px 9px;font-size:16px}
  body.phone-device.in-game .emoji-control{width:52px;height:48px}body.phone-device.in-game .emoji-drawer{width:52px;height:48px}
  body.phone-device.in-game .emoji-drawer .emoji-toggle{width:50px;min-width:50px;flex-basis:50px;height:46px;min-height:46px;font-size:28px}
- body.phone-device.in-game .emoji-control.expanded .emoji-drawer{width:min(460px,calc(100dvh - 60px))}
 }
 @media(orientation:landscape) and (max-height:540px){.attack-options{gap:4px}.customization-control{width:34px;height:34px;flex-basis:34px}.customization-control .customization-toggle{width:34px;height:34px;min-height:34px;padding:6px}.customization-games{top:38px;right:0}}
 @media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .customization-control{width:34px;height:34px;flex-basis:34px}body.phone-device.in-game .customization-toggle{width:34px;height:34px;min-height:34px;padding:6px}body.phone-device.in-game .customization-games{top:38px}body.phone-device.in-game .skins-expanded .custom-skin-row{width:min(324px,calc(100dvh - 150px))}}
@@ -244,6 +242,7 @@ body.in-lobby .lobby-controls .role-button:hover,body.in-lobby .lobby-controls .
 body.in-game{--action-width:60px;--action-height:58px}
 body.in-game .game-actions{width:var(--action-width)}
 body.in-game .game-actions .rail-button,body.in-game .emoji-drawer .emoji-toggle{box-sizing:border-box;width:var(--action-width);min-width:var(--action-width);height:var(--action-height);min-height:var(--action-height);padding:6px;flex:none}
+body.in-game .game-actions .rail-button:not(.emoji-toggle){width:max-content;max-width:none;white-space:nowrap}
 body.in-game .game-actions .turn-actions{width:var(--action-width)}
 body.in-game .emoji-control{width:var(--action-width);height:var(--action-height)}
 body.in-game .emoji-drawer{width:var(--action-width);height:var(--action-height);border:0}
@@ -346,7 +345,6 @@ body.in-game .game-page .opponent .avatar .passed-badge{width:16px;height:16px;r
  body.in-game:not(.phone-device) .game-table{width:calc(100% - 112px)}
  body.in-game:not(.phone-device) .game-actions .rail-button{font-size:22px}body.in-game:not(.phone-device) .game-actions .rail-button small{font-size:11px}
  body.in-game:not(.phone-device) .emoji-drawer .emoji-toggle{font-size:34px}
- body.in-game:not(.phone-device) .emoji-control.expanded .emoji-drawer{width:min(500px,calc(100vw - 60px))}
 }
 @media(orientation:landscape) and (max-height:540px){
  body.in-game{--opponent-avatar-size:34px;--opponent-back-w:14px;--opponent-back-h:20px;--header-circle-size:34px}

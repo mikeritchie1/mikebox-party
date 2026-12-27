@@ -242,7 +242,6 @@ body.drawing-theme .seat-ready.is-ready{color:#14803c!important}
 .drawing-game .drawing-actions .emoji-toggle{width:74px;min-width:74px;height:66px;min-height:66px;flex:0 0 74px;background:transparent;border:0;padding:0;font-size:32px}
 .drawing-game .drawing-actions .emoji-picker{position:static;display:flex;flex:1;flex-wrap:nowrap;min-width:0;width:auto;max-width:none;height:66px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0;gap:0;border:0;background:transparent;opacity:0;visibility:hidden;pointer-events:none}
 .drawing-game .drawing-actions .emoji-picker button{flex:0 0 40px;font-size:25px;padding:3px;border:0;background:transparent}
-.drawing-game .drawing-actions .expanded .emoji-drawer{width:min(500px,calc(100vw - 40px))}
 .drawing-game .drawing-actions .expanded .emoji-picker{opacity:1;visibility:visible;pointer-events:auto}
 .brush-cursor{position:absolute;display:none;pointer-events:none;border:1px solid #202124;border-radius:50%;box-shadow:0 0 0 1px #fff9;transform:translate(-50%,-50%);z-index:4}
 .drawing-canvas.is-brush{cursor:none}.drawing-canvas.is-pan{cursor:grab}.drawing-canvas.is-pan:active{cursor:grabbing}

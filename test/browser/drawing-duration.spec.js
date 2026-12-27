@@ -45,7 +45,7 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   expect(party.rooms.get(code).game.phase).toBe('settling');
   await expect(guest.locator('.phase-passing [data-exchange="incoming"]')).toBeVisible();
   await expect(guest.locator('.phase-passing .drawing-workspace')).toHaveCount(0);
-  await host.locator('[data-turn]:enabled').click();await expect(host.locator('canvas')).toBeVisible();await host.waitForTimeout(400);expect(party.rooms.get(code).game.round).toBe(1);expect(await host.evaluate(()=>state.game.timer)).toBeNull();await host.getByRole('button',{name:'Draw mode',exact:true}).click();await expect(host.locator('body')).toHaveClass(/drawing-focus/);
+  await host.locator('[data-turn]:enabled').click();await expect(host.locator('canvas')).toBeVisible();await host.waitForTimeout(400);expect(party.rooms.get(code).game.round).toBe(1);expect(await host.evaluate(()=>state.game.timer)).toBeNull();await host.getByRole('button',{name:'Draw Mode',exact:true}).click();await expect(host.locator('body')).toHaveClass(/drawing-focus/);
   await host.locator('canvas').click();
   const drawingReady=host.locator('#drawing-ready');
   await drawingReady.click();
@@ -54,7 +54,7 @@ test('drawing lobby cycles turn limits and both opening and no-time rounds stay 
   await host.locator('canvas').click();
   await expect.poll(()=>party.rooms.get(code).game.drafts[party.rooms.get(code).game.players[0].id].strokes.length).toBe(2);
   expect(party.rooms.get(code).game.ready).toContain(party.rooms.get(code).game.players[0].id);
-  await host.getByRole('button',{name:'Exit draw mode',exact:true}).click();
+  await host.getByRole('button',{name:'Exit Draw Mode',exact:true}).click();
   await expect(host.locator('body')).not.toHaveClass(/drawing-focus/);
   await expect(host.locator('.booklet-cover-flight')).toBeVisible();
   await expect(host.locator('canvas')).toHaveCount(0);

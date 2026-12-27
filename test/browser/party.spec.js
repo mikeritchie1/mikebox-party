@@ -109,7 +109,7 @@ test('minimal library, spectator host, phone player, private board and hand togg
     await expect(phone.locator('body')).toHaveAttribute('data-card-skin','gold');
     await phone.getByRole('button',{name:'Close customization',exact:true}).click();
     await phone.getByRole('button',{name:'Reactions',exact:true}).click();
-    await expect(phone.locator('.emoji-picker button')).toHaveCount(10);
+    await expect(phone.locator('.emoji-picker button')).toHaveCount(80);
     await expect.poll(()=>phone.locator('.emoji-drawer').evaluate(e=>e.getBoundingClientRect().width)).toBeGreaterThan(400);
     await phone.getByRole('button',{name:'Close reactions'}).click();
     await expect(phone.locator('.emoji-picker')).toBeHidden();

@@ -43,6 +43,12 @@ test('Card Table deals private cards and synchronizes plays across devices', asy
     await expect(spectatorTable).toBeVisible();
     await expect(spectator.getByRole('region', { name: /^Your hand/ })).toHaveCount(0);
 
+    await guest.getByRole('button', { name: 'Reactions', exact: true }).click();
+    await guest.getByRole('button', { name: 'Scroll reactions right' }).click();
+    await guest.getByRole('button', { name: 'poop', exact: true }).click();
+    await expect(page.locator('.floating-reaction[aria-label$="poop"]')).toBeVisible();
+    await guest.getByRole('button', { name: 'Close reactions', exact: true }).click();
+
     const card = hostHand.locator('.ct-card').first();
     const id = await card.getAttribute('data-card');
     await expect(guest.locator(`[data-card="${id}"]`)).toHaveCount(0);

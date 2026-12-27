@@ -27,6 +27,7 @@ for (const game of ['durak','shithead','love-letter']) {
         await page.goto(`${base}/?watch=${code}`);
         await page.getByRole('button',{name:'Reactions',exact:true}).click();
         await expect(page.getByRole('button',{name:'smile',exact:true})).toBeVisible();
+        await expect.poll(()=>page.locator('.emoji-drawer').evaluate(drawer=>drawer.offsetWidth)).toBe(500);
         const displacement=await page.evaluate(async()=>{
           const positions=()=>[...document.querySelectorAll(':is(.game-actions,.pandemic-actions) button:not(.emoji-picker button)')]
             .map(button=>button.getBoundingClientRect());
@@ -51,16 +52,35 @@ for (const game of ['durak','shithead','love-letter']) {
         await expect(page.getByRole('button',{name:'Close reactions',exact:true})).toBeVisible();
       }
       if(game==='durak'){
+        const phonePage=pages[1];
+        expect(await phonePage.locator('.emoji-picker button').count()).toBeGreaterThan(50);
+        const scroll=()=>phonePage.locator('.emoji-picker').evaluate(picker=>picker.scrollLeft);
+        await phonePage.getByRole('button',{name:'Scroll reactions right'}).click();
+        await expect.poll(scroll).toBeGreaterThan(0);
+        await phonePage.getByRole('button',{name:'Scroll reactions left'}).click();
+        await expect.poll(scroll).toBe(0);
         const page=pages[0];
         expect(await page.evaluate(async()=>{
-          const clip=await reactionSoundBuffer;
+          const clip=await loadSound('reaction');
           window.reactionCueCount=0;
           const play=playSound;
-          playSound=buffer=>{if(buffer===reactionSoundBuffer)window.reactionCueCount++;return play(buffer);};
+          playSound=name=>{if(name==='reaction')window.reactionCueCount++;return play(name);};
           return clip?.duration;
         })).toBeGreaterThan(0);
         await page.getByRole('button',{name:'smile',exact:true}).click();
         await expect.poll(()=>page.evaluate(()=>window.reactionCueCount)).toBe(1);
+        await page.evaluate(async()=>{
+          await audioContext.suspend();
+          // Simulate the Safari state exposed after an OS-level interruption.
+          Object.defineProperty(audioContext,'state',{configurable:true,get:()=> 'interrupted'});
+          const resume=audioContext.resume.bind(audioContext);
+          audioContext.resume=()=>{
+            delete audioContext.state;
+            return resume();
+          };
+          window.dispatchEvent(new Event('pageshow'));
+        });
+        await expect.poll(()=>page.evaluate(()=>audioContext.state)).toBe('running');
       }
     } finally {
       host.disconnect();
