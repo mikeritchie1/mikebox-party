@@ -1786,7 +1786,7 @@ function syncZoomRail() {
     releaseZoomRail();
     return;
   }
-  const rail = app.querySelector('.game-actions,.drawing-actions,.pandemic-actions') ||
+  const rail = app.querySelector('.game-actions,.drawing-actions,.pandemic-page > .pandemic-actions') ||
     app.querySelector('.card-table-pause');
   const sideways = sidewaysStage();
   if (pinnedRail && (pinnedRail.rail !== rail || pinnedRail.sideways !== sideways)) releaseZoomRail();
@@ -1951,7 +1951,7 @@ function renderPandemicGame(){
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
   controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="pandemic-view" aria-label="${viewLabel}" title="${viewLabel}">${icon(showBoard?'phone':'tv',21)}</button>`:'');
-  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,showBoard,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
+  window.PandemicGame.render({app,state,rect:cardRect,sideways:sidewaysStage,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,showBoard,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
 }
 function syncTurnHighlights(){
   const g=state?.game,active=new Set();

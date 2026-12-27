@@ -672,7 +672,12 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     }
     await phone.setViewportSize({width:844,height:390});
     const cdp=await phone.context().newCDPSession(phone);
-    const viewport=()=>phone.evaluate(()=>({scale:visualViewport.scale,x:visualViewport.offsetLeft}));
+    const camera=()=>board.evaluate(page=>{
+      const transform=new DOMMatrix(getComputedStyle(page).transform);
+      return {scale:transform.a,x:transform.e};
+    });
+    const rail=phone.locator('.pandemic-phone-board > .pandemic-actions');
+    const railPosition=await rail.boundingBox();
     const gesture=async(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     const pinch=async(distances)=>{
       for(const [index,distance] of distances.entries()){
@@ -681,14 +686,19 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
       await gesture('touchEnd',[]);
     };
     await pinch([30,45,65,90,120]);
-    await expect.poll(async()=>(await viewport()).scale).toBeGreaterThan(1.2);
-    const before=await viewport();
+    await expect.poll(async()=>(await camera()).scale).toBeGreaterThan(1.2);
+    expect(await rail.boundingBox()).toEqual(railPosition);
+    const before=await camera();
     await gesture('touchStart',[{x:430,y:150}]);
-    for(const x of [400,370,340,300])await gesture('touchMove',[{x,y:150}]);
+    for(const x of [400,370,340,300]){
+      await gesture('touchMove',[{x,y:150}]);
+      expect(await rail.boundingBox()).toEqual(railPosition);
+    }
     await gesture('touchEnd',[]);
-    await expect.poll(async()=>(await viewport()).x).toBeGreaterThan(before.x+10);
+    await expect.poll(async()=>(await camera()).x).toBeLessThan(before.x-10);
     await pinch([130,95,60,35,15]);
-    await expect.poll(async()=>(await viewport()).scale).toBeCloseTo(1,1);
+    await expect.poll(async()=>(await camera()).scale).toBeCloseTo(1,1);
+    expect(await phone.evaluate(()=>visualViewport.scale)).toBe(1);
 
     await phone.getByRole('button',{name:'Game actions',exact:true}).click();
     await phone.locator('[data-p-action=action-group][data-type=build]').click();

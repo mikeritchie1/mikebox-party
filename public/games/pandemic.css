@@ -1038,3 +1038,21 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
 .pandemic-metrics :is(.outbreak-marker,.infection-marker) {
   transform-box:fill-box;transform-origin:center;
 }
+
+.game-stage:has(.pandemic-phone-board) {touch-action:pan-x pan-y}
+.pandemic-phone-board {position:absolute;inset:0;overflow:hidden}
+.pandemic-phone-board .pandemic-page {transform-origin:top left;touch-action:none}
+.pandemic-phone-board > .pandemic-actions {
+  inset:50% 4px auto auto;
+  transform:translateY(-50%);
+  padding:4px;
+  background:#111;
+  border-radius:8px;
+}
+.pandemic-phone-board > .pandemic-actions[hidden] {display:none}
+.pandemic-phone-board > .pandemic-actions > button {
+  width:32px;min-width:32px;min-height:30px;
+  padding:0;border:1px solid #567f91;border-radius:7px;
+  background:#14384b;color:#ddf2f5;font-size:9px;font-weight:800;
+}
+.pandemic-phone-board > .pandemic-actions > .pandemic-action-ready {background:#42614f;border-color:#a7ecb6}

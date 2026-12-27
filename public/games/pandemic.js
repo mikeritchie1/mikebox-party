@@ -5,6 +5,51 @@ window.PandemicGame=(()=>{
   let renderedGame=null,setupClock=null,setupTimer=null,lastSetupStep=null;
   const pendingBoardUpdates=[];
   let boardMotion=null;
+  let camera={x:0,y:0,zoom:1};
+  function bindBoardCamera(shell,page){
+    const points=new Map();
+    const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+    const paint=()=>{
+      camera.x=clamp(camera.x,page.clientWidth*(1-camera.zoom),0);
+      camera.y=clamp(camera.y,page.clientHeight*(1-camera.zoom),0);
+      page.style.transform=`translate3d(${camera.x}px,${camera.y}px,0) scale(${camera.zoom})`;
+    };
+    const local=event=>{
+      const box=shell.getBoundingClientRect();
+      return ctx.sideways()?{x:event.clientY-box.top,y:box.right-event.clientX}
+        :{x:event.clientX-box.left,y:event.clientY-box.top};
+    };
+    const measure=()=>{
+      const [a,b]=points.values();
+      return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)}
+        :{...a,distance:0};
+    };
+    page.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='touch'||points.size===2||event.target.closest('button,[role="button"],.pandemic-hand-area,.pandemic-checklist,.game-result'))return;
+      points.set(event.pointerId,local(event));
+    });
+    page.addEventListener('pointermove',event=>{
+      if(!points.has(event.pointerId))return;
+      const before=measure();
+      points.set(event.pointerId,local(event));
+      const after=measure();
+      const zoom=before.distance>0?clamp(camera.zoom*after.distance/before.distance,1,4):camera.zoom;
+      camera.x=after.x-(before.x-camera.x)*zoom/camera.zoom;
+      camera.y=after.y-(before.y-camera.y)*zoom/camera.zoom;
+      camera.zoom=zoom;
+      paint();
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture']){
+      page.addEventListener(type,event=>points.delete(event.pointerId));
+    }
+    paint();
+    return paint;
+  }
+  function boardRect(page){
+    const area=ctx.rect(page);
+    const zoom=page.parentElement.classList.contains('pandemic-phone-board')?camera.zoom:1;
+    return {...area,w:area.w/zoom,h:area.h/zoom,zoom};
+  }
   const colors={blue:'#58a6ff',yellow:'#f4cd53',black:'#b8c2ca',red:'#ff707d'};
   const atlasColors={blue:'#337eaa',yellow:'#c79922',black:'#414953',red:'#ba434c'};
   const names={drive:'Drive / ferry','direct-flight':'Direct flight','charter-flight':'Charter flight','shuttle-flight':'Shuttle flight',dispatch:'Meet another pawn','operations-flight':'Operations flight',treat:'Treat disease',build:'Build station',cure:'Discover cure','share-give':'Give a city card','share-take':'Request a city card','recover-event':'Recover an event'};
@@ -319,7 +364,7 @@ window.PandemicGame=(()=>{
       </aside>`;
   }
   function animateSetup(page,frame,game,pieces){
-    const {scale}=frame,area=ctx.rect(page),duration=ms=>ms*scale;
+    const {scale}=frame,area=boardRect(page),duration=ms=>ms*scale;
     const markerId={ 'outbreak-marker':'outbreak', 'infection-marker':'infection-rate' }[frame.kind];
     if(markerId){
       page.querySelector(`[data-piece="${markerId}"]`)?.animate([
@@ -433,7 +478,7 @@ window.PandemicGame=(()=>{
     }).join('');
   }
   function fitDeckPiles(page,mobilePlayerBoard){
-    const area=ctx.rect(page);
+    const area=boardRect(page);
     const metrics=relativeRect(page.querySelector('.pandemic-metrics'),area);
     const hand=mobilePlayerBoard?relativeRect(page.querySelector('.pandemic-hand-area'),area):null;
     let shortEdge=Infinity;
@@ -518,6 +563,7 @@ window.PandemicGame=(()=>{
     const actions=`<aside class="pandemic-actions">${intro?'':`<button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks">Deck</button>`}${ctx.reactionPicker()}${play?`<button data-p-action="play-card" data-card-id="${card.id}">Play</button>`:''}</aside>`;
     renderedGame=g;lastSetupStep=frame?.index;
     const hand=self?playerHandArea(g,self,role,ownTurn):'';
+    if(newGame||viewChanged)camera={x:0,y:0,zoom:1};
     ctx.app.innerHTML=`<section class="pandemic-page ${self?(showBoard?'pandemic-board':'pandemic-hand-mode'):'pandemic-spectating'} ${g.finished?'pandemic-finished':''} ${frame?'pandemic-setting-up':''}">
       ${showBoard?`
         ${sideRails(g,others,showTurn)}${metricsMarkup(g)}${deckPiles(g)}
@@ -526,19 +572,31 @@ window.PandemicGame=(()=>{
       ${!frame&&g.phase==='epidemic-intensify'?`<aside class="pandemic-epidemic-display" ${inspectAttrs('epidemic','epidemic','Epidemic')}>${epidemicCard()}</aside>`:''}
       ${inspectedCard?inspectedPreview(card):self&&rolePreview?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card">${roleCard(role)}</aside>`:''}
       ${self?`
-        ${actions}
+        ${mobilePlayerBoard?'':actions}
         ${pendingMarkup(g)}${forecastMarkup(g)}
         ${actionPanel?`<aside class="pandemic-inline-panel" aria-label="Game action options"><button class="pandemic-panel-close" data-p-action="close-panel" aria-label="Close action options">&#215;</button>${actionPanel}</aside>`:''}`:''}
       ${g.finished?ctx.resultWindow(ctx.resultPeople(g.players.map(p=>p.id),g.won?'Humanity wins!':'The outbreak wins'),self?undefined:''):''}
       ${self&&!ctx.state.supportsSetup?setupServerNotice():''}
     </section>`;
     const page=ctx.app.querySelector('.pandemic-page');
+    let paintCamera;
+    if(mobilePlayerBoard){
+      const shell=document.createElement('div');
+      shell.className='pandemic-phone-board';
+      ctx.app.append(shell);
+      shell.append(page);
+      shell.insertAdjacentHTML('beforeend',actions);
+      shell.lastElementChild.inert=!!frame;
+      shell.lastElementChild.hidden=!!frame;
+      paintCamera=bindBoardCamera(shell,page);
+    }
     if(!newGame&&!viewChanged)page.append(...flights.filter(flight=>frame||!flight.classList.contains('pandemic-setup-flight')));
     page.append(...focusedMetrics);
     syncMetricFocus(page);
     if(showBoard)syncDiscards(page);
     const expandedHand=page.querySelector('#pandemic-expanded-hand');
     const fitBoard=()=>{
+      paintCamera?.();
       if(self)fitPlayerHand(page,showBoard);
       if(showBoard)fitDeckPiles(page,mobilePlayerBoard);
       if(showBoard&&!mobilePlayerBoard)fitChecklist(page);
@@ -604,11 +662,12 @@ window.PandemicGame=(()=>{
   }
   function relativeRect(element,area){
     const r=ctx.rect(element);
-    return r?{x:r.x-area.x+r.w/2,y:r.y-area.y+r.h/2,w:r.w,h:r.h}:null;
+    const zoom=area.zoom||1;
+    return r?{x:(r.x-area.x+r.w/2)/zoom,y:(r.y-area.y+r.h/2)/zoom,w:r.w/zoom,h:r.h/zoom}:null;
   }
   function animateArrivals(page,arrivals,kind,interval=300,duration=interval,onLand,elapsed=0){
     if(!arrivals.length)return;
-    const area=ctx.rect(page),start=relativeRect(page.querySelector('[data-pile="player"]'),area);
+    const area=boardRect(page),start=relativeRect(page.querySelector('[data-pile="player"]'),area);
     if(!start)return;
     const targets=arrivals.map(({player,index},order)=>{
       const card=player.hand?.[index];
@@ -647,7 +706,7 @@ window.PandemicGame=(()=>{
   // Work only with the receiving client's public view. Hidden hands contribute
   // counts and a destination, never the identity of a privately drawn card.
   function cardPositions(g){
-    const area=ctx.rect(ctx.app.querySelector('.pandemic-page'));
+    const area=boardRect(ctx.app.querySelector('.pandemic-page'));
     const center={x:area.w/2,y:area.h/2,w:0,h:0};
     const point=selector=>relativeRect(ctx.app.querySelector(selector),area);
     const piles={},cards=new Map(),hands={};
@@ -759,7 +818,7 @@ window.PandemicGame=(()=>{
     return nextStart;
   }
   function piecePositions(page){
-    const area=ctx.rect(page);
+    const area=boardRect(page);
     return new Map([...page.querySelectorAll('[data-piece]')].map(piece=>[piece.dataset.piece,relativeRect(piece,area)]));
   }
   function syncMetricFocus(page){
@@ -860,7 +919,7 @@ window.PandemicGame=(()=>{
     }};
   }
   function animatePieces(page,old,g,from,{scale=1,elapsed=0,startAt=0,changes=changedMetrics(old,g)}={}){
-    const area=ctx.rect(page),to=piecePositions(page),focus=focusMetrics(page,old,g,area,changes);
+    const area=boardRect(page),to=piecePositions(page),focus=focusMetrics(page,old,g,area,changes);
     let nextStart=startAt+(focus?.approach||0);
     function move(kind,source,target,color){
       const focusOrigin=focus?.from.get(source),focusDestination=focus?.to.get(target);
