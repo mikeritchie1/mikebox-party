@@ -822,10 +822,10 @@ body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
 }
 .pandemic-map-frame .pandemic-turn button {pointer-events:auto}
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area {
-  left:calc(var(--checklist-width) + 16px);right:46px;padding-inline:0;
+  left:calc(var(--checklist-width) + 16px);right:46px;bottom:calc(var(--hand-h) * -.26);padding-inline:0;
 }
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-map-frame .pandemic-turn {
-  bottom:calc(var(--hand-h) + 14px);
+  bottom:calc(var(--hand-h) * .74 + 14px);
 }
 body.phone-device.pandemic-playing .pandemic-board .pandemic-checklist {
   inset:var(--pandemic-checklist-top) auto 0 8px;width:var(--checklist-width);
@@ -1048,6 +1048,8 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
   padding:4px;
   background:#111;
   border-radius:8px;
+  display:grid;
+  grid-template:repeat(5,30px) / 32px;
 }
 .pandemic-phone-board > .pandemic-actions[hidden] {display:none}
 .pandemic-phone-board > .pandemic-actions > button {
@@ -1056,3 +1058,15 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
   background:#14384b;color:#ddf2f5;font-size:9px;font-weight:800;
 }
 .pandemic-phone-board > .pandemic-actions > .pandemic-action-ready {background:#42614f;border-color:#a7ecb6}
+.pandemic-phone-board > .pandemic-actions > [data-p-action="reset-view"] {grid-area:1 / 1;font-size:18px}
+.pandemic-phone-board > .pandemic-actions > .emoji-control {grid-area:2 / 1}
+.pandemic-phone-board > .pandemic-actions > [data-p-action="actions"] {grid-area:3 / 1}
+.pandemic-phone-board > .pandemic-actions > [data-p-action="decks"] {grid-area:4 / 1}
+.pandemic-phone-board > .pandemic-actions > [data-p-action="play-card"] {grid-area:5 / 1}
+.pandemic-setup-speed {
+  position:absolute;z-index:96;left:50%;transform:translateX(-50%);
+  bottom:12px;padding:5px 12px;border:1px solid #7397aa;border-radius:8px;
+  background:#102d40;color:#edf7fc;min-height:32px;font-weight:800;
+}
+.pandemic-board > .pandemic-setup-speed {bottom:calc(var(--foot) + 6px)}
+.pandemic-phone-board > .pandemic-setup-speed {bottom:calc(var(--hand-card-w, 62px) * 1.04 + 16px)}

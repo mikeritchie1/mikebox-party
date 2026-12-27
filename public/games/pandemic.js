@@ -8,11 +8,15 @@ window.PandemicGame=(()=>{
   let camera={x:0,y:0,zoom:1};
   function bindBoardCamera(shell,page){
     const points=new Map();
+    const reset=shell.querySelector('[data-p-action="reset-view"]');
+    let resetFrame;
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const paint=()=>{
-      camera.x=clamp(camera.x,page.clientWidth*(1-camera.zoom),0);
-      camera.y=clamp(camera.y,page.clientHeight*(1-camera.zoom),0);
+      const space=1-camera.zoom;
+      camera.x=space>0?page.clientWidth*space/2:clamp(camera.x,page.clientWidth*space,0);
+      camera.y=space>0?page.clientHeight*space/2:clamp(camera.y,page.clientHeight*space,0);
       page.style.transform=`translate3d(${camera.x}px,${camera.y}px,0) scale(${camera.zoom})`;
+      reset.hidden=camera.zoom===1&&camera.x===0&&camera.y===0;
     };
     const local=event=>{
       const box=shell.getBoundingClientRect();
@@ -26,6 +30,7 @@ window.PandemicGame=(()=>{
     };
     page.addEventListener('pointerdown',event=>{
       if(event.pointerType!=='touch'||points.size===2||event.target.closest('button,[role="button"],.pandemic-hand-area,.pandemic-checklist,.game-result'))return;
+      cancelAnimationFrame(resetFrame);
       points.set(event.pointerId,local(event));
     });
     page.addEventListener('pointermove',event=>{
@@ -33,7 +38,7 @@ window.PandemicGame=(()=>{
       const before=measure();
       points.set(event.pointerId,local(event));
       const after=measure();
-      const zoom=before.distance>0?clamp(camera.zoom*after.distance/before.distance,1,4):camera.zoom;
+      const zoom=before.distance>0?clamp(camera.zoom*after.distance/before.distance,.84,4):camera.zoom;
       camera.x=after.x-(before.x-camera.x)*zoom/camera.zoom;
       camera.y=after.y-(before.y-camera.y)*zoom/camera.zoom;
       camera.zoom=zoom;
@@ -42,6 +47,21 @@ window.PandemicGame=(()=>{
     for(const type of ['pointerup','pointercancel','lostpointercapture']){
       page.addEventListener(type,event=>points.delete(event.pointerId));
     }
+    reset.addEventListener('click',event=>{
+      event.stopPropagation();
+      cancelAnimationFrame(resetFrame);
+      const start=performance.now(),from={...camera};
+      const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:210;
+      const animate=now=>{
+        if(!page.isConnected)return;
+        const progress=duration?clamp((now-start)/duration,0,1):1;
+        const remaining=(1-progress)**3;
+        camera={x:from.x*remaining,y:from.y*remaining,zoom:1+(from.zoom-1)*remaining};
+        paint();
+        if(progress<1)resetFrame=requestAnimationFrame(animate);
+      };
+      resetFrame=requestAnimationFrame(animate);
+    });
     paint();
     return paint;
   }
@@ -237,7 +257,7 @@ window.PandemicGame=(()=>{
     clearTimeout(setupTimer);
     if(!game.setup){setupClock=null;return null;}
     const {steps,scale,elapsed}=game.setup;
-    if(setupClock?.id!==game.id)setupClock={id:game.id,start:performance.now()-elapsed};
+    if(setupClock?.id!==game.id||setupClock.scale!==scale)setupClock={id:game.id,scale,start:performance.now()-elapsed};
     const time=(performance.now()-setupClock.start)/scale;
     let start=0;
     for(const [index,step] of steps.entries()){
@@ -538,7 +558,8 @@ window.PandemicGame=(()=>{
     const self=g.players.find(p=>p.id===ctx.state.selfId),role=self&&R(self.role),newGame=gameId!==g.id;
     const mobilePlayerBoard=showBoard&&!!self&&document.body.classList.contains('phone-device');
     const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const setupChanged=frame&&(newGame||lastSetupStep!==frame.index);
+    const speedChanged=!!frame&&before?.setup?.scale!==game.setup.scale;
+    const setupChanged=frame&&(newGame||lastSetupStep!==frame.index||speedChanged);
     const moving=showBoard&&!viewChanged&&!newGame&&before&&!before.setup&&!frame&&before.activity!==g.activity&&!reduceMotion;
     const from=moving?cardPositions(before):null;
     const piecesBefore=(moving||setupChanged)&&!viewChanged&&!newGame&&before&&!reduceMotion?piecePositions(ctx.app.querySelector('.pandemic-page')):null;
@@ -560,7 +581,9 @@ window.PandemicGame=(()=>{
     const turnControl=!g.finished&&!g.pendingConsent&&!g.forecast&&canStep?`<button data-p-action="continue">${nextLabel()}</button>`:'';
     const status=turnControl?`<div class="pandemic-turn">${turnControl}</div>`:'';
     const play=inspectedCard?.source==='own'&&cardMoves(g,card.id).length;
-    const actions=`<aside class="pandemic-actions">${intro?'':`<button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks">Deck</button>`}${ctx.reactionPicker()}${play?`<button data-p-action="play-card" data-card-id="${card.id}">Play</button>`:''}</aside>`;
+    const actions=`<aside class="pandemic-actions">${mobilePlayerBoard?'<button data-p-action="reset-view" aria-label="Reset board view" hidden>↺</button>':''}${intro?'':`<button data-p-action="actions" class="${needsAction?'pandemic-action-ready':''}" aria-label="Game actions">Action</button><button data-p-action="decks">Deck</button>`}${ctx.reactionPicker()}${play?`<button data-p-action="play-card" data-card-id="${card.id}">Play</button>`:''}</aside>`;
+    const speed=game.setup?.speed;
+    const setupControl=speed?`<button class="pandemic-setup-speed" data-p-action="setup-speed" aria-label="Setup speed ×${speed}. Change speed for everyone"><span aria-hidden="true">${'▸'.repeat(speed)}</span> ×${speed}</button>`:'';
     renderedGame=g;lastSetupStep=frame?.index;
     const hand=self?playerHandArea(g,self,role,ownTurn):'';
     if(newGame||viewChanged)camera={x:0,y:0,zoom:1};
@@ -577,6 +600,7 @@ window.PandemicGame=(()=>{
         ${actionPanel?`<aside class="pandemic-inline-panel" aria-label="Game action options"><button class="pandemic-panel-close" data-p-action="close-panel" aria-label="Close action options">&#215;</button>${actionPanel}</aside>`:''}`:''}
       ${g.finished?ctx.resultWindow(ctx.resultPeople(g.players.map(p=>p.id),g.won?'Humanity wins!':'The outbreak wins'),self?undefined:''):''}
       ${self&&!ctx.state.supportsSetup?setupServerNotice():''}
+      ${mobilePlayerBoard?'':setupControl}
     </section>`;
     const page=ctx.app.querySelector('.pandemic-page');
     let paintCamera;
@@ -588,9 +612,10 @@ window.PandemicGame=(()=>{
       shell.insertAdjacentHTML('beforeend',actions);
       shell.lastElementChild.inert=!!frame;
       shell.lastElementChild.hidden=!!frame;
+      shell.insertAdjacentHTML('beforeend',setupControl);
       paintCamera=bindBoardCamera(shell,page);
     }
-    if(!newGame&&!viewChanged)page.append(...flights.filter(flight=>frame||!flight.classList.contains('pandemic-setup-flight')));
+    if(!newGame&&!viewChanged&&!speedChanged)page.append(...flights.filter(flight=>frame||!flight.classList.contains('pandemic-setup-flight')));
     page.append(...focusedMetrics);
     syncMetricFocus(page);
     if(showBoard)syncDiscards(page);
@@ -613,7 +638,7 @@ window.PandemicGame=(()=>{
     syncArrivals(page);
     if(frame){
       for(const child of page.children){
-        if(!child.matches('.pandemic-checklist,.pandemic-setup-deck'))child.inert=true;
+        if(!child.matches('.pandemic-checklist,.pandemic-setup-deck,.pandemic-setup-speed'))child.inert=true;
       }
       if(showBoard&&setupChanged&&!reduceMotion)animateSetup(page,frame,g,piecesBefore);
     }else if(moving){
@@ -1278,6 +1303,10 @@ window.PandemicGame=(()=>{
     const button=event.target.closest('[data-p-action]');
     const action=button?.dataset.pAction;
     const isPlayer=!!ctx.state.selfId;
+    if(action==='setup-speed'){
+      ctx.request('pandemic-setup-speed',{gameId:ctx.state.game.id}).catch(error=>ctx?.toast(error.message));
+      return;
+    }
     if(action==='inspect-card'){
       const {inspectSource:source,inspectId:id,inspectOwner:ownerId}=button.dataset;
       const selection={source,id,ownerId};

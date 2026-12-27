@@ -97,7 +97,19 @@ export function startPresentation(g,scale){
   g.setupPileSizes.forEach((_,pile)=>steps.push({kind:'stack',pile,duration:850}));
   steps.push({kind:'first-player',duration:3300});
   const started=Date.now();
-  g.presentation={steps,scale,started,endsAt:started+Math.ceil(steps.reduce((sum,step)=>sum+step.duration,0)*scale)};
+  g.presentation={steps,scale,speed:1,started,endsAt:started+Math.ceil(steps.reduce((sum,step)=>sum+step.duration,0)*scale)};
+}
+const setupRates=[1,3,12];
+export function cyclePresentationSpeed(g){
+  const now=Date.now(),setup=g.presentation;
+  if(g.finished||!setup||setup.endsAt<=now)return false;
+  const next=setup.speed%setupRates.length+1;
+  const ratio=setupRates[setup.speed-1]/setupRates[next-1];
+  setup.started=now-(now-setup.started)*ratio;
+  setup.endsAt=now+Math.ceil((setup.endsAt-now)*ratio);
+  setup.scale*=ratio;
+  setup.speed=next;
+  return true;
 }
 export function presentationRemaining(g){
   return g.finished?0:Math.max(0,(g.presentation?.endsAt||0)-Date.now());
@@ -291,7 +303,7 @@ export function expireTurn(g){return g;}
 export function gameView(g,id){
   const own=g.players.find(p=>p.id===id),pending=g.pendingConsent;
   const setup=presentationRemaining(g)?{
-    steps:g.presentation.steps,scale:g.presentation.scale,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes
+    steps:g.presentation.steps,scale:g.presentation.scale,speed:g.presentation.speed,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes
   }:null;
   const phase=g.finished?g.finishedFrom:g.phase;
   const turnPhase=phase==='discard'?g.resumePhase:phase;

@@ -689,6 +689,11 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       broadcast(room);
       return {};
     });
+    on('pandemic-setup-speed', data => {
+      const {room}=current();
+      if(room.game?.id===data.gameId&&!room.paused&&engine(room).cyclePresentationSpeed?.(room.game))broadcast(room);
+      return {};
+    });
     on('game-draft', data => {
       const {room,player}=current();
       if(room.paused||room.choiceHold)throw new Error('The game is paused.');

@@ -664,7 +664,7 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
           mapAtBottom:Math.abs(bottom(map)-height)<1,
           checklistAtBottom:Math.abs(bottom(checklist)-height)<1,
           cardsClearOfChecklist:right(checklist)<(sideways?hand.top-box.top:hand.left-box.left),
-          cardsOnMap:bottom(card)>height-15&&right(card)>right(checklist),
+          cardsOnMap:bottom(card)>height&&bottom(card)<height+card[sideways?'width':'height']/2&&right(card)>right(checklist),
           trackersAtTop:(sideways?box.right-metrics.right:metrics.top-box.top)<8&&Math.min(metrics.width,metrics.height)<62,
           compactStations:[...page.querySelectorAll('.pandemic-station-grid > svg')].every(svg=>svg.clientWidth===12&&svg.clientHeight===12),
         };
@@ -678,6 +678,8 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     });
     const rail=phone.locator('.pandemic-phone-board > .pandemic-actions');
     const railPosition=await rail.boundingBox();
+    const reset=rail.getByRole('button',{name:'Reset board view'});
+    await expect(reset).toBeHidden();
     const gesture=async(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     const pinch=async(distances)=>{
       for(const [index,distance] of distances.entries()){
@@ -697,9 +699,19 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     await gesture('touchEnd',[]);
     await expect.poll(async()=>(await camera()).x).toBeLessThan(before.x-10);
     await pinch([130,95,60,35,15]);
-    await expect.poll(async()=>(await camera()).scale).toBeCloseTo(1,1);
+    await expect.poll(async()=>(await camera()).scale).toBeLessThan(.95);
+    await expect(reset).toBeVisible();
+    await reset.click();
+    await expect.poll(camera).toEqual({x:0,scale:1});
+    await expect(reset).toBeHidden();
     expect(await phone.evaluate(()=>visualViewport.scale)).toBe(1);
 
+    const reactions=rail.getByRole('button',{name:'Reactions',exact:true});
+    const reactionsPosition=await reactions.boundingBox();
+    await phone.getByRole('button',{name:'Tokyo card',exact:true}).click();
+    await expect(rail.getByRole('button',{name:'Play',exact:true})).toBeVisible();
+    expect(await reactions.boundingBox()).toEqual(reactionsPosition);
+    await phone.keyboard.press('Escape');
     await phone.getByRole('button',{name:'Game actions',exact:true}).click();
     await phone.locator('[data-p-action=action-group][data-type=build]').click();
     await phone.locator('.pandemic-action-list [data-p-action=execute]').click();
@@ -714,6 +726,22 @@ test('Pandemic opens the full board on phones and supports pinch zoom and pannin
     await phone.getByRole('button',{name:'Show board',exact:true}).click();
     await expect(board).toBeVisible();
     expect(errors).toEqual([]);
+  }finally{await close();}
+});
+
+test('Pandemic spectators and players can cycle the shared setup speed',async({browser})=>{
+  const {tv,phone,host,close}=await setup(browser,{phoneBoard:true});
+  try{
+    for(const speed of [1,2,3,1,2]){
+      const screen=speed===1?tv:phone;
+      await screen.getByRole('button',{name:`Setup speed ×${speed}. Change speed for everyone`}).click();
+      const next=speed%3+1;
+      for(const page of [tv,phone,host]){
+        await expect(page.getByRole('button',{name:`Setup speed ×${next}. Change speed for everyone`})).toBeVisible();
+      }
+    }
+    await expect(tv.getByRole('button',{name:/Setup speed/})).toHaveCount(0,{timeout:9000});
+    await expect(tv.getByRole('complementary',{name:'Turn checklist'})).toBeVisible();
   }finally{await close();}
 });
 
