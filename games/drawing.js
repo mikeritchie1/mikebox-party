@@ -85,7 +85,17 @@ export function act(g,id,data) {
     return;
   }
   if(g.phase!=='reveal')throw new Error('Wait for someone to show a booklet.');
-  const owner=g.books[g.revealBook].ownerId;
+  const book=g.books[g.revealBook],owner=book.ownerId;
+  if(data.type==='like-page'){
+    seat(g,id);
+    const current=book.pages[g.revealPage];
+    if(g.finished||g.revealPage<=0||!current||data.ownerId!==owner||data.pageIndex!==g.revealPage)throw new Error('This page is closed for likes.');
+    if(current.authorId===id)throw new Error('You cannot like your own page.');
+    if(typeof data.liked!=='boolean')throw new Error('Choose whether to like this page.');
+    const likedBy=current.likedBy||[];
+    if(data.liked!==likedBy.includes(id))current.likedBy=data.liked?[...likedBy,id]:likedBy.filter(voter=>voter!==id);
+    return;
+  }
   if(id!==owner)throw new Error('The booklet owner turns the pages.');
   const last=g.books[g.revealBook].pages.length-1;
   if(data.type==='next'&&g.revealPage<last)g.revealPage++;
@@ -129,6 +139,19 @@ export function gameView(g,id) {
   const player=g.players.some(p=>p.id===id);
   const view={id:g.id,phase:g.phase,round:g.round,totalRounds:g.players.length,players:g.players,readyIds:[...g.ready],finished:g.finished,pageSize:PAGE_SIZE,phraseLimit:PHRASE_LIMIT,
     bookletOwners:Object.fromEntries(g.players.map((p,index)=>[p.id,bookAtSeat(g,index).ownerId])),shownIds:[...g.shownIds],volunteerQueue:[...g.volunteerQueue]};
+  if(['reveal-ready','volunteering','reveal','closing'].includes(g.phase)){
+    const likes=Object.fromEntries(g.players.map(p=>[p.id,0]));
+    for(const book of g.books)for(const page of book.pages){
+      if(page.likedBy?.length)likes[page.authorId]+=page.likedBy.length;
+    }
+    view.likes=likes;
+    if(g.finished){
+      const totals=Object.values(likes),lowest=Math.min(...totals),highest=Math.max(...totals);
+      view.places=Object.fromEntries(g.players.map(p=>[
+        p.id,likes[p.id]===lowest&&lowest!==highest?-1:1+totals.filter(total=>total>likes[p.id]).length
+      ]));
+    }
+  }
   if(composing(g)&&player){
     const book=bookAtSeat(g,seat(g,id));view.previous=book.pages.at(-1)||null;
     view.draft=g.drafts[id]||null;view.submitted=g.ready.includes(id);
@@ -137,7 +160,10 @@ export function gameView(g,id) {
   if(g.phase==='volunteering')view.volunteerId=g.books[g.revealBook].ownerId;
   if(g.phase==='reveal'||g.phase==='closing'){
     const book=g.books[g.revealBook];
-    view.reveal={ownerId:book.ownerId,number:g.finished?null:g.shownIds.length+(g.phase==='reveal'?1:0),pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:book.pages[g.revealPage]??null};
+    const current=book.pages[g.revealPage];
+    const {likedBy=[],...page}=current||{};
+    view.reveal={ownerId:book.ownerId,pageIndex:g.revealPage,pageCount:book.pages.length,cover:g.revealPage===-1,page:current?page:null,
+      likeCount:likedBy.length,liked:likedBy.includes(id),canLike:g.phase==='reveal'&&!g.finished&&g.revealPage>0&&!!current&&player&&page.authorId!==id};
   }
   return view;
 }

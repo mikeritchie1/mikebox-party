@@ -71,7 +71,7 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
       assert.equal(drawing.gameView(g,'spectator').reveal.page,null);
       drawing.act(g,seats[b].id,{type:'next'});
       const opening=drawing.gameView(g,'spectator').reveal;
-      assert.equal(opening.pageIndex,0);assert.equal(opening.page.text,`book ${b}`);assert.equal(opening.number,n-b);
+      assert.equal(opening.pageIndex,0);assert.equal(opening.page.text,`book ${b}`);
       drawing.act(g,seats[b].id,{type:'next'});drawing.act(g,seats[b].id,{type:'back'});assert.equal(g.revealPage,0);
       for(let p=1;p<n;p++)drawing.act(g,seats[b].id,{type:'next'});
       drawing.act(g,seats[b].id,{type:'back'});assert.equal(g.revealPage,n-2);
@@ -82,7 +82,57 @@ test('2–8 booklets pass left, alternate pages, keep history private, and revea
       if(b)assert.throws(()=>drawing.act(g,seats[b].id,{type:'start-book'}),/already been shown/);
     }
     assert.equal(g.finished,true);
+    assert.deepEqual(drawing.gameView(g,null).places,Object.fromEntries(seats.map(p=>[p.id,1])));
   }
+});
+
+test('first-pass likes are private per voter, score the page author, and freeze for replays',()=>{
+  const seats=players(3),g=drawing.createGame(seats);
+  for(let round=0;round<seats.length;round++){
+    for(const p of seats)drawing.act(g,p.id,{type:'submit',round,...round===1?{strokes:ink}:{text:'A kite'}});
+    drawing.expireTurn(g);
+    drawing.expireTurn(g);
+  }
+  assert.deepEqual(drawing.gameView(g,null).likes,{p0:0,p1:0,p2:0});
+  drawing.act(g,'p0',{type:'start-book'});
+  drawing.expireTurn(g);
+  const vote={type:'like-page',ownerId:'p0',pageIndex:1,liked:true};
+  assert.throws(()=>drawing.act(g,'p1',{...vote,pageIndex:0}),/closed/);
+  drawing.act(g,'p0',{type:'next'});
+  const activity=g.activity;
+  assert.throws(()=>drawing.act(g,'p1',vote),/own page/);
+  assert.throws(()=>drawing.act(g,'spectator',vote),/Players only/);
+  assert.throws(()=>drawing.act(g,'p2',{...vote,ownerId:'p2'}),/closed/);
+  drawing.act(g,'p2',vote);
+  drawing.act(g,'p2',vote);
+  drawing.act(g,'p0',vote);
+  assert.equal(g.activity,activity);
+  assert.deepEqual(drawing.gameView(g,null).likes,{p0:0,p1:2,p2:0});
+  assert.equal(drawing.gameView(g,'p2').reveal.liked,true);
+  assert.equal(drawing.gameView(g,'p1').reveal.canLike,false);
+  assert.equal(drawing.gameView(g,null).reveal.page.likedBy,undefined);
+  drawing.act(g,'p2',{...vote,liked:false});
+  assert.equal(drawing.gameView(g,'p1').reveal.likeCount,1);
+  drawing.act(g,'p2',vote);
+  drawing.act(g,'p0',{type:'next'});
+  assert.throws(()=>drawing.act(g,'p0',vote),/closed/);
+  drawing.act(g,'p0',{...vote,pageIndex:2});
+  assert.deepEqual(drawing.gameView(g,'p0').likes,{p0:0,p1:2,p2:1});
+  drawing.act(g,'p0',{type:'finish-book'});
+  drawing.expireTurn(g);
+  for(const owner of ['p1','p2']){
+    drawing.act(g,owner,{type:'start-book'});
+    drawing.expireTurn(g);
+    for(const type of ['next','next','finish-book'])drawing.act(g,owner,{type});
+    drawing.expireTurn(g);
+  }
+  assert.deepEqual(drawing.gameView(g,null).places,{p0:-1,p1:1,p2:2});
+  drawing.act(g,'p0',{type:'start-book'});
+  drawing.expireTurn(g);
+  drawing.act(g,'p0',{type:'next'});
+  assert.equal(drawing.gameView(g,'p0').reveal.canLike,false);
+  assert.equal(drawing.gameView(g,'p0').reveal.likeCount,2);
+  assert.throws(()=>drawing.act(g,'p0',{...vote,liked:false}),/closed/);
 });
 
 test('autosaved drafts survive deadlines, readiness keeps a fixed clock, and stale/forged pages are rejected',()=>{

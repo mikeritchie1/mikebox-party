@@ -44,12 +44,13 @@ body.drawing-theme .drawing-game button:disabled{opacity:.5;cursor:default}
 body.drawing-theme .drawing-game .drawing-tools{position:absolute;bottom:58px;left:14px;right:14px;display:flex;align-items:center;justify-content:center;gap:10px;z-index:5;background:#eee6d8;border:1px solid #c6b9aa;border-radius:12px;padding:7px 10px;max-width:1000px;margin:auto;box-shadow:0 3px 12px #5b493314}
 .drawing-tool-group{display:flex;gap:3px}
 .drawing-tool-group button{width:36px;padding:5px!important}
+.drawing-color-picker{display:grid;place-items:center;align-content:center;gap:2px;width:36px;border:1px solid #cbb496;border-radius:6px;background:#fcf7ef;color:#493627;font-size:10px;line-height:1;cursor:pointer}
+body.drawing-theme .drawing-game .drawing-tools .drawing-color-picker input[type=color]{width:25px;height:20px}
 .drawing-tools input[type=color]{width:30px;height:30px;min-height:0;padding:0;border:0;background:transparent;cursor:pointer;flex-shrink:0}
 .brush-size{display:flex;align-items:center;gap:6px;font-size:11px;white-space:nowrap;color:var(--drawing-muted)}
 .brush-size input{width:90px;min-height:0;accent-color:var(--drawing-accent)}
-.drawing-colors{display:flex;gap:4px}
+.drawing-colors{display:grid;grid-template-columns:repeat(4,20px);gap:4px;align-items:center}
 body.drawing-theme .drawing-game .drawing-colors button{background:var(--ink)!important;width:20px;height:20px;min-height:0;padding:0;border:2px solid #fffaf0;border-radius:50%}
-.drawing-colors{align-items:center}
 body.drawing-theme .drawing-game .drawing-colors button[aria-pressed=true]{outline:2px solid var(--drawing-ink);outline-offset:0}
 .tools-locked{opacity:.5;pointer-events:none}
 body.drawing-theme .drawing-tools .drawing-navigation{position:static;display:flex;align-items:center;gap:3px}
@@ -438,7 +439,8 @@ body.drawing-theme .drawing-game .drawing-actions .emoji-drawer {
     grid-template-columns: repeat(3, 44px);
     gap: 4px;
   }
-  body.drawing-theme .drawing-game .drawing-tools .history-tools { grid-template-columns: repeat(2, 44px); }
+  body.drawing-theme .drawing-game .drawing-tools .history-tools { grid-template-columns: repeat(3, 44px); }
+  .drawing-color-picker {width:44px}
   body.drawing-theme .drawing-game .drawing-tools button[data-draw] {
     width: 44px;
     min-width: 44px;
@@ -553,7 +555,7 @@ body.drawing-theme .drawing-game > .drawing-actions {
 }
 .drawing-actions > .emoji-control {grid-row:1}
 .drawing-actions > .rail-button {grid-row:2}
-body.drawing-theme .drawing-game :is(:where(.drawing-actions) > .rail-button,.booklet-nav,.drawing-ready,.held-booklet-action) {
+body.drawing-theme .drawing-game :is(:where(.drawing-actions) > .rail-button,.booklet-nav,.drawing-ready,.held-booklet-action,.booklet-like) {
   width:max-content;
   height:var(--book-rail-size);
   min-width:var(--book-rail-size);
@@ -742,16 +744,17 @@ body.drawing-theme .drawing-game .drawing-brush-settings button[aria-pressed=tru
 }
 body.drawing-theme .drawing-game .drawing-actions > :is(button,.emoji-control) {grid-column:1;justify-self:end;margin-inline:0}
 
-@media (pointer:coarse), (max-width:700px), (max-height:540px) {
-  body.drawing-theme .drawing-game .drawing-tools .drawing-colors {
-    grid-template-columns:repeat(5,25px);
-  }
-  body.drawing-theme .drawing-game .drawing-tools .drawing-colors :is(button,input[type=color]) {
-    width:25px;
-    height:28px;
-  }
-  body.drawing-theme .drawing-game .drawing-tools .drawing-colors button {height:25px}
-}
+.booklet-heading .booklet-likes {display:flex;gap:1px;font-size:clamp(12px,2.7cqw,22px)}
+.booklet-heading .booklet-likes:empty {display:none}
+body.drawing-theme .drawing-game.has-open-book .drawing-page:has(.booklet-likes) .drawing-page-content {bottom:calc(var(--book-rail-size) + 10px)}
+body.drawing-theme .drawing-game.has-open-book .drawing-page:has(.booklet-likes) .drawing-page-footer {height:var(--book-rail-size)}
+body.drawing-theme .drawing-game .booklet-like {font-size:clamp(20px,4vmin,32px)}
+body.drawing-theme .drawing-game .booklet-like[aria-pressed=true] {background:#f5d593;border-color:#946026}
+.drawing-game:is(.booklet-turning,.booklet-opening) .booklet-like {pointer-events:none}
+.drawing-like-tally {display:inline-flex;align-items:center;gap:2px;white-space:nowrap;line-height:1;font-weight:750;color:#533827;background:#fff4df;border:1px solid #ccae83;border-radius:8px;padding:2px 4px;font-size:clamp(9px,1.6vmin,13px);pointer-events:none}
+.drawing-seat-items > .drawing-like-tally {position:absolute;left:calc(100% + 4px);bottom:-1px}
+.drawing-seat-items:has(> .drawing-like-tally) > .drawing-booklet {transform:translateY(-8px)}
+.dashboard-avatar-control > .drawing-like-tally {position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);z-index:60}
 body.drawing-theme .drawing-game:not(.is-focused) > .drawing-tools {display:none}
 
 body.drawing-theme .add-player{background:#426c99;color:white}

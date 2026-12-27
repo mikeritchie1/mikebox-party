@@ -80,6 +80,8 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await square(page.locator('#drawing-ready'));
   const colorPicker=page.getByLabel('Brush color',{exact:true});
   await expect(colorPicker).toBeVisible();
+  await expect(page.locator('.history-tools > *').nth(1)).toHaveText('Color');
+  expect(await page.locator('.drawing-colors').evaluate(colors=>getComputedStyle(colors).gridTemplateColumns.split(' ').length)).toBe(4);
   await colorPicker.fill('#7153c9');
   await expect(page.locator('.drawing-tools input[type=range]')).toHaveCount(0);
   for(const name of ['Small','Large','Medium']){await page.getByRole('button',{name:`${name} brush`,exact:true}).click();await expect(page.getByRole('button',{name:`${name} brush`,exact:true})).toHaveAttribute('aria-pressed','true');}
@@ -137,7 +139,8 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(content.locator('.booklet-heading')).toContainText("Player's booklet");
   await expect(page.locator('.turn-sheet')).toHaveCount(0);
-  await expect(content.locator('.booklet-heading')).toContainText('Booklet 1 of 2');
+  await expect(content.locator('.booklet-heading')).not.toContainText(/Booklet \d+ of/);
+  await expect(page.getByRole('button',{name:'Like page'})).toHaveCount(0);
   await expect(page.locator('.drawing-workspace .drawing-page-number')).toHaveText('1 / 2');
   await expect(page.locator('.drawing-opponents')).toBeVisible();
   await expect(content.locator('.revealed-phrase strong')).toHaveText(phrase);
@@ -167,6 +170,11 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   });
   expect(fill).toBeGreaterThan(.86);
   expect(fill).toBeLessThan(.98);
+  const like=page.getByRole('button',{name:'Like page'});
+  await like.click();
+  await expect(like).toHaveAttribute('aria-pressed','true');
+  await expect(content.locator('.booklet-likes')).toHaveAttribute('aria-label','1 like');
+  await expect(page.locator('.drawing-opponents .drawing-like-tally')).toHaveAttribute('aria-label','1 like');
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await expect(page.locator('[data-flip=backward]')).toBeVisible();
   await expect(content.locator('.revealed-phrase strong')).toHaveText(phrase);
@@ -177,7 +185,7 @@ for(const initialViewport of [{width:1280,height:800},{width:844,height:390},{wi
   await page.getByRole('button',{name:'Finish',exact:true}).click();
   await expect(page.locator('.booklet-landing')).toBeVisible();
   await expect(page.locator('.booklet-cover-flight')).toBeVisible();
-  await expect(content.locator('.booklet-heading')).toContainText('Booklet 2 of 2');
+  await expect(content.locator('.booklet-heading')).not.toContainText(/Booklet \d+ of/);
   await expect(content.locator('.booklet-heading')).not.toContainText("Player's booklet");
   await expect(page.locator('.booklet-nav')).toHaveCount(0);
   await expect(content.locator('canvas')).toBeVisible();

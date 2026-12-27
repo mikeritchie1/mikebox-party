@@ -116,6 +116,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
     for(const p of pages){
       await expect(p.getByRole('button',{name:'Volunteer',exact:true})).toBeVisible();
       await expect(p.locator('.held-booklet')).toBeVisible();
+      await expect(p.locator('.dashboard-profile .drawing-like-tally')).toHaveAttribute('aria-label','0 likes');
     }
     await expect(spectator.getByText('Waiting for someone to volunteer next')).toBeVisible();
     await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
@@ -140,19 +141,35 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       for(const p of pages)await expect(p.locator('.held-booklet')).toHaveCount(0);
       await expect(pages[(book+1)%3].getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
       await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
+      await expect(owner.getByRole('button',{name:'Like page'})).toHaveCount(0);
       await owner.getByRole('button',{name:'Next',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content canvas')).toBeVisible();
+      if(book===2){
+        await expect(pages[0].getByRole('button',{name:'Like page'})).toHaveCount(0);
+        for(const voter of [pages[1],pages[2]])await voter.getByRole('button',{name:'Like page'}).click();
+        await expect(spectator.locator('.drawing-workspace .booklet-likes > span')).toHaveCount(2);
+        await expect(pages[0].locator('.dashboard-profile .drawing-like-tally')).toHaveAttribute('aria-label','2 likes');
+      }
       await owner.getByRole('button',{name:'Back',exact:true}).click();for(const p of pages)await expect(p.locator('.drawing-workspace .drawing-page-content .revealed-phrase strong')).toHaveText(`Secret ${book}`);
       await owner.getByRole('button',{name:'Next',exact:true}).click();await owner.getByRole('button',{name:'Next',exact:true}).click();
+      if(book===2){
+        await expect(pages[1].getByRole('button',{name:'Like page'})).toHaveCount(0);
+        await owner.getByRole('button',{name:'Like page'}).click();
+        await expect(pages[1].locator('.dashboard-profile .drawing-like-tally')).toHaveAttribute('aria-label','1 like');
+      }
       await owner.getByRole('button',{name:'Finish',exact:true}).click();
-      await expect(pages[(book+1)%3].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Booklet shown'})).toBeVisible();
+      if(book)await expect(pages[(book+1)%3].locator(`[data-player-id="${ownerId}"]`).getByRole('img',{name:'Booklet shown'})).toBeVisible();
       await expect(station).toBeVisible();
     }
     for(const p of pages){
       await expect(p.getByRole('heading',{name:'Game complete'})).toHaveCount(p===page?1:0);
       await expect(p.locator('.game-result .avatar')).toHaveCount(0);
       await expect(p.locator('.drawing-workspace')).toHaveCount(0);
-      await expect(p.locator('.held-booklet').getByRole('img',{name:'Booklet shown'})).toBeVisible();
+      await expect(p.locator('.held-booklet').getByRole('img',{name:'Booklet shown'})).toHaveCount(0);
       await expect(p.getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
+    }
+    for(const [index,label] of ['Finished in position 1','Finished in position 2','Lost'].entries()){
+      await expect(pages[index].locator('.dashboard-profile').getByRole('img',{name:label})).toBeVisible();
+      await expect(spectator.locator('.drawing-opponents').getByRole('img',{name:label})).toBeVisible();
     }
     await expect(spectator.getByRole('heading',{name:'Game complete'})).toHaveCount(0);
     await expect(spectator.locator('.drawing-game button')).toHaveCount(0);
@@ -168,6 +185,7 @@ test('Drawing Game passes private pages, preserves canvas edits, fits drawings a
       await expect(pages[2].getByRole('button',{name:'Play again',exact:true})).toHaveCount(0);
       await expect(pages[2].getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();
       await owner.getByRole('button',{name:'Next',exact:true}).click();
+      await expect(owner.getByRole('button',{name:'Like page'})).toHaveCount(0);
       await owner.getByRole('button',{name:'Next',exact:true}).click();
       await owner.getByRole('button',{name:'Finish',exact:true}).click();
       await expect(page.locator('.phase-reveal-ready').getByRole('button',{name:'Volunteer',exact:true})).toBeEnabled();

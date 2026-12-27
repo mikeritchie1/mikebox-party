@@ -192,7 +192,8 @@ function cardSound(kind) {
   source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
 }
 function drawingSound(kind){
-  if(kind==='page'||kind==='handoff')return cardSound(kind==='page'?'page':'collect');
+  if(kind==='page'||kind==='booklet')return cardSound('page');
+  if(kind==='handoff')return cardSound('collect');
   if(kind==='volunteer')return playReadySound();
   if(!audioContext||audioContext.state!=='running')return;
   cueNotes([659.25,880]);
@@ -315,9 +316,10 @@ function renderProfile() {
     else if(state.gameId==='durak'&&state.game?.passedIds?.includes(state.selfId))control.insertAdjacentHTML('beforeend',passBadge(state.selfId));
     else if(state.gameId==='shithead'&&state.game?.phase==='planning'&&state.game.players.find(p=>p.id===state.selfId)?.ready)control.insertAdjacentHTML('beforeend','<span class="sh-ready-badge" aria-label="Ready">&#128077;</span>');
     if(state.gameId==='drawing'){
-      const g=state.game,id=state.selfId,ready=g.readyIds?.includes(id),shown=g.shownIds?.includes(id),position=(g.volunteerQueue||[]).indexOf(id)+1;
+      const g=state.game,id=state.selfId,ready=g.readyIds?.includes(id),shown=!g.finished&&g.shownIds?.includes(id),position=(g.volunteerQueue||[]).indexOf(id)+1;
       const badges=`${ready||shown?`<span class="drawing-ready-badge" role="img" aria-label="${ready?'Ready':'Booklet shown'}">&#10003;</span>`:''}${g.volunteerId===id?'<span class="drawing-volunteer-badge" role="img" aria-label="Volunteering">&#9995;</span>':''}${position?`<span class="drawing-queue-badge" role="img" aria-label="Queue position ${position}">${position}</span>`:''}`;
       if(badges)control.insertAdjacentHTML('beforeend',`<span class="header-game-badges">${badges}</span>`);
+      if(g.likes)control.insertAdjacentHTML('beforeend',window.DrawingGame.likeTally(g.likes[id]));
     }
   }
   if(loveLetterPresentation()&&state.selfId){
@@ -478,6 +480,7 @@ socket.on('disconnect', () => connection(false));
 socket.on('connect_error', () => connection(false));
 function finishPlace(g,id) {
   if (!g || !id) return 0;
+  if (state.gameId === 'drawing') return g.places?.[id] || 0;
   if (state.gameId === 'pandemic') return g.finished ? (g.won ? 1 : -1) : 0;
   if (state.gameId === 'love-letter') {
     if (g.roundWinners.includes(id) || g.winners.includes(id)) return 1;
@@ -1810,6 +1813,8 @@ function playOpeningCue(){
 function syncOpeningCues(opening){
   const gameId=opening ? state.game.id : null;
   const placing=opening?.phase==='placing';
+  const booklet=placing&&state.gameId==='drawing';
+  const pawn=placing&&state.gameId==='corridor';
   const phaseKey=opening ? JSON.stringify([gameId,opening.phase]) : null;
   const key=opening ? JSON.stringify([phaseKey,opening.startedAt,opening.pausedAt]) : null;
   if(key===openingCueKey)return;
@@ -1821,14 +1826,15 @@ function syncOpeningCues(opening){
     playedOpeningCues.clear();
   }
   if(opening.pausedAt)return;
-  if(placing&&audioContext) loadSound('corridor-advance');
+  if(pawn&&audioContext) loadSound('corridor-advance');
   const elapsed=Date.now()+serverClockOffset-opening.startedAt;
   state.players.forEach((player,index)=>{
     const delay=opening.reveal.lead+index*opening.reveal.step-elapsed;
     if(delay < -50 || playedOpeningCues.has(player.id))return;
     openingCueTimers.push(setTimeout(()=>{
       playedOpeningCues.add(player.id);
-      if(placing) playSound('corridor-advance');
+      if(booklet) drawingSound('booklet');
+      else if(pawn) playSound('corridor-advance');
       else playOpeningCue();
     },Math.max(0,delay)));
   });
@@ -1837,7 +1843,7 @@ function syncOpeningCues(opening){
 function syncOpeningReveal(){
   const opening=state?.opening,reveal=opening?.reveal;
   const waiting=reveal&&opening.phase==='waiting';
-  syncOpeningCues(waiting || (state?.gameId==='corridor' && opening?.phase==='placing') ? opening : null);
+  syncOpeningCues(waiting || (['corridor','drawing'].includes(state?.gameId) && opening?.phase==='placing') ? opening : null);
   app.toggleAttribute('data-revealing-players',!!waiting);
   if(!reveal&&!openingReveals.size)return;
   const targets=new Map();

@@ -28,8 +28,10 @@ for(const {id,comingSoon,entryOnly} of catalog){
       await spectator.goto('/?watch='+code);
       await expect(spectator.locator('.room-code')).toBeVisible();
       await spectator.evaluate(({count,setupItems,places})=>{
-        const cues=[];
+        const cues=[],bookletCues=[];
         playOpeningCue=()=>cues.push(performance.now());
+        const cue=drawingSound;
+        drawingSound=kind=>{if(kind==='booklet')bookletCues.push(performance.now());else cue(kind);};
         const visible=node=>getComputedStyle(node).visibility==='visible';
         const seats=new Map(),pieces=new Map();
         let sawEmptyRoster=false, setupBeforeRoster=false;
@@ -47,7 +49,7 @@ for(const {id,comingSoon,entryOnly} of catalog){
             if(id&&!pieces.has(id))pieces.set(id,performance.now());
           }
           if(seats.size===count&&(places?pieces.size===count:setup.length)){
-            window.openingObservation={sawEmptyRoster,setupBeforeRoster,seats:[...seats],pieces:[...pieces],cues};
+            window.openingObservation={sawEmptyRoster,setupBeforeRoster,seats:[...seats],pieces:[...pieces],cues,bookletCues};
             cancelAnimationFrame(frame);
           }
         };
@@ -67,6 +69,10 @@ for(const {id,comingSoon,entryOnly} of catalog){
         for(let index=1;index<entries.length;index++)expect(entries[index][1]-entries[index-1][1]).toBeGreaterThan(80);
       }
       if(result.pieces.length)expect(result.pieces.map(([id])=>id)).toEqual(expected);
+      if(id==='drawing'){
+        expect(result.bookletCues).toHaveLength(expected.length);
+        result.pieces.forEach(([,time],index)=>expect(Math.abs(time-result.bookletCues[index])).toBeLessThan(180));
+      }
     }finally{
       await context.close();
     }

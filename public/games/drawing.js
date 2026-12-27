@@ -152,8 +152,8 @@ window.DrawingGame=(()=>{
       button.setAttribute('aria-pressed',String(preset[kind]===(kind==='eraser'?eraser:brush)));
     });
   }
-  function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><div class="drawing-brush-settings" role="group" aria-label="Brush size">${sizePresets.map((preset,index)=>`<button type="button" data-draw-size="${index}" aria-label="${preset.name} brush" aria-pressed="${brush===preset.brush}" style="--size-preview:${[3,7,12][index]}px">${preset.name}</button>`).join('')}</div><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}" aria-pressed="${c===color}"></button>`).join('')}<input type="color" aria-label="Brush color" value="${color}"></div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
-  function paper(content,entry=''){
+  function tools(){return `<div class="drawing-tools" aria-label="Drawing tools"><div class="drawing-tool-group"><button data-draw="brush" aria-label="Brush" aria-pressed="true">${toolIcon('brush')}</button><button data-draw="eraser" aria-label="Eraser">${toolIcon('eraser')}</button><button data-draw="pan" aria-label="Move page">${toolIcon('pan')}</button></div><div class="drawing-brush-settings" role="group" aria-label="Brush size">${sizePresets.map((preset,index)=>`<button type="button" data-draw-size="${index}" aria-label="${preset.name} brush" aria-pressed="${brush===preset.brush}" style="--size-preview:${[3,7,12][index]}px">${preset.name}</button>`).join('')}</div><div class="drawing-colors">${colors.map(c=>`<button data-color="${c}" style="--ink:${c}" aria-label="Color ${c}" aria-pressed="${c===color}"></button>`).join('')}</div><div class="drawing-tool-group history-tools"><button data-draw="undo" aria-label="Undo">${toolIcon('undo')}</button><label class="drawing-color-picker"><span>Color</span><input type="color" aria-label="Brush color" value="${color}"></label><button data-draw="redo" aria-label="Redo">${toolIcon('redo')}</button></div><div class="drawing-navigation"><button data-draw="out" aria-label="Zoom out">&#8722;</button><output class="drawing-zoom"></output><button data-draw="in" aria-label="Zoom in">+</button><button data-draw="fit">Fit</button></div></div>`;}
+  function paper(content,entry='',footer=''){
     const g=ctx.state.game,r=g.reveal,composing=['text','drawing'].includes(g.phase);
     const number=r?(r.cover?'Cover':`${r.pageIndex+1} / ${r.pageCount}`):composing?`${g.round+1} / ${g.totalRounds}`:'';
     const canTurn=canRevealControl();
@@ -163,7 +163,7 @@ window.DrawingGame=(()=>{
     const button=(direction,label,action)=>`<button class="rail-button booklet-nav booklet-${direction}" ${r?'data-book':'data-turn'}="${action}">${label}</button>`;
     const owner=r?.ownerId || (composing && g.bookletOwners[ctx.state.selfId]);
     const binding=owner?` data-book-owner="${ctx.esc(owner)}" style="--book-color:${bookColor(owner)}"`:'';
-    return `<div class="drawing-workspace has-booklet-nav">${back?button('back','Back','back'):''}<div class="drawing-page"${binding}><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer"><span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining" hidden><i></i></div>':''}</div>${next?button('next',finish?'Finish':'Next',finish?'finish-book':'next'):''}${entry}</div>`;
+    return `<div class="drawing-workspace has-booklet-nav">${back?button('back','Back','back'):''}<div class="drawing-page"${binding}><div class="drawing-page-content">${content}</div><footer class="drawing-page-footer">${footer}<span class="drawing-page-number">${number}</span></footer>${composing?'<div class="drawing-page-timer" role="timer" aria-label="Time remaining" hidden><i></i></div>':''}</div>${next?button('next',finish?'Finish':'Next',finish?'finish-book':'next'):''}${entry}</div>`;
   }
   function bookColor(id){
     return ctx.seatColor(id);
@@ -179,7 +179,7 @@ window.DrawingGame=(()=>{
     return `<span class="drawing-ready-badge" role="img" aria-label="${label}">✓</span>`;
   }
   function shownBadge(id){
-    return ctx.state.game.shownIds.includes(id)?greenTick('Booklet shown'):'';
+    return !ctx.state.game.finished&&ctx.state.game.shownIds.includes(id)?greenTick('Booklet shown'):'';
   }
   function queueBadge(id){
     const position=(ctx.state.game.volunteerQueue||[]).indexOf(id)+1;
@@ -200,6 +200,9 @@ window.DrawingGame=(()=>{
     const timer=g.timer&&['text','drawing'].includes(g.phase)?'<div class="drawing-page-timer held-booklet-timer" role="timer" aria-label="Time remaining" hidden><i></i></div>':'';
     return `<div class="held-booklet held-cover">${cover(owner)}${timer}</div>${action}`;
   }
+  function likeTally(count){
+    return `<span class="drawing-like-tally" aria-label="${count} ${count===1?'like':'likes'}"><span aria-hidden="true">&#128077;</span> ${count}</span>`;
+  }
   function revealedPage(reveal,g){
     const owner=ctx.state.players.find(player=>player.id===reveal.ownerId);
     const name=ctx.esc(owner.name);
@@ -208,8 +211,9 @@ window.DrawingGame=(()=>{
     const page=!reveal.page?'<div class="booklet-wait"><h2>Open booklet</h2></div>':reveal.page.kind==='drawing'
       ?'<canvas class="drawing-canvas" aria-label="Booklet drawing"></canvas>'
       :`<div class="revealed-phrase">${opening?`<span>${name}'s starting word or phrase</span>`:''}<strong>${ctx.esc(reveal.page.text)||'No phrase submitted'}</strong></div>`;
-    const number=reveal.number?`<span>Booklet ${reveal.number} of ${g.totalRounds}</span>`:'';
-    return paper(`<header class="booklet-heading">${bookletAvatar(owner.id)}<h2>${name}'s booklet</h2>${number}</header><div class="booklet-page-body">${page}</div>`);
+    const likes=opening?'':`<span class="booklet-likes" role="status"></span>`;
+    const footer=reveal.canLike?'<button type="button" class="rail-button booklet-like" aria-label="Like page" aria-pressed="false">&#128077;</button>':'';
+    return paper(`<header class="booklet-heading">${bookletAvatar(owner.id)}<h2>${name}'s booklet</h2>${likes}</header><div class="booklet-page-body">${page}</div>`,'',footer);
   }
   function waitingPage(g){
     const self=ctx.state.selfId;
@@ -224,8 +228,7 @@ window.DrawingGame=(()=>{
     // A server that is still running its previous build can publish a round without booklet metadata.
     const seats=game.players;
     const bookletOwners=Object.fromEntries(seats.map((seat,index)=>[seat.id,seats[(index-game.round+seats.length)%seats.length].id]));
-    const reveal=game.reveal?{...game.reveal,number:game.reveal.bookIndex+1}:null;
-    return {...game,bookletOwners,reveal,shownIds:seats.slice(0,game.reveal?.bookIndex??0).map(seat=>seat.id),phraseLimit:64};
+    return {...game,bookletOwners,shownIds:seats.slice(0,game.reveal?.bookIndex??0).map(seat=>seat.id),phraseLimit:64};
   }
   function tick(){
     const remaining=Math.max(0,deadline-Date.now()-ctx.offset),seconds=Math.ceil(remaining/1000),timers=ctx.app.querySelectorAll('.drawing-page-timer');
@@ -479,7 +482,7 @@ window.DrawingGame=(()=>{
       else if(['brush','eraser','pan'].includes(a)){tool=a;ctx.app.querySelectorAll('[data-draw]').forEach(v=>v.setAttribute('aria-pressed',String(v.dataset.draw===tool)));updateSizeButtons();}
       paint();scheduleSave();
     });
-    const colorInput=ctx.app.querySelector('.drawing-colors input');
+    const colorInput=ctx.app.querySelector('.drawing-color-picker input');
     function setColor(value){
       color=value;
       colorInput.value=value;
@@ -530,6 +533,15 @@ window.DrawingGame=(()=>{
     finally{if(key===snapshot)bookPending=false;}
   }
   function bindBookControls(reveal){
+    const like=ctx.app.querySelector('.booklet-like');
+    if(like)like.onclick=async()=>{
+      if(like.hasAttribute('aria-busy')||ctx.app.querySelector('.booklet-turning,.booklet-opening'))return;
+      const {ownerId,pageIndex,liked}=ctx.state.game.reveal;
+      like.setAttribute('aria-busy','true');
+      try{await ctx.request('move',{type:'like-page',ownerId,pageIndex,liked:!liked});}
+      catch(error){ctx.toast(error.message);}
+      finally{like.removeAttribute('aria-busy');}
+    };
     ctx.app.querySelectorAll('[data-book]').forEach(button=>{
       button.onclick=()=>moveBook(button.dataset.book);
     });
@@ -600,9 +612,18 @@ window.DrawingGame=(()=>{
         const station=p.id===g.reveal?.ownerId&&['reveal','closing'].includes(g.phase);
         const identity=`${ctx.avatar(p,players.indexOf(p))}${ready?greenTick('Ready'):shownBadge(p.id)}${volunteerBadge(p.id)}${queueBadge(p.id)}`;
         return `<div class="opponent ${ready?'submitted':''} ${station?'is-presenting':''}" data-player-id="${ctx.esc(p.id)}">
-          <div class="opponent-identity"><span class="drawing-seat-items"><span class="drawing-seat-avatar">${identity}</span><span class="drawing-booklet" data-booklet-station="${ctx.esc(p.id)}" data-owner="${ctx.esc(owner)}" role="img" aria-label="${ctx.esc(names[owner])}'s booklet${shown?', shown':''}" style="--book-color:${bookColor(owner)}"></span></span><strong>${ctx.esc(p.name)}</strong></div></div>`;
+          <div class="opponent-identity"><span class="drawing-seat-items"><span class="drawing-seat-avatar">${identity}</span><span class="drawing-booklet" data-booklet-station="${ctx.esc(p.id)}" data-owner="${ctx.esc(owner)}" role="img" aria-label="${ctx.esc(names[owner])}'s booklet${shown?', shown':''}" style="--book-color:${bookColor(owner)}"></span>${g.likes?likeTally(g.likes[p.id]):''}</span><strong>${ctx.esc(p.name)}</strong></div></div>`;
       };
       rosters.forEach((roster,index)=>{roster.innerHTML=opponents.slice(index*rowSize,(index+1)*rowSize).map(playerSeat).join('');});
+    }
+    const like=ctx.app.querySelector('.booklet-like');
+    if(like)like.setAttribute('aria-pressed',String(g.reveal.liked));
+    const likes=ctx.app.querySelector('.drawing-workspace .booklet-likes');
+    const count=g.reveal?.likeCount||0;
+    if(likes&&likes.dataset.count!==String(count)){
+      likes.dataset.count=count;
+      likes.setAttribute('aria-label',`${count} ${count===1?'like':'likes'}`);
+      likes.innerHTML='<span aria-hidden="true">&#128077;</span>'.repeat(count);
     }
     const volunteer=ctx.app.querySelector('[data-book="start-book"]');
     if(volunteer){
@@ -618,6 +639,6 @@ window.DrawingGame=(()=>{
   const turnChoices=[null,30,60,90,120],turnLabels=['No time limit','30 seconds','1 minute','1.5 minutes','2 minutes'];
   function lobbyOptions(state,host){const index=turnChoices.indexOf(state.options.turnSeconds);return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-drawing-time="-1" aria-label="Previous turn duration" ${!host||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${turnLabels[index<0?2:index]}</output><button data-drawing-time="1" aria-label="Next turn duration" ${!host||index===turnChoices.length-1?'disabled':''}>&#8250;</button></div>`;}
   document.addEventListener('click',async event=>{const button=event.target.closest('[data-drawing-time]');if(!button||button.disabled)return;const index=turnChoices.indexOf(state.options.turnSeconds),next=Math.max(0,Math.min(turnChoices.length-1,index+Number(button.dataset.drawingTime)));try{await request('set-options',{turnSeconds:turnChoices[next]});}catch(error){toast(error.message);}});
-  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet unless you are in Draw Mode, where you can keep drawing while waiting. Exit Draw Mode while ready to put the book down. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Tap the drawing page or select Draw Mode to draw. The booklet shows a preview until you enter Draw Mode. Exit Draw Mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw Mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
-  return {render,unmount,help,lobbyOptions};
+  function help(){return '<h2 id="modal-title">Drawing Game</h2><ul class="quick-rules"><li>Write your opening word or phrase with no time limit. Everyone clicks Ready to start.</li><li>Booklets pass left. Draw the phrase you receive. Later drawing and guessing turns use the lobby time limit, one minute by default.</li><li>Next, describe the drawing you receive. Only the previous page is visible.</li><li>Ready closes your booklet unless you are in Draw Mode, where you can keep drawing while waiting. Exit Draw Mode while ready to put the book down. Choose Unready to reopen your page before the round advances. Timeouts save your current page.</li><li>Tap the drawing page or select Draw Mode to draw. The booklet shows a preview until you enter Draw Mode. Exit Draw Mode to fit your drawing into the booklet. On phones, the tool sidebar opens in Draw Mode.</li><li>Draw with one finger, and use two fingers to move and zoom. The hand tool also moves the page.</li><li>Press Volunteer to share your booklet. If someone is presenting, the most recent volunteer goes next. Only the presenter turns the pages. During the first showing, like drawings and guesses made by other players. Likes determine the final standings. Bots present automatically after the people have shared. Once everyone has shared, you can volunteer again.</li></ul><button class="button dark full" data-action="close">Close</button>';}
+  return {render,unmount,help,lobbyOptions,likeTally};
 })();
