@@ -912,13 +912,18 @@ window.PandemicGame=(()=>{
       const animation=flight.animate([{transform:pose(start),visibility:'visible'},{transform:pose(end),visibility:'visible'}],{
         duration,delay:order*interval-elapsed,easing:'ease-in-out',fill:'forwards'
       });
-      animation.onfinish=animation.oncancel=()=>{
+      const land=()=>{
         const currentPage=flight.parentElement;
         if(!currentPage?.isConnected)return;
         flight.remove();
         syncArrivals(currentPage);
         onLand?.(order);
       };
+      animation.onfinish=()=>{
+        if(flight.isConnected)ctx?.sound('deal');
+        land();
+      };
+      animation.oncancel=land;
     });
     syncArrivals(page);
   }
@@ -1095,6 +1100,29 @@ window.PandemicGame=(()=>{
     if(old.stations.length!==g.stations.length||old.stations.some(id=>!g.stations.includes(id)))changed.push('stations');
     return changed;
   }
+  function metricPlacement(page,old,g,area,width,height,maxZoom){
+    if(!Number.isFinite(maxZoom)||maxZoom<=0)return null;
+    const fromStations=new Set(old.stations);
+    const targets=data.cities.filter(({id})=>
+      (g.stations.includes(id)&&!fromStations.has(id))||
+      Object.keys(colors).some(color=>g.cubes[id][color]>old.cubes[id][color])
+    );
+    const clearance=14,centerY=area.h/2;
+    const obstacles=targets.flatMap(({id})=>[...page.querySelectorAll(
+      `[data-city="${id}"] :is(.city-ring,.pandemic-city-name,.city-cubes rect,.research-station)`
+    )].map(node=>relativeRect(node,area)).filter(Boolean)).map(({x,y,w,h})=>({
+      left:x-w/2-clearance,right:x+w/2+clearance,top:y-h/2-clearance,bottom:y+h/2+clearance
+    }));
+    for(let zoom=maxZoom;zoom>=Math.min(.7,maxZoom);zoom*=.8){
+      const span=width*zoom,centered=(area.w-span)/2;
+      const conflicts=obstacles.filter(box=>box.top<centerY+height*zoom/2&&box.bottom>centerY-(height/2+18)*zoom);
+      const positions=[centered,...conflicts.flatMap(box=>[box.right,box.left-span])]
+        .filter(left=>left>=14&&left+span<=area.w-14&&conflicts.every(box=>left>=box.right||left+span<=box.left));
+      if(positions.length)return {left:positions.reduce((best,left)=>
+        Math.abs(left-centered)<Math.abs(best-centered)?left:best),centerY,zoom};
+    }
+    return null;
+  }
   function focusMetrics(page,old,g,area,changed){
     if(!changed.length||page.matches('.pandemic-hand-mode, .phone-device .pandemic-board'))return;
 
@@ -1109,10 +1137,12 @@ window.PandemicGame=(()=>{
     const gap=12;
     const width=items.reduce((sum,{rect})=>sum+rect.w,0)+gap*(items.length-1);
     const height=Math.max(...items.map(({rect})=>rect.h));
-    const zoom=Math.min(3.2,(area.w-28)/width,(area.h-36)/(height+22));
-    const centerY=area.h/2;
+    const maxZoom=Math.min(3.2,(area.w-28)/width,(area.h-36)/(height+22));
+    const placement=metricPlacement(page,old,g,area,width,height,maxZoom);
+    if(!placement)return;
+    const {zoom,centerY}=placement;
     const from=new Map(),to=new Map();
-    let left=(area.w-width*zoom)/2;
+    let left=placement.left;
     const panels=items.map(({key,metric,rect})=>{
       const panel=document.createElement('div');
       panel.className='pandemic-metric-focus';

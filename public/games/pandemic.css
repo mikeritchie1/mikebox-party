@@ -178,11 +178,29 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
 .pandemic-vial:before { content:""; position:absolute; width:9px; height:4px; left:2px; top:-6px; border:1px solid #bbd2d9; border-radius:2px 2px 0 0; background:#7997a1; }
 .pandemic-cure .pandemic-vial.found { opacity:1; box-shadow:0 0 10px var(--disease); transform:translateY(-2px); }
 .pandemic-cure .pandemic-vial.eradicated:after { content:"✓"; position:absolute; color:white; font-size:15px; font-weight:bold; left:1px; top:0; text-shadow:0 1px 3px #000; }
-.pandemic-character-card { width:min(300px, 80vw); margin:12px auto; padding:7px; border:4px solid var(--role-color); border-radius:10px; background:linear-gradient(145deg, #172b3f, var(--role-color)); box-shadow:0 5px 18px #0015; color:white; }
-.pandemic-character-card header { background:#f4f4ef; color:#16232c; padding:7px 10px; font-size:18px; font-weight:900; text-transform:uppercase; }
-.pandemic-character-card img { display:block; width:100%; height:180px; object-fit:cover; object-position:center 25%; margin:5px 0; }
-.pandemic-character-card ul { margin:0; padding:8px 10px 8px 25px; background:#102d3acc; font-size:12px; line-height:1.35; }
-.pandemic-character-card li + li { margin-top:5px; }
+.pandemic-character-card {
+  display:grid;grid-template-rows:auto auto 1fr;
+  width:100%;height:auto;aspect-ratio:5/7;margin:0;padding:0;
+  overflow:hidden;container-type:inline-size;border:1px solid var(--role-color);border-radius:8px;
+  background:linear-gradient(155deg,#19374a,color-mix(in srgb,var(--role-color) 32%,#10283a));
+  color:#f4f8fa;text-align:left;
+}
+.pandemic-character-card header {
+  padding:3.2cqw 5cqw;background:color-mix(in srgb,var(--role-color) 36%,#eff5f3);
+  color:#162c3a;font-size:7.4cqw;font-weight:900;line-height:1.05;
+  letter-spacing:-.025em;text-transform:uppercase;
+}
+.pandemic-character-card img {
+  display:block;width:100%;height:auto;aspect-ratio:2 / 1;
+  object-fit:cover;object-position:center 32%;
+}
+.pandemic-character-card ul {
+  list-style:none;margin:0;padding:5cqw;
+  border-top:2px solid var(--role-color);
+  font-size:5.4cqw;line-height:1.2;
+}
+.pandemic-character-card li + li {margin-top:2.4cqw}
+.pandemic-role-preview .pandemic-character-card {width:min(295px,54vmin)}
 .pandemic-deck-count img { display:block; width:38px; height:50px; object-fit:cover; border-radius:3px; margin:auto; }
 @media (min-width: 701px) {
  .pandemic-spectating .pandemic-opponents { inset:85px 0 65px; height:auto; display:block; pointer-events:none; }
@@ -201,8 +219,6 @@ body.pandemic-playing #app{position:relative;flex:1;min-height:0;width:100%;max-
 
 .pandemic-opponent-hand { position:relative; }
 .pandemic-opponent-count { position:absolute; top:-10px; left:50%; transform:translateX(-50%); z-index:1; min-width:17px; padding:1px 3px; border-radius:9px; background:#edf7f5; color:#123448; font-size:11px; font-weight:800; line-height:15px; text-align:center; }
-@media (min-width:701px) {
-}
 body.pandemic-playing .site-header { padding-left:65px; }
 body.pandemic-playing.header-hidden .site-header { flex-basis:0!important; }
 @media (max-width:700px), (orientation:landscape) and (max-height:540px) { body.pandemic-playing .site-header { padding-left:50px; } }
@@ -234,23 +250,12 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-infection-example span, .pandemic-infection-example small { text-transform:uppercase; font-size:11px; letter-spacing:.08em; }
 .pandemic-infection-example strong { font-size:22px; }
 .pandemic-gallery-roles .pandemic-character-card { flex:0 0 230px; width:230px; margin:0; }
-.pandemic-gallery-roles .pandemic-character-card img { height:145px; }
 
 .pandemic-page .pandemic-own-role { flex:0 0 auto; display:block; width:90px; height:124px; min-height:0; padding:0!important; border:0!important; background:transparent!important; overflow:hidden; }
-.pandemic-own-role .pandemic-character-card { width:90px; height:124px; margin:0; padding:2px; border-width:2px; border-radius:4px; overflow:hidden; }
-.pandemic-own-role .pandemic-character-card header { font-size:7px; padding:2px; }
-.pandemic-own-role .pandemic-character-card img { height:56px; margin:2px 0; }
-.pandemic-own-role .pandemic-character-card ul { padding:2px 3px 2px 8px; font-size:4px; line-height:1.1; }
-.pandemic-own-role .pandemic-character-card li + li { margin-top:1px; }
-.pandemic-role-preview .pandemic-character-card { width:min(250px, 65vw); max-height:65dvh; overflow:auto; margin:0; }
 @media (min-width:701px) {
 }
 @media (orientation:landscape) and (max-height:540px), (max-width:700px) {
  .pandemic-page .pandemic-own-role { width:58px; height:78px; }
- .pandemic-own-role .pandemic-character-card { width:58px; height:78px; }
- .pandemic-own-role .pandemic-character-card header { font-size:5px; }
- .pandemic-own-role .pandemic-character-card img { height:34px; }
- .pandemic-own-role .pandemic-character-card ul { font-size:3px; }
 }
 
 /* Compact landscape layout, including the rotated portrait-phone stage. */
@@ -281,8 +286,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
  body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand { flex:1 1 auto; width:auto; min-height:0; justify-content:flex-start; }
  body.phone-device.pandemic-playing .pandemic-hand-mode { --pandemic-card-width:clamp(70px,18vh,110px); }
  body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand .pandemic-card, body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role { width:var(--pandemic-card-width); height:clamp(100px,26vh,154px); }
- body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role .pandemic-character-card { width:100%; height:100%; }
- body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role .pandemic-character-card img { height:45%; }
  body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-turn { top:3px; left:5px; right:42px; bottom:auto; }
 }
 @media (orientation:portrait) and (max-width:700px) {
@@ -293,15 +296,10 @@ body.pandemic-playing .header-toggle { z-index:100; }
 
 .pandemic-card-preview { padding:0; background:transparent; border:0; border-radius:0; }
 .pandemic-page .pandemic-card-preview .pandemic-card { width:clamp(190px, 20vw, 280px); height:auto; aspect-ratio:1060 / 1484; }
-.pandemic-role-preview .pandemic-character-card { width:clamp(220px, 25vw, 330px); max-height:80dvh; }
 .pandemic-board .pandemic-hand-area { height:165px; }
 .pandemic-board .pandemic-hand { --pandemic-card-width:125px; }
 .pandemic-page.pandemic-board .pandemic-hand .pandemic-card { height:150px; }
 .pandemic-page.pandemic-board .pandemic-own-role { width:115px; height:150px; }
-.pandemic-board .pandemic-own-role .pandemic-character-card { width:115px; height:150px; }
-.pandemic-board .pandemic-own-role .pandemic-character-card header { font-size:9px; }
-.pandemic-board .pandemic-own-role .pandemic-character-card img { height:70px; }
-.pandemic-board .pandemic-own-role .pandemic-character-card ul { font-size:5px; }
 .pandemic-board .pandemic-map-frame { bottom:220px; }
 .pandemic-board .pandemic-turn { bottom:168px; }
 .pandemic-page .pandemic-city { top:auto; bottom:205px; left:50%; transform:translateX(-50%); width:auto; max-width:calc(100% - 160px); flex-direction:row; align-items:center; padding:4px 8px; }
@@ -311,29 +309,21 @@ body.pandemic-playing .header-toggle { z-index:100; }
  body.phone-device.pandemic-playing .pandemic-board .pandemic-hand { --pandemic-card-width:75px; }
  body.phone-device.pandemic-playing .pandemic-board .pandemic-hand .pandemic-card { height:90px; }
  body.phone-device.pandemic-playing .pandemic-board .pandemic-own-role { width:75px; height:90px; }
- body.phone-device.pandemic-playing .pandemic-board .pandemic-own-role .pandemic-character-card { width:75px; height:90px; }
- body.phone-device.pandemic-playing .pandemic-board .pandemic-own-role .pandemic-character-card img { height:39px; }
  body.phone-device.pandemic-playing .pandemic-board .pandemic-map-frame { bottom:145px; }
  body.phone-device.pandemic-playing .pandemic-board .pandemic-turn { bottom:96px; }
  body.phone-device.pandemic-playing .pandemic-city { left:50%; top:auto; bottom:120px; width:auto; }
  body.phone-device.pandemic-playing .pandemic-spectating .pandemic-city { bottom:30px; }
  body.phone-device.pandemic-playing .pandemic-card-preview .pandemic-card { width:clamp(130px, 23vh, 180px); height:auto; }
- body.phone-device.pandemic-playing .pandemic-role-preview .pandemic-character-card { width:clamp(150px, 27vh, 220px); max-height:80vh; }
 }
 @media (orientation:portrait) and (max-width:700px) {
  body.phone-device.pandemic-playing .pandemic-card-preview .pandemic-card { width:clamp(130px, 23vw, 180px); }
- body.phone-device.pandemic-playing .pandemic-role-preview .pandemic-character-card { width:clamp(150px, 27vw, 220px); max-height:80vw; }
 }
 .pandemic-hand-mode { --pandemic-card-width:160px; }
 .pandemic-page.pandemic-hand-mode .pandemic-hand .pandemic-card { height:215px; }
-.pandemic-page.pandemic-hand-mode .pandemic-own-role, .pandemic-hand-mode .pandemic-own-role .pandemic-character-card { width:160px; height:215px; }
-.pandemic-hand-mode .pandemic-own-role .pandemic-character-card header { font-size:12px; }
-.pandemic-hand-mode .pandemic-own-role .pandemic-character-card img { height:100px; }
-.pandemic-hand-mode .pandemic-own-role .pandemic-character-card ul { font-size:7px; }
+.pandemic-page.pandemic-hand-mode .pandemic-own-role { width:160px; height:215px; }
 @media (orientation:landscape) and (max-height:540px), (orientation:portrait) and (max-width:700px) {
  body.phone-device.pandemic-playing .pandemic-hand-mode { --pandemic-card-width:clamp(95px,25vh,145px); }
  body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-hand .pandemic-card, body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role { width:var(--pandemic-card-width); height:clamp(130px,34vh,200px); }
- body.phone-device.pandemic-playing .pandemic-hand-mode .pandemic-own-role .pandemic-character-card { width:100%; height:100%; }
 }
 @media (orientation:portrait) and (max-width:700px) {
  body.phone-device.pandemic-playing .pandemic-hand-mode { --pandemic-card-width:clamp(95px,25vw,145px); }
@@ -342,7 +332,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
 .pandemic-page.pandemic-board, .pandemic-page.pandemic-spectating { --pandemic-board-card-width:125px; --pandemic-board-card-height:150px; }
 .pandemic-board .pandemic-hand { --pandemic-card-width:var(--pandemic-board-card-width); }
 .pandemic-page.pandemic-board .pandemic-hand .pandemic-card, .pandemic-page.pandemic-board .pandemic-own-role { width:var(--pandemic-board-card-width); height:var(--pandemic-board-card-height); }
-.pandemic-board .pandemic-own-role .pandemic-character-card { width:100%; height:100%; }
 @media (min-width:701px) {
  .pandemic-page.pandemic-board .pandemic-map-frame, .pandemic-page.pandemic-spectating .pandemic-map-frame { left:270px; }
 }
@@ -350,7 +339,6 @@ body.pandemic-playing .header-toggle { z-index:100; }
  body.phone-device.pandemic-playing .pandemic-page.pandemic-board, body.phone-device.pandemic-playing .pandemic-page.pandemic-spectating { --pandemic-board-card-width:75px; --pandemic-board-card-height:90px; }
  body.phone-device.pandemic-playing .pandemic-board .pandemic-hand { --pandemic-card-width:var(--pandemic-board-card-width); }
  body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand .pandemic-card, body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-own-role { width:var(--pandemic-board-card-width); height:var(--pandemic-board-card-height); }
- body.phone-device.pandemic-playing .pandemic-board .pandemic-own-role .pandemic-character-card { width:100%; height:100%; }
  body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-map-frame, body.phone-device.pandemic-playing .pandemic-page.pandemic-spectating .pandemic-map-frame { left:160px; }
 }
 
@@ -425,10 +413,6 @@ dialog:has(.pandemic-deck-gallery) { width:min(760px, calc(100vw - 32px)); max-w
 .pandemic-deck-gallery .pandemic-card, .pandemic-deck-gallery .pandemic-epidemic-card, .pandemic-gallery-roles .pandemic-character-card { box-sizing:border-box; display:block; width:100%; height:auto; aspect-ratio:5/7; margin:0; container-type:inline-size; }
 .pandemic-gallery-examples figure:has(> .pandemic-infection-card) { grid-column:1/-1; grid-row:2; }
 .pandemic-deck-gallery .pandemic-infection-card { width:calc((100% - 18px) * .7); margin-inline:auto; }
-.pandemic-gallery-roles .pandemic-character-card { overflow:hidden; }
-.pandemic-gallery-roles .pandemic-character-card header { font-size:7cqw; padding:3cqw; }
-.pandemic-gallery-roles .pandemic-character-card img { height:43%; margin:2% 0; }
-.pandemic-gallery-roles .pandemic-character-card ul { font-size:4.5cqw; line-height:1.25; padding:4cqw 3cqw 4cqw 9cqw; }
 .pandemic-deck-gallery .pandemic-infection-card header { font-size:5cqw; }
 .pandemic-deck-gallery .pandemic-infection-card strong { font-size:8cqw; }
 @media (orientation:portrait) and (max-width:1100px) {
@@ -579,10 +563,6 @@ body.phone-device.pandemic-playing .pandemic-reference-card button{padding:4px 6
 body.phone-device.pandemic-playing .pandemic-reference-card strong{font-size:11px}
 body.phone-device.pandemic-playing .pandemic-reference-card button span{font-size:9px}
 
-body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card{width:100%;height:100%;container-type:inline-size}
-body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card header{font-size:8cqw;line-height:1.05}
-body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card img{height:44%;object-fit:cover}
-body.pandemic-playing .pandemic-page .pandemic-own-role .pandemic-character-card ul{font-size:4.5cqw;line-height:1.1}
 .pandemic-page .pandemic-epidemic-card {max-height:55vh;max-width:39vh}
 .pandemic-page .p-flight .pandemic-epidemic-card{max-width:none;max-height:none}
 .pandemic-page .pandemic-opponent-hand .pandemic-opponent-card{flex:0 0 auto}
@@ -685,8 +665,9 @@ body.phone-device.pandemic-playing .pandemic-page:not(.pandemic-hand-mode) .pand
 .pandemic-page .pandemic-discard.has-card {border-style:solid;border-color:var(--disease);background:#19435c}
 .pandemic-page .pandemic-discard.has-card {padding:0;border:0}
 .pandemic-page .pandemic-discard > :is(.pandemic-card,.pandemic-infection-card,.pandemic-epidemic-card) {
-  width:100%;height:100%;margin:0;container-type:inline-size;
+  width:100%;height:100%;margin:0;container-type:inline-size;pointer-events:none;transform:none;
 }
+.pandemic-page .pandemic-discard-count {pointer-events:none}
 .pandemic-discard .pandemic-infection-card header {padding:2% 4%;font-size:6cqw}
 .pandemic-discard .pandemic-infection-card strong {padding:3% 4%;font-size:7cqw}
 .pandemic-discard-count {
@@ -802,8 +783,11 @@ body.pandemic-playing .pandemic-page.pandemic-board {
   --foot:0px;
 }
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area {
-  left:calc(var(--checklist-edge, 0px) + 8px);
+  left:calc(var(--checklist-edge, 0px) + 8px);right:clamp(48px,12%,180px);
+  bottom:calc(var(--hand-h) * -.5 - 7px);pointer-events:none;
 }
+.pandemic-board .pandemic-hand-area :is(.pandemic-card,.pandemic-own-role) {pointer-events:auto}
+body:not(.phone-device).pandemic-playing .pandemic-board [data-pile-pair="player"] {z-index:8}
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board {
   --hand-w:var(--hand-card-w,clamp(48px,17vmin,76px));
   --deck-w:var(--hand-w);
@@ -815,14 +799,14 @@ body.pandemic-playing .pandemic-page .pandemic-map-frame .pandemic-turn {
   inset:auto 8px 4px;min-height:0;z-index:4;pointer-events:none;
 }
 body.pandemic-playing .pandemic-page.pandemic-board .pandemic-map-frame .pandemic-turn {
-  bottom:calc(var(--hand-h) + 14px);
+  bottom:calc(var(--hand-h) * .5 + 14px);
 }
 .pandemic-map-frame .pandemic-turn button {pointer-events:auto}
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-hand-area {
-  left:calc(var(--checklist-width) + 16px);right:46px;bottom:calc(var(--hand-h) * -.26);padding-inline:0;
+  left:calc(var(--checklist-width) + 16px);right:46px;bottom:calc(var(--hand-h) * -.34);padding-inline:0;
 }
 body.phone-device.pandemic-playing .pandemic-page.pandemic-board .pandemic-map-frame .pandemic-turn {
-  bottom:calc(var(--hand-h) * .74 + 14px);
+  bottom:calc(var(--hand-h) * .66 + 14px);
 }
 body.phone-device.pandemic-playing .pandemic-board .pandemic-checklist {
   inset:var(--pandemic-checklist-top) auto 0 8px;width:var(--checklist-width);
@@ -999,9 +983,6 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
 .pandemic-page .pandemic-hand-area .pandemic-own-role {
   padding:0!important;border:0!important;overflow:hidden;
 }
-body.pandemic-playing .pandemic-page .pandemic-hand-area .pandemic-own-role .pandemic-character-card img {
-  height:40%;object-fit:contain;
-}
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
   inset:6px 12px auto auto;
   max-width:92px;
@@ -1058,6 +1039,10 @@ body.phone-device.pandemic-playing .pandemic-actions > button[data-p-action="pla
 .pandemic-board > .pandemic-setup-speed {bottom:calc(var(--hand-h) + 14px)}
 .pandemic-phone-board > .pandemic-setup-speed {bottom:calc(var(--hand-card-w, 62px) * 1.04 + 16px)}
 .pandemic-phone-board .pandemic-own-role {order:-1}
+.pandemic-phone-board .pandemic-role-preview {left:var(--pandemic-view-left,14px);top:var(--pandemic-center-y,50%)}
+.pandemic-phone-board .pandemic-role-preview .pandemic-character-card {
+  width:calc(min(295px,54vmin) / var(--pandemic-view-scale,1));
+}
 .pandemic-city-node[data-p-action], .pandemic-opponent-hand[data-p-action="view-hand"] {cursor:pointer}
 .pandemic-city-current .city-ring,
 .pandemic-city-reachable .city-ring {
