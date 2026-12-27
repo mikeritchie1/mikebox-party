@@ -1942,14 +1942,15 @@ function renderLoveLetterGame(){
   syncLoveLetterHandCounts();browseHand();observeGameLayout();
 }
 function renderPandemicGame(){
-  const handOnly=!!state.selfId;
+  const handOnly=!!state.selfId&&sessionStorage.getItem('mikebox-pandemic-board')!=='true';
+  const viewLabel=handOnly?'Show board':'Hand only';
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
   document.body.classList.remove('hand-only');
   gameResizeObserver?.disconnect();renderBrand(true);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
-  controls.innerHTML=gameHeaderActions();
-  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,handOnly,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
+  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="pandemic-view" aria-label="${viewLabel}" title="${viewLabel}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
+  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,showBoard:!handOnly,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
 }
 function syncTurnHighlights(){
   const g=state?.game,active=new Set();
@@ -2206,6 +2207,13 @@ document.addEventListener('click', async event => {
   }
   if (action === 'emoji') { try { await request('reaction', { emoji: button.dataset.emoji }); } catch (error) { toast(error.message); } return; }
   if (action === 'hand-toggle') { handOnly = !handOnly; sessionStorage.setItem('mikebox-hand-only', handOnly); render(); return; }
+  if (action === 'pandemic-view' && state?.gameId === 'pandemic' && state.status === 'playing' && state.selfId) {
+    const showBoard=sessionStorage.getItem('mikebox-pandemic-board')==='true';
+    sessionStorage.setItem('mikebox-pandemic-board',!showBoard);
+    render();
+    if(event.detail===0)siteHeader.querySelector('[data-action="pandemic-view"]')?.focus({preventScroll:true});
+    return;
+  }
   if (action === 'join') return openJoin();
   if (action === 'select-game') { history.replaceState(null,'',`/?game=${button.dataset.game}`); switchDashboard(button.dataset.game); return; }
   if (action === 'game-library') { userChoseLibrary=true; history.replaceState(null,'','/'); switchDashboard(null); return; }

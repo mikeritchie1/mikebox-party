@@ -78,11 +78,12 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   }
   await expect(tv.locator('.pandemic-map')).toBeVisible();
   await expect(tv.locator('.pandemic-hand-area')).toHaveCount(0);
+  await expect(tv.locator('[data-action="pandemic-view"]')).toHaveCount(0);
   for(const p of [host,phone]){
     await expect(p.locator('.pandemic-hand')).toBeVisible();
     await expect(p.locator('.pandemic-map')).toHaveCount(0);
     await expect(p.locator('.pandemic-checklist')).toHaveCount(0);
-    await expect(p.locator('[data-action="hand-toggle"]')).toHaveCount(0);
+    await expect(p.getByRole('button',{name:'Show board',exact:true})).toBeVisible();
   }
   await phone.screenshot({path:'test-results/pandemic-controller.png'});
   const room=server.rooms.get(code);
@@ -604,6 +605,36 @@ test('Pandemic exposes epidemic event windows, cure-card selection, shared victo
     await host.getByRole('button',{name:'Go to lobby',exact:true}).click();for(const p of [host,phone,tv])await expect(p.locator('.seat')).toHaveCount(2);
     await expect(host.locator('.empty-seat-slot')).toHaveCount(2);expect(x.errors).toEqual([]);
   }finally{await x.close();}
+});
+
+test('Pandemic players can switch between their hand and the board without changing the spectator view',async({browser})=>{
+  const {host,phone,tv,fixture,publish,errors,close}=await setup(browser,{scale:.25});
+  try{
+    const game=fixture();
+    await publish();
+    for(const [page,card] of [[host,'atlanta'],[phone,'tokyo']]){
+      await expect(page.locator(`.pandemic-hand [data-card-id="${card}"]`)).toBeVisible();
+      await page.getByRole('button',{name:'Show board',exact:true}).click();
+      await expect(page.locator('.pandemic-board .pandemic-map')).toBeVisible();
+      await expect(page.locator(`.pandemic-board .pandemic-hand [data-card-id="${card}"]`)).toBeVisible();
+      await expect(page.locator('.pandemic-board .pandemic-opponent')).toHaveCount(1);
+      await expect(page.locator('.pandemic-opponent [data-card-id]')).toHaveCount(0);
+    }
+    await expect(tv.locator('.pandemic-spectating .pandemic-map')).toBeVisible();
+    await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
+    await expect(tv.locator('[data-action="pandemic-view"]')).toHaveCount(0);
+
+    await host.getByRole('button',{name:'Game actions',exact:true}).click();
+    await host.locator('[data-p-action=action-group][data-type=drive]').click();
+    await host.locator('.pandemic-action-list').getByRole('button',{name:/Chicago/}).click();
+    await expect.poll(()=>game.players[0].city).toBe('chicago');
+    await expect(host.locator(`[data-city="chicago"] [data-pawn="${game.players[0].id}"]`)).toBeVisible();
+    await host.getByRole('button',{name:'Hand only',exact:true}).click();
+    await expect(host.locator('.pandemic-hand-mode [data-card-id="atlanta"]')).toBeVisible();
+    await expect(host.locator('.pandemic-map')).toHaveCount(0);
+    await expect(phone.locator('.pandemic-board .pandemic-map')).toBeVisible();
+    expect(errors).toEqual([]);
+  }finally{await close();}
 });
 
 test('Pandemic keeps private hands on player devices and the full board on the spectator screen',async({browser})=>{
