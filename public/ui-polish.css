@@ -451,8 +451,6 @@ body .site-header .dashboard-profile .dashboard-avatar-control > :is(.finish-bad
 body.in-game [data-player-id][data-turn-active] :is(.opponent-cards i,.pandemic-opponent-card,.pandemic-opponent-hand .pandemic-card,.pandemic-opponent-hand i) { border-color:#79d898!important;box-shadow:0 0 0 2px #79d898,0 0 10px #79d89880!important; }
 body.in-game :is(.game-page,.pandemic-page)[data-own-turn] :is(.hand .playing-card,.pandemic-hand .pandemic-card) { box-shadow:0 0 0 3px #79d898,0 5px 12px #09281955!important; }
 
-.collapsed-voice { position: absolute; top: 10px; left: 65px; z-index: 31; }
-@media (max-width: 650px), (max-height: 540px) { .collapsed-voice { left: 50px; top: 8px; } }
 body.header-hidden .site-header .voice-controls { display: none; }
 
 /* A portrait phone displays the same landscape canvas throughout the app. */

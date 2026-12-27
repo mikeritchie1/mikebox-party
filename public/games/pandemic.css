@@ -731,15 +731,6 @@ body.pandemic-playing .pandemic-page .pandemic-opponent-count {
 }
 .pandemic-page .pandemic-opponent-card.face-up::before {display:none}
 .pandemic-page .pandemic-opponent-hand .pandemic-opponent-card.p-arriving {display:none}
-.pandemic-expanded-hand {
-  position:absolute;z-index:79;display:flex;align-items:center;gap:5px;
-  overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain;
-}
-.pandemic-page .pandemic-expanded-hand .pandemic-card {
-  flex:0 0 var(--expanded-card-width);width:var(--expanded-card-width);height:auto;
-  aspect-ratio:5/7;min-height:0;padding:0;container-type:inline-size;
-}
-.pandemic-page .pandemic-expanded-hand .pandemic-card:hover {transform:none}
 .pandemic-expanded-hand > span {
   padding:6px;background:#102d40;color:#f4fbfb;border:1px solid #62899c;border-radius:6px;
 }
@@ -996,7 +987,6 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
   margin:0;
   min-height:calc(var(--mini-width) * 1.4);
 }
-.pandemic-page .pandemic-hand-identity[data-p-action="player"] {padding:0;border:0;background:transparent}
 .pandemic-page [data-inspect-source] {cursor:pointer;pointer-events:auto}
 .pandemic-page :is([data-inspect-source],[data-p-action="role"])[aria-pressed="true"] {outline:3px solid #ffd589;outline-offset:2px;z-index:3}
 .pandemic-page .pandemic-epidemic-display[aria-pressed="true"] {z-index:12}
@@ -1006,23 +996,11 @@ body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-hand-area {
 .pandemic-hand-seat .pandemic-opponent-count { display:none; }
 .pandemic-hand,.pandemic-hand .pandemic-card {touch-action:none}
 .pandemic-page .pandemic-hand .pandemic-card:is(.hand-preview,[aria-pressed="true"]) {transform:translateY(-12px);z-index:4}
-.pandemic-hand-mode .pandemic-expanded-hand {
-  position:static;
-  width:max-content;
-  max-width:100%;
-  margin-inline:auto;
-  flex:0 1 auto;
-}
-.pandemic-hand-area > [data-p-action="own-hand"] {flex:none;max-width:68px;padding:5px}
 .pandemic-page .pandemic-hand-area .pandemic-own-role {
   padding:0!important;border:0!important;overflow:hidden;
 }
 body.pandemic-playing .pandemic-page .pandemic-hand-area .pandemic-own-role .pandemic-character-card img {
   height:40%;object-fit:contain;
-}
-.pandemic-page.pandemic-hand-mode .pandemic-hand-area .pandemic-expanded-hand .pandemic-card {
-  width:var(--hand-w)!important;
-  height:var(--hand-h)!important;
 }
 body.pandemic-playing .pandemic-page.pandemic-hand-mode .pandemic-turn {
   inset:6px 12px auto auto;
@@ -1079,3 +1057,35 @@ body.phone-device.pandemic-playing .pandemic-phone-board > .pandemic-actions {
 }
 .pandemic-board > .pandemic-setup-speed {bottom:calc(var(--hand-h) + 14px)}
 .pandemic-phone-board > .pandemic-setup-speed {bottom:calc(var(--hand-card-w, 62px) * 1.04 + 16px)}
+.pandemic-phone-board .pandemic-own-role {order:-1}
+.pandemic-city-node[data-p-action="select-drive"], .pandemic-opponent-hand[data-p-action="view-hand"] {cursor:pointer}
+.pandemic-city-current .city-ring,
+.pandemic-city-reachable .city-ring {
+  stroke:#7effdd;stroke-width:3;filter:drop-shadow(0 0 6px #54ffda);
+}
+.pandemic-city-current .city-ring {stroke:#ffe88d;stroke-width:4;filter:drop-shadow(0 0 7px #ffbf47)}
+.pandemic-city-current .pandemic-city-name {fill:#fff0a6}
+.pandemic-city-reachable .pandemic-city-name {fill:#abffec}
+.pandemic-routes .pandemic-route-active {
+  stroke:#8effe5;stroke-width:3;filter:drop-shadow(0 0 5px #4effc9);
+}
+.pandemic-table-zoom {
+  position:absolute;inset:0;z-index:96;display:grid;place-items:center;pointer-events:none;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+.pandemic-table-zoom .pandemic-table-zoom-panel {
+  position:relative;pointer-events:auto;transform-origin:center;
+  display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 104px);
+  overflow:auto hidden;touch-action:pan-x;overscroll-behavior-x:contain;
+  background:#0c2737;color:#edf7fc;padding:8px;border-radius:10px;
+}
+.pandemic-table-zoom-panel .pandemic-card {
+  --expanded-card-width:clamp(110px, 37vmin, 225px);
+  display:flex;flex:0 0 var(--expanded-card-width);
+  width:var(--expanded-card-width);height:auto;aspect-ratio:5/7;
+  position:relative;padding:0;border-radius:8px;background:#d0e7f0;color:#132b3d;
+  container-type:inline-size;
+}
+.pandemic-table-zoom-panel :is(.pandemic-infection-card,.pandemic-epidemic-card) {width:clamp(145px, 43vmin, 270px);height:auto}
+.pandemic-table-zoom-panel .pandemic-card:hover {transform:none}
+[data-zoom-source] {opacity:0}

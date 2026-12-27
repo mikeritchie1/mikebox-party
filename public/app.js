@@ -178,6 +178,18 @@ function knockoutSound() {
 }
 function cardSound(kind) {
   if (!audioContext || audioContext.state !== 'running') return;
+  if(kind==='piece'){
+    const tone=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime;
+    tone.type='triangle';
+    tone.frequency.setValueAtTime(265,now);
+    tone.frequency.exponentialRampToValueAtTime(105,now+.065);
+    gain.gain.setValueAtTime(.16,now);
+    gain.gain.exponentialRampToValueAtTime(.001,now+.08);
+    tone.connect(gain).connect(soundOutput);
+    tone.start();tone.stop(now+.08);
+    tone.onended=()=>{tone.disconnect();gain.disconnect();};
+    return;
+  }
   if(kind==='knockout')return knockoutSound();
   if(kind==='player-selected')return cueNotes([587.33,783.99]);
   if(kind==='shield-on')return cueNotes([523.25,659.25,1046.5]);
@@ -1716,12 +1728,6 @@ function setHeaderHidden(hidden) {
   document.body.classList.toggle('header-hidden', hidden);
   const header = document.querySelector('.site-header'); header.inert = hidden||document.body.classList.contains('drawing-focus');
   const toggle = document.querySelector('.header-toggle');
-  const collapsedVoice = gameStage.querySelector('.collapsed-voice');
-  if (hidden && toggle && !collapsedVoice) {
-    toggle.insertAdjacentHTML('afterend', `<div class="voice-controls collapsed-voice">${voiceButtons()}</div>`);
-  } else if (!hidden) {
-    collapsedVoice?.remove();
-  }
   if (toggle) {
     toggle.setAttribute('aria-label', hidden ? 'Show top bar' : 'Hide top bar');
     toggle.setAttribute('aria-expanded', String(!hidden));
@@ -2095,7 +2101,7 @@ function render() {
   });
   clearCardFlights(handGameId,arrivalGameId);
   document.body.classList.toggle('in-lobby', state?.status === 'lobby');
-  if (state?.status !== 'playing') { gameResizeObserver?.disconnect(); document.body.classList.remove('hand-only', 'header-hidden'); document.querySelector('.site-header').inert = false; document.querySelector('.header-toggle')?.remove(); gameStage.querySelector('.collapsed-voice')?.remove(); document.querySelector('.game-header-controls')?.remove(); renderBrand(false); }
+  if (state?.status !== 'playing') { gameResizeObserver?.disconnect(); document.body.classList.remove('hand-only', 'header-hidden'); document.querySelector('.site-header').inert = false; document.querySelector('.header-toggle')?.remove(); document.querySelector('.game-header-controls')?.remove(); renderBrand(false); }
   renderProfile();
   const scroll = document.querySelector('.hand')?.scrollLeft || 0;
   const reactionScroll = app.querySelector('.emoji-picker')?.scrollLeft || 0;

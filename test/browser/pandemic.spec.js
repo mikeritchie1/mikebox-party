@@ -435,11 +435,11 @@ test('Pandemic shows shared hands and animates cubes out of and back into the su
     const ratio=await thumbnail.evaluate(card=>card.offsetHeight/card.offsetWidth);
     expect(ratio).toBeCloseTo(1.4,1);
     await thumbnail.click();
-    await expect(thumbnail).toHaveAttribute('aria-pressed','true');
+    await expect(seat.locator('.pandemic-opponent-hand')).toHaveAttribute('aria-pressed','true');
     await expect(phone.locator('.pandemic-hand')).toBeVisible();
     await expect(phone.locator('.pandemic-actions [data-p-action=play-card]')).toHaveCount(0);
     await expect(phone.getByRole('dialog')).toHaveCount(0);
-    await expect(phone.locator('.pandemic-card-preview .pandemic-atlas-stats')).toBeVisible();
+    await expect(phone.locator('.pandemic-expanded-hand .pandemic-card')).toHaveCount(3);
     await phone.keyboard.press('Escape');
     await host.getByRole('button',{name:'Infect city',exact:true}).click();
     await expectDirectInfectionFlight(tv);
@@ -530,7 +530,8 @@ test('Pandemic fans out stacked public hands and fits both pile pairs on the map
     await tv.locator('.pandemic-side-rail.left .pandemic-player-info').first().click();
     await expect(tv.locator('.pandemic-expanded-hand')).toHaveCount(0);
     const roster=phone.getByRole('group',{name:'Shared hands'});
-    await expect(roster.locator('[data-p-action=player]')).toHaveCount(3);
+    const sharedHands=roster.locator('[data-p-action=view-hand]');
+    await expect(sharedHands).toHaveCount(3);
     const handArea=phone.locator('.pandemic-hand-area');
     expect((await roster.boundingBox()).y).toBeLessThan((await handArea.boundingBox()).y);
     for(const seat of await roster.locator('.pandemic-hand-seat').all()){
@@ -544,19 +545,30 @@ test('Pandemic fans out stacked public hands and fits both pile pairs on the map
       expect(Math.abs(identity.y+identity.height/2-miniHand.y-miniHand.height/2)).toBeLessThan(3);
       expect(slot.height).toBeLessThan(55);
     }
-    await roster.locator('[data-p-action=player]').first().click();
-    await expect(handArea.locator('#pandemic-expanded-hand .pandemic-card')).toHaveCount(8);
+    await sharedHands.first().press('Enter');
+    const expanded=phone.locator('.pandemic-expanded-hand');
+    await expect(expanded.locator('.pandemic-card')).toHaveCount(8);
+    await expect(expanded).toBeFocused();
+    await expect.poll(()=>expanded.evaluate(panel=>panel.getAnimations().every(animation=>animation.playState==='finished'))).toBe(true);
     const mini=await roster.locator('.pandemic-opponent-card').first().boundingBox();
-    const enlarged=await handArea.locator('.pandemic-expanded-hand .pandemic-card').first().boundingBox();
+    const enlarged=await expanded.locator('.pandemic-card').first().boundingBox();
     expect(enlarged.width).toBeGreaterThan(mini.width*2);
-    await expect(phone.locator('.pandemic-hand,.pandemic-map')).toHaveCount(0);
-    const ownHand=handArea.getByRole('button',{name:'Your hand'});
-    await ownHand.press('Enter');
-    await expect(phone.locator('.pandemic-hand button').first()).toBeFocused();
-    await expect(phone.locator('.pandemic-expanded-hand')).toHaveCount(0);
+    expect(await expanded.evaluate(panel=>panel.scrollWidth>panel.clientWidth&&parseFloat(getComputedStyle(panel).gap)>0)).toBe(true);
+    const panel=await expanded.boundingBox();
+    const touch=await phone.context().newCDPSession(phone);
+    const y=Math.round(panel.y+panel.height/2),x=Math.round(panel.x+panel.width*.75);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(const delta of [30,75,130]){
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-delta,y}]});
+    }
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect.poll(()=>expanded.evaluate(panel=>panel.scrollLeft)).toBeGreaterThan(0);
+    await phone.keyboard.press('Escape');
+    await expect(sharedHands.first()).toBeFocused();
+    await expect(expanded).toHaveCount(0);
     await expect(phone.locator('.pandemic-hand .pandemic-card')).toHaveCount(8);
-    await roster.locator('[data-p-action=player]').last().click();
-    await expect(handArea.locator('.pandemic-expanded-hand .pandemic-card')).toHaveCount(8);
+    await sharedHands.last().click();
+    await expect(expanded.locator('.pandemic-card')).toHaveCount(8);
     await phone.keyboard.press('Escape');
     await expect(phone.locator('.pandemic-hand .pandemic-card')).toHaveCount(8);
     await phone.screenshot({path:'test-results/pandemic-shared-player.png'});
@@ -629,9 +641,13 @@ test('Pandemic players can switch between their hand and the board without chang
     await expect(tv.locator('.pandemic-hand')).toHaveCount(0);
     await expect(tv.locator('[data-action="pandemic-view"]')).toHaveCount(0);
 
-    await host.getByRole('button',{name:'Game actions',exact:true}).click();
-    await host.locator('[data-p-action=action-group][data-type=drive]').click();
-    await host.locator('.pandemic-action-list').getByRole('button',{name:/Chicago/}).click();
+    await expect(host.locator('[data-city="atlanta"]')).toHaveClass(/pandemic-city-current/);
+    await expect(host.locator('.pandemic-route-active')).not.toHaveCount(0);
+    await host.getByRole('button',{name:'Select Chicago for Drive'}).press('Enter');
+    await expect(host.locator('.pandemic-city-reachable')).toHaveCount(1);
+    expect(game.players[0].city).toBe('atlanta');
+    await host.getByRole('button',{name:'Drive to Chicago'}).click();
+    await expect(host.locator(`.pandemic-piece-flight.pawn[data-target="pawn-${game.players[0].id}"]`)).toBeAttached();
     await expect.poll(()=>game.players[0].city).toBe('chicago');
     await expect(host.locator(`[data-city="chicago"] [data-pawn="${game.players[0].id}"]`)).toBeVisible();
     await host.getByRole('button',{name:'Hand only',exact:true}).click();
@@ -808,10 +824,10 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     await expect(tv.getByRole('dialog')).toHaveCount(0);
     await tv.locator('[data-pile="infection-discard"]').click();
     await expect(tv.locator('[data-pile="infection-discard"]')).toHaveAttribute('aria-pressed','true');
-    await expect(tv.locator('.pandemic-card-preview .pandemic-infection-card')).toBeVisible();
+    await expect(tv.locator('.pandemic-table-zoom .pandemic-infection-card')).toBeVisible();
     await expect(tv.locator('.pandemic-page button')).toHaveCount(0);
     await tv.locator('[data-pile="infection"]').click();
-    await expect(tv.locator('.pandemic-card-preview')).toHaveCount(0);
+    await expect(tv.locator('.pandemic-table-zoom')).toHaveCount(0);
     await tv.getByRole('button',{name:'How to play'}).click();
     await expect(tv.getByRole('dialog',{name:'Pandemic'})).toBeVisible();
     await tv.keyboard.press('Escape');
@@ -937,6 +953,7 @@ test('Pandemic keeps private hands on player devices and the full board on the s
     const railBefore=await phone.locator('.pandemic-actions').boundingBox();
     await phone.getByRole('button',{name:'Hide top bar'}).click();
     await expect(phone.getByRole('button',{name:'Show top bar'})).toBeVisible();
+    await expect(phone.locator('.collapsed-voice')).toHaveCount(0);
     await expect(phone.locator('.site-header')).toHaveCSS('height','0px');
     expect(await phone.locator('.pandemic-actions').boundingBox()).toEqual(railBefore);
     await phone.getByRole('button',{name:'Show top bar'}).click();
