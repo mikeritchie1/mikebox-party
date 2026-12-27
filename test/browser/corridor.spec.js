@@ -240,14 +240,16 @@ test('four players share the corners and the phone board fills the space above i
       expect((await screenPosition()).width).toBeCloseTo(original.width, 0);
       // Headless touch gestures do not pan this emulated viewport. Drive its scroll event
       // with a changed visual origin while retaining Chromium's actual page scale.
-      await page.evaluate(() => {
+      const pannedGap = await rail.evaluate(element => {
         Object.defineProperties(visualViewport, {
           offsetLeft: { value: visualViewport.offsetLeft + 45, configurable: true },
           offsetTop: { value: visualViewport.offsetTop + 30, configurable: true }
         });
         visualViewport.dispatchEvent(new Event('scroll'));
+        const r = element.getBoundingClientRect(), v = visualViewport;
+        return (sidewaysStage() ? v.offsetTop + v.height - r.bottom : v.offsetLeft + v.width - r.right) * v.scale;
       });
-      await expect.poll(async () => (await screenPosition()).gap).toBeCloseTo(original.gap, 0);
+      expect(pannedGap).toBeCloseTo(original.gap, 0);
       await page.evaluate(() => {
         delete visualViewport.offsetLeft;
         delete visualViewport.offsetTop;

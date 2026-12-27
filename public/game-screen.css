@@ -120,12 +120,14 @@ body.in-game.hand-only .game-status{grid-row:2}
 .game-stage[inert] { visibility: hidden; }
 .game-stage .zoom-action-rail:popover-open {
   position:fixed!important;
-  inset:var(--zoom-rail-y) auto auto var(--zoom-rail-x)!important;
+  inset:0 auto auto 0!important;
   width:var(--zoom-rail-width)!important;
   margin:0;
   overflow:visible;
   transform:var(--zoom-rail-transform)!important;
   transform-origin:top left;
+  transition:none!important;
+  will-change:transform;
 }
 .game-stage aside.zoom-action-rail:popover-open {background:transparent;border:0;padding:0;color:inherit}
 .zoom-action-rail::backdrop {pointer-events:none}

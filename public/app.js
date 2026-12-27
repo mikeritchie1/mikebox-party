@@ -1768,20 +1768,19 @@ function sidewaysStage(){
   return portrait.matches&&innerWidth<=1100&&classes.contains('phone-device');
 }
 const zoomViewport = window.visualViewport;
-let pinnedRail, railFrame;
+let pinnedRail;
 function releaseZoomRail() {
   if (!pinnedRail) return;
   const { rail } = pinnedRail;
   if (rail.matches(':popover-open')) rail.hidePopover();
   rail.removeAttribute('popover');
   rail.classList.remove('zoom-action-rail');
-  for (const property of ['--zoom-rail-x','--zoom-rail-y','--zoom-rail-width','--zoom-rail-transform']) {
+  for (const property of ['--zoom-rail-width','--zoom-rail-transform']) {
     rail.style.removeProperty(property);
   }
   pinnedRail = null;
 }
 function syncZoomRail() {
-  railFrame = null;
   const zoom = zoomViewport.scale;
   if (zoom <= 1.01 || state?.status !== 'playing' || modal.open) {
     releaseZoomRail();
@@ -1811,9 +1810,7 @@ function syncZoomRail() {
   const top = Math.max(inset, Math.min(viewportHeight - height - inset, viewportHeight * center - height / 2));
   const x = zoomViewport.offsetLeft + (sideways ? zoomViewport.width - top : left);
   const y = zoomViewport.offsetTop + (sideways ? left : top);
-  rail.style.setProperty('--zoom-rail-x', `${x}px`);
-  rail.style.setProperty('--zoom-rail-y', `${y}px`);
-  rail.style.setProperty('--zoom-rail-transform', `rotate(${sideways ? 90 : 0}deg) scale(${1 / zoom})`);
+  rail.style.setProperty('--zoom-rail-transform', `translate3d(${x}px, ${y}px, 0) rotate(${sideways ? 90 : 0}deg) scale(${1 / zoom})`);
   if (!rail.matches(':popover-open')) {
     rail.setAttribute('popover', 'manual');
     rail.showPopover();
@@ -1821,13 +1818,13 @@ function syncZoomRail() {
 }
 if (zoomViewport && typeof HTMLElement.prototype.showPopover === 'function') {
   // Keep the live controls in the top layer so the zoomed board cannot clip them.
-  const queueZoomRail = () => {
-    if (railFrame == null && (pinnedRail || zoomViewport.scale > 1.01)) railFrame = requestAnimationFrame(syncZoomRail);
+  const updateZoomRail = () => {
+    if (pinnedRail || zoomViewport.scale > 1.01) syncZoomRail();
   };
-  zoomViewport.addEventListener('resize', queueZoomRail);
-  zoomViewport.addEventListener('scroll', queueZoomRail);
-  window.addEventListener('resize', queueZoomRail);
-  const railObserver = new MutationObserver(queueZoomRail);
+  zoomViewport.addEventListener('resize', updateZoomRail);
+  zoomViewport.addEventListener('scroll', updateZoomRail);
+  window.addEventListener('resize', updateZoomRail);
+  const railObserver = new MutationObserver(updateZoomRail);
   railObserver.observe(app, { childList: true, subtree: true });
   railObserver.observe(modal, { attributes: true, attributeFilter: ['open'] });
 }
