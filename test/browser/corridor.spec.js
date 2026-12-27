@@ -85,6 +85,15 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     const place = active.getByRole('button', { name: 'Place', exact: true });
     const cancel = active.getByRole('button', { name: 'Cancel wall placement' });
     await expect(active.locator('.corridor-status')).toHaveText(/Choose a highlighted square to move, or tap a wall to place it/);
+    const status = await active.locator('.corridor-status').evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+    expect(status).toBe(1);
+    const isCropped = await active.locator('.corridor-hand-wall i').first().evaluate(wall =>
+      wall.getBoundingClientRect().bottom > wall.closest('.corridor-hand').getBoundingClientRect().bottom);
+    expect(isCropped).toBe(true);
     await expect(rotate).toHaveCount(0);
     await expect(wall.locator('i')).toHaveCSS('box-shadow', /rgb\(121, 216, 152\)/);
     await wall.click();
@@ -99,12 +108,34 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     expect(placeBox.x).toBeGreaterThan(boardBox.x + boardBox.width);
     expect(placeBox.y + placeBox.height).toBeLessThanOrEqual(handBox.y);
     expect(rotateBox.y).toBeGreaterThan(boardBox.y + boardBox.height / 2);
+    expect(rotateBox.width).toBe(rotateBox.height);
+    expect(placeBox.width).toBe(placeBox.height);
+    const font = button => button.evaluate(element => [getComputedStyle(element).fontSize, getComputedStyle(element).fontWeight]);
+    expect(await font(cancel)).toEqual(await font(rotate));
     await expect(active.locator('.card-action-rail').getByRole('button', { name: 'Cancel wall placement' })).toBeVisible();
     await rotate.click();
     await expect(active.getByRole('button', { name: 'Preview vertical wall at D4' })).toBeVisible();
     await cancel.click();
     await expect(active.locator('.corridor-wall-target')).toHaveCount(0);
     await expect(active.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
+    await active.evaluate(() => {
+      window.handMotions = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        if (this.matches('.corridor-hand-wall, .corridor-return-flight i')) window.handMotions.push(this.className);
+        return animate.call(this, frames, options);
+      };
+    });
+    await wall.click();
+    await active.getByRole('button', { name: 'Preview horizontal wall at D4' }).click();
+    await expect(wall).toHaveCount(0);
+    await expect(active.locator('.corridor-hand-wall')).toHaveCount(8);
+    expect(await active.evaluate(() => window.handMotions)).toContain('corridor-hand-wall');
+    await active.evaluate(() => { window.handMotions = []; });
+    await cancel.click();
+    await expect(wall).toBeVisible();
+    await expect(active.locator('.corridor-hand-wall')).toHaveCount(9);
+    expect(await active.evaluate(() => window.handMotions)).toEqual(expect.arrayContaining(['corridor-hand-wall','corridor-wood']));
     await wall.click();
     await active.getByRole('button', { name: 'Preview horizontal wall at D4' }).click();
     await rotate.click();
@@ -172,21 +203,26 @@ test('four players share the corners and the phone board fills the space above i
       const board = rect(game.querySelector('.corridor-board'));
       const hand = rect(game.querySelector('.corridor-own-walls'));
       const status = rect(game.querySelector('.corridor-status'));
-      const seats = [...game.querySelectorAll('.corridor-seat')].map(rect);
+      const north = rect(game.querySelector('.corridor-north'));
+      const west = rect(game.querySelector('.corridor-west'));
+      const east = rect(game.querySelector('.corridor-east'));
       const section = rect(game);
       return {
         boardHeight: board.bottom - board.top, topGap: board.top - section.top, bottomGap: section.bottom - board.bottom,
-        leftSeats: seats.filter(seat => seat.right <= board.left).length,
-        rightSeats: seats.filter(seat => seat.left >= board.right).length,
+        northAboveWest: north.right <= board.left && north.bottom <= west.top,
+        westOnLeft: west.right <= board.left,
+        eastOnRight: east.left >= board.right,
         handOnRight: hand.left > board.right, handAtBottom: section.bottom - hand.bottom < 18,
-        statusBelow: status.top >= board.bottom
+        statusBelow: status.top >= board.bottom,
+        statusCenterOffset: (status.top + status.bottom - board.bottom - section.bottom) / 2
       };
     });
     const cdp = await phone.newCDPSession(page);
     for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       const layout = await checkLayout();
-      expect(layout).toMatchObject({ leftSeats: 2, rightSeats: 1, handOnRight: true, handAtBottom: true, statusBelow: true });
+      expect(layout).toMatchObject({ northAboveWest: true, westOnLeft: true, eastOnRight: true, handOnRight: true, handAtBottom: true, statusBelow: true });
+      expect(layout.statusCenterOffset).toBeCloseTo(0, 0);
       expect(layout.boardHeight).toBeGreaterThan(290);
       expect(layout.topGap).toBeLessThan(18);
       expect(layout.bottomGap).toBeLessThan(40);

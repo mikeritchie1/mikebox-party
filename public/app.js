@@ -1766,7 +1766,7 @@ function renderCorridorGame(){
     siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML=gameHeaderActions();
-  window.CorridorGame.render({app,state,request,esc,avatar,seatColor,timerBar,cardActionRail,toast,resultWindow,resultPeople,rect:cardRect,host:host()});
+  window.CorridorGame.render({app,state,request,esc,avatar,seatColor,timerBar,cardActionRail,toast,resultWindow,resultPeople,rect:cardRect,animateCardReflow,host:host()});
 }
 function renderCardTableGame() {
   document.body.classList.remove('in-game','tv-mode','hand-only');
