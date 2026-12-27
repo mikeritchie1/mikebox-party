@@ -2,9 +2,10 @@ import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
 import {createGame,COLORS,DATA,infectCity} from '../../games/pandemic.js';
 
-async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSetup=false,bots=0}={}){
+async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSetup=false,bots=0,phoneBoard=false}={}){
   const server=createPartyServer({botDelay:60000,timerScale:scale});await new Promise(r=>server.http.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.http.address().port}`;
   const contexts=[await browser.newContext({viewport:{width:1440,height:900}}),await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),await browser.newContext()];
+  if(!phoneBoard)await contexts[1].addInitScript(()=>sessionStorage.setItem('mikebox-pandemic-board','false'));
   const [host,phone,tv]=await Promise.all(contexts.map(c=>c.newPage())),errors=[];for(const p of [host,phone,tv])p.on('pageerror',e=>errors.push(e.message));
   await host.goto(base);await host.getByRole('button',{name:'Pandemic',exact:true}).click();await host.getByRole('button',{name:'Host game',exact:true}).click();
   await expect(host.locator('.empty-seat-slot')).toHaveCount(3);await expect(host.locator('.lobby-player-range')).toHaveText('2–4 players');
@@ -79,12 +80,13 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   await expect(tv.locator('.pandemic-map')).toBeVisible();
   await expect(tv.locator('.pandemic-hand-area')).toHaveCount(0);
   await expect(tv.locator('[data-action="pandemic-view"]')).toHaveCount(0);
-  for(const p of [host,phone]){
+  for(const p of phoneBoard?[host]:[host,phone]){
     await expect(p.locator('.pandemic-hand')).toBeVisible();
     await expect(p.locator('.pandemic-map')).toHaveCount(0);
     await expect(p.locator('.pandemic-checklist')).toHaveCount(0);
     await expect(p.getByRole('button',{name:'Show board',exact:true})).toBeVisible();
   }
+  if(phoneBoard)await expect(phone.locator('.pandemic-board .pandemic-map')).toBeVisible();
   await phone.screenshot({path:'test-results/pandemic-controller.png'});
   const room=server.rooms.get(code);
   const publish=()=>host.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage}));
@@ -633,6 +635,74 @@ test('Pandemic players can switch between their hand and the board without chang
     await expect(host.locator('.pandemic-hand-mode [data-card-id="atlanta"]')).toBeVisible();
     await expect(host.locator('.pandemic-map')).toHaveCount(0);
     await expect(phone.locator('.pandemic-board .pandemic-map')).toBeVisible();
+    expect(errors).toEqual([]);
+  }finally{await close();}
+});
+
+test('Pandemic opens the full board on phones and supports pinch zoom and panning',async({browser})=>{
+  const {phone,fixture,publish,errors,close}=await setup(browser,{scale:.25,phoneBoard:true});
+  try{
+    const game=fixture();
+    game.actor=1;
+    game.players[1].role='operations-expert';
+    game.players[1].city='tokyo';
+    await publish();
+    await expect(phone.locator('.pandemic-board [data-card-id="tokyo"]')).toBeVisible();
+    const board=phone.locator('.pandemic-board');
+    for(const viewport of [{width:844,height:390},{width:667,height:375},{width:390,height:844}]){
+      await phone.setViewportSize(viewport);
+      await expect.poll(()=>board.evaluate(page=>{
+        const sideways=innerHeight>innerWidth;
+        const box=page.getBoundingClientRect();
+        const bounds=selector=>page.querySelector(selector).getBoundingClientRect();
+        const bottom=rect=>sideways?box.right-rect.left:rect.bottom-box.top;
+        const right=rect=>sideways?rect.bottom-box.top:rect.right-box.left;
+        const map=bounds('.pandemic-map'),checklist=bounds('.pandemic-checklist'),hand=bounds('.pandemic-hand-area');
+        const card=bounds('.pandemic-hand .pandemic-card'),metrics=bounds('.pandemic-metrics');
+        const height=sideways?box.width:box.height;
+        return {
+          mapAtBottom:Math.abs(bottom(map)-height)<1,
+          checklistAtBottom:Math.abs(bottom(checklist)-height)<1,
+          cardsClearOfChecklist:right(checklist)<(sideways?hand.top-box.top:hand.left-box.left),
+          cardsOnMap:bottom(card)>height-15&&right(card)>right(checklist),
+          trackersAtTop:(sideways?box.right-metrics.right:metrics.top-box.top)<8&&Math.min(metrics.width,metrics.height)<62,
+          compactStations:[...page.querySelectorAll('.pandemic-station-grid > svg')].every(svg=>svg.clientWidth===12&&svg.clientHeight===12),
+        };
+      })).toEqual({mapAtBottom:true,checklistAtBottom:true,cardsClearOfChecklist:true,cardsOnMap:true,trackersAtTop:true,compactStations:true});
+    }
+    await phone.setViewportSize({width:844,height:390});
+    const cdp=await phone.context().newCDPSession(phone);
+    const viewport=()=>phone.evaluate(()=>({scale:visualViewport.scale,x:visualViewport.offsetLeft}));
+    const gesture=async(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const pinch=async(distances)=>{
+      for(const [index,distance] of distances.entries()){
+        await gesture(index?'touchMove':'touchStart',[{x:420-distance,y:154,id:1},{x:420+distance,y:154,id:2}]);
+      }
+      await gesture('touchEnd',[]);
+    };
+    await pinch([30,45,65,90,120]);
+    await expect.poll(async()=>(await viewport()).scale).toBeGreaterThan(1.2);
+    const before=await viewport();
+    await gesture('touchStart',[{x:430,y:150}]);
+    for(const x of [400,370,340,300])await gesture('touchMove',[{x,y:150}]);
+    await gesture('touchEnd',[]);
+    await expect.poll(async()=>(await viewport()).x).toBeGreaterThan(before.x+10);
+    await pinch([130,95,60,35,15]);
+    await expect.poll(async()=>(await viewport()).scale).toBeCloseTo(1,1);
+
+    await phone.getByRole('button',{name:'Game actions',exact:true}).click();
+    await phone.locator('[data-p-action=action-group][data-type=build]').click();
+    await phone.locator('.pandemic-action-list [data-p-action=execute]').click();
+    await expect.poll(()=>game.stations).toContain('tokyo');
+    await expect(board.locator('.pandemic-metrics').getByRole('img',{name:'4 research stations remaining'})).toBeVisible();
+    await expect(board.locator('.pandemic-metric-focus')).toHaveCount(0);
+
+    await phone.getByRole('button',{name:'Hand only',exact:true}).click();
+    await expect(phone.locator('.pandemic-hand-mode [data-card-id="tokyo"]')).toBeVisible();
+    await phone.reload();
+    await expect(phone.locator('.pandemic-hand-mode [data-card-id="tokyo"]')).toBeVisible();
+    await phone.getByRole('button',{name:'Show board',exact:true}).click();
+    await expect(board).toBeVisible();
     expect(errors).toEqual([]);
   }finally{await close();}
 });

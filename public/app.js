@@ -1941,16 +1941,20 @@ function renderLoveLetterGame(){
   window.LoveLetterGame.render({app,state,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,host:host(),toast,renderCardHand,sound:cardSound,fit:fitGameLayout,bindHandBrowsing:browseHand,openModal,closeModal:()=>modal.close(),resultWindow,resultPeople,rect:cardRect,fly:flyTableCard,syncFlights:syncLoveLetterFlights,offset:serverClockOffset});
   syncLoveLetterHandCounts();browseHand();observeGameLayout();
 }
+function pandemicBoardView(){
+  const preference=sessionStorage.getItem('mikebox-pandemic-board');
+  return preference===null?document.body.classList.contains('phone-device'):preference==='true';
+}
 function renderPandemicGame(){
-  const handOnly=!!state.selfId&&sessionStorage.getItem('mikebox-pandemic-board')!=='true';
-  const viewLabel=handOnly?'Show board':'Hand only';
+  const showBoard=!state.selfId||pandemicBoardView();
+  const viewLabel=showBoard?'Hand only':'Show board';
   document.body.classList.add('in-game');document.body.classList.toggle('tv-mode',!state.selfId);
   document.body.classList.remove('hand-only');
   gameResizeObserver?.disconnect();renderBrand(true);
   let controls=document.querySelector('.game-header-controls');
   if(!controls){controls=document.createElement('div');controls.className='game-header-controls';siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));}
-  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="pandemic-view" aria-label="${viewLabel}" title="${viewLabel}">${icon(handOnly?'tv':'phone',21)}</button>`:'');
-  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,showBoard:!handOnly,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
+  controls.innerHTML=gameHeaderActions(state.selfId?`<button class="icon-button" data-action="pandemic-view" aria-label="${viewLabel}" title="${viewLabel}">${icon(showBoard?'phone':'tv',21)}</button>`:'');
+  window.PandemicGame.render({app,state,rect:cardRect,request,esc,avatar,icon,reactionPicker,choosePlayers,clearPlayerPicker,openModal,closeModal:()=>modal.close(),host:host(),toast,showBoard,resultWindow,resultPeople,bindHandBrowsing,sound:cardSound});
 }
 function syncTurnHighlights(){
   const g=state?.game,active=new Set();
@@ -2208,8 +2212,7 @@ document.addEventListener('click', async event => {
   if (action === 'emoji') { try { await request('reaction', { emoji: button.dataset.emoji }); } catch (error) { toast(error.message); } return; }
   if (action === 'hand-toggle') { handOnly = !handOnly; sessionStorage.setItem('mikebox-hand-only', handOnly); render(); return; }
   if (action === 'pandemic-view' && state?.gameId === 'pandemic' && state.status === 'playing' && state.selfId) {
-    const showBoard=sessionStorage.getItem('mikebox-pandemic-board')==='true';
-    sessionStorage.setItem('mikebox-pandemic-board',!showBoard);
+    sessionStorage.setItem('mikebox-pandemic-board',!pandemicBoardView());
     render();
     if(event.detail===0)siteHeader.querySelector('[data-action="pandemic-view"]')?.focus({preventScroll:true});
     return;

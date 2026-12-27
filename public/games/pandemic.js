@@ -432,15 +432,16 @@ window.PandemicGame=(()=>{
       </div>`;
     }).join('');
   }
-  function fitDeckPiles(page){
+  function fitDeckPiles(page,mobilePlayerBoard){
     const area=ctx.rect(page);
     const metrics=relativeRect(page.querySelector('.pandemic-metrics'),area);
+    const hand=mobilePlayerBoard?relativeRect(page.querySelector('.pandemic-hand-area'),area):null;
     let shortEdge=Infinity;
     for(const pair of page.querySelectorAll('[data-pile-pair]')){
       const anchor=relativeRect(page.querySelector(`[data-pile-anchor="${pair.dataset.pilePair}"]`),area);
       if(!anchor)continue;
       const landscape=pair.dataset.pilePair==='infection';
-      const bottom=anchor.y+anchor.h/2;
+      const bottom=hand&&!landscape?Math.min(anchor.y+anchor.h/2,hand.y-hand.h/2-4):anchor.y+anchor.h/2;
       let top=anchor.y-anchor.h/2;
       if(landscape&&metrics&&top<metrics.y+metrics.h/2){
         top=Math.max(top,Math.min(bottom-12,metrics.y+metrics.h/2+4));
@@ -490,6 +491,7 @@ window.PandemicGame=(()=>{
     const game=ctx.state.game,frame=setupFrame(game),intro=ctx.state.opening?.phase==='waiting';
     const g=frame||intro?setupBoard(game,frame||undefined):game;
     const self=g.players.find(p=>p.id===ctx.state.selfId),role=self&&R(self.role),newGame=gameId!==g.id;
+    const mobilePlayerBoard=showBoard&&!!self&&document.body.classList.contains('phone-device');
     const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const setupChanged=frame&&(newGame||lastSetupStep!==frame.index);
     const moving=showBoard&&!viewChanged&&!newGame&&before&&!before.setup&&!frame&&before.activity!==g.activity&&!reduceMotion;
@@ -519,7 +521,7 @@ window.PandemicGame=(()=>{
     ctx.app.innerHTML=`<section class="pandemic-page ${self?(showBoard?'pandemic-board':'pandemic-hand-mode'):'pandemic-spectating'} ${g.finished?'pandemic-finished':''} ${frame?'pandemic-setting-up':''}">
       ${showBoard?`
         ${sideRails(g,others,showTurn)}${metricsMarkup(g)}${deckPiles(g)}
-        <div class="pandemic-map-frame">${mapMarkup(g)}${status}</div>${setupMarkup(game,frame)}${checklistMarkup(game,g,frame)}
+        <div class="pandemic-map-frame">${mapMarkup(g,mobilePlayerBoard)}${status}</div>${setupMarkup(game,frame)}${checklistMarkup(game,g,frame)}
         ${hand}`:`${status}<div class="pandemic-player-content">${handRoster(g,others)}${hand}</div>`}
       ${!frame&&g.phase==='epidemic-intensify'?`<aside class="pandemic-epidemic-display" ${inspectAttrs('epidemic','epidemic','Epidemic')}>${epidemicCard()}</aside>`:''}
       ${inspectedCard?inspectedPreview(card):self&&rolePreview?`<aside class="pandemic-card-preview pandemic-role-preview" aria-label="Selected character card">${roleCard(role)}</aside>`:''}
@@ -538,7 +540,8 @@ window.PandemicGame=(()=>{
     const expandedHand=page.querySelector('#pandemic-expanded-hand');
     const fitBoard=()=>{
       if(self)fitPlayerHand(page,showBoard);
-      if(showBoard){fitDeckPiles(page);fitChecklist(page);}
+      if(showBoard)fitDeckPiles(page,mobilePlayerBoard);
+      if(showBoard&&!mobilePlayerBoard)fitChecklist(page);
     };
     fitBoard();
     if(self&&!frame)ctx.bindHandBrowsing({
@@ -780,7 +783,7 @@ window.PandemicGame=(()=>{
     return changed;
   }
   function focusMetrics(page,old,g,area,changed){
-    if(!changed.length||page.classList.contains('pandemic-hand-mode'))return;
+    if(!changed.length||page.matches('.pandemic-hand-mode, .phone-device .pandemic-board'))return;
 
     const previous=document.createElement('template');
     previous.innerHTML=metricsMarkup(old);
@@ -1003,7 +1006,7 @@ window.PandemicGame=(()=>{
     }
     return routes.join('');
   }
-  function mapMarkup(g){
+  function mapMarkup(g,mobilePlayerBoard){
     const points=new Map(data.cities.map(({id})=>{
       const position=boardPositions[id];
       return [id,position?{x:position[0],y:position[1]}:pin(id)];
@@ -1011,7 +1014,9 @@ window.PandemicGame=(()=>{
     // The shorter phone map has more clear space just west of its East Asian cities.
     const infectionSpace=document.body.classList.contains('phone-device')
       ? 'x="880" y="98" width="280" height="137"' : 'x="838" y="61" width="363" height="120"';
-    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="none" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><rect data-checklist-anchor x="18" y="448" width="316" height="196" fill="none" pointer-events="none" aria-hidden="true"/><rect data-pile-anchor="infection" ${infectionSpace} fill="none" pointer-events="none" aria-hidden="true"/><rect data-pile-anchor="player" x="805" y="416" width="245" height="184" fill="none" pointer-events="none" aria-hidden="true"/><g class="pandemic-routes">${mapRoutes(points)}</g>${data.cities.map(c=>{
+    const playerSpace=mobilePlayerBoard
+      ? 'x="805" y="370" width="245" height="125"' : 'x="805" y="416" width="245" height="184"';
+    return `<svg class="pandemic-map" viewBox="0 0 1280 650" preserveAspectRatio="none" aria-label="World map with 48 cities" role="group"><image href="/games/pandemic/world.svg" width="1280" height="650"/><rect data-checklist-anchor x="18" y="448" width="316" height="196" fill="none" pointer-events="none" aria-hidden="true"/><rect data-pile-anchor="infection" ${infectionSpace} fill="none" pointer-events="none" aria-hidden="true"/><rect data-pile-anchor="player" ${playerSpace} fill="none" pointer-events="none" aria-hidden="true"/><g class="pandemic-routes">${mapRoutes(points)}</g>${data.cities.map(c=>{
       const {x,y}=points.get(c.id);
       const [labelX,labelY,anchor='middle']=labelPositions[c.id]||[0,-18];
       const occupants=g.showPawns===false?[]:g.players.filter(p=>p.city===c.id),cubes=Object.keys(colors).flatMap(color=>Array.from({length:g.cubes[c.id][color]},(_,index)=>({color,index})));
