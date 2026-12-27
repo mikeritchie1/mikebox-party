@@ -51,6 +51,40 @@ test('room voice and opt-in avatar video connect, survive game start, and stop o
     await expect(camera(guest)).toHaveAttribute('aria-pressed', 'true');
     await awaitFrames(localVideo(guest));
     await awaitFrames(remoteVideo(host, '.seat'));
+    const panelToggle = host.getByRole('button', { name: 'Video panel', exact: true });
+    await panelToggle.click();
+    const panel = host.getByRole('complementary', { name: 'Video panel' });
+    await expect(panel.locator('.floating-video-name')).toHaveText('Guest');
+    await awaitFrames(panel.locator('video'));
+    await panel.getByRole('button', { name: 'Move video panel' }).press('ArrowLeft');
+    const original = await panel.boundingBox();
+    await panel.getByRole('button', { name: 'Resize video panel' }).press('ArrowRight');
+    const resized = await panel.boundingBox();
+    expect(resized.width).toBeGreaterThan(original.width);
+    expect(resized.width).toBe(resized.height);
+    const sequence = await host.evaluate(() => {
+      const guest = state.players.find(person => person.id !== state.selfId);
+      const other = { id: 'panel-test-peer', name: 'Other', avatar: 'fox' };
+      const previous = state.players;
+      state.players = [...previous, other];
+      const now = performance.now();
+      videoPanelId = guest.id;
+      videoPanelSince = videoQuietSince = now;
+      videoSpeakingSince.clear();
+      const sample = (time, ...speakers) => {
+        updateVideoPanel([guest, other].map(person => ({ id: person.id, speaking: speakers.includes(person.id) })), now + time);
+        return document.querySelector('.floating-video-name').textContent;
+      };
+      try {
+        return [sample(100), sample(6100), sample(6200,guest.id), sample(6900,guest.id,other.id),
+          sample(10400,guest.id,other.id), sample(14600,guest.id,other.id)];
+      } finally {
+        state.players = previous;
+      }
+    });
+    expect(sequence).toEqual(['Guest','Other','Guest','Guest','Other','Guest']);
+    await panelToggle.click();
+    await expect(panel).toHaveCount(0);
     await host.locator('.seat', { hasText: 'Guest' }).locator('.avatar').click();
     const profile = host.getByRole('dialog', { name: 'Guest', exact: true });
     await expect(profile.getByRole('heading', { name: 'Guest' })).toBeVisible();

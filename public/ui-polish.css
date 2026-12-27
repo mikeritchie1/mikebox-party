@@ -418,6 +418,24 @@ body .voice-controls .voice-toggle {
 .avatar-video {position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none;visibility:hidden}
 .avatar-video[data-playing] {visibility:visible}
 .avatar-video[data-local-camera] {transform:scaleX(-1)}
+.floating-video-panel {
+  position:fixed;z-index:110;aspect-ratio:1;overflow:hidden;
+  border:2px solid #787e84;border-radius:12px;background:#282d35;color:#fff;
+  box-shadow:0 6px 22px #0005;
+}
+.floating-video-panel video,.floating-video-avatar {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.floating-video-avatar {display:grid;place-items:center;font-size:clamp(44px,13vmin,110px)}
+.floating-video-name {
+  position:absolute;bottom:0;left:0;right:0;padding:9px 36px 9px 12px;
+  background:#111c;color:#fff;font-weight:700;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+}
+.floating-video-panel button {
+  position:absolute;z-index:1;display:grid;place-items:center;width:36px;height:36px;min-height:36px;
+  background:#111c;color:#fff;border-radius:6px;touch-action:none;font-size:20px;
+}
+.floating-video-drag {top:4px;left:4px;cursor:move}
+.floating-video-close {top:4px;right:4px}
+.floating-video-resize {bottom:0;right:0;cursor:nwse-resize}
 .voice-controls [data-action="toggle-camera"][aria-pressed="true"] {box-shadow:inset 0 0 0 2px #3e9366}
 .dashboard-avatar-control.voice-speaking::before { z-index: 60; }
 .dashboard-avatar-control>.finish-badge,.dashboard-avatar-control>.passed-badge,.dashboard-avatar-control>.sh-ready-badge,.dashboard-avatar-control>.take-badge,.dashboard-avatar-control>.ll-player-badge { position:absolute; top:-7px; right:-7px; z-index:25; pointer-events:none; }

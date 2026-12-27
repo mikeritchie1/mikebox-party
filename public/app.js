@@ -62,6 +62,7 @@ const roomVoice = window.createRoomVoice(socket, {
     return audioContext;
   },
   notify: toast,
+  updateVideoPanel,
   updateControls: () => {
     if (soundOutput) soundOutput.gain.value = Number(roomVoice.soundOn);
     for (const group of document.querySelectorAll('.voice-controls')) {
@@ -285,6 +286,118 @@ function setSpectatorsOpen(open) {
   control.classList.toggle('expanded',open);control.querySelector('.spectator-toggle').setAttribute('aria-expanded',String(open));
   const roster=control.querySelector('.spectator-roster');roster.inert=!open;roster.setAttribute('aria-hidden',String(!open));
 }
+let videoPanel, videoPanelRoom, videoPanelId, videoPanelSince = 0, videoQuietSince = 0;
+const videoSpeakingSince = new Map();
+let videoPanelBounds;
+
+function placeVideoPanel(bounds = videoPanelBounds) {
+  if (!videoPanel) return;
+  const width = sidewaysStage() ? innerHeight : innerWidth;
+  const height = sidewaysStage() ? innerWidth : innerHeight;
+  const max = Math.max(1, Math.min(width, height) - 16);
+  const size = Math.max(Math.min(140, max), Math.min(bounds?.size ?? 240, max));
+  const x = Math.max(8, Math.min(bounds?.x ?? width - size - 24, width - size - 8));
+  const y = Math.max(8, Math.min(bounds?.y ?? 76, height - size - 8));
+  videoPanelBounds = { x, y, size };
+  Object.assign(videoPanel.style, { left: x + 'px', top: y + 'px', width: size + 'px' });
+}
+window.addEventListener('resize', () => placeVideoPanel());
+
+function toggleVideoPanel() {
+  if (videoPanel) {
+    videoPanel.querySelector('video').srcObject = null;
+    videoPanel.remove();
+    videoPanel = null;
+  } else {
+    if (!state?.selfMemberId) return;
+    videoPanelRoom = state.code;
+    videoPanelId = null;
+    videoPanelSince = videoQuietSince = performance.now();
+    videoSpeakingSince.clear();
+    videoPanel = document.createElement('aside');
+    videoPanel.className = 'floating-video-panel';
+    videoPanel.setAttribute('aria-label', 'Video panel');
+    videoPanel.innerHTML = `<div class="floating-video-avatar"></div><video muted autoplay playsinline hidden></video>
+      <button type="button" class="floating-video-drag" aria-label="Move video panel">&#10021;</button>
+      <button type="button" class="floating-video-close" aria-label="Close video panel">&times;</button>
+      <span class="floating-video-name">Waiting for others</span>
+      <button type="button" class="floating-video-resize" aria-label="Resize video panel">&#10530;</button>`;
+    gameStage.append(videoPanel);
+    videoPanel.querySelector('.floating-video-close').onclick = toggleVideoPanel;
+    placeVideoPanel();
+    for (const [selector, resizing] of [['.floating-video-drag', false], ['.floating-video-resize', true]]) {
+      const handle = videoPanel.querySelector(selector);
+      let drag;
+      const change = (start, dx, dy) => placeVideoPanel(resizing
+        ? { ...start, size: start.size + (Math.abs(dx) >= Math.abs(dy) ? dx : dy) }
+        : { ...start, x: start.x + dx, y: start.y + dy });
+      handle.onpointerdown = event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: videoPanelBounds };
+        handle.setPointerCapture(event.pointerId);
+      };
+      handle.onpointermove = event => {
+        if (drag?.id !== event.pointerId) return;
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (sidewaysStage()) change(drag.start, dy, -dx);
+        else change(drag.start, dx, dy);
+      };
+      handle.onlostpointercapture = () => { drag = null; };
+      handle.onkeydown = event => {
+        const delta = { ArrowUp:[0,-16], ArrowDown:[0,16], ArrowLeft:[-16,0], ArrowRight:[16,0] }[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        change(videoPanelBounds, ...delta);
+      };
+    }
+    roomVoice.sync(state);
+  }
+  for (const button of document.querySelectorAll('[data-action="toggle-video-panel"]')) {
+    button.setAttribute('aria-pressed', String(!!videoPanel));
+  }
+}
+
+function updateVideoPanel(peers, now) {
+  if (!videoPanel) return;
+  if (!socket.connected || !state?.selfMemberId || state.code !== videoPanelRoom) {
+    toggleVideoPanel();
+    return;
+  }
+  const roomMembers = [...state.players, ...(state.spectators || [])];
+  const people = peers.filter(peer => peer.id !== state.selfMemberId && roomMembers.some(person => person.id === peer.id));
+  const active = people.filter(person => person.speaking);
+  const activeIds = new Set(active.map(person => person.id));
+  for (const id of videoSpeakingSince.keys()) if (!activeIds.has(id)) videoSpeakingSince.delete(id);
+  for (const id of activeIds) if (!videoSpeakingSince.has(id)) videoSpeakingSince.set(id, now);
+  active.sort((a,b) => videoSpeakingSince.get(a.id) - videoSpeakingSince.get(b.id));
+  const cameras = people.filter(person => person.stream);
+  const pool = active.length ? active : cameras.length ? cameras : people;
+  const index = pool.findIndex(person => person.id === videoPanelId);
+  if (active.length) videoQuietSince = now;
+  const next = pool[(index + 1) % pool.length];
+  const rotate = active.length ? active.length > 1 && now - videoPanelSince >= 4000 && now - videoSpeakingSince.get(next.id) >= 1500
+    : now - Math.max(videoPanelSince, videoQuietSince) >= 6000;
+  const current = pool[index < 0 ? 0 : rotate ? (index + 1) % pool.length : index];
+  const id = current?.id ?? null;
+  if (id !== videoPanelId || rotate) videoPanelSince = now;
+  videoPanelId = id;
+  const person = roomMembers.find(member => member.id === id);
+  const avatar = videoPanel.querySelector('.floating-video-avatar');
+  const name = videoPanel.querySelector('.floating-video-name');
+  if (avatar.dataset.member !== (id ?? '') || name.textContent !== (person?.name ?? 'Waiting for others')) {
+    avatar.dataset.member = id ?? '';
+    avatar.innerHTML = person ? avatarContent(person.avatar, person.avatarImage) : '';
+    name.textContent = person?.name ?? 'Waiting for others';
+  }
+  const video = videoPanel.querySelector('video');
+  const stream = current?.stream ?? null;
+  if (video.srcObject !== stream) {
+    video.srcObject = stream;
+    video.hidden = !stream;
+    if (stream) video.play().catch(() => {});
+  }
+}
+
 function voiceButtons(){
   const sound = roomVoice.soundOn, mic = roomVoice.microphoneOn, camera = roomVoice.cameraOn;
   const cameraPending = roomVoice.cameraPending;
@@ -293,7 +406,8 @@ function voiceButtons(){
     cameraPending ? 'Cancel camera request' : 'Share camera with this room';
   return `<button class="icon-button voice-toggle" data-action="toggle-sound" aria-label="Sound" title="Sound ${sound?'on':'off'}" aria-pressed="${sound}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/>${sound?'<path d="M16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/>':'<path d="m16 9 5 6m0-6-5 6"/>'}</svg></button>
     <button class="icon-button voice-toggle" data-action="toggle-mic" aria-label="Microphone" title="Microphone ${mic?'on':'off'}" aria-pressed="${mic}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/>${mic?'':'<path d="M3 3l18 18"/>'}</svg></button>
-    <button class="icon-button voice-toggle" data-action="toggle-camera" aria-label="Camera" title="${cameraTitle}" aria-pressed="${camera}" aria-busy="${cameraPending}" ${inRoom ? '' : 'disabled'}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>${camera?'':'<path d="M3 3l18 18"/>'}</svg></button>`;
+    <button class="icon-button voice-toggle" data-action="toggle-camera" aria-label="Camera" title="${cameraTitle}" aria-pressed="${camera}" aria-busy="${cameraPending}" ${inRoom ? '' : 'disabled'}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>${camera?'':'<path d="M3 3l18 18"/>'}</svg></button>
+    ${inRoom ? `<button class="icon-button voice-toggle" data-action="toggle-video-panel" aria-label="Video panel" title="Video panel" aria-pressed="${!!videoPanel}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="6" height="5" rx="1"/></svg></button>` : ''}`;
 }
 function skinPicker() { return `<div class="voice-controls">${voiceButtons()}</div><div class="customization-control ${skinMenuOpen?'expanded':''} ${gameSkinsOpen?'skins-expanded':''}"><button class="icon-button customization-toggle" data-action="skin-toggle" aria-label="${skinMenuOpen?'Close customization':'Customization'}" aria-expanded="${skinMenuOpen}">${icon('settings',21)}</button><div class="customization-games" ${!skinMenuOpen?'inert':''} aria-hidden="${!skinMenuOpen}"><button class="game-skins-toggle" data-action="game-skins" aria-label="Durak skins" aria-expanded="${gameSkinsOpen}"><span aria-hidden="true">♠</span></button><div class="custom-skin-row" ${!skinMenuOpen||!gameSkinsOpen?'inert':''} aria-hidden="${!skinMenuOpen||!gameSkinsOpen}">${cardSkins.map(s=>`<button class="skin-option" data-skin="${s.id}" data-action="choose-skin" aria-label="${s.name}" aria-pressed="${s.id===cardSkin}"><span class="skin-swatch"></span><small>${s.name}</small></button>`).join('')}</div></div></div>`; }
 function setSkinMenu(open) {
@@ -2065,6 +2179,7 @@ document.addEventListener('click', async event => {
   if (action === 'toggle-sound') { roomVoice.toggleSound(); return; }
   if (action === 'toggle-mic') { roomVoice.toggleMicrophone(); return; }
   if (action === 'toggle-camera') { roomVoice.toggleCamera(); return; }
+  if (action === 'toggle-video-panel') { toggleVideoPanel(); return; }
   if (action === 'mute-person') {
     button.textContent = roomVoice.toggleMute(button.dataset.id) ? 'Unmute' : 'Mute';
     return;

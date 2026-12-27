@@ -1,4 +1,4 @@
-window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, notify, updateControls }) {
+window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, notify, updateControls, updateVideoPanel }) {
   const peers = new Map();
   const mutedMembers = new Set();
   const cameraViews = new Map();
@@ -39,6 +39,11 @@ window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, not
       avatar.classList.toggle('voice-speaking', speakers.has(avatar.dataset.voiceMember));
     }
     if (cameraStream || cameraViews.size || [...peers.values()].some(peer => peer.cameraOn)) updateAvatarVideos(avatars);
+    updateVideoPanel?.([...peers.values()].map(peer => ({
+      id: peer.memberId,
+      speaking: speakers.has(peer.memberId) && !mutedMembers.has(peer.memberId),
+      stream: peer.cameraOn && peer.pc.connectionState === 'connected' ? peer.videoStream : null,
+    })), now);
   }
 
   function updateAvatarVideos(avatars) {
