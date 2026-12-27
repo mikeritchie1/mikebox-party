@@ -2,14 +2,14 @@
 
 import { createPartyServer } from '../../server.js';
 
-test('Corridor lobby, wall placement and pawn turns sync with players and spectators', async ({ page: host, browser }) => {
+test('Quoridor lobby, wall placement and pawn turns sync with players and spectators', async ({ page: host, browser }) => {
   test.setTimeout(45000);
   const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   const guest = await phone.newPage(), spectator = await host.context().newPage();
   try {
     await host.goto('/');
     await expect(host.getByRole('button', { name: 'Slay the Spire - Coming Soon', exact: true })).toBeDisabled();
-    const corridor = host.getByRole('button', { name: 'Corridor', exact: true });
+    const corridor = host.getByRole('button', { name: 'Quoridor', exact: true });
     await expect.poll(() => corridor.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await corridor.click();
     await host.getByRole('button', { name: 'Host game' }).click();
@@ -26,7 +26,7 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     await expect(count).toHaveText('11');
     const code = await host.locator('.room-code').innerText();
     await guest.goto('/?room=' + code);
-    await guest.locator('#join-name').fill('Corridor Guest');
+    await guest.locator('#join-name').fill('Quoridor Guest');
     await guest.getByRole('dialog').getByRole('button', { name: 'Join', exact: true }).click();
     await expect(count).toHaveText('10');
     await expect(guest.getByRole('button', { name: 'Increase walls' })).toBeDisabled();

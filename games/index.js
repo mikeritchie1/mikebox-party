@@ -17,7 +17,7 @@ export const games = {
   'love-letter':{id:'love-letter',title:'Love Letter',symbol:'\u2665',minimumPlayers:2,maxPlayers:4,...loveLetter,defaults:loveLetter.DEFAULT_OPTIONS,canDeal:()=>true},
   pandemic:{id:'pandemic',title:'Pandemic',symbol:'✚',minimumPlayers:2,maxPlayers:4,...pandemic,defaults:pandemic.DEFAULT_OPTIONS,canDeal:()=>true},
   shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS},
-  corridor:{id:'corridor',title:'Corridor',symbol:'\u25a6',minimumPlayers:2,maxPlayers:4,...corridor,defaults:corridor.DEFAULT_OPTIONS,canDeal:()=>true},
+  corridor:{id:'corridor',title:'Quoridor',symbol:'\u25a6',minimumPlayers:2,maxPlayers:4,...corridor,defaults:corridor.DEFAULT_OPTIONS,canDeal:()=>true},
   calendar:{id:'calendar',title:'Colander',symbol:'\u25a4',minimumPlayers:4,...calendar,defaults:calendar.DEFAULT_OPTIONS},
   'card-table': {id:'card-table',title:'Slay the Spire',comingSoon:true,symbol:'\u2666',minimumPlayers:2,...cardTable,defaults:cardTable.DEFAULT_OPTIONS}
 };

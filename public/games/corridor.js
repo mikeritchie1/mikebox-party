@@ -135,7 +135,7 @@
       <button class="rail-button corridor-wall-control" data-corridor-confirm ${!selected || busy ? 'disabled' : ''}>Place</button>` : '';
     const actions = wallMode ? '<button class="rail-button" data-corridor-cancel aria-label="Cancel wall placement">Cancel</button>' :
       pass ? `<button class="rail-button" data-corridor-move="${actionKey(pass)}"><small>Pass</small></button>` : '';
-    app.innerHTML = `<section class="game-page corridor-game" aria-label="Corridor game">
+    app.innerHTML = `<section class="game-page corridor-game" aria-label="Quoridor game">
       <div class="corridor-table player-roster">${roster}<div class="corridor-board" aria-label="Nine by nine board">
         <div class="corridor-tiles">${tiles}</div>${walls}${wallMoves}${preview}${placement}</div>
         <p class="corridor-status" role="status">${status}</p>
@@ -198,10 +198,10 @@
   });
 
   function help() {
-    return `<h2 id="modal-title">How to play Corridor</h2><ol class="rules-list">
+    return `<h2 id="modal-title">How to play Quoridor</h2><ol class="rules-list">
       <li>Race your pawn to any square on the edge opposite your starting side. The colored edges mark each player's goal.</li>
       <li>On your turn, move one square up, down, left or right, or place one wall. Walls block movement across two tile edges.</li>
-      <li>Jump over an adjacent pawn if the space behind it is open. If a wall, the board edge or another pawn blocks the jump, you can step diagonally around the adjacent pawn.</li>
+      <li>Jump over an adjacent pawn if the space behind it is open. If the square directly behind them is blocked by a wall, the board edge, or another pawn, you may land on an open square to either side of that adjacent pawn, provided no wall blocks the move. This is the only kind of diagonal move.</li>
       <li>Walls cannot overlap or cross. Every player must always have a path to their goal.</li>
       <li>The lobby defaults to 10 walls each for two players, 6 for three and 5 for four. If a turn timer is enabled, a timeout passes the turn.</li>
       </ol><button class="button dark full" data-action="close">Got it</button>`;

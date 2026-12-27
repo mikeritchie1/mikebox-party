@@ -21,7 +21,7 @@ const onGoal = (p, row, col) => [row === 0, col === 8, row === 8, col === 0][p.s
 const edge = (a, b) => Math.min(a, b) * 81 + Math.max(a, b);
 
 export function createGame(seats, random = n => Math.floor(Math.random() * n), options = {}) {
-  if (seats.length < 2 || seats.length > 4) throw new Error('Corridor needs two to four players.');
+  if (seats.length < 2 || seats.length > 4) throw new Error('Quoridor needs two to four players.');
   const settings = validateOptions({ turnSeconds: null, startingWalls: wallsFor(seats.length), ...options });
   const sides = seats.length === 2 ? [0, 2] : seats.length === 3 ? [0, 1, 2] : [0, 1, 2, 3];
   const players = [...seats].sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((p, i) => ({

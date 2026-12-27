@@ -6,7 +6,7 @@ const match = (n = 2, options) => createGame(Array.from({ length: n }, (_, i) =>
 const move = (row, col) => ({ type: 'advance', row, col });
 const wall = (row, col, orientation = 'horizontal') => ({ type: 'wall', row, col, orientation });
 
-test('Corridor assigns different sides and the correct wall supplies for each player count', () => {
+test('Quoridor assigns different sides and the correct wall supplies for each player count', () => {
   for (const [n, count] of [[2, 10], [3, 6], [4, 5]]) {
     const g = match(n);
     assert.equal(g.players[0].walls, count);
@@ -22,7 +22,7 @@ test('Corridor assigns different sides and the correct wall supplies for each pl
   assert.equal(turnClock(timed).playerIds[0], '1');
 });
 
-test('Corridor jumps over a pawn, or goes diagonally when the landing is blocked', () => {
+test('Quoridor jumps over a pawn, or goes diagonally when the landing is blocked', () => {
   const g = match(2, { startingWalls: 0 });
   Object.assign(g.players[0], { row: 4, col: 4 });
   Object.assign(g.players[1], { row: 3, col: 4 });
@@ -33,7 +33,7 @@ test('Corridor jumps over a pawn, or goes diagonally when the landing is blocked
   assert.ok(!legalActions(g, '0').some(m => m.row === 2 && m.col === 4));
 });
 
-test('Corridor rejects overlaps, crossings and walls that cut off a goal', () => {
+test('Quoridor rejects overlaps, crossings and walls that cut off a goal', () => {
   const g = match();
   act(g, '0', wall(7, 0));
   assert.throws(() => act(g, '1', wall(7, 0, 'vertical')));
@@ -45,7 +45,7 @@ test('Corridor rejects overlaps, crossings and walls that cut off a goal', () =>
   assert.equal(g.players[1].walls, 10);
 });
 
-test('Corridor ends at the opposite edge and bots take an immediate win', () => {
+test('Quoridor ends at the opposite edge and bots take an immediate win', () => {
   const g = match();
   Object.assign(g.players[0], { row: 1, col: 3 });
   assert.deepEqual(botAction(g, '0'), move(0, 3));
