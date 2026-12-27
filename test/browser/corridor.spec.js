@@ -1,5 +1,7 @@
 ﻿import { expect, test } from '@playwright/test';
 
+import { createPartyServer } from '../../server.js';
+
 test('Corridor lobby, wall placement and pawn turns sync with players and spectators', async ({ page: host, browser }) => {
   test.setTimeout(45000);
   const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
@@ -81,15 +83,26 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
     const wall = active.getByRole('button', { name: 'Wall 1', exact: true });
     const rotate = active.getByRole('button', { name: 'Rotate wall' });
     const place = active.getByRole('button', { name: 'Place', exact: true });
+    const cancel = active.getByRole('button', { name: 'Cancel wall placement' });
+    await expect(active.locator('.corridor-status')).toHaveText(/Choose a highlighted square to move, or tap a wall to place it/);
     await expect(rotate).toHaveCount(0);
     await expect(wall.locator('i')).toHaveCSS('box-shadow', /rgb\(121, 216, 152\)/);
     await wall.click();
     await expect(wall).toHaveAttribute('aria-pressed', 'true');
     await expect(active.locator('.corridor-wall-target')).toHaveCount(64);
     await expect(place).toBeDisabled();
+    const [boardBox, rotateBox, placeBox, handBox] = await Promise.all([
+      active.locator('.corridor-board').boundingBox(), rotate.boundingBox(), place.boundingBox(),
+      active.locator('.corridor-own-walls').boundingBox()
+    ]);
+    expect(rotateBox.x + rotateBox.width).toBeLessThan(boardBox.x);
+    expect(placeBox.x).toBeGreaterThan(boardBox.x + boardBox.width);
+    expect(placeBox.y + placeBox.height).toBeLessThanOrEqual(handBox.y);
+    expect(rotateBox.y).toBeGreaterThan(boardBox.y + boardBox.height / 2);
+    await expect(active.locator('.card-action-rail').getByRole('button', { name: 'Cancel wall placement' })).toBeVisible();
     await rotate.click();
     await expect(active.getByRole('button', { name: 'Preview vertical wall at D4' })).toBeVisible();
-    await wall.click();
+    await cancel.click();
     await expect(active.locator('.corridor-wall-target')).toHaveCount(0);
     await expect(active.getByRole('button', { name: /^Move to / }).first()).toBeVisible();
     await wall.click();
@@ -131,5 +144,100 @@ test('Corridor lobby, wall placement and pawn turns sync with players and specta
   } finally {
     await phone.close();
     await spectator.close();
+  }
+});
+
+test('four players share the corners and the phone board fills the space above its status', async ({ browser }) => {
+  const party = createPartyServer({ timerScale: .1, botDelay: 60000 });
+  await new Promise(resolve => party.http.listen(0, '127.0.0.1', resolve));
+  const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await phone.newPage();
+    await page.goto(`http://127.0.0.1:${party.http.address().port}/?game=corridor`);
+    await page.getByRole('button', { name: 'Host game' }).click();
+    for (let i = 0; i < 3; i++) await page.locator('[data-action=bot]').first().click();
+    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Decrease walls' }).click();
+    await page.getByRole('button', { name: 'Ready', exact: true }).click();
+    await page.getByRole('button', { name: 'Play game', exact: true }).click();
+    const code = await page.evaluate(() => state.code);
+    party.rooms.get(code).game.actor = 0;
+    await expect(page.locator('.corridor-status')).toHaveText('Your turn · Choose a highlighted square to move');
+
+    const checkLayout = () => page.locator('.corridor-game').evaluate(game => {
+      const sideways = sidewaysStage();
+      const rect = element => {
+        const box = element.getBoundingClientRect();
+        return sideways ? { left: box.top, right: box.bottom, top: innerWidth - box.right, bottom: innerWidth - box.left } : box;
+      };
+      const board = rect(game.querySelector('.corridor-board'));
+      const hand = rect(game.querySelector('.corridor-own-walls'));
+      const status = rect(game.querySelector('.corridor-status'));
+      const seats = [...game.querySelectorAll('.corridor-seat')].map(rect);
+      const section = rect(game);
+      return {
+        boardHeight: board.bottom - board.top, topGap: board.top - section.top, bottomGap: section.bottom - board.bottom,
+        leftSeats: seats.filter(seat => seat.right <= board.left).length,
+        rightSeats: seats.filter(seat => seat.left >= board.right).length,
+        handOnRight: hand.left > board.right, handAtBottom: section.bottom - hand.bottom < 18,
+        statusBelow: status.top >= board.bottom
+      };
+    });
+    const cdp = await phone.newCDPSession(page);
+    for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      const layout = await checkLayout();
+      expect(layout).toMatchObject({ leftSeats: 2, rightSeats: 1, handOnRight: true, handAtBottom: true, statusBelow: true });
+      expect(layout.boardHeight).toBeGreaterThan(290);
+      expect(layout.topGap).toBeLessThan(18);
+      expect(layout.bottomGap).toBeLessThan(40);
+      const rail = page.locator('.card-action-rail');
+      const screenPosition = () => rail.evaluate(element => {
+        const r = element.getBoundingClientRect(), v = visualViewport;
+        return sidewaysStage()
+          ? { gap: (v.offsetTop + v.height - r.bottom) * v.scale, width: r.height * v.scale }
+          : { gap: (v.offsetLeft + v.width - r.right) * v.scale, width: r.width * v.scale };
+      });
+      const original = await screenPosition();
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+      await expect(rail).toHaveAttribute('popover', 'manual');
+      await expect.poll(async () => (await screenPosition()).gap).toBeCloseTo(original.gap, 0);
+      expect((await screenPosition()).width).toBeCloseTo(original.width, 0);
+      // Headless touch gestures do not pan this emulated viewport. Drive its scroll event
+      // with a changed visual origin while retaining Chromium's actual page scale.
+      await page.evaluate(() => {
+        Object.defineProperties(visualViewport, {
+          offsetLeft: { value: visualViewport.offsetLeft + 45, configurable: true },
+          offsetTop: { value: visualViewport.offsetTop + 30, configurable: true }
+        });
+        visualViewport.dispatchEvent(new Event('scroll'));
+      });
+      await expect.poll(async () => (await screenPosition()).gap).toBeCloseTo(original.gap, 0);
+      await page.evaluate(() => {
+        delete visualViewport.offsetLeft;
+        delete visualViewport.offsetTop;
+        visualViewport.dispatchEvent(new Event('scroll'));
+      });
+      await expect.poll(async () => (await screenPosition()).gap).toBeCloseTo(original.gap, 0);
+      await expect(rail.getByRole('button', { name: 'Reactions', exact: true })).toBeVisible();
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+      await expect(rail).not.toHaveAttribute('popover', 'manual');
+    }
+    const colors = await page.locator('.corridor-cell').evaluateAll(cells => {
+      const goal = cell => cell.style.getPropertyValue('--goal');
+      return {
+        corners: [0, 8, 80, 72].map(i => goal(cells[i])),
+        sides: [36, 4, 44, 76].map(i => goal(cells[i])),
+        counts: Object.values(cells.map(goal).filter(Boolean).reduce((counts, color) => {
+          counts[color] = (counts[color] || 0) + 1;
+          return counts;
+        }, {}))
+      };
+    });
+    expect(colors.corners).toEqual(colors.sides);
+    expect(new Set(colors.corners).size).toBe(4);
+    expect(colors.counts).toEqual([8, 8, 8, 8]);
+  } finally {
+    await phone.close();
+    await party.close();
   }
 });

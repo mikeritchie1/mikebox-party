@@ -118,6 +118,17 @@ body.in-game.hand-only .game-status{grid-row:2}
 .game-orientation[hidden] { display: none; }
 .game-orientation .button { min-height: 44px; }
 .game-stage[inert] { visibility: hidden; }
+.game-stage .zoom-action-rail:popover-open {
+  position:fixed!important;
+  inset:var(--zoom-rail-y) auto auto var(--zoom-rail-x)!important;
+  width:var(--zoom-rail-width)!important;
+  margin:0;
+  overflow:visible;
+  transform:var(--zoom-rail-transform)!important;
+  transform-origin:top left;
+}
+.game-stage aside.zoom-action-rail:popover-open {background:transparent;border:0;padding:0;color:inherit}
+.zoom-action-rail::backdrop {pointer-events:none}
 @media(max-width:650px){body.in-game .site-header{gap:5px;padding:0 10px}body.in-game .brand{font-size:15px}.game-header-controls{gap:0}.game-header-controls .icon-button{width:34px}body.in-game .game-status{font-size:11px}body.in-game .game-actions{top:85px;right:10px;width:56px;gap:9px}body.in-game .game-table{width:calc(100% - 65px)}body.in-game.hand-only .game-actions{top:8px;right:10px}}
 @media(orientation:landscape) and (max-height:540px){body.in-game .game-actions{top:42px;right:15px;width:64px;gap:7px}body.in-game .game-status{font-size:11px}body.in-game .game-table{width:calc(100% - 75px)}body.in-game .game-actions .rail-button{min-height:36px;padding:5px 9px}body.in-game.hand-only .game-actions{top:5px;right:15px}}
 @media(orientation:portrait) and (max-width:1100px){body.phone-device.in-game .landscape-prompt{position:fixed;inset:52px 0 0;z-index:10;background:#214d40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;color:#e5ecd6;font-size:17px}body.phone-device.in-game #app{visibility:hidden}body.phone-device.in-game .site-header{position:relative;z-index:11}}

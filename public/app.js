@@ -1644,6 +1644,70 @@ function sidewaysStage(){
   const classes=document.body.classList;
   return portrait.matches&&innerWidth<=1100&&classes.contains('phone-device');
 }
+const zoomViewport = window.visualViewport;
+let pinnedRail, railFrame;
+function releaseZoomRail() {
+  if (!pinnedRail) return;
+  const { rail } = pinnedRail;
+  if (rail.matches(':popover-open')) rail.hidePopover();
+  rail.removeAttribute('popover');
+  rail.classList.remove('zoom-action-rail');
+  for (const property of ['--zoom-rail-x','--zoom-rail-y','--zoom-rail-width','--zoom-rail-transform']) {
+    rail.style.removeProperty(property);
+  }
+  pinnedRail = null;
+}
+function syncZoomRail() {
+  railFrame = null;
+  const zoom = zoomViewport.scale;
+  if (zoom <= 1.01 || state?.status !== 'playing' || modal.open) {
+    releaseZoomRail();
+    return;
+  }
+  const rail = app.querySelector('.game-actions,.drawing-actions,.pandemic-actions') ||
+    app.querySelector('.card-table-pause');
+  const sideways = sidewaysStage();
+  if (pinnedRail && (pinnedRail.rail !== rail || pinnedRail.sideways !== sideways)) releaseZoomRail();
+  if (!rail?.offsetWidth) return;
+  if (!pinnedRail) {
+    const rect = rail.getBoundingClientRect();
+    pinnedRail = {
+      rail, sideways, width: rail.offsetWidth,
+      rightGap: Math.max(6, sideways ? innerHeight - rect.bottom : innerWidth - rect.right),
+      center: sideways ? (innerWidth - (rect.left + rect.right) / 2) / innerWidth
+        : (rect.top + rect.bottom) / (2 * innerHeight)
+    };
+    rail.classList.add('zoom-action-rail');
+    rail.style.setProperty('--zoom-rail-width', `${pinnedRail.width}px`);
+  }
+  const { width, rightGap, center } = pinnedRail;
+  const viewportWidth = sideways ? zoomViewport.height : zoomViewport.width;
+  const viewportHeight = sideways ? zoomViewport.width : zoomViewport.height;
+  const height = rail.offsetHeight / zoom, inset = 4 / zoom;
+  const left = Math.max(inset, viewportWidth - (rightGap + width) / zoom);
+  const top = Math.max(inset, Math.min(viewportHeight - height - inset, viewportHeight * center - height / 2));
+  const x = zoomViewport.offsetLeft + (sideways ? zoomViewport.width - top : left);
+  const y = zoomViewport.offsetTop + (sideways ? left : top);
+  rail.style.setProperty('--zoom-rail-x', `${x}px`);
+  rail.style.setProperty('--zoom-rail-y', `${y}px`);
+  rail.style.setProperty('--zoom-rail-transform', `rotate(${sideways ? 90 : 0}deg) scale(${1 / zoom})`);
+  if (!rail.matches(':popover-open')) {
+    rail.setAttribute('popover', 'manual');
+    rail.showPopover();
+  }
+}
+if (zoomViewport && typeof HTMLElement.prototype.showPopover === 'function') {
+  // Keep the live controls in the top layer so the zoomed board cannot clip them.
+  const queueZoomRail = () => {
+    if (railFrame == null && (pinnedRail || zoomViewport.scale > 1.01)) railFrame = requestAnimationFrame(syncZoomRail);
+  };
+  zoomViewport.addEventListener('resize', queueZoomRail);
+  zoomViewport.addEventListener('scroll', queueZoomRail);
+  window.addEventListener('resize', queueZoomRail);
+  const railObserver = new MutationObserver(queueZoomRail);
+  railObserver.observe(app, { childList: true, subtree: true });
+  railObserver.observe(modal, { attributes: true, attributeFilter: ['open'] });
+}
 function updateOrientation(){ orientationNotice.hidden=true; gameStage.inert=false; }
 portrait.addEventListener('change',updateOrientation);
 // Browser adapters supply only game-specific pieces; the surrounding platform is shared.
