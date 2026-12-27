@@ -326,6 +326,13 @@ body.in-lobby .lobby-controls .add-player:hover{background:#347ab7}
 .online-dialog h2{margin-inline:0;color:#1e392c}
 .online-dialog p{color:#496457;line-height:1.5}
 .online-dialog .online-person{justify-content:center;text-align:center;color:#1e392c}
+.person-dialog {display:grid;justify-items:center;gap:12px;text-align:center}
+.person-dialog h2 {margin:0;font-size:clamp(32px,6vmin,48px);overflow-wrap:anywhere}
+.person-dialog .profile-preview {
+  width:min(100%,320px);height:auto;aspect-ratio:4/3;
+  border-radius:16px;font-size:clamp(54px,15vmin,104px);
+}
+.person-dialog .profile-preview :is(.avatar-photo,.avatar-video) {border-radius:inherit;object-fit:contain}
 .online-dialog .dialog-actions{justify-content:center;flex-wrap:wrap}
 body #modal .online-dialog .button.outline{background:#e5efe7;color:#1e4430;border:1px solid #678b72}
 body #modal .online-dialog .button.dark{background:#285f40!important;color:#fff!important;border:1px solid #285f40!important}

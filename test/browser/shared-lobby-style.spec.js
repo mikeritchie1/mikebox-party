@@ -47,8 +47,10 @@ test('game lobbies and shared dialogs use the same palette across games', async 
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await expect(play).toHaveCSS('animation-name', 'lobby-play-glow');
 
-      await page.locator('.seat .avatar').last().click();
-      await expect(dialog.getByRole('heading', { name: 'Player', exact: true })).toBeVisible();
+      const seat = page.locator('.seat').last();
+      const name = await seat.locator('strong').first().innerText();
+      await seat.locator('.avatar').click();
+      await expect(dialog.getByRole('heading', { name, exact: true })).toBeVisible();
       expect(await palette(dialog), id).toEqual(dashboardDialog);
       const profile = await palette(dialog.locator('h2, .online-person, .button, .modal-close'));
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();

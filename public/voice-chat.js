@@ -1,5 +1,6 @@
 window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, notify, updateControls }) {
   const peers = new Map();
+  const mutedMembers = new Set();
   const cameraViews = new Map();
   let roomCode, ownId, localStream, localMeter, meterTimer, microphoneRequest;
   let cameraStream, cameraRequest;
@@ -54,7 +55,7 @@ window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, not
     for (const avatar of avatars) {
       const id = avatar.dataset.voiceMember;
       const stream = streams.get(id);
-      if (!stream || avatar.closest('[inert]')) continue;
+      if (!stream || avatar.closest('[inert],dialog:not([open])')) continue;
       const face = avatar.querySelector('.profile-avatar') || avatar;
       const index = used.get(id) || 0;
       used.set(id, index + 1);
@@ -259,7 +260,7 @@ window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, not
         peer.audio.setAttribute('playsinline', '');
         document.body.append(peer.audio);
       }
-      peer.audio.muted = !soundOn;
+      peer.audio.muted = !soundOn || mutedMembers.has(peer.memberId);
       peer.audio.srcObject = stream;
       peer.audio.play().catch(() => {});
     };
@@ -356,12 +357,22 @@ window.createRoomVoice = function createRoomVoice(socket, { getAudioContext, not
     get microphoneOn() { return microphoneOn && !microphoneError; },
     get cameraOn() { return Boolean(cameraStream); },
     get cameraPending() { return Boolean(cameraRequest); },
+    isMuted: id => mutedMembers.has(id),
+    toggleMute(id) {
+      const muted = !mutedMembers.has(id);
+      if (muted) mutedMembers.add(id);
+      else mutedMembers.delete(id);
+      for (const peer of peers.values()) {
+        if (peer.memberId === id && peer.audio) peer.audio.muted = !soundOn || muted;
+      }
+      return muted;
+    },
     toggleSound() {
       soundOn = !soundOn;
       localStorage.setItem('mikebox-sound', soundOn ? 'on' : 'off');
       for (const peer of peers.values()) {
         if (!peer.audio) continue;
-        peer.audio.muted = !soundOn;
+        peer.audio.muted = !soundOn || mutedMembers.has(peer.memberId);
         if (soundOn) peer.audio.play().catch(() => {});
       }
       updateControls();

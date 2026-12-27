@@ -238,6 +238,9 @@ function onlineControl(){
   return `<div class="spectator-control online-control ${onlineOpen?'expanded':''}" style="--spectator-count:${onlinePlayers.length}"><div class="spectator-roster online-roster" aria-label="Online players" aria-hidden="${!onlineOpen}" ${!onlineOpen?'inert':''}>${onlinePlayers.map(p=>`<button class="spectator-avatar" data-action="online-player" data-id="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatarContent(p.avatar,p.avatarImage)}</button>`).join('')}</div><button class="icon-button spectator-toggle" data-action="online-toggle" aria-label="Online players" aria-expanded="${onlineOpen}">${icon('users',21)}<span class="spectator-count" aria-label="${onlinePlayers.length} online players">${onlinePlayers.length}</span></button></div>`;
 }
 function onlinePerson(p){return `<div class="online-person"><span class="avatar avatar-0">${avatarContent(p.avatar,p.avatarImage)}</span><strong>${esc(p.name)}</strong></div>`;}
+function profilePreview(person, memberId){
+  return `<h2 id="modal-title">${esc(person.name)}</h2><div class="avatar avatar-0 profile-preview" ${memberId?'data-voice-member="'+esc(memberId)+'"':''}>${avatarContent(person.avatar,person.avatarImage)}</div>`;
+}
 function onlineGameStatus(player){
   const game = player.gameId && gameDefinition(player.gameId);
   if (!game || player.status === 'dashboard') return '<span class="online-location">On dashboard</span>';
@@ -245,13 +248,14 @@ function onlineGameStatus(player){
 }
 function openOnlinePlayer(id){
   const player=onlinePlayers.find(p=>p.id===id);if(!player)return toast('This player is no longer online.');
-  openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(player)}${onlineGameStatus(player)}<div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div></div>`);
+  openModal(`<div class="online-dialog person-dialog">${profilePreview(player)}${onlineGameStatus(player)}<div class="dialog-actions"><button class="button outline" data-action="close">Cancel</button><button class="button dark" data-action="follow-player" data-id="${esc(id)}" ${player.status==='dashboard'?'disabled':''}>Join game</button></div></div>`);
 }
 function openRoomPlayer(id){
   const player = [...(state?.players || []), ...(state?.spectators || [])].find(person => person.id === id);
   if (!player || id === state.selfMemberId) return;
   const info = { ...player, avatar: player.bot ? 'robot' : player.avatar, gameId: state.gameId, status: state.status };
-  openModal(`<div class="online-dialog"><h2 id="modal-title">Player</h2>${onlinePerson(info)}${onlineGameStatus(info)}<div class="dialog-actions"><button class="button outline" data-action="close">Close</button></div></div>`);
+  const mute = player.bot ? '' : `<button class="button dark" data-action="mute-person" data-id="${esc(id)}">${roomVoice.isMuted(id)?'Unmute':'Mute'}</button>`;
+  openModal(`<div class="online-dialog person-dialog">${profilePreview(info,id)}${onlineGameStatus(info)}<div class="dialog-actions">${mute}<button class="button outline" data-action="close">Close</button></div></div>`);
 }
 function openInvitePlayers(){
   const candidates=onlinePlayers.filter(p=>!p.sameRoom);
@@ -2061,6 +2065,10 @@ document.addEventListener('click', async event => {
   if (action === 'toggle-sound') { roomVoice.toggleSound(); return; }
   if (action === 'toggle-mic') { roomVoice.toggleMicrophone(); return; }
   if (action === 'toggle-camera') { roomVoice.toggleCamera(); return; }
+  if (action === 'mute-person') {
+    button.textContent = roomVoice.toggleMute(button.dataset.id) ? 'Unmute' : 'Mute';
+    return;
+  }
   if (action === 'skin-toggle') { setSkinMenu(!skinMenuOpen); return; }
   if (action === 'game-skins') { gameSkinsOpen=!gameSkinsOpen; setSkinMenu(true); return; }
   if (action === 'choose-skin') { cardSkin=button.dataset.skin; document.body.dataset.cardSkin=cardSkin; localStorage.setItem('mikebox-card-skin',cardSkin); document.querySelectorAll('.skin-option').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.skin===cardSkin))); return; }

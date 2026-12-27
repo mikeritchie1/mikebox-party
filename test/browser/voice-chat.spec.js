@@ -51,6 +51,17 @@ test('room voice and opt-in avatar video connect, survive game start, and stop o
     await expect(camera(guest)).toHaveAttribute('aria-pressed', 'true');
     await awaitFrames(localVideo(guest));
     await awaitFrames(remoteVideo(host, '.seat'));
+    await host.locator('.seat', { hasText: 'Guest' }).locator('.avatar').click();
+    const profile = host.getByRole('dialog', { name: 'Guest', exact: true });
+    await expect(profile.getByRole('heading', { name: 'Guest' })).toBeVisible();
+    await awaitFrames(profile.locator('.avatar-video'));
+    expect((await profile.locator('.profile-preview').boundingBox()).width).toBeGreaterThan(200);
+    await profile.getByRole('button', { name: 'Mute', exact: true }).click();
+    await expect.poll(() => host.evaluate(() => document.querySelector('audio')?.muted)).toBe(true);
+    await awaitFrames(profile.locator('.avatar-video'));
+    await profile.getByRole('button', { name: 'Unmute', exact: true }).click();
+    await expect.poll(() => host.evaluate(() => document.querySelector('audio')?.muted)).toBe(false);
+    await profile.getByRole('button', { name: 'Close', exact: true }).last().click();
     await expect(remoteVideo(guest, '.seat')).toHaveCount(0);
     await camera(host).click();
     await awaitFrames(remoteVideo(guest, '.seat'));
