@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
@@ -108,6 +108,11 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
     const game=room.game&&engine(room).gameView(room.game,playerId);
     if(game&&(room.opening||cardFlightActive(room)))game.legal=[];
+    if(game&&room.gameId==='pandemic'){
+      const staged=room.pandemicCard;
+      game.stagedCard=staged?.game===room.game&&staged.activity===game.activity
+        ? {id:staged.id,playerId:staged.playerId,card:staged.card}:null;
+    }
     return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening,pausedAt:room.paused?room.pausedAt:null}:null, takingPlayerId:room.pendingTake?.id||null, cardFlightEndsAt:cardFlightActive(room)?room.botFlightEndsAt:null, playerChoice:room.playerChoice||null, choiceSettling:!!room.choiceHold, maxPlayers: capacity(room), serverNow:Date.now(),
       options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: game ? {...game,timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
@@ -270,6 +275,22 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     if (!gameEngine.botAction) return;
     const actor = room.game.players[room.game.actor]?.id;
     const botContext = context(room);
+    if(room.gameId==='pandemic'&&['draw','infection'].includes(room.game.phase)&&
+        gameEngine.legalActions(room.game,actor,botContext).some(move=>move.type==='continue')){
+      const game=room.game,activity=game.activity;
+      if(room.pandemicStep?.game!==game||room.pandemicStep.activity!==activity){
+        room.pandemicStep={game,activity,at:Date.now()+Math.round((game.phase==='draw'?1050:2500)*timerScale)};
+      }
+      const staged=room.pandemicCard;
+      if(staged?.game===game&&staged.activity===activity)return;
+      room.botTimer=setTimeout(()=>{
+        if(room.game!==game||game.activity!==activity||room.paused)return;
+        gameEngine.act(game,actor,{type:'continue'},context(room));
+        broadcast(room);
+      },Math.max(0,room.pandemicStep.at-Date.now()));
+      room.botTimer.unref();
+      return;
+    }
     if(room.gameId==='calendar'&&room.game.phase==='writing'){
       const game=room.game;
       const ids=botContext.botIds.filter(id=>gameEngine.legalActions(game,id,botContext).length);
@@ -378,6 +399,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const member = room && members(room).find(p => p.id === (socket.data.ownerId || socket.data.playerId) && p.socketId === socket.id);
     if (member) {
       if(room.playerChoice?.actorId===member.id){clearPlayerChoice(room);}
+      if(room.pandemicCard?.playerId===member.id)room.pandemicCard=null;
       member.socketId = null;
       if (explicit) {
         room.spectators = room.spectators.filter(p => p.id !== member.id);
@@ -686,6 +708,21 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
       room.game = engine(room).createGame(room.players, undefined, room.options);
       room.status = 'playing';
       startOpening(room);
+      broadcast(room);
+      return {};
+    });
+    on('pandemic-stage-card', data => {
+      const {room,player}=current();
+      const game=room.game;
+      if(room.gameId!=='pandemic'||!game||game.id!==data.gameId||game.activity!==data.activity||room.paused||room.opening)return {};
+      if(!data.cardId){
+        if(room.pandemicCard?.playerId===player.id){room.pandemicCard=null;broadcast(room);}
+        return {};
+      }
+      const owner=game.players.find(seat=>seat.id===player.id);
+      if(!owner||(!owner.hand.includes(data.cardId)&&owner.storedEvent!==data.cardId))return {};
+      if(!engine(room).legalActions(game,player.id).some(move=>move.cardId===data.cardId||move.cardIds?.includes(data.cardId)))return {};
+      room.pandemicCard={game,activity:game.activity,id:randomUUID(),playerId:player.id,card:engine(room).cardInfo(data.cardId)};
       broadcast(room);
       return {};
     });
