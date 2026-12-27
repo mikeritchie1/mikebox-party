@@ -268,6 +268,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     const gameEngine = engine(room);
     const setupWait=gameEngine.presentationRemaining?.(room.game);
     if(setupWait){
+      if(room.game.presentation?.pausedAt!=null)return;
       room.botTimer=setTimeout(()=>broadcast(room),gameEngine.firstPlayerRevealRemaining?.(room.game)||setupWait);
       room.botTimer.unref();
       return;
@@ -729,6 +730,11 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     on('pandemic-setup-speed', data => {
       const {room}=current();
       if(room.game?.id===data.gameId&&!room.paused&&engine(room).cyclePresentationSpeed?.(room.game))broadcast(room);
+      return {};
+    });
+    on('pandemic-setup-pause', data => {
+      const {room}=current();
+      if(room.game?.id===data.gameId&&!room.paused&&engine(room).togglePresentationPause?.(room.game))broadcast(room);
       return {};
     });
     on('game-draft', data => {

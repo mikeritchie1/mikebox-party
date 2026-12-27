@@ -106,7 +106,7 @@ export function startPresentation(g,scale){
 }
 const setupRates=[1,3,12];
 export function cyclePresentationSpeed(g){
-  const now=Date.now(),setup=g.presentation;
+  const setup=g.presentation,now=setup?.pausedAt??Date.now();
   if(g.finished||!setup||setup.endsAt<=now)return false;
   const next=setup.speed%setupRates.length+1;
   const ratio=setupRates[setup.speed-1]/setupRates[next-1];
@@ -116,11 +116,25 @@ export function cyclePresentationSpeed(g){
   setup.speed=next;
   return true;
 }
+export function togglePresentationPause(g){
+  if(!presentationRemaining(g))return false;
+  const setup=g.presentation,now=Date.now();
+  if(setup.pausedAt==null)setup.pausedAt=now;
+  else{
+    const pausedFor=now-setup.pausedAt;
+    setup.started+=pausedFor;
+    setup.endsAt+=pausedFor;
+    delete setup.pausedAt;
+  }
+  return true;
+}
 export function presentationRemaining(g){
-  return g.finished?0:Math.max(0,(g.presentation?.endsAt||0)-Date.now());
+  const setup=g.presentation;
+  return g.finished||!setup?0:Math.max(0,setup.endsAt-(setup.pausedAt??Date.now()));
 }
 export function firstPlayerRevealRemaining(g){
-  return Math.max(0,(g.presentation?.endsAt||0)-Date.now()-(g.presentation?.steps.at(-1)?.duration||0)*(g.presentation?.scale||1));
+  const setup=g.presentation;
+  return setup?Math.max(0,presentationRemaining(g)-setup.steps.at(-1).duration*setup.scale):0;
 }
 
 function overflow(g){return g.players.find(p=>p.hand.length>7);}
@@ -311,7 +325,8 @@ export function expireTurn(g){return g;}
 export function gameView(g,id){
   const own=g.players.find(p=>p.id===id),pending=g.pendingConsent;
   const setup=presentationRemaining(g)?{
-    steps:g.presentation.steps,scale:g.presentation.scale,speed:g.presentation.speed,elapsed:Date.now()-g.presentation.started,pileSizes:g.setupPileSizes,
+    steps:g.presentation.steps,scale:g.presentation.scale,speed:g.presentation.speed,paused:g.presentation.pausedAt!=null,
+    elapsed:(g.presentation.pausedAt??Date.now())-g.presentation.started,pileSizes:g.setupPileSizes,
     ...(!firstPlayerRevealRemaining(g)?{startingCards:g.startingCards.map(id=>id?cardInfo(id):null)}:{})
   }:null;
   const phase=g.finished?g.finishedFrom:g.phase;
