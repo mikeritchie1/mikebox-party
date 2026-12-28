@@ -43,15 +43,22 @@ test('matching ranks pass an untouched attack left, chain, reset neighbors and k
 });
 
 test('a matching trump offers defense and pass-on, while covered attacks, wrong ranks and insufficient hands forbid pass-on',()=>{
-  const create=()=>fixture([[card(6),card(7,'spades')],[card(6,'hearts'),card(7),card(9,'diamonds')],[card(8),card(9),card(10,'spades')]]);
+  const create=()=>fixture([[card(6),card(7,'spades')],[card(6,'hearts'),card(7),card(7,'hearts'),joker('black')],[card(8),card(9),card(10,'spades')]]);
   const g=create();act(g,'p0',{type:'attack',cardId:'clubs-6'});
   assert.deepEqual(legalActions(g,'p1').filter(a=>a.cardId==='hearts-6').map(a=>a.type),['defend','pass-on']);
   const before=JSON.stringify(g);
   assert.throws(()=>act(g,'p1',{type:'pass-on',cardId:'hearts-6',targetId:'p0'}));
-  assert.throws(()=>act(g,'p1',{type:'pass-on',cardId:'diamonds-9'}));assert.equal(JSON.stringify(g),before);
+  assert.throws(()=>act(g,'p1',{type:'pass-on',cardId:'hearts-7'}));assert.equal(JSON.stringify(g),before);
   act(g,'p1',{type:'defend',cardId:'clubs-7'});
   assert.equal(legalActions(g,'p1').some(a=>a.type==='pass-on'),false);
-  act(g,'p0',{type:'attack',cardId:'spades-7'});assert.equal(legalActions(g,'p1').some(a=>a.type==='pass-on'),false);
+  act(g,'p0',{type:'attack',cardId:'spades-7'});
+  const actions=legalActions(g,'p1');
+  assert.ok(actions.some(a=>a.type==='defend'&&a.cardId==='hearts-7'));
+  assert.ok(!actions.some(a=>a.type==='pass-on'||a.type==='transfer'));
+  const afterDefense=JSON.stringify(g);
+  assert.throws(()=>act(g,'p1',{type:'pass-on',cardId:'hearts-7'}));
+  assert.throws(()=>act(g,'p1',{type:'transfer',cardId:'joker-black',targetId:'p2'}));
+  assert.equal(JSON.stringify(g),afterDefense);
   const small=create();small.players[2].hand=[card(8)];act(small,'p0',{type:'attack',cardId:'clubs-6'});
   assert.equal(legalActions(small,'p1').some(a=>a.type==='pass-on'),false);
   const passed=create();act(passed,'p0',{type:'attack',cardId:'clubs-6'});act(passed,'p1',{type:'pass-on',cardId:'hearts-6'});
@@ -269,12 +276,12 @@ test('jokers transfer an attack, chain to another defender, and preserve the fir
 });
 test('transfer targets must hold enough cards for every uncovered attack',()=>{
   const g=fixture([[card(6),card(7),card(8)],[joker('black'),card(14)],[card(9)],[card(10),card(11)]]);
-  g.table=[{attack:card(6,'hearts'),defense:card(7,'hearts')},{attack:card(8,'spades'),defense:null},{attack:card(9,'diamonds'),defense:null}];
+  g.table=[{attack:card(8,'spades'),defense:null},{attack:card(8,'diamonds'),defense:null}];
   g.actor=1;g.phase='defend';
   assert.ok(!legalActions(g,'p1').some(a=>a.type==='transfer'&&a.targetId==='p2'));
   assert.throws(()=>act(g,'p1',{type:'transfer',cardId:'joker-black',targetId:'p2'}));
   assert.ok(legalActions(g,'p1').some(a=>a.type==='transfer'&&a.targetId==='p3'));
-  act(g,'p1',{type:'transfer',cardId:'joker-black',targetId:'p3'});assert.equal(g.limit,3);
+  act(g,'p1',{type:'transfer',cardId:'joker-black',targetId:'p3'});assert.equal(g.limit,2);
 });
 test('a transfer joker discards even when the new defender takes, and its first player leads next',()=>{
   const g=fixture([[card(6),card(10)],[joker('black'),card(12)],[card(7),card(11)]]);

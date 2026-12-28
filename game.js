@@ -204,12 +204,13 @@ export function legalActions(g, playerId) {
   if(index===g.defender){
     if(g.taking||!pending.length)return [];
     const next=nextActive(g,index),rank=g.table[0].attack.rank;
-    const canPassOn=g.table.every(pair=>!pair.defense&&pair.attack.rank===rank)
+    const canRedirect=pending.length===g.table.length;
+    const canPassOn=canRedirect&&g.table.every(pair=>pair.attack.rank===rank)
       &&next!==index&&g.table.length<6&&g.players[next].hand.length>=g.table.length+1;
     return [
       ...hand.flatMap(c=>pending.filter(pair=>beats(c,pair.attack,g.trump)).sort((a,b)=>Number(b.attack.suit===c.suit)-Number(a.attack.suit===c.suit)||b.attack.rank-a.attack.rank||a.target-b.target).map(pair=>({type:'defend',cardId:c.id,target:pair.target}))),
       ...(canPassOn?hand.filter(c=>c.suit!=='jokers'&&c.rank===rank).map(c=>({type:'pass-on',cardId:c.id,targetId:g.players[next].id})):[]),
-      ...hand.filter(c=>c.suit==='jokers').flatMap(c=>g.players.filter((p,i)=>i!==g.defender&&!p.out&&p.hand.length>=pending.length).map(p=>({type:'transfer',cardId:c.id,targetId:p.id}))),
+      ...(canRedirect?hand.filter(c=>c.suit==='jokers').flatMap(c=>g.players.filter((p,i)=>i!==g.defender&&!p.out&&p.hand.length>=pending.length).map(p=>({type:'transfer',cardId:c.id,targetId:p.id}))):[]),
       {type:'take'},
     ];
   }
