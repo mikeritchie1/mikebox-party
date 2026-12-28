@@ -1,3 +1,4 @@
+import {routes} from './keep-routes.js';
 import {width,height,cx,cy,gates,plans,ground,terrain,key,distance,upgradeCost,range} from '../public/keep/rules.js';
 
 export function newGame(){
@@ -22,22 +23,6 @@ function requireMove(condition,message){
   if(!condition)throw new Error(message);
 }
 
-// A reverse breadth-first search gives all four lanes a common distance field.
-function routes(buildings){
-  const blocked=new Set(buildings.map(b=>key(b.x,b.y)));
-  const queue=[{x:cx,y:cy}],field=new Map([[key(cx,cy),0]]);
-  for(const {x,y} of queue){
-    const steps=field.get(key(x,y))+1;
-    for(const [a,b] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
-      const id=key(a,b);
-      if(a<0||b<0||a>=width||b>=height||blocked.has(id)||field.has(id)||terrain(a,b)==='grass')continue;
-      field.set(id,steps);
-      queue.push({x:a,y:b});
-    }
-  }
-  return field;
-}
-
 const routeCache=new WeakMap();
 function currentRoutes(game){
   if(!routeCache.has(game))routeCache.set(game,routes(game.buildings));
@@ -52,14 +37,14 @@ function place(g,builder,{type,x,y}){
   const site={x,y,type,level:1,ready:false,cooldown:0};
   if(terrain(x,y)==='road'){
     const field=routes([...g.buildings,site]);
-    requireMove(gates.every(([a,b])=>field.has(key(a,b))),'Leave a route from every gate.');
+    requireMove(gates.every(([a,b])=>field.waypoint({x:a,y:b})),'Leave a route from every gate.');
     for(const enemy of g.enemies){
-      requireMove(distance(enemy,site)>.85&&field.has(key(enemy.to.x,enemy.to.y)),'Leave a route for passing enemies.');
+      requireMove(distance(enemy,site)>.85&&field.waypoint(enemy),'Leave a route for passing enemies.');
     }
+    routeCache.set(g,field);
   }
   g.gold-=plans[type].cost;
   g.buildings.push(site);
-  routeCache.delete(g);
   builder.job=key(x,y);
   builder.to={x,y};
 }
@@ -201,20 +186,13 @@ export function step(g){
   const field=currentRoutes(g);
   for(const enemy of g.enemies){
     const speed={wolf:.36,ogre:.17,goblin:.26}[enemy.kind];
-    if(!advance(enemy,enemy.slow>0?speed/2:speed)){
-      if(enemy.slow>0)enemy.slow--;
-      continue;
-    }
-    const {x,y}=enemy;
-    if(terrain(x,y)==='keep'){
+    const arrived=field.move(enemy,enemy.slow>0?speed/2:speed);
+    if(enemy.slow>0)enemy.slow--;
+    if(arrived){
       enemy.arrived=true;
       g.lives--;
       if(!g.lives){g.phase='lost';break;}
-      continue;
     }
-    const next=field.get(key(x,y))-1;
-    enemy.to=[{x:x+1,y},{x:x-1,y},{x,y:y+1},{x,y:y-1}].find(p=>
-      p.x>=0&&p.x<width&&field.get(key(p.x,p.y))===next);
   }
   g.enemies=g.enemies.filter(e=>!e.arrived);
   if(g.phase==='lost')return;

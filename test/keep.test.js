@@ -7,7 +7,8 @@ import {once} from 'node:events';
 import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,step,expandMap} from '../games/keep.js';
-import {cx,cy,gates,key} from '../public/keep/rules.js';
+import {routes} from '../games/keep-routes.js';
+import {cx,cy,gates,key,terrain} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -67,10 +68,13 @@ test('every gate has a winding route to the keep',()=>{
   for(let t=0;t<900&&game.phase==='battle';t++){
     step(game);
     for(const enemy of game.enemies){
-      if(!paths.has(enemy.id))paths.set(enemy.id,{xs:new Set(),ys:new Set()});
+      if(!paths.has(enemy.id))paths.set(enemy.id,{xs:new Set(),ys:new Set(),diagonal:false});
       const path=paths.get(enemy.id);
-      path.xs.add(enemy.to.x);
-      path.ys.add(enemy.to.y);
+      path.xs.add(Math.round(enemy.x));
+      path.ys.add(Math.round(enemy.y));
+      const dx=Math.abs(enemy.x-enemy.to.x),dy=Math.abs(enemy.y-enemy.to.y);
+      if(Math.min(dx,dy)>.1&&Math.abs(dx-dy)>.1)path.diagonal=true;
+      assert.notEqual(terrain(Math.round(enemy.x),Math.round(enemy.y)),'grass');
     }
   }
   assert.equal(game.phase,'rest');
@@ -78,7 +82,23 @@ test('every gate has a winding route to the keep',()=>{
   assert.equal(paths.size,16);
   for(const path of paths.values()){
     assert.ok(path.xs.size>10&&path.ys.size>10);
+    assert.ok(path.diagonal);
   }
+});
+
+test('routes take a straight line to the closest castle corner and reroute around new walls',()=>{
+  const enemy={x:cx-9,y:cy-2};
+  const open=routes([]);
+  assert.deepEqual(open.waypoint(enemy),{x:cx-1.5,y:cy-1.5});
+  open.move(enemy,.26);
+  const wall={x:cx-6,y:cy-2};
+  const maze=routes([wall]);
+  assert.ok(maze.waypoint(enemy).y>wall.y+.5);
+  for(let i=0;i<50;i++){
+    if(maze.move(enemy,.26))return;
+    assert.ok(Math.max(Math.abs(wall.x-enemy.x),Math.abs(wall.y-enemy.y))>=.739);
+  }
+  assert.fail('Enemy failed to arrive');
 });
 
 test('expanding a saved valley keeps construction and moving units aligned',()=>{

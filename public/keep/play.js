@@ -222,7 +222,7 @@ canvas.onpointerup=e=>{
   const point=cell(e);
   if(e.button===2){
     clear();
-    return order('move',point);
+    return order('move',cell(e,false));
   }
   if(selection.type)return order('build',{type:selection.type,...point},clear);
   const structure=pickStructure(e,world.game.buildings)||
@@ -232,7 +232,7 @@ canvas.onpointerup=e=>{
     return tools();
   }
   clear();
-  order('move',point);
+  order('move',cell(e,false));
 };
 const keys=new Set();
 $('mini').onpointerdown=jump;

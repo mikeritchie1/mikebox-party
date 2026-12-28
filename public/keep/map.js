@@ -14,6 +14,32 @@ const angle=Math.PI*.31,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const icons=new Map(),objects=new Map();
 const raycaster=new T.Raycaster();
+const glowMaterials=new Map();
+function glow(parent,color,size,y){
+  if(!glowMaterials.has(color)){
+    const surface=document.createElement('canvas');
+    surface.width=surface.height=64;
+    const brush=surface.getContext('2d');
+    const gradient=brush.createRadialGradient(32,32,0,32,32,32);
+    gradient.addColorStop(0,'#fff');
+    gradient.addColorStop(.3,'#ffffff70');
+    gradient.addColorStop(1,'#ffffff00');
+    brush.fillStyle=gradient;
+    brush.fillRect(0,0,64,64);
+    glowMaterials.set(color,new T.SpriteMaterial({color,map:new T.CanvasTexture(surface),
+      depthWrite:false,blending:T.AdditiveBlending}));
+  }
+  const halo=new T.Sprite(glowMaterials.get(color));
+  halo.position.y=y;
+  halo.scale.setScalar(size);
+  halo.raycast=()=>{};
+  parent.add(halo);
+  return halo;
+}
+function release(model){
+  scene.remove(model);
+  model.traverse(part=>{if(part.isInstancedMesh)part.dispose();});
+}
 const overview=document.createElement('canvas');
 let scale=50,renderer,updateLand,lastGame;
 let screenWidth=0,screenHeight=0;
@@ -33,12 +59,16 @@ export function jump(event){
   view.x=(event.clientX-rect.left)/rect.width*width;
   view.y=(event.clientY-rect.top)/rect.height*height;
 }
-export function cell(event){
+export function cell(event,snap=true){
   const rect=canvas.getBoundingClientRect();
-  const x=Math.round(view.x+(event.clientX-rect.left-screenWidth/2)/scale);
+  const exactX=view.x+(event.clientX-rect.left-screenWidth/2)/scale;
+  const x=Math.round(exactX);
   const flat=view.y+(event.clientY-rect.top-screenHeight/2)/(scale*sin);
   const raised=Math.round(flat+.43*cos/sin);
-  return {x,y:elevation(x,raised)?raised:Math.round(flat)};
+  const exactY=flat+elevation(x,raised)*cos/sin;
+  return snap?{x,y:Math.round(exactY)}:{
+    x:T.MathUtils.clamp(exactX,0,width-1),y:T.MathUtils.clamp(exactY,0,height-1)
+  };
 }
 export function pickStructure(event,buildings){
   const rect=canvas.getBoundingClientRect();
@@ -74,7 +104,7 @@ function renderIcons(){
     scene.add(model);
     renderer.render(scene,portrait);
     icons.set(type,canvas.toDataURL());
-    scene.remove(model);
+    release(model);
   }
 }
 export function loadArt(){
@@ -86,6 +116,7 @@ export function loadArt(){
   scene.background=new T.Color(0x385c53);
   updateLand=landscape(scene);
   const keep=castle();
+  for(const x of [-.57,.57])glow(keep,0xff9629,.92,.9).position.set(x,.9,1.65);
   keep.position.set(cx,0,cy);
   scene.add(keep);
   overview.width=width;
@@ -171,6 +202,10 @@ function projectile(type){
   }else{
     gem(root,type==='cannon'?0x302c36:0x53eeff,0,0,0,.14);
     gem(root,type==='cannon'?0xff7321:0x96ffff,-.18,0,0,.16,.07,.07);
+    glow(root,type==='cannon'?0xff7620:0x52dfff,.83,0).position.x=-.2;
+    for(let i=1;i<=4;i++){
+      gem(root,type==='cannon'?0xff8124:0x38e5ff,-.18-i*.09,0,0,.067-i*.012);
+    }
   }
   return root;
 }
@@ -225,7 +260,13 @@ export function draw(world,selection,pointer,previous,fraction){
     }
   }
   for(const b of game.buildings){
-    const model=object(b.type+key(b.x,b.y),()=>building(b.type));
+    const model=object(b.type+key(b.x,b.y),()=>{
+      const structure=building(b.type);
+      if(b.type==='frost')glow(structure,0x40dfff,1.5,1.4);
+      if(b.type==='forge')glow(structure,0xff8124,.91,.28).position.z=.57;
+      if(b.type==='cannon')structure.userData.flash=glow(structure.userData.gun,0xffb526,1,.09);
+      return structure;
+    });
     const base=elevation(b.x,b.y);
     model.position.set(b.x,base,b.y);
     model.scale.y=b.ready?1:.42;
@@ -238,6 +279,10 @@ export function draw(world,selection,pointer,previous,fraction){
       if(gun){
         const elapsed=plans[b.type].reload-b.cooldown+fraction;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
+        if(model.userData.flash){
+          model.userData.flash.position.x=.68;
+          model.userData.flash.scale.setScalar(Math.max(0,1.15-elapsed*.72));
+        }
       }
     }
     if(b.level>1)label('★'.repeat(b.level-1),b.x,b.y,base+2.1,'#ffd960');
@@ -262,7 +307,13 @@ export function draw(world,selection,pointer,previous,fraction){
       model.position.set(x,h,y);
       const dx=item.x-(old?.x??x),dy=item.y-(old?.y??y);
       const moving=Math.hypot(dx,dy)>.001;
-      if(moving)model.rotation.y=Math.atan2(dx,dy);
+      if(moving){
+        const facing=Math.atan2(dx,dy);
+        const delta=facing-model.rotation.y;
+        const elapsed=time-(model.userData.lastMove??time-1);
+        model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-19*elapsed));
+        model.userData.lastMove=time;
+      }
       walk(model,time*(kind==='wolf'?19:12)+item.id,moving);
       if(builder){
         label(item.id===self?'You':item.name,x,y,h+1.49,'#fff6c8');
@@ -278,7 +329,7 @@ export function draw(world,selection,pointer,previous,fraction){
   }
   for(const [id,model] of objects){
     if(!model.visible){
-      scene.remove(model);
+      release(model);
       objects.delete(id);
     }
   }

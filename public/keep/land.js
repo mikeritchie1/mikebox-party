@@ -1,11 +1,12 @@
 import * as T from './three/three.module.js';
 import {width,height,terrain,key,gates} from './rules.js';
-import {group,box,gem,drum,cone} from './models.js';
+import {terrainMaterial} from './surfaces.js';
+import {group,box,gem,drum,cone,tile,chunk,branch,crown} from './models.js';
 
 export const elevation=(x,y)=>terrain(Math.round(x),Math.round(y))==='grass' ? .43 : 0;
-const grass=[0x79af45,0x80b546,0x7db34b,0x86b849];
-const earth=[0xdba764,0xd8a465,0xdfab67,0xd7a15c];
-const leaves=[0x23634a,0x377847,0x58943f,0x94bc41];
+const grass=[0x79ae39,0x7eb03b,0x7aac3b,0x7dac39];
+const earth=[0xe6b478,0xe4b274,0xe9b878,0xe4b375];
+const leaves=[0x124538,0x1c6748,0x419346,0x8cbd37];
 const stone=[0x998e82,0xaaa18e,0xb2a897,0x938d85];
 
 function tree(root,random){
@@ -13,13 +14,46 @@ function tree(root,random){
   root.scale.setScalar(h);
   drum(root,0x714225,0,.47,0,.127,.94);
   if(random()<.54){
-    for(let i=0;i<3;i++)cone(root,leaves[i],0,1+i*.48,0,.76-i*.14,1.25);
+    for(let i=0;i<5;i++){
+      const layer=branch(root,leaves[Math.min(3,i)],0,.94+i*.315,0,.8-i*.108,1.14);
+      layer.rotation.y=i*2;
+      for(let j=0;j<5;j++){
+        const a=j*Math.PI*.4+i;
+        const r=.46-i*.08;
+        const twig=branch(root,leaves[Math.min(3,i+1)],Math.sin(a)*r,.78+i*.315,Math.cos(a)*r,r*.52,.68);
+        twig.rotation.order='YXZ';
+        twig.rotation.y=a;
+        twig.rotation.x=-.57;
+      }
+    }
   }else{
-    const autumn=random()<.17;
+    const autumn=random()<.28;
     const palette=autumn?[0xad5020,0xd57c27,0xf6b538]:leaves.slice(1);
-    for(let i=0;i<5;i++)gem(root,palette[i%2],Math.sin(i*2)*.33,1.2+i*.085,Math.cos(i*2)*.36,.51);
-    gem(root,palette[2],0,1.82,0,.55);
+    for(let i=0;i<14;i++){
+      const r=.55-i*.026;
+      const canopy=crown(root,palette[Math.floor(i/5)],Math.sin(i*2.4)*r,1.1+i*.068,Math.cos(i*2.4)*r,.41+random()*.12,.43,.46);
+      canopy.rotation.y=i;
+      for(let j=0;j<3;j++){
+        chunk(root,palette[Math.min(2,Math.floor(i/5)+1)],canopy.position.x+Math.sin(j*2)*.29,
+          canopy.position.y+.25,canopy.position.z+Math.cos(j*2)*.29,.18,.115,.18);
+      }
+    }
   }
+}
+
+function parapet(parent,dx,dy,end){
+  const rail=group(parent,dx*.26,0,dy*.26);
+  rail.rotation.y=Math.atan2(dx,dy);
+  box(rail,0x645b56,0,.13,0,1,.26,.34);
+  box(rail,0xc3af89,0,.28,0,1,.09,.38);
+  if(!end)return;
+  box(rail,0x595962,0,.39,0,.39,.74,.39);
+  box(rail,0xffd68c,0,.76,0,.46,.09,.46);
+  box(rail,0x1c439e,0,.41,-.211,.22,.46,.038);
+  chunk(rail,0xffd657,0,.45,-.237,.086,.132,.032);
+  drum(rail,0x342c2e,0,.89,0,.125,.19);
+  gem(rail,0xffad25,0,1.11,0,.125,.211);
+  gem(rail,0xffef93,0,1.1,-.06,.081,.124);
 }
 
 // Batch scenery by primitive. Each tree is tied to its tile so building there clears it.
@@ -48,40 +82,50 @@ export function landscape(scene){
     const root=group(null,x,0,y);
     const type=terrain(x,y);
     if(type==='grass'){
-      box(root,0x78694f,0,.115,0,1,.45,1);
-      box(root,pick(grass),0,.366,0,1,.128,1);
+      tile(root,0x78694f,0,.115,0,1,.45,1);
+      tile(root,pick(grass),0,.366,0,1,.128,1);
       const plants=group(null,x,.43,y);
       const border=x<0||y<0||x>=width||y>=height;
       const banks=[[-1,0],[1,0],[0,-1],[0,1]].filter(([dx,dy])=>!elevation(x+dx,y+dy));
       for(const [dx,dy] of banks){
+        if(terrain(x+dx,y+dy)==='stone'){
+          const end=[-1,1].some(offset=>terrain(x+dx+dy*offset,y+dy+dx*offset)!=='stone');
+          parapet(plants,dx,dy,end);
+        }
         for(const offset of [-.34,0,.34]){
-          const size=.16+random()*.085;
-          gem(root,pick(stone),dx*.47+dy*offset,.16,dy*.47+dx*offset,size,.23,size);
-          gem(root,pick(grass),dx*.47+dy*offset,.37,dy*.47+dx*offset,size,.08,size);
+          const size=.137+random()*.159;
+          chunk(root,pick(stone),dx*.47+dy*offset,.16,dy*.47+dx*offset,size,.19+random()*.16,size).rotation.y=random();
+          chunk(root,pick(grass),dx*.47+dy*offset,.37,dy*.47+dx*offset,size,.05+random()*.09,size);
         }
       }
       const forest=Math.sin(x*.51)+Math.cos(y*.49)+Math.sin((x+y)*.22);
       if(!banks.length&&(border||random()<(forest>.7 ? .42 : .048)))tree(plants,random);
-      else if(random()<.38){
+      else if(random()<.66){
         for(let i=0;i<4;i++){
-          const blade=cone(plants,i%2?0x569639:0xa9ce47,random()*.42-.2,.09,random()*.34-.15,.045,.16+random()*.18);
+          const blade=chunk(plants,i%2?0x569639:0xa9ce47,random()*.42-.2,.09,random()*.34-.15,.04,.09+random()*.1,.03);
           blade.rotation.z=random()-.5;
         }
-        if(random()<.25)gem(plants,random()<.5?0xffda48:0xfff1c0,0,.25,0,.073);
-      }else if(random()<.085)gem(plants,pick(stone),0,.045,0,.23,.2,.19);
+        if(random()<.23){
+          const bloom=pick([0xffda48,0xfff1c0,0xa184fd,0xff682d]);
+          for(let i=0;i<4;i++)chunk(plants,bloom,random()*.44-.22,.22+random()*.09,random()*.44-.22,.061);
+        }
+      }else if(random()<.085)chunk(plants,pick(stone),0,.045,0,.23,.2,.19);
       collect(plants,border?undefined:key(x,y));
     }else if(type==='stone'||type==='keep'){
-      box(root,0x71675c,0,-.12,0,1,.2,1);
+      tile(root,0x71675c,0,-.12,0,1,.2,1);
       for(const dx of [-.25,.25])for(const dz of [-.25,.25]){
         box(root,pick(stone),dx,-.05,dz,.48,.1,.48);
       }
     }else{
-      box(root,pick(earth),0,-.1,0,1,.2,1);
-      if(random()<.5)gem(root,0xc38b52,random()-.5,0,random()-.5,.095,.017,.064);
+      tile(root,pick(earth),0,-.1,0,1,.2,1);
+      for(let i=0;i<3;i++){
+        const size=.022+random()*.06;
+        chunk(root,pick([0xc38b52,0xf0cf95,0xb88959]),random()-.5,0,random()-.5,size,.018,size*.7);
+      }
     }
     collect(root);
   }
-  const material=new T.MeshStandardMaterial({flatShading:true});
+  const material=terrainMaterial();
   for(const batches of chunks.values())for(const [geometry,batch] of batches){
     const mesh=new T.InstancedMesh(geometry,material,batch.length);
     batch.mesh=mesh;
@@ -99,8 +143,12 @@ export function landscape(scene){
     for(let i=0;i<8;i++){
       const post=group(root);
       post.rotation.y=i*Math.PI/4;
-      box(post,0x483348,0,.25,1.12,.52,.5,.42);
-      cone(post,0x902634,0,.76,1.12,.27,.58);
+      const tall=i%2===0;
+      box(post,0x30263e,0,.2,1.12,.79,.4,.48);
+      box(post,0x57334c,0,.43,1.12,.66,.15,.4);
+      box(post,0xf07e37,0,.5,1.12,.53,.04,.35);
+      cone(post,0x702139,0,tall ? .92 : .7,1.12,.26,tall?1.04:.53);
+      gem(post,0xff8124,0,.37,1.37,.086,.152,.059);
     }
     return ring;
   });
