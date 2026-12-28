@@ -1,5 +1,5 @@
-export const width=139, height=131, cx=69, cy=65;
-export const gates=[[0,cy-6],[width-1,cy+6],[cx+6,0],[cx-6,height-1]];
+export const width=211, height=203, cx=105, cy=101;
+export const gates=[[0,cy-8],[width-1,cy+8],[cx+8,0],[cx-8,height-1]];
 export const plans={
   bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:90,range:4,power:26,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
@@ -33,39 +33,54 @@ export function towerStats(tower, buildings){
     critChance:Math.min(100,(tower.critChance??0)+extraCrit), critMultiplier:tower.critMultiplier??1.5
   };
 }
-export const waveCount=30;
-export const unitNames={wolf:'Dire wolf',ogre:'Iron ogre',goblin:'Goblin raider',bat:'Cave bat',wyvern:'Wyvern',raven:'Storm raven',drake:'Fire drake'};
+export const buildTicks=30;
+export const themes=['Pastures & wilds','Goblin clans','Ashlands'];
+// Order defines progression. Each creature has its own rig or equipment profile.
+const roster=[
+  ['sheep','Sheep'],['hen','Hen'],['pig','Pig'],['hare','Hare'],['goat','Mountain goat'],
+  ['boar','Wild boar'],['hawk','Redtail hawk'],['wolf','Dire wolf'],['stag','Royal stag'],['bull','Ironhorn bull'],
+  ['scout','Goblin scout'],['slinger','Goblin slinger'],['guard','Shield bearer'],['bat','Cave bat'],['sapper','Powder sapper'],
+  ['shaman','Moss shaman'],['spearman','Thorn spearman'],['berserker','Axe berserker'],['knight','Blacksteel knight'],['king','Goblin king'],
+  ['raven','Storm raven'],['imp','Ember imp'],['orc','Orc crusher'],['jackal','Dune jackal'],['cultist','Cinder priest'],
+  ['troll','Basalt troll'],['reaper','Ash reaper'],['drake','Fire drake'],['infernal','Magma giant'],['demon','Lord of cinders']
+];
+export const waveCount=roster.length;
+export const unitNames=Object.fromEntries(roster);
 export function waveRules(wave){
+  const [kind,name]=roster[wave-1];
+  const theme=themes[Math.floor((wave-1)/10)];
   const boss=wave%10===0, flying=wave%7===0, immune=wave%10===5;
   const style=['Standard','Standard','Swarm','Tank','Haste'][wave%5];
-  const flyer=flying?['bat','wyvern','raven','drake'][(wave/7-1)%4]:null;
-  const tags=[boss?'Boss':style,flying&&'Flying',flyer&&unitNames[flyer],immune&&'Immune'].filter(Boolean);
-  return {boss,flying,flyer,immune,style,tags,count:boss?1:8+wave*2+({Swarm:8,Tank:-4}[style]??0)};
+  const tags=[name,boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
+  return {theme,kind,boss,flying,flyer:flying?kind:null,immune,style,tags,count:boss?1:8+wave*2+({Swarm:8,Tank:-4}[style]??0)};
 }
 export function enemyStats(enemy){
   return {
     attackDamage:enemy.attackDamage??1,
-    speed:enemy.speed??({wolf:.36,ogre:.17,goblin:.26,bat:.32,wyvern:.24,raven:.3,drake:.23}[enemy.kind]),
+    speed:enemy.speed??({wolf:.36,hare:.35,bat:.32,hawk:.34,raven:.3,drake:.25,troll:.21,imp:.31,jackal:.34}[enemy.kind]??.28),
     armor:enemy.armor??0, magicResistance:enemy.magicResistance??0
   };
 }
 export const builderStats={health:100,attackDamage:0,speed:.52,armor:0,magicResistance:0};
-// Stamp an even-width brush in local lane coordinates, rotating it for each gate.
+// Rotate the same switchbacks into all four quadrants. Bends overlap their
+// neighbours at the ends only, leaving grass between parallel stretches.
 const tiles=Array(width*height).fill('grass');
 const plazaRadius=11;
 for(const side of [-1,1]){
   for(const vertical of [false,true]){
     const end=vertical?cy:cx;
-    const first=vertical?25:27,second=first+16,last=end-11;
-    const points=[[0,0],[first,0],[first,14],[second,14],[second,-14],
-      [last,-14],[last,6],[end,6]];
+    const first=40,second=65,last=end-15;
+    const points=[[0,0],[first,0],[first,24],[second,24],[second,-24],
+      [last,-24],[last,8],[end,8]];
+    const widths=[10,8,20,12,14,8,16];
     for(let i=1;i<points.length;i++){
       const [a,b]=points[i-1], [u,v]=points[i];
-      for(let d=a-4;d<=Math.min(end,u+5);d++){
-        for(let offset=Math.min(b,v)-4;offset<=Math.max(b,v)+5;offset++){
+      const r=widths[i-1]/2;
+      for(let d=a-r+1;d<=Math.min(end,u+r);d++){
+        for(let offset=Math.min(b,v)-r+1;offset<=Math.max(b,v)+r;offset++){
           const x=cx+side*(vertical?-offset:d),y=cy+side*(vertical?d:offset);
           const inner=d>plazaRadius&&d<=plazaRadius+3;
-          const bridge=d>=second-4&&d<=second+5&&offset>=-2&&offset<=2;
+          const bridge=i===4&&offset>=-2&&offset<=2;
           tiles[key(x,y)]=inner||bridge?'stone':'road';
         }
       }

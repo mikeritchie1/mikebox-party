@@ -3,6 +3,7 @@ Valley is an original instrumental generated with OpenAI Sound.
 Recordings below were trimmed, converted to MP3 and in some cases retimed or pitched for play.
 
 Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
+sell — Coins sounds by Jesús Lastra https://opengameart.org/content/coins-sounds
 bolt — Crossbow Shot by SpookyModem https://opengameart.org/content/crossbow-shot
 frost — Magic Missiles by SpookyModem https://opengameart.org/content/magic-missiles
 

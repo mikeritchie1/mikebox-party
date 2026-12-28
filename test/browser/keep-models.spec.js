@@ -4,9 +4,10 @@ test('Wildkeep models have finite transforms including batched parts and flying 
   await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto('/keep/');
   const invalid=await page.evaluate(async()=>{
-    const {castle,building,character,walk,drawBow}=await import('./models.js');
-    const {plans,waveRules}=await import('./rules.js');
-    const models={castle:castle()};
+    const {castle,building,character,walk,drawBow,foundation,scaffolding,smoke}=await import('./models.js');
+    const {plans,waveRules,waveCount}=await import('./rules.js');
+    const models={castle:castle(),foundation:foundation(),site:scaffolding(),builder:character('builder',0x278bea)};
+    smoke(models.site,.6);
     for(const type of Object.keys(plans))models[type]=building(type);
     const {head,gun}=models.bolt.userData;
     const [string]=head.userData.strings;
@@ -16,19 +17,14 @@ test('Wildkeep models have finite transforms including batched parts and flying 
     if(string.position.x>=released||gun.parent!==head||string.parent!==head){
       throw new Error('Ballista must draw back independently of the rotating carriage');
     }
-    for(const kind of ['builder','wolf','goblin','ogre']){
-      for(const flying of [false,true]){
-        const unit=character(kind,0x278bea,flying,kind==='ogre');
-        walk(unit,1,true);
-        models[kind+(flying?' flying':'')]=unit;
-      }
-    }
-    for(const wave of [7,14,21,28]){
-      const {flyer}=waveRules(wave);
-      const unit=character(flyer,undefined,true,false);
+    for(let wave=1;wave<=waveCount;wave++){
+      const {kind,flying,boss}=waveRules(wave);
+      if(models[kind])throw new Error('Duplicate wave model '+kind);
+      const unit=character(kind,undefined,flying,boss);
       walk(unit,.5,true);
-      if(unit.userData.wings?.length!==2||unit.userData.legs.length)throw new Error(flyer);
-      models[flyer]=unit;
+      if(flying&&(unit.userData.wings?.length!==2||unit.userData.legs.length))throw new Error(kind);
+      if(!flying&&!unit.userData.legs.length)throw new Error(kind);
+      models[kind]=unit;
     }
     const errors=[];
     for(const [name,model] of Object.entries(models)){

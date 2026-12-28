@@ -73,6 +73,7 @@ export function landscape(scene){
       const batch=batches.get(mesh.geometry);
       if(tile!==undefined){
         if(!foliage.has(tile))foliage.set(tile,[]);
+        batch.removable=true;
         foliage.get(tile).push({batch,index:batch.length});
       }
       batch.push({matrix:mesh.matrixWorld,color:mesh.material.color});
@@ -154,6 +155,9 @@ export function landscape(scene){
     });
     mesh.receiveShadow=mesh.castShadow=true;
     scene.add(mesh);
+    // Only removable foliage needs a second copy of its transforms.
+    if(batch.removable)batch.transforms=mesh.instanceMatrix.array.slice();
+    batch.length=0;
   }
   const portals=gates.map(([x,y])=>{
     const root=group(scene,x,0,y);
@@ -179,7 +183,8 @@ export function landscape(scene){
   const hidden=new T.Matrix4().makeScale(0,0,0);
   function toggle(tile,hide){
     for(const {batch,index} of foliage.get(tile)||[]){
-      batch.mesh.setMatrixAt(index,hide?hidden:batch[index].matrix);
+      if(hide)batch.mesh.setMatrixAt(index,hidden);
+      else batch.mesh.instanceMatrix.array.set(batch.transforms.subarray(index*16,index*16+16),index*16);
       batch.mesh.instanceMatrix.needsUpdate=true;
     }
   }
@@ -189,6 +194,7 @@ export function landscape(scene){
     for(const tile of occupied)if(!cleared.has(tile))toggle(tile,true);
     for(const tile of cleared)if(!occupied.has(tile))toggle(tile,false);
     cleared=occupied;
-    portals.forEach((ring,i)=>ring.material.emissive.setHex(i<game.wave+(game.phase==='battle'?0:1)?0xff3311:0x160916));
+    const open=Math.max(game.wave+(game.phase==='battle'?0:1),...game.waves.map(s=>s.wave));
+    portals.forEach((ring,i)=>ring.material.emissive.setHex(i<open?0xff3311:0x160916));
   };
 }

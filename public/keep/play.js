@@ -154,12 +154,17 @@ $('wave').onclick=()=>{
   list.replaceChildren();
   for(let wave=1;wave<=waveCount;wave++){
     const rules=waveRules(wave);
+    if(wave%10===1){
+      const heading=document.createElement('h3');
+      heading.textContent=rules.theme;
+      list.append(heading);
+    }
     const button=document.createElement('button');
-    button.textContent='Wave '+wave+' · '+rules.count+' foes';
+    button.textContent='Wave '+wave+' · '+rules.count+(rules.count===1?' foe':' foes');
     const traits=document.createElement('small');
     traits.textContent=rules.tags.join(' / ');
     button.append(traits);
-    button.classList.toggle('active',wave===world.game.wave);
+    button.classList.toggle('active',world.game.waves.some(stream=>stream.wave===wave));
     button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
     list.append(button);
   }
@@ -175,7 +180,7 @@ function tools(){
   const selected=selection.structure;
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
-  const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,g.phase]);
+  const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,b?.startedAt,g.phase]);
   if(toolsKey===key)return;
   toolsKey=key;
   const bar=$('tools');
@@ -193,10 +198,10 @@ function tools(){
     bar.append(plans[b.type].name+' · Lv '+b.level);
     if(b.ready){
       if(b.level<4)button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
-      button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos));
+      button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos,()=>cue('sell')));
     }
     button('Close',clear);
-    $('tip').textContent=b.ready?plans[b.type].info:'Builder on the way';
+    $('tip').textContent=b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way';
     return;
   }
   for(const name of ['Towers','Buildings']){
@@ -225,7 +230,7 @@ function details(){
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
   const builder=game.builders.find(unit=>unit.id===selection.builder);
-  const name=tower?plans[tower.type].name:builder?.name??(enemy?.boss?'Boss':unitNames[enemy?.kind]);
+  const name=tower?plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   const panel=$('stats');
   panel.hidden=!(builder||enemy||tower&&plans[tower.type].range);
   if(panel.hidden)return;
@@ -277,7 +282,13 @@ socket.on('world',message=>{
   $('lives').textContent='♥ '+g.lives;
   const nextWave=g.phase==='prepare'||g.phase==='rest';
   const wave=nextWave?waveRules(g.wave+1):g.lineup;
+  const active=g.waves.map(s=>s.wave);
+  $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave';
   $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(wave?' · '+wave.tags.join(' / '):'');
+  if(active.length){
+    const latest=active.at(-1);
+    $('wave').textContent='Wave '+latest+' · '+(active.length>1?waveRules(latest).tags[0]+' · '+active.length+' active':waveRules(latest).tags.join(' / '));
+  }
   $('wave').disabled=g.phase==='lobby';
   if(g.phase==='won')$('wave').textContent='Victory · 30 waves';
   const speed=$('speed');
@@ -285,8 +296,9 @@ socket.on('world',message=>{
   speed.textContent='▶▶ '+g.speed+'×';
   speed.title='World speed '+g.speed+'×. Switch everyone to '+(g.speed%3+1)+'×';
   speed.setAttribute('aria-label',speed.title);
-  $('start').hidden=!['prepare','rest'].includes(g.phase);
-  $('start').textContent=g.phase==='rest'?'Next · '+Math.ceil(g.wait/(10*g.speed))+'s':'Start wave';
+  $('start').hidden=!['prepare','rest','battle'].includes(g.phase);
+  $('start').disabled=g.wave>=waveCount;
+  $('start').textContent=g.wave>=waveCount?'Final wave':g.phase==='rest'?'Next · '+Math.ceil(g.wait/(10*g.speed))+'s':g.phase==='battle'?'Start wave '+(g.wave+1):'Start wave';
   $('lobby').hidden=!['lobby','lost'].includes(g.phase);
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
   $('roster').textContent=g.builders.map(b=>b.name+(online.includes(b.id)?'':' (away)')).join(' · ');

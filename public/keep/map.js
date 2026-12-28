@@ -1,6 +1,6 @@
 import * as T from './three/three.module.js';
-import {footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
-import {castle,building,drawBow,character,walk,group,gem,box} from './models.js';
+import {buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
+import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box} from './models.js';
 import {landscape,elevation} from './land.js';
 
 const canvas=document.querySelector('#map');
@@ -12,7 +12,7 @@ const sky=new T.HemisphereLight(0xd4e2ff,0xdeb897,1.51);
 // Show the wider approaches on desktop while keeping touch targets large on phones.
 const initialView=()=>({x:cx,y:cy,zoom:window.innerWidth>=900 ? .57 : 1});
 const view=initialView();
-const angle=Math.PI*.255,sin=Math.sin(angle),cos=Math.cos(angle);
+const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const icons=new Map(),objects=new Map();
 const raycaster=new T.Raycaster();
@@ -73,7 +73,7 @@ export function resetView(){
   Object.assign(view,initialView());
 }
 export function zoom(factor,anchor){
-  const next=T.MathUtils.clamp(view.zoom*factor,.44,2.65);
+  const next=T.MathUtils.clamp(view.zoom*factor,.36,2.65);
   if(anchor){
     const rect=canvas.getBoundingClientRect();
     const shift=(1-view.zoom/next)/(baseScale()*view.zoom);
@@ -212,13 +212,13 @@ function label(text,x,y,h,color){
   hud.fillStyle=color;
   hud.fillText(text,sx(x),sy(y,h));
 }
-const towerScale=1.82;
+const towerScale=1.62;
 const baseHeight=site=>Math.max(...footprint(site).map(p=>elevation(p.x,p.y)));
 function positionStructure(model,site){
   const {x,y}=center(site);
   const base=baseHeight(site);
-  model.position.set(x,base,y);
-  model.scale.set(towerScale,site.ready===false ? .64 : towerScale,towerScale);
+  model.position.set(x,base+.077,y);
+  model.scale.setScalar(towerScale);
   return base;
 }
 function tileOutline(x,y,color,fill=false){
@@ -233,8 +233,9 @@ function tileOutline(x,y,color,fill=false){
 }
 function drawOverview(game){
   mini.drawImage(overview,0,0);
+  const open=Math.max(game.wave+(game.phase==='battle'?0:1),...game.waves.map(s=>s.wave));
   gates.forEach(([x,y],index)=>{
-    mini.fillStyle=index<game.wave+(game.phase==='battle'?0:1)?'#ff663b':'#18191b';
+    mini.fillStyle=index<open?'#ff663b':'#18191b';
     mini.fillRect(x-2,y-2,5,5);
   });
   for(const [items,color] of [[game.buildings,'#faf0cd'],[game.enemies,'#ff312d'],[game.builders,'#58e8ff']]){
@@ -293,6 +294,11 @@ export function draw(world,selection,pointer,previous,fraction){
   animationTime+=Math.min(.1,now-lastFrame)*game.speed;
   lastFrame=now;
   const time=animationTime;
+  // Only simulation ticks drive mechanical animations. Camera input and
+  // same-tick socket updates must never replay an earlier part of a shot.
+  const tick=T.MathUtils.lerp(previous?.tick??game.tick,game.tick,fraction);
+  // Avoid constructing articulated meshes for distant streams on the larger map.
+  const nearby=p=>Math.abs(p.x-view.x)<=camera.right+4&&Math.abs(p.y-view.y)<=camera.top/sin+6;
   const hover=pointer&&cell(pointer);
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
   if(selection.type){
@@ -315,24 +321,31 @@ export function draw(world,selection,pointer,previous,fraction){
     }
   }
   for(const b of game.buildings){
+    if(!nearby(b))continue;
+    const siteKey=key(b.x,b.y);
+    const pos=center(b);
+    const base=baseHeight(b);
+    object('plot'+siteKey,foundation).position.set(pos.x,base,pos.y);
+    const progress=b.ready?1:b.startedAt==null?0:T.MathUtils.clamp((tick-b.startedAt)/buildTicks,0,1);
+    if(!b.ready){
+      const frame=object('site'+siteKey,scaffolding);
+      frame.position.set(pos.x,base,pos.y);
+      smoke(frame,progress);
+      const owner=game.builders.find(unit=>unit.queue?.includes(siteKey));
+      const index=owner?.queue.indexOf(siteKey)??-1;
+      const status=b.startedAt!=null?Math.floor(progress*100)+'%':index>=0?'Queued '+(index+2):'Site';
+      label(status,pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
+      if(!progress)continue;
+    }
     const model=object(b.type+key(b.x,b.y),()=>{
       const structure=groundShadow(building(b.type),1.64);
-      if(footprint(b).some(p=>elevation(p.x,p.y)!==elevation(b.x,b.y))){
-        box(structure,0xd0c2ac,0,-.12,0,1.08,.26,1.08);
-      }
       if(b.type==='frost')glow(structure,0x40dfff,1.5,1.4);
       if(b.type==='forge')glow(structure,0xff8124,.91,.28).position.z=.57;
       if(b.type==='cannon')structure.userData.flash=glow(structure.userData.gun,0xffb526,1,.09);
       return structure;
     });
-    const base=positionStructure(model,b);
-    const pos=center(b);
-    if(!b.ready){
-      const siteKey=key(b.x,b.y);
-      const owner=game.builders.find(unit=>unit.queue?.includes(siteKey));
-      const index=owner?.queue.indexOf(siteKey)??-1;
-      label(index>=0?'Queued '+(index+2):'Building',pos.x,pos.y,base+1.3,'#ffdd8c');
-    }
+    positionStructure(model,b);
+    if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]);
     const {head,gun}=model.userData;
     if(head){
       const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
@@ -340,7 +353,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const turn=(old?.angle??angle)-angle;
       head.rotation.y=b.type==='frost'?time:-angle-Math.atan2(Math.sin(turn),Math.cos(turn))*(1-fraction);
       if(gun){
-        const elapsed=plans[b.type].reload-(b.cooldown??0)+fraction;
+        const elapsed=b.cooldown>0&&b.firedAt!=null?Math.max(0,tick-b.firedAt):plans[b.type].reload;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
         if(b.type==='bolt'){
           drawBow(head,elapsed,plans.bolt.reload);
@@ -356,6 +369,7 @@ export function draw(world,selection,pointer,previous,fraction){
   }
   for(const collection of ['builders','enemies','shots']){
     for(const item of game[collection]){
+      if(!nearby(item))continue;
       const old=previous?.[collection].find(p=>p.id===item.id);
       const {x,y}=movingPosition(item,old,fraction);
       if(collection==='shots'){
@@ -365,7 +379,7 @@ export function draw(world,selection,pointer,previous,fraction){
         const from=item.origin??item;
         const travel=Math.hypot(x-from.x,y-from.y);
         const progress=travel/Math.max(.1,travel+distance);
-        const initial=baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)})+towerScale*1.08;
+        const initial=.077+baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)})+towerScale*1.08;
         const destination=target?.flying?2.85:.44;
         model.position.set(x,T.MathUtils.lerp(initial,destination,progress)+Math.sin(progress*Math.PI)*.25,y);
         if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
@@ -392,6 +406,10 @@ export function draw(world,selection,pointer,previous,fraction){
       }
       walk(model,time*(kind==='wolf'?19:12)+item.id,moving);
       if(builder){
+        if(item.job!=null&&!item.to){
+          model.rotation.y=item.y>Math.floor(item.job/width)?Math.PI:0;
+          model.userData.arms[1].rotation.x=-1.14+.74*Math.sin(time*10);
+        }
         if(item.id===selection.builder)circle(x,y,h,.53,'#ffec98');
         label(item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
         if(item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');

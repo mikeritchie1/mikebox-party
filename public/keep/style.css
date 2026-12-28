@@ -80,3 +80,4 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #wave::after{content:' ▾';color:#ffdc89}
 #music,#effects{font-size:.85em;padding:.55em}
 header [aria-pressed=false]{opacity:.7}
+#wave-options h3{grid-column:1/-1;margin:.5em 0 .1em;color:#ffda91;font:700 1.15em Georgia}

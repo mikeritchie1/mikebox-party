@@ -1,7 +1,7 @@
 // Combat cues arrive with the frame that produced them, including same-tick kills.
 const levels={
   bolt:.62,'bolt-hit':.28,cannon:.31,'cannon-hit':.32,
-  frost:.79,'frost-hit':.21,death:.3,build:.3,click:.18,select:.16,
+  frost:.79,'frost-hit':.21,sell:.65,death:.3,build:.3,click:.18,select:.16,
   yes:.52,command:.52,double:.52,ready:.52
 };
 const music=new Audio('./audio/valley.mp3');

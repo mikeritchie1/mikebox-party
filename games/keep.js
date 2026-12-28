@@ -1,21 +1,23 @@
 import {routes} from './keep-routes.js';
-import {center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats} from '../public/keep/rules.js';
+import {buildTicks,center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats} from '../public/keep/rules.js';
 
 export function newGame(){
-  return {mapVersion:4,speed:1,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion:5,waves:[],speed:1,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
 }
 
 export function expandMap(game){
   game.speed??=1;
-  if(game.mapVersion>=4)return;
-  const oldWidth=game.mapVersion===3?width:game.mapVersion===2?111:39;
-  const dx=cx-Math.floor(oldWidth/2),dy=cy-(game.mapVersion===3?cy:game.mapVersion===2?49:13);
+  if(game.mapVersion>=5)return;
+  const oldWidth=game.mapVersion>=3?139:game.mapVersion===2?111:39;
+  const dx=cx-Math.floor(oldWidth/2),dy=cy-(game.mapVersion>=3?65:game.mapVersion===2?49:13);
   const shift=p=>{p.x+=dx;p.y+=dy;};
+  const rekey=id=>key(id%oldWidth+dx,Math.floor(id/oldWidth)+dy);
   for(const item of [...game.builders,...game.buildings,...game.enemies,...game.shots]){
     shift(item);
     if(item.to)shift(item.to);
     if(item.origin)shift(item.origin);
-    if(item.job!=null)item.job=key(item.job%oldWidth+dx,Math.floor(item.job/oldWidth)+dy);
+    if(item.job!=null)item.job=rekey(item.job);
+    if(item.queue)item.queue=item.queue.map(rekey);
   }
   // Keep existing defenses in place wherever possible. New bridges and bends
   // can cover a former build site or strand a walking unit mid-wave.
@@ -37,7 +39,7 @@ export function expandMap(game){
     }
     return best;
   }
-  const placed=[],origins=new Map();
+  const placed=[],origins=new Map(),relocated=new Map();
   for(const b of game.buildings){
     const previous=key(b.x,b.y);
     const builder=jobs.get(key(b.x,b.y));
@@ -53,26 +55,40 @@ export function expandMap(game){
     if(!fits(b.x,b.y))Object.assign(b,nearest(b,fits));
     placed.push(b);
     origins.set(previous,center(b));
+    relocated.set(previous,key(b.x,b.y));
     if(builder){
       builder.job=key(b.x,b.y);
-      builder.to=center(b);
+      builder.to=workPoint(b);
     }
   }
+  for(const builder of game.builders)if(builder.queue)builder.queue=builder.queue.map(id=>relocated.get(id));
   for(const shot of game.shots){
-    if(shot.origin)shot.origin=origins.get(key(shot.origin.x,shot.origin.y))??shot.origin;
+    if(shot.origin)shot.origin=origins.get(key(Math.floor(shot.origin.x),Math.floor(shot.origin.y)))??shot.origin;
   }
+  game.wave=Math.min(game.wave,waveCount);
+  game.waves=[];
+  if(game.phase==='battle'||game.phase==='lost'){
+    game.lineup=waveRules(game.wave);
+    game.waves.push({id:game.nextId++,wave:game.wave,remaining:game.remaining??0,spawnIn:game.spawnIn??0});
+  }
+  delete game.remaining;
+  delete game.spawnIn;
   const field=routes(placed);
   for(const enemy of game.enemies){
+    if(game.waves.length){
+      enemy.waveId=game.waves[0].id;
+      enemy.kind=game.lineup.kind;
+    }
     if(enemy.flying){
-      enemy.kind=waveRules(game.wave).flyer??'bat';
       continue;
     }
     if(field.waypoint(enemy))continue;
     Object.assign(enemy,nearest(enemy,(x,y)=>terrain(x,y)==='road'&&field.waypoint({x,y})));
     delete enemy.to;
   }
+  if(game.phase!=='battle')for(const tower of game.buildings)tower.cooldown=0;
   if(game.wave>=waveCount&&game.phase==='rest')game.phase='won';
-  game.mapVersion=4;
+  game.mapVersion=5;
 }
 
 function requireMove(condition,message){
@@ -83,6 +99,10 @@ const routeCache=new WeakMap();
 function currentRoutes(game){
   if(!routeCache.has(game))routeCache.set(game,routes(game.buildings));
   return routeCache.get(game);
+}
+
+function workPoint(site){
+  return {x:site.x+.5,y:site.y+1.85<height?site.y+1.85:site.y-.85};
 }
 
 function place(g,builder,{type,x,y,queue}){
@@ -105,7 +125,7 @@ function place(g,builder,{type,x,y,queue}){
   if(builder.job!=null)(builder.queue??=[]).push(key(x,y));
   else{
     builder.job=key(x,y);
-    builder.to=center(site);
+    builder.to=workPoint(site);
   }
 }
 
@@ -121,7 +141,9 @@ export function command(g,id,action){
     requireMove(g.phase==='lost','The castle still stands.');
     g.lives=30;
     g.gold+=120;
+    for(const tower of g.buildings)tower.cooldown=0;
     g.wave--;
+    g.waves=[];
     g.enemies=[];
     g.shots=[];
     g.phase='prepare';
@@ -129,12 +151,8 @@ export function command(g,id,action){
   }
   if(action.op==='jumpWave'){
     requireMove(g.phase!=='lobby'&&Number.isInteger(action.wave)&&action.wave>=1&&action.wave<=waveCount,'Choose a wave from 1 to 30.');
-    g.wave=action.wave-1;
-    g.enemies=[];
-    g.shots=[];
-    if(!g.lives)g.lives=30;
-    for(const tower of g.buildings)tower.cooldown=0;
-    beginWave(g);
+    if(g.phase==='lost')g.lives=30;
+    beginWave(g,action.wave);
     return;
   }
   requireMove(['prepare','battle','rest'].includes(g.phase),'Start the game first.');
@@ -144,7 +162,7 @@ export function command(g,id,action){
       g.speed=g.speed%3+1;
       break;
     case 'wave':
-      requireMove(g.phase!=='battle','A wave is already running.');
+      requireMove(g.wave<waveCount,'Choose a wave from the wave menu.');
       beginWave(g);
       break;
     case 'move':
@@ -174,32 +192,28 @@ export function command(g,id,action){
   }
 }
 
-function beginWave(g){
+function beginWave(g,wave=g.wave+1){
   g.phase='battle';
-  g.wave++;
-  g.lineup=waveRules(g.wave);
-  g.remaining=g.lineup.count;
-  g.spawnIn=0;
+  g.wave=wave;
+  g.lineup=waveRules(wave);
+  g.waves.push({id:g.nextId++,wave,remaining:g.lineup.count,spawnIn:0});
 }
 
-function spawn(g){
-  const lineup=g.lineup;
-  const index=(lineup?.count??8+g.wave*2)-g.remaining;
-  const [x,y]=gates[(index+g.wave-1)%Math.min(4,g.wave)];
-  const kind=lineup?.flyer??(lineup?.boss?'ogre':({Tank:'ogre',Haste:'wolf',Swarm:'goblin'}[lineup?.style]??
-    (g.wave>=3&&g.remaining%5===0?'ogre':g.wave>=2&&index%3===0?'wolf':'goblin')));
-  const multiplier={ogre:2.6,wolf:.8,goblin:1,bat:.75,wyvern:1.16,raven:.92,drake:1.3}[kind];
-  const healthScale=lineup?.boss?9:({Swarm:.53,Tank:1.65,Haste:.76}[lineup?.style]??1);
-  const hp=Math.round((24+g.wave*8)*1.095**(g.wave-1)*multiplier*healthScale);
-  const stats=enemyStats({kind});
-  g.enemies.push({id:g.nextId++,kind,x,y,to:{x,y},hp,max:hp,slow:0,
-    boss:!!lineup?.boss,flying:!!lineup?.flying,immune:!!lineup?.immune,
-    attackDamage:lineup?.boss?5:1,
-    speed:stats.speed*(lineup?.boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[lineup?.style]??1)),
-    armor:lineup?.boss?40:({ogre:27,wolf:8,goblin:12}[kind]),
-    magicResistance:lineup?.boss?35:({ogre:15,wolf:12,goblin:6}[kind])});
-  g.remaining--;
-  g.spawnIn=Math.max(4,12-Math.floor(g.wave/2));
+function spawn(g,stream){
+  const {wave}=stream;
+  const {kind,count,boss,style,flying,immune}=waveRules(wave);
+  const index=count-stream.remaining;
+  const [x,y]=gates[(index+wave-1)%Math.min(4,wave)];
+  const healthScale=boss?15:({Swarm:.65,Tank:1.65,Haste:.86}[style]??1);
+  const hp=Math.round((24+wave*2)*1.095**(wave-1)*healthScale);
+  const tier=Math.floor((wave-1)/10);
+  g.enemies.push({id:g.nextId++,waveId:stream.id,kind,x,y,to:{x,y},hp,max:hp,slow:0,
+    boss,flying,immune,attackDamage:boss?5:1,
+    speed:enemyStats({kind}).speed*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1)),
+    armor:boss?40:5+tier*8+(style==='Tank'?9:0),
+    magicResistance:boss?35:4+tier*6});
+  stream.remaining--;
+  stream.spawnIn=Math.max(4,12-Math.floor(wave/2));
 }
 
 function advance(unit,speed){
@@ -228,9 +242,9 @@ function fight(g,sounds){
     const origin=center(tower);
     const target=g.enemies.find(e=>e.hp>0&&distance(e,origin)<=stats.range);
     if(target)tower.angle=Math.atan2(target.y-origin.y,target.x-origin.x);
-    if(tower.cooldown>0)tower.cooldown--;
     if(!target||tower.cooldown)continue;
     tower.cooldown=plan.reload;
+    tower.firedAt=g.tick;
     const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
     sounds?.add(tower.type);
     g.shots.push({id:g.nextId++,...origin,origin,type:tower.type,target:target.id,
@@ -272,25 +286,33 @@ export function advanceFrame(game){
 export function step(g,sounds){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
+  for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown--;
   for(const builder of g.builders){
-    if(!builder.to||!advance(builder,builderStats.speed))continue;
-    delete builder.to;
+    if(builder.to){
+      if(!advance(builder,builderStats.speed))continue;
+      delete builder.to;
+      if(builder.job!=null){
+        g.buildings.find(b=>key(b.x,b.y)===builder.job).startedAt=g.tick;
+        continue;
+      }
+    }
     if(builder.job!=null){
       const site=g.buildings.find(b=>key(b.x,b.y)===builder.job);
+      if(g.tick-site.startedAt<buildTicks)continue;
       site.ready=true;
+      delete site.startedAt;
       sounds?.add('build');
       if(builder.queue?.length){
         builder.job=builder.queue.shift();
-        builder.to=center(g.buildings.find(b=>key(b.x,b.y)===builder.job));
+        builder.to=workPoint(g.buildings.find(b=>key(b.x,b.y)===builder.job));
       }else{
-        builder.to={x:site.x+.5,y:site.y+(site.y<cy?2:-1)};
         delete builder.job;
       }
     }
   }
   if(g.phase==='rest'&&--g.wait<=0)beginWave(g);
   if(g.phase!=='battle')return;
-  if(g.remaining&&g.spawnIn--<=0)spawn(g);
+  for(const stream of g.waves)if(stream.remaining&&stream.spawnIn--<=0)spawn(g,stream);
   const field=currentRoutes(g);
   for(const enemy of g.enemies){
     const stats=enemyStats(enemy);
@@ -307,10 +329,16 @@ export function step(g,sounds){
   g.enemies=g.enemies.filter(e=>!e.arrived);
   if(g.phase==='lost')return;
   fight(g,sounds);
-  if(!g.remaining&&!g.enemies.length){
+  const alive=new Set(g.enemies.map(enemy=>enemy.waveId));
+  g.waves=g.waves.filter(stream=>{
+    if(stream.remaining||alive.has(stream.id))return true;
+    g.gold+=60+g.buildings.reduce((n,b)=>n+(b.ready&&b.type==='mine'?35*b.level:0),0);
+    return false;
+  });
+  if(!g.waves.length&&!g.enemies.length){
     g.phase=g.wave>=waveCount?'won':'rest';
     g.shots=[];
     g.wait=180;
-    g.gold+=60+g.buildings.reduce((n,b)=>n+(b.ready&&b.type==='mine'?35*b.level:0),0);
+    for(const tower of g.buildings)tower.cooldown=0;
   }
 }
