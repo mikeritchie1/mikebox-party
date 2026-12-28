@@ -1,7 +1,21 @@
 import {width,height,cx,cy,gates,plans,ground,terrain,key,distance,upgradeCost,range} from '../public/keep/rules.js';
 
 export function newGame(){
-  return {phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion:2,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+}
+
+export function expandMap(game){
+  if(game.mapVersion)return;
+  for(const item of [...game.builders,...game.buildings,...game.enemies,...game.shots]){
+    item.x+=cx-19;
+    item.y+=cy-13;
+    if(item.to){
+      item.to.x+=cx-19;
+      item.to.y+=cy-13;
+    }
+    if(item.job!=null)item.job=key(item.job%39+cx-19,Math.floor(item.job/39)+cy-13);
+  }
+  game.mapVersion=2;
 }
 
 function requireMove(condition,message){
@@ -186,7 +200,7 @@ export function step(g){
   if(g.remaining&&g.spawnIn--<=0)spawn(g);
   const field=currentRoutes(g);
   for(const enemy of g.enemies){
-    const speed={wolf:.17,ogre:.068,goblin:.103}[enemy.kind];
+    const speed={wolf:.36,ogre:.17,goblin:.26}[enemy.kind];
     if(!advance(enemy,enemy.slow>0?speed/2:speed)){
       if(enemy.slow>0)enemy.slow--;
       continue;

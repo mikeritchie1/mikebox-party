@@ -1,218 +1,287 @@
-import {width,height,cx,cy,gates,plans,terrain,ground,range} from './rules.js';
+import * as T from './three/three.module.js';
+import {width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
+import {castle,building,character,walk,group,gem,box} from './models.js';
+import {landscape,elevation} from './land.js';
 
-const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
-const meadow=new Image(),pieces=new Image(),road=new Image();
-road.src='road.webp';
-meadow.src='meadow.webp';
-pieces.src='pieces.webp';
-const land=document.createElement('canvas');
-const tile=56;
-land.width=width*tile;
-land.height=height*tile;
-const view={zoom:1,x:0,y:0};
-let scale,left,top;
+const canvas=document.querySelector('#map');
+const hud=document.querySelector('#overlay').getContext('2d');
+const mini=document.querySelector('#mini').getContext('2d');
+const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,160);
+const sun=new T.DirectionalLight(0xffeed0,2.35);
+const sky=new T.HemisphereLight(0xfffaff,0xb6c3df,1.65);
+const view={x:cx,y:cy,zoom:1};
+const angle=Math.PI*.31,sin=Math.sin(angle),cos=Math.cos(angle);
+const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
+const icons=new Map(),objects=new Map();
+const raycaster=new T.Raycaster();
+const overview=document.createElement('canvas');
+let scale=50,renderer,updateLand,lastGame;
+let screenWidth=0,screenHeight=0;
 
+export function resetView(){
+  Object.assign(view,{x:cx,y:cy,zoom:1});
+}
 export function zoom(factor){
-  view.zoom=Math.max(1,Math.min(5,view.zoom*factor));
-  if(view.zoom===1)view.x=view.y=0;
+  view.zoom=T.MathUtils.clamp(view.zoom*factor,.56,2.4);
 }
 export function pan(dx,dy){
-  view.x+=dx;
-  view.y+=dy;
+  view.x-=dx/scale;
+  view.y-=dy/(scale*sin);
+}
+export function jump(event){
+  const rect=mini.canvas.getBoundingClientRect();
+  view.x=(event.clientX-rect.left)/rect.width*width;
+  view.y=(event.clientY-rect.top)/rect.height*height;
 }
 export function cell(event){
   const rect=canvas.getBoundingClientRect();
-  return {x:Math.floor((event.clientX-rect.left-left)/scale),y:Math.floor((event.clientY-rect.top-top)/scale)};
+  const x=Math.round(view.x+(event.clientX-rect.left-screenWidth/2)/scale);
+  const flat=view.y+(event.clientY-rect.top-screenHeight/2)/(scale*sin);
+  const raised=Math.round(flat+.43*cos/sin);
+  return {x,y:elevation(x,raised)?raised:Math.round(flat)};
 }
-function paintLand(){
-  const c=land.getContext('2d');
-  c.drawImage(meadow,0,0,land.width,land.height);
-  c.scale(tile,tile);
-  let seed=38;
-  const random=()=>((seed=seed*16807%2147483647)/2147483647);
-  // Blend the grassy lip of each bank into the meadow.
-  const strip=document.createElement('canvas');
-  strip.width=road.width;
-  strip.height=road.height;
-  const surface=strip.getContext('2d');
-  surface.drawImage(road,0,0);
-  const fade=surface.createLinearGradient(0,0,0,strip.height);
-  for(const offset of [0,.1,.9,1])fade.addColorStop(offset,offset===0||offset===1?'transparent':'black');
-  surface.globalCompositeOperation='destination-in';
-  surface.fillStyle=fade;
-  surface.fillRect(0,0,strip.width,strip.height);
-  c.translate(cx+.5,cy+.5);
-  for(let side=0;side<4;side++){
-    const length=side%2?cy+.5:cx+.5;
-    c.save();
-    c.beginPath();
-    c.moveTo(0,0);
-    c.lineTo(4,-4);
-    c.lineTo(length,-4);
-    c.lineTo(length,4);
-    c.lineTo(4,4);
-    c.closePath();
-    c.clip();
-    c.drawImage(strip,0,-3.75,20,7.5);
-    c.restore();
-    c.rotate(Math.PI/2);
+export function pickStructure(event,buildings){
+  const rect=canvas.getBoundingClientRect();
+  raycaster.setFromCamera({
+    x:2*(event.clientX-rect.left)/rect.width-1,
+    y:1-2*(event.clientY-rect.top)/rect.height
+  },camera);
+  const models=buildings.map(b=>objects.get(b.type+key(b.x,b.y))).filter(Boolean);
+  const hit=raycaster.intersectObjects(models)[0];
+  if(!hit)return;
+  let node=hit.object;
+  while(node.parent!==scene)node=node.parent;
+  return buildings.find(b=>b.x===node.position.x&&b.y===node.position.z);
+}
+function lighting(){
+  scene.add(sun,sky,sun.target);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.normalBias=.026;
+  sun.shadow.bias=-.00025;
+  sun.position.set(-8,16,8);
+}
+export function iconFor(type){
+  return icons.get(type);
+}
+function renderIcons(){
+  renderer.setSize(112,112,false);
+  const portrait=new T.OrthographicCamera(-1,1,1,-1,.1,20);
+  portrait.position.set(2,3,4);
+  portrait.lookAt(0,.8,0);
+  for(const type of Object.keys(plans)){
+    const model=building(type);
+    scene.add(model);
+    renderer.render(scene,portrait);
+    icons.set(type,canvas.toDataURL());
+    scene.remove(model);
   }
-  c.translate(-cx-.5,-cy-.5);
+}
+export function loadArt(){
+  renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+  lighting();
+  renderIcons();
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  scene.background=new T.Color(0x385c53);
+  updateLand=landscape(scene);
+  const keep=castle();
+  keep.position.set(cx,0,cy);
+  scene.add(keep);
+  overview.width=width;
+  overview.height=height;
+  const map=overview.getContext('2d');
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const type=terrain(x,y);
-    if(type==='stone'||type==='keep'){
-      c.fillStyle='#534f47';
-      c.fillRect(x,y,1,1);
-      for(let j=0;j<3;j++)for(let i=0;i<2;i++){
-        c.fillStyle=['#b0a997','#928e85','#a6a399'][Math.floor(random()*3)];
-        c.beginPath();
-        c.roundRect(x+i/2+.01,y+j/3+.01,.48,.3,.05);
-        c.fill();
-        c.fillStyle='#ffffff55';
-        c.fillRect(x+i/2+.05,y+j/3+.02,.4,.027);
+    map.fillStyle={grass:'#385936',road:'#d3ac6a',stone:'#b3ada2',keep:'#fff',gate:'#f24'}[terrain(x,y)];
+    map.fillRect(x,y,1,1);
+  }
+}
+
+function positionCamera(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  if(w!==screenWidth||h!==screenHeight){
+    screenWidth=w;
+    screenHeight=h;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+    renderer.setSize(w,h,false);
+    hud.canvas.width=w;
+    hud.canvas.height=h;
+  }
+  scale=Math.max(w/27,h/14,26)*view.zoom;
+  const halfX=w/(scale*2),halfY=h/(scale*2);
+  view.x=T.MathUtils.clamp(view.x,halfX-1,width-halfX);
+  view.y=T.MathUtils.clamp(view.y,halfY/sin-1,height-halfY/sin);
+  Object.assign(camera,{left:-halfX,right:halfX,top:halfY,bottom:-halfY});
+  camera.position.set(view.x,60*sin,view.y+60*cos);
+  camera.lookAt(view.x,0,view.y);
+  camera.updateProjectionMatrix();
+  sun.position.set(view.x-12,24,view.y+9);
+  sun.target.position.set(view.x,0,view.y);
+  const extent=Math.max(halfX,halfY/sin)+5;
+  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
+  sun.shadow.camera.updateProjectionMatrix();
+}
+const sx=x=>screenWidth/2+(x-view.x)*scale;
+const sy=(y,h=0)=>screenHeight/2+((y-view.y)*sin-h*cos)*scale;
+function circle(x,y,h,r,color){
+  hud.beginPath();
+  hud.ellipse(sx(x),sy(y,h),r*scale,r*scale*sin,0,0,Math.PI*2);
+  hud.strokeStyle=color;
+  hud.lineWidth=2;
+  hud.stroke();
+}
+function label(text,x,y,h,color){
+  hud.font='bold 12px system-ui';
+  hud.textAlign='center';
+  hud.strokeStyle='#162532';
+  hud.lineWidth=3;
+  hud.strokeText(text,sx(x),sy(y,h));
+  hud.fillStyle=color;
+  hud.fillText(text,sx(x),sy(y,h));
+}
+function tileOutline(x,y,color,fill=false){
+  const left=sx(x-.5),top=sy(y-.5,elevation(x,y));
+  hud.lineWidth=1;
+  hud.strokeStyle=color;
+  hud.strokeRect(left,top,scale,scale*sin);
+  if(fill){
+    hud.fillStyle=color;
+    hud.fillRect(left,top,scale,scale*sin);
+  }
+}
+function drawOverview(game){
+  mini.drawImage(overview,0,0);
+  gates.forEach(([x,y],index)=>{
+    mini.fillStyle=index<game.wave+(game.phase==='battle'?0:1)?'#ff663b':'#18191b';
+    mini.fillRect(x-2,y-2,5,5);
+  });
+  for(const [items,color] of [[game.buildings,'#faf0cd'],[game.enemies,'#ff312d'],[game.builders,'#58e8ff']]){
+    mini.fillStyle=color;
+    for(const item of items)mini.fillRect(item.x-1,item.y-1,2.4,2.4);
+  }
+  mini.strokeStyle='#fff';
+  mini.strokeRect(view.x+camera.left,view.y-camera.top/sin,camera.right*2,camera.top*2/sin);
+}
+function projectile(type){
+  const root=group();
+  if(type==='bolt'){
+    box(root,0xffdc7a,0,0,0,.59,.055,.055);
+    gem(root,0xffffff,.27,0,0,.12,.07,.07);
+  }else{
+    gem(root,type==='cannon'?0x302c36:0x53eeff,0,0,0,.14);
+    gem(root,type==='cannon'?0xff7321:0x96ffff,-.18,0,0,.16,.07,.07);
+  }
+  return root;
+}
+function object(id,create){
+  if(!objects.has(id)){
+    const model=create();
+    scene.add(model);
+    objects.set(id,model);
+  }
+  const model=objects.get(id);
+  model.visible=true;
+  return model;
+}
+function movingPosition(item,previous,fraction){
+  if(!previous)return item;
+  return {x:T.MathUtils.lerp(previous.x,item.x,fraction),y:T.MathUtils.lerp(previous.y,item.y,fraction)};
+}
+function builderHeight(x,y){
+  const a=Math.floor(x),b=Math.floor(y);
+  const north=T.MathUtils.lerp(elevation(a,b),elevation(a+1,b),x-a);
+  const south=T.MathUtils.lerp(elevation(a,b+1),elevation(a+1,b+1),x-a);
+  return T.MathUtils.lerp(north,south,y-b);
+}
+export function draw(world,selection,pointer,previous,fraction){
+  const {game,online,self}=world;
+  positionCamera();
+  if(lastGame!==game){
+    updateLand(game);
+    lastGame=game;
+  }
+  hud.clearRect(0,0,screenWidth,screenHeight);
+  for(const model of objects.values())model.visible=false;
+  const time=performance.now()/1000;
+  const hover=pointer&&cell(pointer);
+  const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
+  if(selection.type){
+    const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
+    for(let y=Math.floor(view.y)-radiusY;y<=view.y+radiusY;y++){
+      for(let x=Math.floor(view.x)-radiusX;x<=view.x+radiusX;x++){
+        if(ground(x,y))tileOutline(x,y,'#21352242');
       }
     }
-
   }
-}
-
-function disc(x,y,r,fill,stroke){
-  ctx.beginPath();
-  ctx.arc(x,y,r,0,Math.PI*2);
-  ctx.fillStyle=fill;
-  ctx.fill();
-  if(stroke){
-    ctx.strokeStyle=stroke;
-    ctx.lineWidth=.055;
-    ctx.stroke();
-  }
-}
-function sprite(index,x,y,size){
-  const w=pieces.width/3,h=pieces.height/3;
-  ctx.beginPath();
-  ctx.ellipse(x,y+size*.22,size*.39,size*.15,0,0,Math.PI*2);
-  ctx.fillStyle='#2a1b1360';
-  ctx.fill();
-  ctx.drawImage(pieces,index%3*w+2,Math.floor(index/3)*h+2,w-4,h-4,x-size/2,y-size*.62,size,size);
-}
-function label(text,x,y,color='#fff4c6'){
-  ctx.font='bold '+Math.max(.37,11/scale)+'px system-ui';
-  ctx.textAlign='center';
-  ctx.strokeStyle='#132328';
-  ctx.lineWidth=.095;
-  ctx.strokeText(text,x,y);
-  ctx.fillStyle=color;
-  ctx.fillText(text,x,y);
-}
-function structure(b){
-  const {x,y,type,angle=0}=b;
-  ctx.save();
-  if(!b.ready)ctx.globalAlpha=.55;
-  sprite(plans[type].art,x,y,1.23);
-  if(type==='bolt'||type==='cannon'){
-    ctx.translate(x,y-.36);
-    ctx.rotate(angle);
-    ctx.fillStyle='#272131';
-    ctx.fillRect(-.28,-.17,1,.34);
-    if(type==='cannon'){
-      ctx.fillStyle='#677489';
-      ctx.fillRect(-.21,-.13,.91,.12);
-      ctx.fillStyle='#d19a47';
-      ctx.fillRect(.56,-.2,.09,.4);
-      disc(-.12,0,.24,'#43495b','#f9c158');
-    }else{
-      ctx.strokeStyle='#643821';
-      ctx.lineWidth=.14;
-      ctx.beginPath();
-      ctx.moveTo(.05,-.51);
-      ctx.quadraticCurveTo(.63,0,.05,.51);
-      ctx.stroke();
-      ctx.fillStyle='#ffcf70';
-      ctx.fillRect(-.23,-.06,1,.12);
-      ctx.fillStyle='#eaf2ff';
-      ctx.fillRect(.65,-.09,.18,.18);
-    }
-  }
-  ctx.restore();
-  if(b.level>1)label('★'.repeat(b.level-1),x,y+.45,'#ffde51');
-}
-
-const colors=['#57ddff','#ff8b6e','#b6ff75','#ffd24b','#c299ff','#ff88e3','#fafafa','#53ffba'];
-export async function loadArt(){
-  await Promise.all([meadow.decode(),pieces.decode(),road.decode()]);
-  paintLand();
-}
-export function draw(world,selection,hover,previous,fraction){
-  const {game:g,online,self}=world;
-  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(devicePixelRatio,2);
-  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
-    canvas.width=Math.round(w*ratio);
-    canvas.height=Math.round(h*ratio);
-  }
-  scale=Math.min(w/width,h/height)*view.zoom;
-  const overflowX=Math.max(0,(width*scale-w)/2),overflowY=Math.max(0,(height*scale-h)/2);
-  view.x=Math.max(-overflowX,Math.min(overflowX,view.x));
-  view.y=Math.max(-overflowY,Math.min(overflowY,view.y));
-  left=(w-width*scale)/2+view.x;
-  top=(h-height*scale)/2+view.y;
-  ctx.setTransform(ratio,0,0,ratio,0,0);
-  ctx.clearRect(0,0,w,h);
-  ctx.save();
-  ctx.translate(left,top);
-  ctx.scale(scale,scale);
-  ctx.drawImage(land,0,0,width,height);
-  ctx.translate(.5,.5);
-  const time=performance.now()/1000;
-  for(const [i,[x,y]] of gates.entries()){
-    const active=i<Math.min(4,g.wave+(g.phase==='battle'?0:1));
-    disc(x,y,.71,'#352932','#aca49a');
-    disc(x,y,.48+.07*Math.sin(time*4),active?'#941f20':'#262329',active?'#ffaf62':'#6d6260');
-    if(active)disc(x,y,.27,'#ff673a');
-  }
-  if(selection.type){
-    ctx.lineWidth=.023;
-    ctx.strokeStyle='#45372555';
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-      if(ground(x,y))ctx.strokeRect(x-.5,y-.5,1,1);
-    }
-  }
-  const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
   if(focus){
-    if(plans[focus.type].range)disc(focus.x,focus.y,range(focus),'#90eaff28','#cefffa');
-    const valid=ground(focus.x,focus.y)&&!g.buildings.some(b=>b.x===focus.x&&b.y===focus.y);
-    ctx.fillStyle=selection.structure||valid?'#d4ff85aa':'#ed432faa';
-    ctx.fillRect(focus.x-.5,focus.y-.5,1,1);
-    if(selection.type)structure(focus);
+    const {x,y,type}=focus;
+    if(plans[type].range)circle(x,y,elevation(x,y),range(focus),'#eaffda');
+    const free=ground(x,y)&&!game.buildings.some(b=>b.x===x&&b.y===y);
+    tileOutline(x,y,selection.structure||free?'#c0ff7177':'#ff403d99',true);
+    if(selection.type&&free){
+      const preview=object('preview'+type,()=>building(type));
+      preview.position.set(x,elevation(x,y),y);
+    }
   }
-  sprite(0,cx,cy,3.75);
-  for(const b of g.buildings)structure(b);
-  function interpolate(item,collection){
-    const old=previous?.[collection].find(p=>p.id===item.id);
-    return old?{x:old.x+(item.x-old.x)*fraction,y:old.y+(item.y-old.y)*fraction}:item;
+  for(const b of game.buildings){
+    const model=object(b.type+key(b.x,b.y),()=>building(b.type));
+    const base=elevation(b.x,b.y);
+    model.position.set(b.x,base,b.y);
+    model.scale.y=b.ready?1:.42;
+    const {head,gun}=model.userData;
+    if(head){
+      const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
+      const angle=b.angle??0;
+      const turn=(old?.angle??angle)-angle;
+      head.rotation.y=b.type==='frost'?time:-angle-Math.atan2(Math.sin(turn),Math.cos(turn))*(1-fraction);
+      if(gun){
+        const elapsed=plans[b.type].reload-b.cooldown+fraction;
+        gun.position.x=-.16*Math.max(0,1-elapsed/3);
+      }
+    }
+    if(b.level>1)label('★'.repeat(b.level-1),b.x,b.y,base+2.1,'#ffd960');
   }
-  for(const e of g.enemies){
-    const {x,y}=interpolate(e,'enemies');
-    disc(x,y,.36,'#3b201b55',e.slow>0?'#60fcff':'#cf4a28');
-    sprite({goblin:6,ogre:7,wolf:8}[e.kind],x,y+.045*Math.sin(time*16+e.id),e.kind==='ogre'?1.4:1);
-    ctx.fillStyle='#46251d';
-    ctx.fillRect(x-.42,y-.78,.84,.11);
-    ctx.fillStyle='#fd634b';
-    ctx.fillRect(x-.42,y-.78,.84*e.hp/e.max,.11);
+  for(const collection of ['builders','enemies','shots']){
+    for(const item of game[collection]){
+      const old=previous?.[collection].find(p=>p.id===item.id);
+      const {x,y}=movingPosition(item,old,fraction);
+      if(collection==='shots'){
+        const model=object('shot'+item.id,()=>projectile(item.type));
+        const target=game.enemies.find(e=>e.id===item.target);
+        const distance=target?Math.hypot(target.x-x,target.y-y):0;
+        model.position.set(x,.44+Math.min(.83,distance*.31),y);
+        if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
+        continue;
+      }
+      const builder=collection==='builders';
+      if(builder&&!online.includes(item.id)&&item.job==null)continue;
+      const kind=builder?'builder':item.kind;
+      const model=object(kind+item.id,()=>character(kind,palette[item.id]));
+      const h=builder?builderHeight(x,y):0;
+      model.position.set(x,h,y);
+      const dx=item.x-(old?.x??x),dy=item.y-(old?.y??y);
+      const moving=Math.hypot(dx,dy)>.001;
+      if(moving)model.rotation.y=Math.atan2(dx,dy);
+      walk(model,time*(kind==='wolf'?19:12)+item.id,moving);
+      if(builder){
+        label(item.id===self?'You':item.name,x,y,h+1.49,'#fff6c8');
+        if(item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
+      }else{
+        const top=sy(y,kind==='ogre'?1.92:1.36);
+        hud.fillStyle='#372022';
+        hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
+        hud.fillStyle=item.slow>0?'#a8eaff':'#fd5340';
+        hud.fillRect(sx(x)-scale*.37,top,scale*.74*item.hp/item.max,4);
+      }
+    }
   }
-  for(const b of g.builders){
-    if(!online.includes(b.id)&&b.job==null)continue;
-    const {x,y}=interpolate(b,'builders');
-    const color=colors[b.id];
-    if(b.to)disc(b.to.x,b.to.y,.32,'#16253844',color);
-    disc(x,y+.18,.42,'#11292966',color);
-    sprite(5,x,y,b.id===self?1.35:1.16);
-    label(b.id===self?'You':b.name,x,y-.9,color);
+  for(const [id,model] of objects){
+    if(!model.visible){
+      scene.remove(model);
+      objects.delete(id);
+    }
   }
-  for(const shot of g.shots){
-    const {x,y}=interpolate(shot,'shots');
-    const color=shot.type==='frost'?'#77edff':shot.type==='bolt'?'#ffdd74':'#ff7735';
-    disc(x,y,.24,color+'72');
-    disc(x,y,.13,'white',color);
-  }
-  ctx.restore();
+  renderer.render(scene,camera);
+  drawOverview(game);
 }

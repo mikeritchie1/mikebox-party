@@ -67,6 +67,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     } catch { res.sendStatus(400); }
   });
   const publicDirectory = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
+  app.use('/keep/three',express.static(resolve(publicDirectory,'../node_modules/three/build')));
   const clientAssets = ['index.html', 'app.js', 'voice-chat.js', 'style.css', 'game-screen.css', 'card-skins.css', 'games/drawing.js', 'games/drawing.css', 'ui-polish.css', 'games/pandemic.js', 'games/pandemic.css', 'games/pandemic/data.json', 'games/pandemic/world.svg'];
   clientAssets.push('games/shithead.js','games/shithead.css','dashboard.css',...['durak','shithead','drawing','pandemic'].map(id=>`images/games/${id}.webp`));
   clientAssets.push('games/love-letter.js','games/love-letter.css','games/love-letter/cards.jpg','games/love-letter/back.jpg','images/games/love-letter.webp');

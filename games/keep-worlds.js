@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { newGame, command, step } from './keep.js';
+import { newGame, command, step, expandMap } from './keep.js';
 import { cx, cy } from '../public/keep/rules.js';
 
 export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves'){
@@ -94,6 +94,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           }else{
             if(!catalog.has(data.id))throw new Error('Check your invitation code.');
             world=active.get(data.id)?.world||JSON.parse(readFileSync(path(data.id),'utf8'));
+            expandMap(world.game);
           }
           let id=world.members.indexOf(member);
           if(id===-1){

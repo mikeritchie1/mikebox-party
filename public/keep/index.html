@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wildkeep · Mikebox</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script src="/socket.io/socket.io.js"></script>
 <script type="module" src="play.js"></script>
@@ -35,6 +36,8 @@
   </header>
   <div id="field">
     <canvas id="map" aria-label="Wildkeep battlefield"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
     <div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
     <div id="lobby" class="panel">
       <h2 id="heading"></h2><div id="roster"></div>

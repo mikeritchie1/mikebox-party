@@ -1,5 +1,5 @@
 import {plans,upgradeCost} from './rules.js';
-import {loadArt,draw,pan,zoom,cell} from './map.js';
+import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickStructure} from './map.js';
 
 const $=id=>document.getElementById(id);
 let member=localStorage.getItem('wildkeep-key');
@@ -90,7 +90,7 @@ $('exit').onclick=()=>order('leave',{},()=>{
   $('title').value=$('code').value='';
   selection={};
   tab='Towers';
-  zoom(.1);
+  resetView();
   list();
 });
 $('invite').onclick=async()=>{
@@ -158,15 +158,14 @@ function tools(){
     },selection.type===type);
     item.classList.add('plan');
     const icon=document.createElement('i');
-    icon.dataset.type=type;
-    icon.style.backgroundPosition=(plan.art%3*50)+'% '+Math.floor(plan.art/3)*50+'%';
+    icon.style.backgroundImage='url('+iconFor(type)+')';
     const price=document.createElement('small');
     price.textContent='● '+plan.cost;
     item.append(icon,plan.name,price);
     item.title=plan.info;
   }
   $('tip').textContent=selection.type?plans[selection.type].info+' · Place on dirt or grass · Tap again to cancel':
-    'Right-click or tap to move · Drag to pan · Choose a structure to build · Stone lanes stay clear';
+    'Right-click or tap to move · WASD or drag to pan · Space for castle · Stone lanes stay clear';
 }
 function clear(){
   selection={};
@@ -207,7 +206,7 @@ canvas.onpointerdown=e=>{
   drag={x:e.clientX,y:e.clientY,moved:false};
 };
 canvas.onpointermove=e=>{
-  hover=cell(e);
+  hover=e;
   if(!drag)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.moved&&Math.hypot(dx,dy)<5)return;
@@ -226,7 +225,8 @@ canvas.onpointerup=e=>{
     return order('move',point);
   }
   if(selection.type)return order('build',{type:selection.type,...point},clear);
-  const structure=world.game.buildings.find(b=>b.x===point.x&&b.y===point.y);
+  const structure=pickStructure(e,world.game.buildings)||
+    world.game.buildings.find(b=>b.x===point.x&&b.y===point.y);
   if(structure){
     selection={structure};
     return tools();
@@ -234,11 +234,33 @@ canvas.onpointerup=e=>{
   clear();
   order('move',point);
 };
+const keys=new Set();
+$('mini').onpointerdown=jump;
+$('mini').onpointermove=e=>{if(e.buttons===1)jump(e);};
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&world)clear();
+  if(!world||$('share').open||!$('lobby').hidden||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key==='Escape')clear();
+  if(e.code==='Space'){
+    e.preventDefault();
+    resetView();
+  }
+  if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code))keys.add(e.code);
 });
+document.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>keys.clear());
+let lastTime=0;
 function frame(now){
+  if(!world||$('share').open||!$('lobby').hidden)keys.clear();
+  const speed=Math.min(80,now-lastTime)*.68;
+  lastTime=now;
+  pan((keys.has('KeyA')-keys.has('KeyD'))*speed,(keys.has('KeyW')-keys.has('KeyS'))*speed);
   if(world)draw(world,selection,hover,previous,Math.min(1,Math.max(0,(now-received)/100)));
   requestAnimationFrame(frame);
 }
-loadArt().then(()=>requestAnimationFrame(frame)).catch(()=>notice('Unable to load battlefield artwork.'));
+try{
+  loadArt();
+  requestAnimationFrame(frame);
+}catch(error){
+  console.error(error);
+  notice('Wildkeep requires WebGL 2. Check hardware acceleration in your browser.');
+}

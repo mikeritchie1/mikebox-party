@@ -27,7 +27,7 @@ header strong{font:700 1.3em Georgia;overflow:hidden;text-overflow:ellipsis;whit
 header>*:not(strong){flex:none}
 #lives{color:#ff887a;margin-left:auto}
 #coins,#team,button small{color:#ffd36e}
-#field{position:relative;min-height:0;background:linear-gradient(#0d221dc9,#0d221dc9),url(meadow.webp) center/cover}
+#field{position:relative;min-height:0;background:#254830}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #zoom{position:absolute;right:8px;bottom:8px;display:grid;gap:5px}
 #zoom button{padding:4px;width:34px;font-size:19px}
@@ -38,11 +38,7 @@ footer{border-top:2px solid #917348;border-bottom:none;flex-direction:column;gap
 #tools button{flex:none}
 #tools small{display:block}
 #tools .plan{display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:left;padding:4px 10px 4px 4px}
-.plan i{grid-row:span 2;width:46px;height:46px;background:url(pieces.webp);background-size:300% 300%;margin-right:6px}
-.plan i{position:relative}
-.plan i[data-type="bolt"]::after,.plan i[data-type="cannon"]::after{content:"";position:absolute;left:36%;top:22%;width:65%;height:18%;transform:rotate(-28deg);background:linear-gradient(#989eae,#192236);border:1px solid #332429;border-radius:3px;box-shadow:inset -4px 0 #dfaa4f}
-.plan i[data-type="bolt"]::after{background:#9e6130;height:9%;top:29%}
-.plan i[data-type="bolt"]::before{content:"";position:absolute;top:4%;left:39%;height:59%;width:32%;transform:rotate(-28deg);border-right:4px solid #623319;border-radius:50%}
+.plan i{grid-row:span 2;width:46px;height:46px;background-size:contain;margin-right:6px}
 #tip{text-align:center;font-weight:500}
 output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:#111e2cf5;border:1px solid #efbb65;border-radius:10px;padding:12px 18px;pointer-events:none;z-index:3}
 @media(max-width:800px),(max-height:550px){
@@ -63,3 +59,6 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
  #tools .plan{font-size:11px}
  #tools .plan i{width:23px;height:23px}
 }
+
+#overlay{position:absolute;inset:0;pointer-events:none}
+#mini{position:absolute;bottom:10px;left:10px;width:clamp(80px,17vmin,170px);height:auto;border:2px solid #d5b777;border-radius:7px;box-shadow:0 2px 8px #10201c80;cursor:pointer}

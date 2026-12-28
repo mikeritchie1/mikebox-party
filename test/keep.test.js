@@ -6,11 +6,12 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
-import {newGame,command,step} from '../games/keep.js';
+import {newGame,command,step,expandMap} from '../games/keep.js';
+import {cx,cy,gates,key} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
-  game.builders.push({id:0,x:19,y:15});
+  game.builders.push({id:0,x:cx,y:cy+2});
   command(game,0,{op:'start'});
   return game;
 }
@@ -22,15 +23,15 @@ test('Wildkeep lanes allow mazes, protect the last route and charge one life per
   const game=prepare();
   const build=(x,y)=>command(game,0,{op:'build',type:'mine',x,y});
   game.gold=1000;
-  assert.throws(()=>build(7,13),/Stone/);
-  for(let y=11;y<15;y++){
-    build(11,y);
+  assert.throws(()=>build(cx-12,cy),/Stone/);
+  for(let y=cy-2;y<cy+2;y++){
+    build(cx-8,y);
     ticks(game,30);
   }
-  assert.throws(()=>build(11,15),/route/);
+  assert.throws(()=>build(cx-8,cy+2),/route/);
   assert.equal(game.gold,600);
   command(game,0,{op:'wave'});
-  ticks(game,360);
+  for(let i=0;i<600&&game.phase==='battle';i++)step(game);
   assert.equal(game.lives,20);
   assert.equal(game.gold,800);
   assert.equal(game.phase,'rest');
@@ -43,10 +44,12 @@ test('Wildkeep lanes allow mazes, protect the last route and charge one life per
 
 test('Wildkeep builders complete upgrades, towers fire and projectiles kill enemies',()=>{
   const g=prepare();
-  command(g,0,{op:'build',type:'bolt',x:4,y:12});
+  const [x,y]=gates[0];
+  const site={x:x+3,y:y-1};
+  command(g,0,{op:'build',type:'bolt',...site});
   assert.throws(()=>command(g,0,{op:'move',x:0,y:1}));
-  ticks(g,40);
-  command(g,0,{op:'upgrade',x:4,y:12});
+  ticks(g,120);
+  command(g,0,{op:'upgrade',...site});
   assert.equal(g.buildings[0].level,2);
   command(g,0,{op:'wave'});
   step(g);
@@ -54,6 +57,43 @@ test('Wildkeep builders complete upgrades, towers fire and projectiles kill enem
   ticks(g,25);
   assert.ok(g.gold>410-55-39);
   assert.ok(Number.isFinite(g.buildings[0].angle));
+});
+
+test('every gate has a winding route to the keep',()=>{
+  const game=prepare();
+  game.wave=3;
+  command(game,0,{op:'wave'});
+  const paths=new Map();
+  for(let t=0;t<900&&game.phase==='battle';t++){
+    step(game);
+    for(const enemy of game.enemies){
+      if(!paths.has(enemy.id))paths.set(enemy.id,{xs:new Set(),ys:new Set()});
+      const path=paths.get(enemy.id);
+      path.xs.add(enemy.to.x);
+      path.ys.add(enemy.to.y);
+    }
+  }
+  assert.equal(game.phase,'rest');
+  assert.equal(game.lives,14);
+  assert.equal(paths.size,16);
+  for(const path of paths.values()){
+    assert.ok(path.xs.size>10&&path.ys.size>10);
+  }
+});
+
+test('expanding a saved valley keeps construction and moving units aligned',()=>{
+  const g=prepare();
+  delete g.mapVersion;
+  g.builders=[{id:0,x:19,y:15,to:{x:17,y:13},job:13*39+17}];
+  g.buildings=[{x:17,y:13,type:'bolt',ready:false,level:1,cooldown:0}];
+  g.enemies=[{x:5.5,y:13,to:{x:6,y:13}}];
+  expandMap(g);
+  expandMap(g);
+  assert.equal(g.builders[0].job,key(cx-2,cy));
+  assert.equal(g.enemies[0].x,cx-13.5);
+  assert.deepEqual(g.enemies[0].to,{x:cx-13,y:cy});
+  ticks(g,10);
+  assert.ok(g.buildings[0].ready);
 });
 
 test('Wildkeep freezes the last session and restores it to a teammate after a restart',async t=>{
