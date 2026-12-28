@@ -507,6 +507,21 @@ test('each altar reserves a centered three by three patch entirely inside its la
   assert.equal(game.buildings.length,0);
 });
 
+test('successive enemies have room to clear the same gate in early and late waves',()=>{
+  for(const [wave,interval] of [[1,10],[93,8]]){
+    const game=prepare();
+    command(game,0,{op:'jumpWave',wave});
+    step(game);
+    assert.equal(game.enemies.length,gates.length);
+    ticks(game,interval-1);
+    assert.equal(game.enemies.length,gates.length);
+    step(game);
+    assert.equal(game.enemies.length,gates.length*2);
+    const first=game.enemies[0],second=game.enemies[gates.length];
+    assert.ok(Math.hypot(first.x-second.x,first.y-second.y)>2);
+  }
+});
+
 test('the wave gap consumes 150 simulation ticks and clearing a wave pays no bonus',()=>{
   const g=prepare();
   command(g,0,{op:'wave'});
@@ -697,7 +712,7 @@ test('campaign pauses after each cleared boss and retries from the last checkpoi
   const game=prepare();
   const finish=()=>{
     const starts=[];
-    for(let t=0;t<3500&&game.phase==='battle';t++){
+    for(let t=0;t<6500&&game.phase==='battle';t++){
       for(const enemy of game.enemies)enemy.hp=0;
       step(game,undefined,starts);
     }

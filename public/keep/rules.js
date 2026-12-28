@@ -158,7 +158,7 @@ export function waveRules(wave){
   const baseline=wave<=30?9+Math.ceil(wave*.82):34+Math.floor((wave-30)*.36);
   const perGate=boss?1:baseline+({Swarm:4,Tank:-2}[style]??0);
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,perGate,
-    count:final?1:perGate*gates.length,spawnInterval:Math.max(3,6-Math.floor((wave-1)/8))};
+    count:final?1:perGate*gates.length,spawnInterval:Math.max(8,10-Math.floor((wave-1)/8))};
 }
 export function enemyStats(enemy){
   return {
