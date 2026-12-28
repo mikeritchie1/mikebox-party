@@ -1,11 +1,13 @@
 import {routes} from './keep-routes.js';
-import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius} from '../public/keep/rules.js';
+import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
 
 const mapVersion=6;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
 
 export function newGame(){
-  return {mapVersion,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,wave:0,checkpoint:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,
+    godMode:false,infiniteGold:false,towerLimit:startingTowerLimit,builderSpeedLevel:1,
+    wave:0,checkpoint:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
 }
 
 function nearest(p,valid){
@@ -29,6 +31,14 @@ function nearest(p,valid){
 export function expandMap(game){
   game.speed??=1;
   game.maxLives??=castleLives;
+  game.towerLimit??=startingTowerLimit;
+  game.builderSpeedLevel??=1;
+  game.godMode??=false;
+  game.infiniteGold??=false;
+  if(game.nextWaveAt!=null){
+    game.nextWaveTick=game.tick+Math.max(0,Math.ceil((game.nextWaveAt-game.tick)/game.speed));
+    delete game.nextWaveAt;
+  }
   if(game.mapVersion>=mapVersion)return;
   const oldCoordinates=(game.mapVersion??0)<5;
   if(oldCoordinates){
@@ -107,7 +117,7 @@ export function expandMap(game){
     game.phase=game.wave>=waveCount?'won':game.wave%checkpointSize===0?'prepare':'battle';
     delete game.wait;
   }
-  if(game.phase==='battle'&&game.wave%checkpointSize!==0&&!game.waves.some(stream=>stream.wave===game.wave&&stream.remaining)){
+  if(game.phase==='battle'&&game.nextWaveTick==null&&game.wave%checkpointSize!==0&&!game.waves.some(stream=>stream.wave===game.wave&&stream.remaining)){
     scheduleWave(game);
   }
   game.mapVersion=mapVersion;
@@ -117,6 +127,12 @@ function requireMove(condition,message){
   if(!condition)throw new Error(message);
 }
 
+function purchase(game,price){
+  const paid=goldPrice(game,price);
+  requireMove(game.gold>=paid,'Not enough gold.');
+  game.gold-=paid;
+  return paid;
+}
 const routeCache=new WeakMap();
 let airRoutes;
 function currentRoutes(game){
@@ -135,15 +151,15 @@ function place(g,builder,{type,x,y}){
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
     'Buildings need a 2 by 2 area entirely on raised grass.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
-  requireMove(g.gold>=plans[type].cost,'Not enough gold.');
+  requireMove(!tower||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Research more slots at the Hall of Works.');
   const site={x,y,type,level:1,ready:false,cooldown:0};
   if(tower){
     for(const enemy of g.enemies){
       requireMove(enemy.flying||(!withinFoundation(site,enemy)),'Leave a route for passing enemies.');
     }
-    routeCache.delete(g);
   }
-  g.gold-=plans[type].cost;
+  site.paid=purchase(g,plans[type].cost);
+  if(tower)routeCache.delete(g);
   g.buildings.push(site);
   if(builder.job!=null)(builder.queue??=[]).push(key(x,y));
   else{
@@ -168,7 +184,7 @@ function removeBuilding(g,building){
   }
 }
 
-export function command(g,id,action){
+export function command(g,id,action,events){
   const builder=g.builders.find(p=>p.id===id);
   requireMove(builder,'Join the world first.');
   if(action.op==='start'){
@@ -179,10 +195,9 @@ export function command(g,id,action){
   if(action.op==='retry'){
     requireMove(g.phase==='lost','The castle still stands.');
     g.lives=maxCastleLives(g);
-    g.gold+=120;
     for(const tower of g.buildings)tower.cooldown=0;
     g.wave=g.checkpoint;
-    delete g.nextWaveAt;
+    delete g.nextWaveTick;
     g.waves=[];
     g.enemies=[];
     g.shots=[];
@@ -200,17 +215,17 @@ export function command(g,id,action){
     beginWave(g,action.wave);
     return;
   }
+  if(action.op==='godMode'||action.op==='infiniteGold'){
+    const mode=action.op;
+    g[mode]=!g[mode];
+    return;
+  }
   requireMove(['prepare','battle'].includes(g.phase),'Start the game first.');
   const {x,y}=action;
   switch(action.op){
-    case 'speed': {
-      const formerSpeed=g.speed;
+    case 'speed':
       g.speed=g.speed%3+1;
-      if(g.nextWaveAt!=null){
-        g.nextWaveAt=g.tick+Math.ceil((g.nextWaveAt-g.tick)*g.speed/formerSpeed);
-      }
       break;
-    }
     case 'wave':
       requireMove(g.phase==='prepare','The current set of waves is still running.');
       requireMove(g.wave<waveCount,'The campaign is complete.');
@@ -226,11 +241,21 @@ export function command(g,id,action){
       place(g,builder,action);
       break;
     case 'upgradeCastle': {
-      const cost=castleLifeCost(g);
-      requireMove(g.gold>=cost,'Not enough gold to reinforce the castle.');
-      g.gold-=cost;
+      purchase(g,castleLifeCost(g));
       g.maxLives=maxCastleLives(g)+1;
       g.lives++;
+      break;
+    }
+    case 'research': {
+      requireMove(g.buildings.some(b=>b.type==='works'&&b.ready&&b.x===x&&b.y===y),'Choose a completed Hall of Works.');
+      if(action.tech==='capacity'){
+        purchase(g,towerLimitCost(g));
+        g.towerLimit=towerLimit(g)+10;
+      }else{
+        requireMove(action.tech==='builderSpeed'&&builderSpeedCost(g)!=null,'This research is already complete.');
+        purchase(g,builderSpeedCost(g));
+        g.builderSpeedLevel=builderSpeedLevel(g)+1;
+      }
       break;
     }
     case 'upgrade':
@@ -238,15 +263,17 @@ export function command(g,id,action){
       const b=g.buildings.find(item=>item.x===x&&item.y===y);
       requireMove(b?.ready,'Choose a completed structure.');
       if(action.op==='sell'){
-        g.gold+=Math.floor(plans[b.type].cost*.7);
+        const gold=sellRefund(b);
+        g.gold+=gold;
+        events?.push({type:'sale',...center(b),gold});
         removeBuilding(g,b);
       }else{
-        requireMove(b.level<maxLevel(b.type)&&g.gold>=upgradeCost(b),'Check your gold and upgrade level.');
+        requireMove(b.level<maxLevel(b.type),'This structure is already fully upgraded.');
         if(b.type==='aura'){
           requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage or speed aura.');
-          b.aura=action.aura;
         }
-        g.gold-=upgradeCost(b);
+        purchase(g,upgradeCost(b));
+        if(b.type==='aura')b.aura=action.aura;
         b.level++;
       }
       break;
@@ -259,31 +286,31 @@ function beginWave(g,wave=g.wave+1){
   g.phase='battle';
   g.wave=wave;
   g.lineup=waveRules(wave);
-  delete g.nextWaveAt;
+  delete g.nextWaveTick;
   g.waves.push({id:g.nextId++,wave,remaining:g.lineup.count,spawnIn:0,gate:0});
 }
 
 function scheduleWave(g){
-  g.nextWaveAt=g.tick+waveGapSeconds*ticksPerSecond*g.speed;
+  g.nextWaveTick=g.tick+waveGapSeconds*ticksPerSecond;
 }
 
 function spawn(g,stream){
   const {wave}=stream;
   const {kind,boss,style,flying,immune,spawnInterval}=waveRules(wave);
-  const healthScale=boss?15:({Swarm:.65,Tank:1.65,Haste:.86}[style]??1);
-  // Eight simultaneous lanes make the first few waves a much larger opening.
-  const openingScale=Math.min(1,.28+wave*.14);
-  const hp=Math.round((24+wave*2)*1.095**(wave-1)*healthScale*openingScale);
   const tier=Math.floor((wave-1)/10);
+  const healthScale=(boss?17:({Swarm:.65,Tank:1.65,Haste:.86}[style]??1))*(1+tier*.16);
+  // Eight simultaneous lanes make the first few waves a much larger opening.
+  const openingScale=Math.min(1,.30+wave*.14);
+  const hp=Math.round((24+wave*2)*1.106**(wave-1)*healthScale*openingScale);
   const count=Math.min(gates.length,stream.remaining);
   stream.gate??=0;
   for(let i=0;i<count;i++){
     const [x,y]=gates[stream.gate];
     g.enemies.push({id:g.nextId++,waveId:stream.id,kind,x,y,to:{x,y},hp,max:hp,slow:0,
       boss,flying,immune,attackDamage:1,
-      speed:enemyStats({kind}).speed*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1)),
-      armor:boss?40:5+tier*8+(style==='Tank'?9:0),
-      magicResistance:boss?35:4+tier*6});
+      speed:enemyStats({kind}).speed*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+(wave-1)*.006),
+      armor:boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0),
+      magicResistance:boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6});
     stream.gate=(stream.gate+1)%gates.length;
   }
   stream.remaining-=count;
@@ -380,9 +407,9 @@ function fight(g,sounds,events,auras){
     return false;
   });
   g.shots.push(...ricochets);
+  const gold=5+g.buildings.reduce((bonus,b)=>bonus+(b.ready&&b.type==='mine'?b.level:0),0);
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
-    const gold=5;
     events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss,gold});
     g.gold+=gold;
     return false;
@@ -403,7 +430,7 @@ export function step(g,sounds,events){
   for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown-=fireRate(towerAuras(tower,auras));
   for(const builder of g.builders){
     if(builder.to){
-      if(!advance(builder,builderStats.speed))continue;
+      if(!advance(builder,builderSpeed(g)))continue;
       delete builder.to;
       if(builder.job!=null){
         g.buildings.find(b=>key(b.x,b.y)===builder.job).startedAt=g.tick;
@@ -425,7 +452,7 @@ export function step(g,sounds,events){
     }
   }
   if(g.phase!=='battle')return;
-  if(g.nextWaveAt!=null&&g.tick>=g.nextWaveAt){
+  if(g.nextWaveTick!=null&&g.tick>=g.nextWaveTick){
     beginWave(g);
     events?.push({type:'waveStart',wave:g.wave});
   }
@@ -455,8 +482,8 @@ export function step(g,sounds,events){
     if(enemy.slow>0)enemy.slow--;
     if(arrived){
       enemy.arrived=true;
-      g.lives--;
-      events?.push({type:'lifeLost',x:enemy.x,y:enemy.y,flying:enemy.flying});
+      if(!g.godMode)g.lives--;
+      events?.push({type:g.godMode?'escape':'lifeLost',x:enemy.x,y:enemy.y,flying:enemy.flying});
       if(!g.lives){g.phase='lost';break;}
     }
   }
@@ -467,7 +494,6 @@ export function step(g,sounds,events){
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;
     events?.push({type:'waveComplete',wave:stream.wave});
-    g.gold+=60+g.buildings.reduce((n,b)=>n+(b.ready&&b.type==='mine'?35*b.level:0),0);
     return false;
   });
   if(!g.waves.length&&!g.enemies.length&&g.wave%checkpointSize===0){

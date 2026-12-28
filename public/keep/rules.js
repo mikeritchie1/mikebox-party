@@ -3,6 +3,13 @@ export const castleLives=30;
 export const maxCastleLives=game=>game.maxLives??castleLives;
 export const castleLifeCost=game=>120+60*(maxCastleLives(game)-castleLives);
 export const startingGold=660;
+export const startingTowerLimit=20;
+export const towerLimit=game=>game.towerLimit??startingTowerLimit;
+export const towerLimitCost=game=>140+90*((towerLimit(game)-startingTowerLimit)/10);
+export const builderSpeedLevel=game=>game.builderSpeedLevel??1;
+export const builderSpeedCost=game=>[130,210][builderSpeedLevel(game)-1];
+export const builderSpeed=game=>[builderStats.speed,.78,1.08][builderSpeedLevel(game)-1];
+export const goldPrice=(game,price)=>game.infiniteGold?0:price;
 export const approachNames=['West','East','North','South'];
 export const maxBuilders=8;
 const approaches=[
@@ -29,8 +36,9 @@ export const plans={
   sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
   aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage or attack-speed aura.'},
-  mine:{name:'Gold mine',cost:100,info:'+35 gold per level each wave'},
-  forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'}
+  mine:{name:'Gold mine',cost:100,info:'+1 gold per level for each enemy defeated'},
+  forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'},
+  works:{name:'Hall of Works',cost:120,info:'Research a higher tower limit and faster builder movement.'}
 };
 export const auraTypes={
   damage:{name:'Damage aura',bonus:.20,color:0x54baff},
@@ -45,13 +53,15 @@ export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
+export const usedTowerSlots=game=>game.buildings.filter(b=>isTower(b.type)).length;
 export const buildable=b=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>foundationTile(b.type,p.x,p.y));
 export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
   point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
-export const maxLevel=type=>type==='aura'?2:plans[type].range?3:4;
+export const maxLevel=type=>type==='works'?1:type==='aura'?2:plans[type].range?3:4;
+export const sellRefund=b=>Math.floor((b.paid??plans[b.type].cost)*.7);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&b.ready&&Object.hasOwn(auraTypes,b.aura));
 export function towerAuras(tower,auras){
@@ -103,7 +113,7 @@ export function waveRules(wave){
   const boss=wave%checkpointSize===0, flying=wave%7===0, immune=wave%10===5;
   const style=['Standard','Standard','Swarm','Tank','Haste'][wave%5];
   const tags=[name,boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  const perGate=boss?1:9+Math.ceil(wave*.65)+({Swarm:4,Tank:-2}[style]??0);
+  const perGate=boss?1:9+Math.ceil(wave*.82)+({Swarm:4,Tank:-2}[style]??0);
   return {theme,kind,boss,flying,flyer:flying?kind:null,immune,style,tags,perGate,
     count:perGate*gates.length,spawnInterval:Math.max(3,6-Math.floor((wave-1)/8))};
 }

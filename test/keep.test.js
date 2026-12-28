@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius} from '../public/keep/rules.js';
+import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -255,7 +255,7 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   assert.equal(game.gold,startingGold);
   upgrade(damage,'damage');
   upgrade(speed,'speed');
-  assert.throws(()=>upgrade(speed,'damage'),/upgrade level/);
+  assert.throws(()=>upgrade(speed,'damage'),/fully upgraded/);
   const inRange=towerStats(sniper,game.buildings);
   assert.equal(inRange.damage,Math.round(base.damage*1.2));
   assert.equal(inRange.attacksPerSecond,base.attacksPerSecond*1.25);
@@ -330,7 +330,7 @@ test('each altar reserves a centered three by three patch entirely inside its la
   assert.equal(game.buildings.length,0);
 });
 
-test('the next wave starts 15 seconds after the last spawn and pays the cleared wave once',()=>{
+test('the wave gap consumes 150 simulation ticks and clearing a wave pays no bonus',()=>{
   const g=prepare();
   command(g,0,{op:'wave'});
   step(g);
@@ -339,12 +339,16 @@ test('the next wave starts 15 seconds after the last spawn and pays the cleared 
   assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
   while(g.waves[0].remaining)step(g);
   assert.equal(g.enemies.length,waveRules(1).count);
-  assert.equal(g.nextWaveAt-g.tick,150);
+  assert.equal(g.nextWaveTick-g.tick,150);
   command(g,0,{op:'speed'});
-  assert.equal(g.nextWaveAt-g.tick,300);
-  ticks(g,299);
+  assert.equal(g.nextWaveTick-g.tick,150);
+  for(let i=0;i<74;i++)advanceFrame(g);
+  assert.equal(g.nextWaveTick-g.tick,2);
+  command(g,0,{op:'speed'});
+  assert.equal(g.speed,3);
+  assert.equal(g.nextWaveTick-g.tick,2);
   assert.equal(g.wave,1);
-  step(g);
+  advanceFrame(g);
   assert.ok(g.enemies.includes(first));
   assert.deepEqual(g.waves.map(w=>w.wave),[1,2]);
   assert.equal(g.enemies.filter(e=>e.kind==='hen').length,gates.length);
@@ -352,10 +356,108 @@ test('the next wave starts 15 seconds after the last spawn and pays the cleared 
   for(const enemy of sheep)enemy.hp=0;
   const events=[];
   step(g,undefined,events);
-  assert.equal(g.gold,startingGold+5*sheep.length+60);
+  assert.equal(g.gold,startingGold+5*sheep.length);
   assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
   step(g);
-  assert.equal(g.gold,startingGold+5*sheep.length+60);
+  assert.equal(g.gold,startingGold+5*sheep.length);
+  const legacy=prepare();
+  legacy.tick=400;
+  legacy.speed=3;
+  legacy.nextWaveAt=700;
+  expandMap(legacy);
+  assert.equal(legacy.nextWaveTick,500);
+  assert.equal(legacy.nextWaveAt,undefined);
+});
+
+test('guarded arrivals, a loss and a retry do not add gold',()=>{
+  const game=prepare();
+  const invader={id:100,x:cx+1.6,y:cy,kind:'sheep',hp:10};
+  game.wave=1;
+  game.phase='battle';
+  game.lives=1;
+  game.enemies=[invader];
+  const events=[];
+  assert.equal(game.godMode,false);
+  command(game,0,{op:'godMode'});
+  step(game,undefined,events);
+  assert.equal(game.lives,1);
+  assert.equal(game.enemies.length,0);
+  assert.equal(events[0].type,'escape');
+  command(game,0,{op:'godMode'});
+  game.enemies=[{...invader,id:101,x:cx+1.6,arrived:false}];
+  step(game,undefined,events);
+  assert.equal(game.phase,'lost');
+  assert.equal(game.gold,startingGold);
+  command(game,0,{op:'retry'});
+  assert.equal(game.gold,startingGold);
+});
+
+test('infinite gold makes purchases free and selling returns only paid gold',()=>{
+  const game=prepare(),events=[];
+  const ordinary={x:cx+4,y:cy},free={x:cx+6,y:cy};
+  command(game,0,{op:'build',type:'bolt',...ordinary});
+  assert.equal(game.infiniteGold,false);
+  command(game,0,{op:'infiniteGold'});
+  command(game,0,{op:'build',type:'bolt',...free});
+  ticks(game,100);
+  command(game,0,{op:'upgrade',...free});
+  command(game,0,{op:'upgradeCastle'});
+  assert.equal(game.gold,startingGold-55);
+  command(game,0,{op:'infiniteGold'});
+  command(game,0,{op:'sell',...free},events);
+  command(game,0,{op:'sell',...ordinary},events);
+  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:38}]);
+  assert.equal(game.gold,startingGold-55+38);
+});
+
+test('the Hall of Works raises the shared tower limit and builder speed',()=>{
+  const game=prepare();
+  const hall={type:'works',x:cx+15,y:cy+11};
+  const research=tech=>command(game,0,{op:'research',...hall,tech});
+  assert.equal(game.towerLimit,20);
+  assert.throws(()=>research('capacity'),/completed Hall/);
+  command(game,0,{op:'build',...hall});
+  assert.throws(()=>research('builderSpeed'),/completed Hall/);
+  ticks(game,140);
+  assert.ok(game.buildings[0].ready);
+  const towers=[];
+  for(let y=cy-10;y<cy+10;y+=2)for(let x=cx-10;x<cx+10;x+=2){
+    const site={type:'bolt',x,y};
+    if(buildable(site))towers.push(site);
+  }
+  game.buildings.push(...towers.slice(0,20));
+  assert.equal(usedTowerSlots(game),20);
+  assert.throws(()=>command(game,0,{op:'build',...towers[20]}),/Tower limit reached/);
+  const expansion=towerLimitCost(game);
+  research('capacity');
+  assert.equal(game.towerLimit,30);
+  assert.ok(towerLimitCost(game)>expansion);
+  command(game,0,{op:'build',...towers[20]});
+  assert.equal(usedTowerSlots(game),21);
+  const firstSpeed=builderSpeed(game);
+  const firstCost=builderSpeedCost(game);
+  research('builderSpeed');
+  const secondSpeed=builderSpeed(game),secondCost=builderSpeedCost(game);
+  research('builderSpeed');
+  assert.ok(firstSpeed<secondSpeed&&secondSpeed<builderSpeed(game));
+  assert.equal(game.builderSpeedLevel,3);
+  const builder=game.builders[0],before={x:builder.x,y:builder.y};
+  step(game);
+  assert.ok(Math.abs(Math.hypot(builder.x-before.x,builder.y-before.y)-builderSpeed(game))<1e-8);
+  assert.equal(game.gold,startingGold-120-expansion-55-firstCost-secondCost);
+  assert.throws(()=>research('builderSpeed'),/already complete/);
+});
+
+test('completed gold mines increase kill bounties without paying separately for waves',()=>{
+  const game=prepare();
+  game.phase='battle';
+  game.wave=1;
+  game.buildings=[{type:'mine',level:2,ready:true},{type:'mine',level:1,ready:false}];
+  game.enemies=[{id:100,x:cx+6,y:cy,kind:'sheep',hp:0}];
+  const events=[];
+  step(game,undefined,events);
+  assert.equal(events.find(event=>event.type==='death').gold,7);
+  assert.equal(game.gold,startingGold+7);
 });
 
 test('campaign pauses after each cleared boss and retries from the last checkpoint',()=>{
@@ -452,7 +554,7 @@ test('v5 worlds retain their progress and receive credit for legacy fourth tower
   assert.equal(game.checkpoint,10);
   assert.equal(tower.level,3);
   assert.equal(game.gold,startingGold+upgradeCost(tower));
-  assert.throws(()=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y}),/upgrade level/);
+  assert.throws(()=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y}),/fully upgraded/);
   command(game,0,{op:'wave'});
   assert.equal(game.wave,11);
 });

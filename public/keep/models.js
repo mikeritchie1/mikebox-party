@@ -123,7 +123,7 @@ export function group(parent,x=0,y=0,z=0){
 }
 function part(parent,geometry,color,x,y,z,w,h,d){
   const cloth=geometry===wingSkin||geometry===mantle||geometry===flag;
-  const map=geometry===roof||[0xbd3e21,0xe45828].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
+  const map=geometry===roof||[0xbd3e21,0xe45828,0x237369,0x2a8877].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
     [wood,leather,oak,walnut].includes(color)?(w>h&&geometry!==bow?plank:timber):geometry===rock||geometry===leafCluster?masonry:patina;
   const id=map.id+'-'+color+'-'+cloth;
   if(!materials.has(id)){
@@ -776,10 +776,36 @@ export function building(type,level=1,aura){
     gem(root,0xff8124,0,.18,.46,.17,.21,.08);
     for(let i=0;i<4;i++)box(root,iron,i*.09-.136,.17,.54,.024,.33,.03);
     gem(root,0xff8124,.23,1.36,-.16,.1,.056);
+  }else if(type==='works'){
+    box(root,slate,0,.06,0,1.04,.12,1.02);
+    box(root,stone,0,.40,0,.87,.68,.82);
+    box(root,walnut,0,.68,0,.96,.12,.90);
+    for(const side of [-1,1]){
+      for(const z of [-.41,.41])box(root,oak,side*.39,.42,z,.115,.68,.114);
+      for(let i=0;i<5;i++){
+        box(root,i%2?0x237369:0x2a8877,side*(.062+i*.105),1.05-i*.079,0,.19,.09,1.03).rotation.z=-side*.59;
+      }
+      box(root,trim,side*.34,.48,.431,.203,.235,.055);
+      box(root,0x234857,side*.34,.48,.46,.14,.178,.024);
+      box(root,brass,side*.34,.48,.477,.016,.164,.018);
+      drum(root,brass,side*.23,.28,.527,.049,.11);
+      gem(root,0xffdc7a,side*.23,.334,.527,.037,.066);
+    }
+    arch(root,.19,.52,.444);
+    box(root,walnut,0,.338,.446,.294,.456,.055);
+    gem(root,brass,.103,.341,.48,.025);
+    box(root,oak,0,1.085,0,.082,.081,1.11);
+    box(root,wood,-.23,.94,-.14,.168,.49,.161);
+    box(root,trim,-.23,1.19,-.16,.202,.085,.194);
+    box(root,oak,.30,.208,.62,.399,.075,.242);
+    for(const x of [.147,.455])box(root,wood,x,.116,.62,.055,.181,.066);
+    box(root,0xdce5b8,.265,.252,.626,.226,.022,.144).rotation.y=-.19;
+    beam(root,trim,[.179,.263,.565],[.156,.263,.69],.018);
+    beam(root,trim,[.374,.263,.558],[.350,.263,.692],.018);
   }else if(type==='glaive'||type==='sniper')mannedTower(root,type,level);
   else if(type==='aura')auraTower(root,aura);
   else turret(root,type,level);
-  if(type==='mine'||type==='forge')batchDetails(root);
+  if(type==='mine'||type==='forge'||type==='works')batchDetails(root);
   return root;
 }
 

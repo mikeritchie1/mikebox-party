@@ -34,6 +34,8 @@
     <span id="team"></span>
     <b id="lives"></b><button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button><b id="countdown" hidden></b><b id="coins"></b>
     <button id="music"></button><button id="effects"></button>
+    <button id="god-mode" aria-pressed="false" title="Prevent the castle from losing lives">God mode</button>
+    <button id="infinite-gold" aria-pressed="false" title="Make construction and upgrades free">Infinite gold</button>
     <button id="speed" hidden>▶▶ 1×</button>
     <button id="start" class="gold"></button>
   </header>
@@ -45,12 +47,11 @@
       <button id="builder" aria-pressed="false" aria-label="Select builder" title="Select builder"><img class="portrait" src="portraits/builder.webp" alt=""></button>
       <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
     </div>
-    <div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
     <div id="lobby" class="panel">
       <h2 id="heading"></h2><div id="roster"></div>
       <p id="details"></p>
       <button id="begin" class="gold"></button>
-      <p><a href="audio/credits.txt" target="_blank" rel="noopener">Audio credits</a></p>
+      <p id="audio-credits"><a href="audio/credits.txt" target="_blank" rel="noopener">Audio credits</a></p>
     </div>
   </div>
   <footer>
@@ -58,7 +59,7 @@
       <button id="tab-towers" aria-pressed="true">Towers</button>
       <button id="tab-buildings" aria-pressed="false">Buildings</button>
     </div>
-    <div id="build-tools"><div id="tools"></div><small id="tip"></small></div>
+    <div id="build-tools"><div id="tools"></div><div id="build-caption"><small id="tip"></small><small id="tower-count"></small></div></div>
     <div id="build-actions"><button id="cancel-build">Cancel</button><button id="confirm-build" class="gold">Build</button></div>
   </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>

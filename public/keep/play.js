@@ -1,5 +1,5 @@
 import {cue,inWorld} from './audio.js';
-import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius} from './rules.js';
+import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 
 const $=id=>document.getElementById(id);
@@ -185,8 +185,10 @@ $('wave').onclick=()=>{
 };
 $('speed').onclick=()=>order('speed');
 $('start').onclick=()=>order('wave');
-$('plus').onclick=()=>zoom(1.35);
-$('minus').onclick=()=>zoom(1/1.35);
+$('god-mode').onclick=()=>order('godMode');
+$('infinite-gold').onclick=()=>order('infiniteGold');
+
+const costLabel=(game,price)=>game.infiniteGold?'Free':price+' gold';
 
 function buildButton(){
   const {spot,type}=selection;
@@ -195,7 +197,8 @@ function buildButton(){
   if(!spot)return;
   const game=world.game;
   button.disabled=selection.finishing||!buildable({...spot,type})||game.buildings.some(b=>overlaps(b,spot))||
-    game.gold<plans[type].cost||(isTower(type)&&game.enemies.some(e=>!e.flying&&withinFoundation(spot,e)));
+    game.gold<goldPrice(game,plans[type].cost)||(isTower(type)&&(
+      usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
 }
 function confirmBuild(){
   if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot);
@@ -270,11 +273,16 @@ function tools(){
   if(selected&&!b)selection={};
   if(b)selection.structure=b;
   const castle=Boolean(selection.castle),inspecting=Boolean(b)||castle;
+  const used=usedTowerSlots(g),capacity=towerLimit(g),atCapacity=used>=capacity;
+  $('tower-count').textContent='Towers '+used+'/'+capacity;
+  $('tower-count').classList.toggle('limit-reached',atCapacity);
   $('build-tabs').hidden=inspecting;
   for(const [name,control] of buildTabs)control.setAttribute('aria-pressed',tab===name);
   const lifeCost=castleLifeCost(g);
-  const canReinforce=castle&&['prepare','battle'].includes(g.phase)&&g.gold>=lifeCost;
-  const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,b?.startedAt,g.phase,castle,castle&&lifeCost,canReinforce]);
+  const speedLevel=builderSpeedLevel(g);
+  const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,b?.startedAt,g.phase,castle,
+    castle&&lifeCost,castle&&g.gold>=lifeCost,b&&g.gold>=upgradeCost(b),atCapacity,g.infiniteGold,
+    b?.type==='works'&&[capacity,speedLevel,g.gold>=towerLimitCost(g),g.gold>=builderSpeedCost(g)]]);
   if(toolsKey===key)return;
   toolsKey=key;
   const bar=$('tools');
@@ -294,32 +302,74 @@ function tools(){
     title.textContent=text;
     bar.append(title);
   }
+  function describe(text){
+    selection.upgradeInfo=text;
+    $('tip').textContent=text;
+  }
+  function upgradeCard(icon,name,price,description,action){
+    const enabled=['prepare','battle'].includes(g.phase)&&g.gold>=goldPrice(g,price);
+    const card=button('',()=>{
+      describe(description);
+      if(enabled)action();
+    });
+    card.className='upgrade-card';
+    card.title=description;
+    card.setAttribute('aria-disabled',!enabled);
+    card.onmouseenter=card.onfocus=()=>describe(description);
+    const cost=document.createElement('small');
+    cost.textContent=costLabel(g,price);
+    card.append(portrait('upgrade-'+icon),name,cost);
+  }
   if(castle){
+    const description='Adds one current and maximum life, including one more on checkpoint and retry refills.';
     toolTitle('Castle');
-    const reinforce=button('+1 max life · '+lifeCost+' gold',()=>order('upgradeCastle'));
-    reinforce.classList.add('gold');
-    reinforce.disabled=!canReinforce;
+    upgradeCard('life','Castle vitality',lifeCost,description,()=>order('upgradeCastle'));
     button('Close',clear);
-    $('tip').textContent='Adds one life now and increases every checkpoint and retry refill.';
+    $('tip').textContent=selection.upgradeInfo??description;
     return;
   }
   if(b){
     const pos={x:b.x,y:b.y};
     toolTitle((auraTypes[b.aura]?.name??plans[b.type].name)+' · Lv '+b.level);
     if(b.ready){
-      if(b.level<maxLevel(b.type)){
+      if(b.type==='works'){
+        upgradeCard('capacity','Tower capacity',towerLimitCost(g),'Adds 10 tower slots to your world.',
+          ()=>order('research',{...pos,tech:'capacity'}));
+        const next=speedLevel+1;
+        if(next<=3){
+          upgradeCard('builder-speed-'+next,'Builder speed '+next,builderSpeedCost(g),
+            'Increases all builders’ movement speed to '+(builderSpeed({...g,builderSpeedLevel:next})*ticksPerSecond).toFixed(1)+' tiles per second.',
+            ()=>order('research',{...pos,tech:'builderSpeed'}));
+        }
+      }else if(b.level<maxLevel(b.type)){
         if(b.type==='aura'){
           for(const [aura,effect] of Object.entries(auraTypes)){
-            const label=effect.name+' · '+upgradeCost(b);
-            const upgrade=button(label,()=>order('upgrade',{...pos,aura}));
-            upgrade.classList.add('aura-'+aura);
+            const stat=aura==='damage'?'damage':'attack speed';
+            upgradeCard('aura-'+aura,effect.name,upgradeCost(b),
+              'Nearby towers gain '+Math.round(effect.bonus*100)+'% '+stat+'.',()=>order('upgrade',{...pos,aura}));
           }
-        }else button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
+        }else{
+          const next=b.level+1;
+          const effects={
+            frost:'Increases damage and range, and widens the splash slow to '+frostSlowRadius(next).toFixed(2)+' tiles.',
+            glaive:'Increases damage and range, and adds a ricochet.',
+            mine:'Adds one more gold per enemy defeated.',
+            forge:'Adds 15% tower damage and 5 percentage points of critical hit chance.'
+          };
+          upgradeCard(b.type+'-'+next,'Level '+next,upgradeCost(b),
+            effects[b.type]??'Increases this tower’s damage and range.',()=>order('upgrade',pos));
+        }
       }
-      button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos,()=>cueAt('sell',center(pos))));
+      const refund=sellRefund(b);
+      const sell=button('',()=>order('sell',pos));
+      sell.className='refund-card';
+      sell.title='Sell for '+refund+' gold';
+      sell.setAttribute('aria-label',sell.title);
+      sell.append(portrait('upgrade-sale'));
+      sell.onmouseenter=sell.onfocus=()=>describe(sell.title);
     }
     button('Close',clear);
-    $('tip').textContent=b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way';
+    $('tip').textContent=selection.upgradeInfo??(b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way');
     return;
   }
   for(const [type,plan] of Object.entries(plans)){
@@ -334,13 +384,14 @@ function tools(){
     item.classList.toggle('active',selection.type===type);
     const icon=portrait(type);
     const price=document.createElement('small');
-    price.textContent='● '+plan.cost;
+    price.textContent=g.infiniteGold?'Free':'● '+plan.cost;
     item.append(icon,plan.name,price);
     item.title=plan.info;
   }
   bar.dataset.palette=tab;
   bar.scrollLeft=paletteScroll[tab];
-  $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 on '+
+  $('tip').textContent=selection.type&&isTower(selection.type)&&atCapacity?'Tower limit reached. Research more slots at the Hall of Works.':
+    selection.type?plans[selection.type].info+' · 2×2 on '+
     (isTower(selection.type)?'dirt paths':'raised grass')+' · Shift-click to keep placing':
     'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
 }
@@ -363,7 +414,7 @@ function details(){
   if(panel.hidden)return;
   let rows;
   if(selection.castle){
-    rows=[['Lives remaining',game.lives+' / '+maxCastleLives(game)],['Next life upgrade',castleLifeCost(game)+' gold']];
+    rows=[['Lives remaining',game.lives+' / '+maxCastleLives(game)],['Next life upgrade',costLabel(game,castleLifeCost(game))]];
   }else if(tower&&plans[tower.type].range){
     const effects=towerAuras(tower,activeAuras(game.buildings));
     const s=towerStats(tower,game.buildings,effects);
@@ -383,12 +434,15 @@ function details(){
     const aura=auraTypes[tower.aura];
     rows=[['Level',tower.level],['Aura radius',plans.aura.auraRadius.toFixed(1)],
       ['Effect',aura?'+'+Math.round(aura.bonus*100)+'% '+(tower.aura==='damage'?'damage':'attack speed'):'Choose an upgrade']];
+  }else if(tower?.type==='works'){
+    rows=[['Tower capacity',towerLimit(game)],['Builder speed level',builderSpeedLevel(game)],
+      ['Builder speed',(builderSpeed(game)*ticksPerSecond).toFixed(1)+'/s']];
   }else if(tower){
     rows=[['Level',tower.level]];
   }else{
     const s=builder?builderStats:enemyStats(enemy);
     rows=[['Health',builder?s.health+' / '+s.health:enemy.hp+' / '+enemy.max],['Attack damage',s.attackDamage],
-      ['Movement speed',(s.speed*10*(enemy?.slow>0&&!enemy.immune ? .5 : 1)).toFixed(2)+'/s'],
+      ['Movement speed',((builder?builderSpeed(game):s.speed)*ticksPerSecond*(enemy?.slow>0&&!enemy.immune ? .5 : 1)).toFixed(2)+'/s'],
       ['Armor',s.armor+'%'],['Magic resistance',s.magicResistance+'%']];
     if(enemy?.flying||enemy?.immune)rows.push(['Traits',[enemy.flying&&'Flying',enemy.immune&&'Immune'].filter(Boolean).join(', ')]);
   }
@@ -419,6 +473,8 @@ function battleUpdate(event){
   playBattleEffect(event);
   if(event.type==='damage')return;
   if(event.type==='death')return cueAt('splat',event);
+  if(event.type==='sale')return cueAt('sell',event);
+  if(event.type==='escape')return cueAt('poof',event);
   if(event.type==='collapse')cueAt('cannon-hit',event);
   if(event.type==='lifeLost'){
     cueAt('poof',event);
@@ -457,8 +513,10 @@ socket.on('world',message=>{
   $('game').hidden=false;
   $('name').textContent=world.name;
   $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[world.self%approachNames.length];
-  $('coins').textContent='● '+g.gold;
+  $('coins').textContent=g.infiniteGold?'● ∞':'● '+g.gold;
   $('lives').textContent='♥ '+g.lives+'/'+maxCastleLives(g);
+  $('god-mode').setAttribute('aria-pressed',g.godMode===true);
+  $('infinite-gold').setAttribute('aria-pressed',g.infiniteGold===true);
   const nextWave=g.phase==='prepare';
   const wave=nextWave?waveRules(g.wave+1):g.lineup;
   const active=g.waves.map(s=>s.wave);
@@ -468,8 +526,8 @@ socket.on('world',message=>{
   $('wave').disabled=g.phase==='lobby'||g.phase==='battle';
   if(g.phase==='battle'&&$('waves').open)$('waves').close();
   if(g.phase==='won')$('wave').textContent='Victory · '+waveCount+' waves';
-  $('countdown').hidden=g.phase!=='battle'||g.nextWaveAt==null;
-  if(!$('countdown').hidden)$('countdown').textContent='Next in '+Math.ceil((g.nextWaveAt-g.tick)/(ticksPerSecond*g.speed))+'s';
+  $('countdown').hidden=g.phase!=='battle'||g.nextWaveTick==null;
+  if(!$('countdown').hidden)$('countdown').textContent='Next in '+Math.ceil((g.nextWaveTick-g.tick)/ticksPerSecond)+'s';
   const speed=$('speed');
   speed.hidden=['lobby','lost','won'].includes(g.phase);
   speed.textContent='▶▶ '+g.speed+'×';
@@ -481,7 +539,8 @@ socket.on('world',message=>{
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
   $('roster').textContent=g.builders.map(b=>b.name+' ('+approachNames[b.id%approachNames.length]+
     (online.includes(b.id)?')':', away)')).join(' · ');
-  $('details').textContent=g.phase==='lost'?'Regroup with your buildings, '+maxCastleLives(g)+' lives and 120 extra gold.':
+  $('audio-credits').hidden=g.phase==='lost';
+  $('details').textContent=g.phase==='lost'?'Regroup with your buildings and '+maxCastleLives(g)+' lives.':
     'Defend the castle together. Each enemy that gets through costs one life. Share the invite link to add builders anytime.';
   $('begin').textContent=g.phase==='lost'?'Retry from wave '+(g.checkpoint+1):'Start game';
   tools();

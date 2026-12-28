@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate} from './rules.js';
+import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 
@@ -212,12 +212,12 @@ function animateBlood(now){
   }
 }
 export function playBattleEffect(event){
-  if(event.type==='damage')return addFloatingText(event);
+  if(event.type==='damage'||event.type==='sale')return addFloatingText(event);
   if(event.type==='death'){
     addFloatingText(event);
     return addBlood(event);
   }
-  if(event.type!=='collapse'&&event.type!=='lifeLost')return;
+  if(event.type!=='collapse'&&event.type!=='lifeLost'&&event.type!=='escape')return;
   const collapse=event.type==='collapse';
   const root=group(scene,event.x,event.flying?flightHeight:elevation(event.x,event.y),event.y);
   if(collapse)root.position.y=Math.max(...footprint({x:event.x-.5,y:event.y-.5}).map(p=>elevation(p.x,p.y)));
@@ -657,7 +657,7 @@ export function draw(world,selection,pointer,previous,fraction){
       circle(x,y,baseHeight(focus),plans.aura.auraRadius,'#'+color);
     }
     const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
-      !(isTower(type)&&game.enemies.some(e=>!e.flying&&withinFoundation(focus,e)));
+      !(isTower(type)&&(usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(focus,e))));
     if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
     else plotOutline(focus,'#ff5c54','#ff403d44');
     if(selection.type&&(free||selection.spot&&buildable(focus))){

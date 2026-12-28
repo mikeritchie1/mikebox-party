@@ -137,9 +137,10 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           target.emit('room-invitation',{gameId:'siegefall',worldId:world.id,worldName:world.name,name:sender.name});
           return reply({});
         }
-        command(session.world.game,session.clients.get(socket),data);
+        const events=[];
+        command(session.world.game,session.clients.get(socket),data,events);
         save(session);
-        const events=['wave','jumpWave'].includes(data.op)?[{type:'waveStart',wave:session.world.game.wave}]:[];
+        if(['wave','jumpWave'].includes(data.op))events.push({type:'waveStart',wave:session.world.game.wave});
         publish(session,[],events);
         reply({});
       }catch(error){
