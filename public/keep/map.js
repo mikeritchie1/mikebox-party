@@ -2,7 +2,7 @@ import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
-import {upgradeProgress} from './rules.js';
+import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle} from './rules.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -18,7 +18,7 @@ const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const objects=new Map();
-const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??(plans[b.type].range?b.level:1));
+const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??'')+':'+(isTower(b.type)?b.level:1);
 const raycaster=new T.Raycaster();
 let keep,obscured=new Set();
 function fade(model,active){
@@ -87,7 +87,8 @@ const smokeShape=new T.IcosahedronGeometry(1,2);
 const effects=[];
 const floatingText=[];
 const impacts=[];
-const impactColors={'bolt-hit':0xffd091,'cannon-hit':0xff7e3a,'frost-hit':0x8ffaff,'glaive-hit':0xffca64,'sniper-hit':0xffecab};
+const impactColors={'bolt-hit':0xffd091,'cannon-hit':0xff7e3a,'frost-hit':0x8ffaff,'glaive-hit':0xffca64,'sniper-hit':0xffecab,
+  'poison-hit':0x99f04b};
 const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_,i)=>{
   const a=Math.floor(i/2)*Math.PI/4,r=i%2?.6:.22;
   return new T.Vector3(Math.cos(a)*r,.22*Math.sin(a*2)*r,Math.sin(a)*r);
@@ -480,12 +481,19 @@ function addFloatingText(event){
   const px=sx(x),py=sy(y,h);
   if(screenWidth&&(px<-36||px>screenWidth+36||py<-24||py>screenHeight+42))return;
   const start=performance.now();
+  if(event.tower==='flame'||event.tower==='beam'){
+    const current=floatingText.find(item=>item.x===x&&item.y===y&&item.tower===event.tower&&start-item.start<300);
+    if(current){
+      current.text=String(Number(current.text)+event.amount);
+      return;
+    }
+  }
   const nearby=floatingText.filter(item=>item.x===x&&item.y===y&&start-item.start<260).length;
   const lane=nearby%6;
   const offset=lane%3===0?0:lane%3===1?-15:15;
   const lift=Math.floor(lane/3)*13;
   const color=damage?(event.critical?'#ff575b':'#fff'):'#ffd369';
-  floatingText.push({x,y,h,text,color,start,offset,lift,critical:event.critical});
+  floatingText.push({x,y,h,text,color,start,offset,lift,critical:event.critical,tower:event.tower});
   if(floatingText.length>128)floatingText.shift();
 }
 function drawFloatingText(now){
@@ -558,6 +566,10 @@ function projectile(type){
     box(root,0xffd679,-.22,0,0,.82,.032,.032);
     gem(root,0xfffac9,.18,0,0,.163,.042,.042);
     glow(root,0xffbc5f,.51,0).position.x=.1;
+  }else if(type==='poison'){
+    box(root,0xb7ef49,0,0,0,.63,.045,.045);
+    gem(root,0xdcff83,.26,0,0,.12,.078,.078);
+    glow(root,0x83e630,.61,.02);
   }else{
     gem(root,type==='cannon'?0x302c36:0x53eeff,0,0,0,.14);
     gem(root,type==='cannon'?0xff7321:0x96ffff,-.18,0,0,.16,.07,.07);
@@ -570,7 +582,8 @@ function projectile(type){
 }
 const auraShapes={
   damage:[new T.RingGeometry(1.02,1.17,48),new T.RingGeometry(1.06,1.12,48)],
-  speed:[new T.RingGeometry(1.15,1.29,12,1,0,Math.PI*.39),new T.RingGeometry(1.19,1.25,12,1,0,Math.PI*.39)]
+  speed:[new T.RingGeometry(1.15,1.29,12,1,0,Math.PI*.39),new T.RingGeometry(1.19,1.25,12,1,0,Math.PI*.39)],
+  precision:[new T.RingGeometry(1.27,1.46,4,1,0,Math.PI*.27),new T.RingGeometry(1.33,1.42,4,1,0,Math.PI*.27)]
 };
 const auraMaterials=Object.fromEntries(Object.entries(auraTypes).map(([name,{color}])=>[name,[
   new T.MeshBasicMaterial({color,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending}),
@@ -584,10 +597,93 @@ function auraMarker(type){
       const mesh=new T.Mesh(geometry,auraMaterials[type][index]);
       mesh.rotation.set(-Math.PI/2,0,i*Math.PI/2);
       mesh.renderOrder=index;
+      mesh.raycast=()=>{};
       marker.add(mesh);
     });
   }
   return marker;
+}
+const effectMaterial=(color,opacity)=>new T.MeshBasicMaterial({
+  color,transparent:true,opacity,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending
+});
+const flameMaterials=[effectMaterial(0xff3f11,.29),effectMaterial(0xff6917,.42),effectMaterial(0xffb640,.48)];
+for(const material of flameMaterials)material.blending=T.NormalBlending;
+const beamMaterials=[effectMaterial(0x43d5ff,.37),effectMaterial(0xb2faff,.85)];
+const poisonMaterial=effectMaterial(0x90e748,.35);
+const particlePose=new T.Object3D();
+const beamGeometry=new T.CylinderGeometry(1,1,1,8);
+const corrosionGeometry=new T.RingGeometry(.975,1,56);
+const corrosionMaterial=effectMaterial(0x49e7bf,.48);
+function beamEffect(){
+  const root=group();
+  for(const material of beamMaterials){
+    const beam=new T.Mesh(beamGeometry,material);
+    beam.rotation.z=Math.PI/2;
+    root.add(beam);
+  }
+  return root;
+}
+function flameEffect(){
+  const root=group();
+  for(const material of flameMaterials)root.add(particles(material,11));
+  return root;
+}
+function particles(material,count){
+  const mesh=new T.InstancedMesh(smokeShape,material,count);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.frustumCulled=false;
+  return mesh;
+}
+function drawTowerAttack(tower,game,previous,fraction,time){
+  if((tower.type!=='beam'&&tower.type!=='flame')||tower.targetId==null)return;
+  const target=game.enemies.find(enemy=>enemy.id===tower.targetId);
+  if(!target)return;
+  const origin=center(tower),h=baseHeight(tower)+1.39;
+  const heading=tower.angle??0;
+  const x=origin.x+.65*Math.cos(heading),y=origin.y+.65*Math.sin(heading);
+  if(tower.type==='flame'){
+    const reach=range(tower)-.65;
+    const fire=object('flame'+key(tower.x,tower.y),flameEffect);
+    fire.position.set(x,h,y);
+    fire.rotation.y=-heading;
+    fire.children.forEach((batch,color)=>{
+      for(let particle=0;particle<batch.count;particle++){
+        const i=3*particle+color;
+        const travel=(time*2.8+i*.618034)%1;
+        const spread=Math.tan(flameHalfAngle)*travel*reach;
+        const z=Math.sin(i*19.7+travel)*spread*.86;
+        const size=(.06+spread*.24)*(.8+.26*Math.sin(i*7));
+        particlePose.position.set(reach*travel,(target.flying?1.42:-.81)*travel+Math.cos(i*8.4)*size,z);
+        particlePose.scale.set(size*2.6,size,size);
+        particlePose.updateMatrix();
+        batch.setMatrixAt(particle,particlePose.matrix);
+      }
+      batch.instanceMatrix.needsUpdate=true;
+    });
+  }else{
+    const end=movingPosition(target,previous?.enemies.find(e=>e.id===target.id),fraction);
+    const from=new T.Vector3(x,h,y);
+    const to=new T.Vector3(end.x,(target.flying?flightHeight:0)+(target.boss ? .85 : .55),end.y);
+    const delta=to.clone().sub(from);
+    const beam=object('beam'+key(tower.x,tower.y),beamEffect);
+    beam.position.copy(from).lerp(to,.5);
+    beam.quaternion.setFromUnitVectors(beamAxis,delta.clone().normalize());
+    const width=.028+.012*beamMultiplier(game.tick-tower.lockedAt);
+    beam.scale.set(delta.length(),width,width);
+    beam.children[1].scale.set(.38,1,.38);
+  }
+}
+const beamAxis=new T.Vector3(1,0,0);
+function rootsEffect(){
+  const root=group();
+  for(let i=0;i<6;i++){
+    const stem=group(root);
+    stem.rotation.y=i*Math.PI/3;
+    box(stem,0x874928,.39,.21,0,.14,.58,.13).rotation.z=-.56;
+    box(stem,0xb57740,.23,.55,0,.11,.33,.11).rotation.z=.62;
+    gem(stem,0x769f43,.30,.57,.06,.12,.055,.12);
+  }
+  return root;
 }
 function object(id,create){
   if(!objects.has(id)){
@@ -658,6 +754,7 @@ export function draw(world,selection,pointer,previous,fraction){
   // Only simulation ticks drive mechanical animations. Camera input and
   // same-tick socket updates must never replay an earlier part of a shot.
   const tick=T.MathUtils.lerp(previous?.tick??game.tick,game.tick,fraction);
+  const auraRadius=auraRange(game);
   // Avoid constructing articulated meshes for distant streams on the larger map.
   const nearby=p=>Math.abs(p.x-view.x)<=camera.right+4&&Math.abs(p.y-view.y)<=camera.top/sin+6;
   const hover=selection.spot??(pointer&&cell(pointer));
@@ -679,8 +776,9 @@ export function draw(world,selection,pointer,previous,fraction){
     if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#eaffda');
     if(type==='aura'){
       const color=auraTypes[focus.aura]?.color.toString(16)??'c4aaf9';
-      circle(x,y,baseHeight(focus),plans.aura.auraRadius,'#'+color);
+      circle(x,y,baseHeight(focus),auraRadius,'#'+color);
     }
+    if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),'#6be7c7');
     const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
       !(isTower(type)&&(usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(focus,e))));
     if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
@@ -720,7 +818,17 @@ export function draw(world,selection,pointer,previous,fraction){
     positionStructure(model,b);
     structures.push(model);
     if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]??1.5);
-    const towerEffects=towerAuras(b,auras);
+    const towerEffects=towerAuras(b,auras,auraRadius);
+    if(b.ready&&b.type==='corrosion'){
+      const field=object('corrosion'+siteKey,()=>{
+        const mesh=new T.Mesh(corrosionGeometry,corrosionMaterial);
+        mesh.rotation.x=-Math.PI/2;
+        return mesh;
+      });
+      field.position.set(pos.x,base+.036,pos.y);
+      field.scale.setScalar(corrosionRadius(b));
+    }
+    if(b.ready&&game.phase==='battle')drawTowerAttack(b,game,previous,fraction,time);
     for(const type of Object.keys(auraTypes)){
       if(!towerEffects[type])continue;
       const marker=object(type+'Aura'+siteKey,()=>auraMarker(type));
@@ -816,11 +924,30 @@ export function draw(world,selection,pointer,previous,fraction){
         label(item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
         if(item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
       }else{
+        if(item.poison){
+          const clouds=object('poisoned'+item.id,()=>particles(poisonMaterial,5));
+          clouds.position.set(x,h+.2,y);
+          for(let i=0;i<clouds.count;i++){
+            const a=time*2.1+i*Math.PI*2/5;
+            const t=(time+i*.22)%1;
+            particlePose.position.set(.39*Math.cos(a),t*.92,.39*Math.sin(a));
+            particlePose.scale.setScalar(.12+.16*t);
+            particlePose.updateMatrix();
+            clouds.setMatrixAt(i,particlePose.matrix);
+          }
+          clouds.instanceMatrix.needsUpdate=true;
+        }
+        if((item.rootedUntil??0)>game.tick){
+          const roots=object('rooted'+item.id,rootsEffect);
+          roots.position.set(x,h,y);
+          const entry=item.rootedUntil-(old?.rootedUntil??0)>1?Math.max(.26,fraction):1;
+          roots.scale.set(model.scale.x,model.scale.y*entry,model.scale.z);
+        }
         if(item.id===selection.enemy)circle(x,y,elevation(x,y),.6,'#ffec98');
         const top=sy(y,h+1.46*model.scale.y);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
-        hud.fillStyle=item.slow>0?'#a8eaff':'#fd5340';
+        hud.fillStyle=item.slow>0?'#a8eaff':item.poison?'#91e64d':item.corroded?'#4ee6c0':'#fd5340';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74*item.hp/item.max,4);
       }
     }

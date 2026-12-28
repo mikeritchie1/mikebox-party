@@ -2,6 +2,8 @@ import {cue,inWorld} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
+import {auraDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
+  poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -284,12 +286,14 @@ function tools(){
   const pending=castle?g.upgrade:b?.upgrade;
   const bank=b?.type==='bank';
   const bankPrice=resaleCost(g);
+  const research=b?.type==='research',researchPrice=auraRangeCost(g),researchLevel=auraRangeLevel(g);
   const affordable=price=>g.gold>=goldPrice(g,price);
   const resale=resalePercent(g);
   const bar=$('tools');
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
     pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
+    research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
     b?.type==='works'&&[capacity,speedLevel,affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
       sharedUpgrade(g,'capacity')?.id,sharedUpgrade(g,'builderSpeed')?.id]]);
   function showProgress(){
@@ -325,7 +329,7 @@ function tools(){
   }
   function upgradeCard(kind,icon,name,price,description,action,aura){
     const upgrading=pending?.kind===kind&&pending.aura===aura;
-    const shared=['capacity','builderSpeed','resale'].includes(kind)&&sharedUpgrade(g,kind);
+    const shared=['capacity','builderSpeed','resale','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
     const enabled=!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
     if(upgrading)description='Upgrading '+name+'. Cancel to get back '+pending.paid+' gold.';
     else if(shared)description='This upgrade is already in progress.';
@@ -371,7 +375,9 @@ function tools(){
   }
   if(b){
     const pos={x:b.x,y:b.y};
-    toolTitle((auraTypes[b.aura]?.name??plans[b.type].name)+(bank||maxLevel(b.type)===1?'':' · Lv '+b.level));
+    const level=b.aura?b.level-1:b.level;
+    toolTitle((auraTypes[b.aura]?.name??plans[b.type].name)+
+      (maxLevel(b.type)===1||b.type==='aura'&&!b.aura?'':' · Lv '+level));
     if(b.ready){
       if(b.type==='works'){
         upgradeCard('capacity','upgrade-capacity','Tower capacity',towerLimitCost(g),'Adds 10 tower slots to your world.',
@@ -382,23 +388,32 @@ function tools(){
             'Increases all builders’ movement speed to '+(builderSpeed({...g,builderSpeedLevel:next})*ticksPerSecond).toFixed(1)+' tiles per second.',
             ()=>order('research',{...pos,tech:'builderSpeed'}));
         }
+      }else if(research&&researchPrice!=null){
+        const next=auraRange({auraRangeLevel:researchLevel+1});
+        upgradeCard('auraRange','upgrade-aura-range','Aura range · Lv '+(researchLevel+1),researchPrice,
+          'Permanently increases all support aura radii to '+next+' tiles.',()=>order('research',{...pos,tech:'auraRange'}));
       }else if(bank&&bankPrice!=null){
         upgradeCard('resale','upgrade-sale','Sale refund · Lv '+(resaleLevel(g)+1),bankPrice,
           'Raises the shared sale refund from '+resale+'% to '+(resale+10)+'%.',()=>order('upgradeResale',pos));
       }else if(b.level<maxLevel(b.type)){
-        if(b.type==='aura'){
+        if(b.type==='aura'&&!b.aura){
           for(const [aura,effect] of Object.entries(auraTypes)){
-            const stat=aura==='damage'?'damage':'attack speed';
             upgradeCard('level','upgrade-aura-'+aura,effect.name,upgradeCost(b),
-              'Nearby towers gain '+Math.round(effect.bonus*100)+'% '+stat+'.',()=>order('upgrade',{...pos,aura}),aura);
+              'Nearby towers gain '+auraDescription(aura,2)+'.',()=>order('upgrade',{...pos,aura}),aura);
           }
+        }else if(b.aura){
+          upgradeCard('level','upgrade-aura-'+b.aura,'Level '+b.level,upgradeCost(b),
+            'Nearby towers gain '+auraDescription(b.aura,b.level+1)+'.',()=>order('upgrade',pos));
         }else{
           const next=b.level+1;
           const effects={
             frost:'Increases damage and range, and widens the splash slow to '+frostSlowRadius(next).toFixed(2)+' tiles.',
             glaive:'Increases damage and range, and adds a ricochet.',
             mine:'Adds one more gold per enemy defeated.',
-            forge:'Adds 15% tower damage and 5 percentage points of critical hit chance.'
+            forge:'Adds 15% tower damage and 5 percentage points of critical hit chance.',
+            poison:'Increases poison damage and extends the effect to '+poisonStats(next).duration/ticksPerSecond+' seconds.',
+            roots:'Roots last '+rootDuration(next)/ticksPerSecond+' seconds and can trigger every '+towerReload({...b,level:next})/ticksPerSecond+' seconds.',
+            corrosion:'Reduces enemy armor by '+Math.round(corrosionReduction(next)*100)+'% within '+corrosionRadius({...b,level:next}).toFixed(1)+' tiles.'
           };
           upgradeCard('level','upgrade-'+b.type+'-'+next,'Level '+next,upgradeCost(b),
             effects[b.type]??'Increases this tower’s damage and range.',()=>order('upgrade',pos));
@@ -414,7 +429,7 @@ function tools(){
       sell.append(portrait('upgrade-sale'));
       sell.onmouseenter=sell.onfocus=()=>describe(sell.title);
     }
-    closeControls(pos,b.ready&&(b.type==='works'||bank||maxLevel(b.type)>1));
+    closeControls(pos,b.ready&&(b.type==='works'||research||bank||maxLevel(b.type)>1));
     describe(pending?'Upgrade in progress.':bank&&bankPrice==null?'Sale refund maxed out at 100%.':
       b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way');
     return;
@@ -464,39 +479,50 @@ function details(){
   if(selection.castle){
     rows=[['Lives remaining',game.lives+' / '+maxCastleLives(game)],['Next life upgrade',costLabel(game,castleLifeCost(game))]];
   }else if(tower&&plans[tower.type].range){
-    const effects=towerAuras(tower,activeAuras(game.buildings));
+    const effects=towerAuras(tower,activeAuras(game.buildings),auraRange(game));
     const s=towerStats(tower,game.buildings,effects);
     rows=[['Level',tower.level],['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
       ['Range',s.range.toFixed(1)],['Armor penetration',s.armorPenetration+'%'],
       ['Magic penetration',s.magicPenetration+'%'],['Crit chance',s.critChance+'%'],
       ['Crit multiplier',s.critMultiplier+'×']];
+    if(tower.type==='poison')rows.push(['Poison',s.poisonDamage+' magic every '+poisonInterval/ticksPerSecond+'s'],
+      ['Poison duration',poisonStats(tower.level).duration/ticksPerSecond+'s']);
+    if(tower.type==='beam')rows.push(['Beam damage',(tower.targetId==null?1:beamMultiplier(game.tick-(tower.lockedAt??game.tick)))+'×']);
+    if(tower.type==='roots')rows=[['Level',tower.level],['Range',s.range.toFixed(1)],
+      ['Entanglement',rootDuration(tower.level)/ticksPerSecond+'s'],['Time between casts',(1/s.attacksPerSecond).toFixed(2)+'s']];
     if(tower.type==='glaive')rows.push(['Bounces',glaiveBounces(tower)]);
     if(tower.type==='frost'){
       const radius=frostSlowRadius(tower.level);
       rows.push(['Slow radius',radius?radius.toFixed(2)+' tiles':'Single target']);
     }
-    if(effects.damage||effects.speed){
+    if(Object.values(effects).some(Boolean)){
       rows.push(['Auras',Object.keys(effects).filter(key=>effects[key]).map(key=>auraTypes[key].name).join(', ')]);
     }
   }else if(tower?.type==='aura'){
     const aura=auraTypes[tower.aura];
-    rows=[['Level',tower.level],['Aura radius',plans.aura.auraRadius.toFixed(1)],
-      ['Effect',aura?'+'+Math.round(aura.bonus*100)+'% '+(tower.aura==='damage'?'damage':'attack speed'):'Choose an upgrade']];
+    rows=[['Aura radius',auraRange(game)+' tiles'],['Effect',aura?auraDescription(tower.aura,tower.level):'Choose an upgrade']];
+    if(aura)rows.unshift(['Level',tower.level-1]);
+  }else if(tower?.type==='corrosion'){
+    rows=[['Level',tower.level],['Aura radius',corrosionRadius(tower).toFixed(1)+' tiles'],
+      ['Armor reduction',Math.round(corrosionReduction(tower.level)*100)+'%']];
   }else if(tower?.type==='works'){
     rows=[['Tower capacity',towerLimit(game)],['Builder speed level',builderSpeedLevel(game)],
       ['Builder speed',(builderSpeed(game)*ticksPerSecond).toFixed(1)+'/s']];
   }else if(tower?.type==='bank'){
     rows=[['Refund level',resaleLevel(game)+' / 5'],['Sale refund',resalePercent(game)+'%']];
   }else if(tower?.type==='research'){
-    rows=[];
+    rows=[['Aura range level',auraRangeLevel(game)+' / 3'],['Aura radius',auraRange(game)+' tiles']];
   }else if(tower){
     rows=[['Level',tower.level]];
   }else{
     const s=builder?builderStats:enemyStats(enemy);
     rows=[['Health',builder?s.health+' / '+s.health:enemy.hp+' / '+enemy.max],['Attack damage',s.attackDamage],
-      ['Movement speed',((builder?builderSpeed(game):s.speed)*ticksPerSecond*(enemy?.slow>0&&!enemy.immune ? .5 : 1)).toFixed(2)+'/s'],
+      ['Movement speed',((builder?builderSpeed(game):s.speed)*ticksPerSecond*
+        ((enemy?.rootedUntil??0)>game.tick?0:enemy?.slow>0&&!enemy.immune ? .5 : 1)).toFixed(2)+'/s'],
       ['Armor',s.armor+'%'],['Magic resistance',s.magicResistance+'%']];
     if(enemy?.flying||enemy?.immune)rows.push(['Traits',[enemy.flying&&'Flying',enemy.immune&&'Immune'].filter(Boolean).join(', ')]);
+    const status=[enemy?.poison&&'Poisoned',(enemy?.rootedUntil??0)>game.tick&&'Entangled',enemy?.corroded&&'Corroded'].filter(Boolean);
+    if(status.length)rows.push(['Effects',status.join(', ')]);
   }
   const signature=JSON.stringify([kind,name,rows]);
   if(panel.dataset.content===signature)return;
@@ -512,7 +538,7 @@ function details(){
   }
   const title=document.createElement('div');
   title.className='stats-title';
-  if(!selection.castle)title.append(portrait(kind));
+  if(!selection.castle)title.append(portrait(tower?.aura?'upgrade-aura-'+tower.aura:kind));
   title.append(heading);
   panel.replaceChildren(title,list);
 }
@@ -687,7 +713,8 @@ canvas.onpointerup=e=>{
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
   selection=target||(structure?{structure}:{castle:terrain(point.x,point.y)==='keep'});
   const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);
-  if(selection.structure)cueAt(buildingCue(selection.structure.type),{...center(selection.structure),lift:.85});
+  if(selection.structure)cueAt(selection.structure.aura==='precision'?'precision':buildingCue(selection.structure.type),
+    {...center(selection.structure),lift:.85});
   else if(enemy)cueAt('select-'+enemy.kind,enemy);
   else if(selection.castle)cueAt('select-castle',{x:cx,y:cy,lift:1.4});
   else cue('select');

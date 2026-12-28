@@ -23,7 +23,7 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
       });
       return JSON.stringify(geometry);
     };
-    for(const type of ['bolt','cannon','frost','glaive','sniper']){
+    for(const type of ['bolt','cannon','frost','glaive','sniper','poison','flame','beam','roots','corrosion']){
       models[type+'2']=building(type,2);
       models[type+'3']=building(type,3);
       if(new Set([models[type],models[type+'2'],models[type+'3']].map(signature)).size!==3){
@@ -32,8 +32,13 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
     }
     models.damageAura=building('aura',2,'damage');
     models.speedAura=building('aura',2,'speed');
-    if(new Set([models.aura,models.damageAura,models.speedAura].map(signature)).size!==3){
-      throw new Error('Inactive, damage and speed auras must have distinct models');
+    models.precisionAura=building('aura',2,'precision');
+    if(new Set([models.aura,models.damageAura,models.speedAura,models.precisionAura].map(signature)).size!==4){
+      throw new Error('Inactive, damage, speed, and precision auras must have distinct models');
+    }
+    for(const type of ['damage','speed','precision']){
+      const tiers=[2,3,4].map(level=>building('aura',level,type));
+      if(new Set(tiers.map(signature)).size!==3)throw new Error('Aura tiers must differ visually '+type);
     }
     const {head,gun}=models.bolt.userData;
     const [string]=head.userData.strings;
@@ -123,7 +128,9 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await expect(palette.getByRole('button',{name:/Sell for 108 gold \(60%/})).toBeVisible();
     await selectSite(sites[2]);
     await expect(page.locator('#stats')).toContainText('Research Center');
-    await expect(palette.locator('.upgrade-card')).toHaveCount(0);
+    await palette.getByRole('button',{name:/Aura range · Lv 1/}).click();
+    await expect(progress).toBeVisible();
+    await expect(page.locator('#stats')).toContainText('8.75 tiles',{timeout:10000});
   }finally{
     await page.goto('about:blank');
     await server.close();

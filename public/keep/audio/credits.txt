@@ -3,6 +3,7 @@ Valley is an original instrumental generated with OpenAI Sound.
 Structure and enemy selection sounds, splatter, poof, and battle announcements were generated with OpenAI Sound and edited into short game cues.
 The Town Hall selection cue layers the generated Mine and Forge cues.
 Glaive, Sniper, and Aura selection cues are edits of the generated Ballista, Cannon, and Frostspire cues. The Glaive impact is an edit of the generated Forge cue.
+Poison, Flamethrower, Beam, Entanglement, Corrosion, and Precision cues were generated with OpenAI Sound. Selection and poison impact cues are edits of those recordings.
 Recordings below were trimmed, converted to MP3 and in some cases retimed or pitched for play.
 
 Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/

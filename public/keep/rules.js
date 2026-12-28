@@ -12,6 +12,9 @@ export const builderSpeed=game=>[builderStats.speed,.78,1.08][builderSpeedLevel(
 export const resaleLevel=game=>game.resaleLevel??0;
 export const resaleCost=game=>[400,650,950,1350,1850][resaleLevel(game)];
 export const resalePercent=game=>50+10*resaleLevel(game);
+export const auraRangeLevel=game=>game.auraRangeLevel??0;
+export const auraRangeCost=game=>[250,550,1100][auraRangeLevel(game)];
+export const auraRange=game=>plans.aura.auraRadius+[0,1.25,2.75,4.5][auraRangeLevel(game)];
 export const goldPrice=(game,price)=>game.infiniteGold?0:price;
 export const approachNames=['West','East','North','South'];
 export const maxBuilders=8;
@@ -38,17 +41,40 @@ export const plans={
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
   sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
-  aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage or attack-speed aura.'},
+  aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
+  poison:{name:'Poison tower',cost:105,range:5.2,power:3,reload:15,damageType:'Magic',penetration:8,
+    info:'Low-impact darts apply a stronger poison that deals damage over time.'},
+  flame:{name:'Flamethrower tower',cost:115,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
+    info:'Scorches all enemies in a continuous cone of fire.'},
+  beam:{name:'Beam tower',cost:145,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
+    info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
+  roots:{name:'Entanglement tower',cost:115,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
+    info:'Periodically roots a ground enemy in place. Upgrades root more often and for longer.'},
+  corrosion:{name:'Corrosion tower',cost:125,auraRadius:5.8,
+    info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
   mine:{name:'Gold mine',cost:100,info:'+1 gold per level for each enemy defeated'},
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'},
   works:{name:'Town Hall',cost:120,info:'Upgrade tower capacity and builder movement speed.'},
-  research:{name:'Research Center',cost:110,info:'Research upgrades will be available here in a future update.'},
+  research:{name:'Research Center',cost:110,info:'Permanently increase the radius of damage, speed, and precision auras.'},
   bank:{name:'Bank',cost:180,info:'Upgrade the gold refund you receive when selling buildings.'}
 };
 export const auraTypes={
-  damage:{name:'Damage aura',bonus:.20,color:0x54baff},
-  speed:{name:'Speed aura',bonus:.25,color:0xffc059}
+  damage:{name:'Damage aura',stat:'damage',bonuses:[.20,.30,.45],color:0x54baff},
+  speed:{name:'Speed aura',stat:'attack speed',bonuses:[.25,.38,.55],color:0xffc059},
+  precision:{name:'Precision aura',stat:'critical hit chance',bonuses:[10,17,25],color:0xf98cff}
 };
+export const auraBonus=(kind,level)=>auraTypes[kind].bonuses[level-2]??0;
+export const auraDescription=(kind,level)=>kind==='precision'?
+  '+'+auraBonus(kind,level)+' percentage points critical hit chance':
+  '+'+Math.round(auraBonus(kind,level)*100)+'% '+auraTypes[kind].stat;
+export const poisonStats=level=>({power:[7,13,21][level-1],duration:[30,35,40][level-1]});
+export const poisonInterval=5;
+export const flameHalfAngle=Math.PI/7;
+export const beamMultiplier=ticks=>1+Math.min(8,Math.floor(ticks/8));
+export const rootDuration=level=>[10,15,20][level-1];
+export const towerReload=tower=>tower.type==='roots'?[45,36,28][tower.level-1]:plans[tower.type].reload;
+export const corrosionReduction=level=>[.35,.55,.75][level-1];
+export const corrosionRadius=tower=>plans.corrosion.auraRadius+(tower.level-1)*.4;
 export const glaiveBounceRadius=3;
 export const glaiveBounces=tower=>tower.level+1;
 export const frostSlowRadius=level=>[0,1.45,2.55][level-1]??0;
@@ -65,20 +91,20 @@ export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
-export const maxLevel=type=>type==='aura'?2:plans[type].range?3:type==='mine'||type==='forge'?4:1;
+export const maxLevel=type=>['aura','mine','forge'].includes(type)?4:isTower(type)?3:1;
 export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&b.ready&&Object.hasOwn(auraTypes,b.aura));
-export function towerAuras(tower,auras){
-  const effects={damage:false,speed:false};
+export function towerAuras(tower,auras,radius=plans.aura.auraRadius){
+  const effects={damage:0,speed:0,precision:0};
   if(!tower.ready||!plans[tower.type].range)return effects;
   const origin=center(tower);
   for(const aura of auras){
-    if(distance(origin,center(aura))<=plans.aura.auraRadius)effects[aura.aura]=true;
+    if(distance(origin,center(aura))<=radius)effects[aura.aura]=Math.max(effects[aura.aura],auraBonus(aura.aura,aura.level));
   }
   return effects;
 }
-export const fireRate=effects=>effects.speed?1+auraTypes.speed.bonus:1;
+export const fireRate=effects=>1+effects.speed;
 export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(buildings))){
   const plan=plans[tower.type];
   const physical=plan.damageType==='Physical';
@@ -88,11 +114,13 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
     forgeBonus+=.15*building.level;
     extraCrit+=5*Math.max(0,building.level-1);
   }
+  const damageBoost=forgeBonus*(1+.75*(tower.level-1))*(1+effects.damage);
   return {
-    damageType:plan.damageType, damage:Math.round(plan.power*forgeBonus*(1+.75*(tower.level-1))*(effects.damage?1+auraTypes.damage.bonus:1)),
-    range:range(tower), attacksPerSecond:ticksPerSecond*fireRate(effects)/plan.reload,
+    damageType:plan.damageType, damage:Math.round(plan.power*damageBoost),
+    poisonDamage:tower.type==='poison'?Math.round(poisonStats(tower.level).power*forgeBonus*(1+effects.damage)):undefined,
+    range:range(tower), attacksPerSecond:ticksPerSecond*fireRate(effects)/towerReload(tower),
     armorPenetration:physical?plan.penetration:0, magicPenetration:physical?0:plan.penetration,
-    critChance:Math.min(100,(tower.critChance??plan.critChance??0)+extraCrit),
+    critChance:Math.min(100,(tower.critChance??plan.critChance??0)+extraCrit+effects.precision),
     critMultiplier:tower.critMultiplier??plan.critMultiplier??1.5
   };
 }
@@ -129,7 +157,7 @@ export function enemyStats(enemy){
   return {
     attackDamage:1,
     speed:enemy.speed??({wolf:.36,hare:.35,bat:.32,hawk:.34,raven:.3,drake:.25,troll:.21,imp:.31,jackal:.34}[enemy.kind]??.28),
-    armor:enemy.armor??0, magicResistance:enemy.magicResistance??0
+    armor:Math.round((enemy.armor??0)*(1-(enemy.corroded??0))), magicResistance:enemy.magicResistance??0
   };
 }
 export const builderStats={health:100,attackDamage:0,speed:.52,armor:0,magicResistance:0};

@@ -9,6 +9,7 @@ import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,upgradeTicks} from '../public/keep/rules.js';
+import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
@@ -252,14 +253,14 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   game.buildings=[sniper,distant,damage,speed];
   const base=towerStats(sniper,game.buildings);
   const upgrade=(tower,aura)=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y,aura});
-  assert.throws(()=>upgrade(damage),/Choose a damage or speed aura/);
+  assert.throws(()=>upgrade(damage),/Choose a damage, speed, or precision aura/);
   assert.equal(game.gold,startingGold);
   upgrade(damage,'damage');
   upgrade(speed,'speed');
   assert.throws(()=>upgrade(speed,'damage'),/already in progress/);
   assert.deepEqual(towerStats(sniper,game.buildings),base);
   ticks(game,upgradeTicks);
-  assert.throws(()=>upgrade(speed,'damage'),/fully upgraded/);
+  assert.throws(()=>upgrade(speed,'damage'),/already has an aura specialization/);
   const inRange=towerStats(sniper,game.buildings);
   assert.equal(inRange.damage,Math.round(base.damage*1.2));
   assert.equal(inRange.attacksPerSecond,base.attacksPerSecond*1.25);
@@ -283,6 +284,119 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   ticks(game,38);
   assert.equal(sniper.firedAt,firstShot+77);
   assert.equal(sounds.some(sound=>sound.name==='aura'),false);
+});
+
+test('specialized auras gain two tiers and Research Center expands their shared radius',()=>{
+  const game=prepare();
+  game.gold=10000;
+  const research={type:'research',ready:true,level:1,x:cx+12,y:cy-7};
+  const aura={type:'aura',ready:true,level:1,x:cx+4,y:cy};
+  const other={...aura,x:aura.x+2,level:2,aura:'precision'};
+  const tower={type:'bolt',ready:true,level:1,x:aura.x,y:aura.y+8};
+  game.buildings=[research,aura,other,tower];
+  const order=(target,op,extra)=>command(game,0,{op,x:target.x,y:target.y,...extra});
+  const effects=()=>towerAuras(tower,activeAuras(game.buildings),auraRange(game));
+  order(aura,'upgrade',{aura:'precision'});
+  ticks(game,upgradeTicks);
+  assert.equal(aura.level,2);
+  assert.equal(effects().precision,0);
+  let previousCost=0;
+  for(const radius of [8.75,10.25,12]){
+    assert.ok(auraRangeCost(game)>previousCost);
+    previousCost=auraRangeCost(game);
+    order(research,'research',{tech:'auraRange'});
+    ticks(game,upgradeTicks);
+    assert.equal(auraRange(game),radius);
+    assert.equal(effects().precision,10);
+  }
+  assert.throws(()=>order(research,'research',{tech:'auraRange'}),/already complete/);
+  for(const bonus of [17,25]){
+    order(aura,'upgrade');
+    ticks(game,upgradeTicks);
+    assert.equal(towerStats(tower,game.buildings,effects()).critChance,bonus);
+  }
+  assert.throws(()=>order(aura,'upgrade'),/fully upgraded/);
+  for(const [kind,bonus,dx] of [['damage',.45,4],['speed',.55,6]]){
+    const branch={type:'aura',ready:true,level:1,x:aura.x+dx,y:aura.y};
+    game.buildings.push(branch);
+    order(branch,'upgrade',{aura:kind});
+    ticks(game,upgradeTicks);
+    for(let level=3;level<=4;level++){
+      order(branch,'upgrade');
+      ticks(game,upgradeTicks);
+    }
+    assert.equal(effects()[kind],bonus);
+  }
+});
+
+function combatTower(type,level=1){
+  const game=prepare();
+  const tower={type,ready:true,level,x:cx+4,y:cy+3};
+  Object.assign(game,{phase:'battle',wave:1,buildings:[tower]});
+  const origin=center(tower);
+  const enemy=(id,x,y,fields={})=>({id,x:origin.x+x,y:origin.y+y,kind:'sheep',hp:1000,max:1000,speed:0,...fields});
+  return {game,tower,enemy};
+}
+
+test('poison darts inflict a small hit followed by persistent stronger damage',()=>{
+  const {game,enemy}=combatTower('poison');
+  const target=enemy(101,2,0);
+  game.enemies=[target];
+  ticks(game,3);
+  assert.equal(target.hp,997);
+  assert.ok(target.poison);
+  game.buildings=[];
+  ticks(game,poisonInterval);
+  assert.equal(target.hp,990);
+  ticks(game,25);
+  assert.equal(target.hp,955);
+  assert.equal(target.poison,undefined);
+});
+
+test('flame damages multiple enemies in its facing cone and misses those behind it',()=>{
+  const {game,enemy}=combatTower('flame');
+  const targets=[enemy(101,2,0),enemy(102,2,.5),enemy(103,-2,0),enemy(104,1,2)];
+  game.enemies=targets;
+  ticks(game,3);
+  assert.deepEqual(targets.map(e=>e.hp),[994,994,1000,1000]);
+});
+
+test('a beam retains its original target, ramps damage, and resets on a switch',()=>{
+  const {game,tower,enemy}=combatTower('beam');
+  const target=enemy(101,2,0),next=enemy(102,2,1);
+  game.enemies=[target];
+  step(game);
+  assert.equal(target.hp,997);
+  game.enemies.unshift(next);
+  ticks(game,16);
+  assert.equal(tower.targetId,target.id);
+  assert.equal(next.hp,1000);
+  assert.equal(target.hp,955);
+  target.hp=0;
+  ticks(game,2);
+  assert.equal(tower.targetId,next.id);
+  assert.equal(next.hp,997);
+});
+
+test('entanglement holds a ground unit in place and corrosion applies only within its radius',()=>{
+  const {game,tower,enemy}=combatTower('roots',3);
+  const flying=enemy(101,2,0,{flying:true});
+  const target=enemy(102,3,0,{speed:.2,armor:80});
+  game.enemies=[flying,target];
+  step(game);
+  const position={x:target.x,y:target.y};
+  assert.equal(target.rootedUntil,game.tick+rootDuration(tower.level)+1);
+  assert.equal(flying.rootedUntil,undefined);
+  ticks(game,rootDuration(tower.level));
+  assert.deepEqual({x:target.x,y:target.y},position);
+  step(game);
+  assert.notDeepEqual({x:target.x,y:target.y},position);
+  game.buildings=[{...tower,type:'corrosion'},{...tower,type:'corrosion',level:1}];
+  step(game);
+  assert.equal(enemyStats(target).armor,20);
+  game.buildings=[];
+  step(game);
+  assert.equal(enemyStats(target).armor,80);
 });
 
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{

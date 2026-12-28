@@ -1,5 +1,7 @@
 import {routes} from './keep-routes.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
+import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,flameHalfAngle,
+  poisonInterval,poisonStats,rootDuration,towerReload} from '../public/keep/rules.js';
 import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
 
 const mapVersion=6;
@@ -146,7 +148,7 @@ function cancelUpgrade(game,target){
   delete target.upgrade;
 }
 
-function finishUpgrade(game,target,events){
+function finishUpgrade(game,target,events,sounds){
   const project=target.upgrade;
   if(!project||project.endsAt>game.tick)return;
   delete target.upgrade;
@@ -164,9 +166,15 @@ function finishUpgrade(game,target,events){
     case 'resale':
       game.resaleLevel=resaleLevel(game)+1;
       break;
+    case 'auraRange':
+      game.auraRangeLevel=auraRangeLevel(game)+1;
+      break;
     case 'level':
       target.paid=(target.paid??plans[target.type].cost)+project.paid;
-      if(project.aura)target.aura=project.aura;
+      if(project.aura){
+        target.aura=project.aura;
+        sounds?.push({name:project.aura==='precision'?'precision':'select-aura',...center(target),lift:.9});
+      }
       target.level++;
       break;
   }
@@ -292,9 +300,10 @@ export function command(g,id,action,events){
     }
     case 'research': {
       const b=g.buildings.find(b=>b.x===x&&b.y===y);
-      requireMove(b?.type==='works'&&b.ready,'Choose a completed Town Hall.');
       const tech=action.tech;
-      const price=tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):undefined;
+      const aura=tech==='auraRange';
+      requireMove(b?.type===(aura?'research':'works')&&b.ready,aura?'Choose a completed Research Center.':'Choose a completed Town Hall.');
+      const price=aura?auraRangeCost(g):tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):undefined;
       requireMove(price!=null,'This research is already complete.');
       requireMove(!sharedUpgrade(g,tech),'This upgrade is already in progress.');
       startUpgrade(g,b,tech,price);
@@ -321,10 +330,11 @@ export function command(g,id,action,events){
         removeBuilding(g,b);
       }else{
         requireMove(b.level<maxLevel(b.type),'This structure is already fully upgraded.');
-        if(b.type==='aura'){
-          requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage or speed aura.');
+        if(b.type==='aura'&&!b.aura){
+          requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage, speed, or precision aura.');
         }
-        startUpgrade(g,b,'level',upgradeCost(b),b.type==='aura'?action.aura:undefined);
+        requireMove(!b.aura||action.aura==null||action.aura===b.aura,'This tower already has an aura specialization.');
+        startUpgrade(g,b,'level',upgradeCost(b),b.type==='aura'&&!b.aura?action.aura:undefined);
       }
       break;
     }
@@ -392,23 +402,80 @@ function hit(enemy,shot,events,scale=1){
   }
 }
 
-function fight(g,sounds,events,auras){
+function applyCorrosion(g,sounds){
+  for(const enemy of g.enemies)delete enemy.corroded;
+  for(const tower of g.buildings){
+    if(!tower.ready||tower.type!=='corrosion')continue;
+    const origin=center(tower),radius=corrosionRadius(tower),reduction=corrosionReduction(tower.level);
+    let active=false;
+    for(const enemy of g.enemies){
+      if(enemy.hp<=0||distance(enemy,origin)>radius)continue;
+      enemy.corroded=Math.max(enemy.corroded??0,reduction);
+      active=true;
+    }
+    if(active&&g.tick>=(tower.nextCue??0)){
+      sounds?.push({name:'corrosion',...origin,lift:.9});
+      tower.nextCue=g.tick+18;
+    }
+  }
+}
+
+function fight(g,sounds,events,auras,auraRadius){
+  applyCorrosion(g,sounds);
+  for(const enemy of g.enemies){
+    const poison=enemy.poison;
+    if(!poison)continue;
+    if(g.tick===poison.nextTick){
+      hit(enemy,poison,events);
+      poison.nextTick+=poisonInterval;
+    }
+    if(g.tick>=poison.endsAt)delete enemy.poison;
+  }
   for(const tower of g.buildings){
     const plan=plans[tower.type];
     if(!tower.ready||!plan.range)continue;
-    const stats=towerStats(tower,g.buildings,towerAuras(tower,auras));
+    const stats=towerStats(tower,g.buildings,towerAuras(tower,auras,auraRadius));
     const origin=center(tower);
-    const target=g.enemies.find(e=>e.hp>0&&distance(e,origin)<=stats.range);
+    const eligible=e=>e.hp>0&&distance(e,origin)<=stats.range&&
+      (tower.type!=='roots'||(!e.immune&&!e.flying&&(e.rootedUntil??0)<=g.tick));
+    const beam=tower.type==='beam',flame=tower.type==='flame';
+    const locked=beam&&g.enemies.find(e=>e.id===tower.targetId&&eligible(e));
+    const target=locked||(tower.type==='poison'&&g.enemies.find(e=>!e.poison&&eligible(e)))||g.enemies.find(eligible);
+    if(beam||flame){
+      if(target)tower.targetId=target.id;
+      else delete tower.targetId;
+    }
+    if(beam&&!locked)tower.lockedAt=g.tick;
     if(target)tower.angle=Math.atan2(target.y-origin.y,target.x-origin.x);
     if(!target||tower.cooldown>0)continue;
     // Carry fractions across shots so a speed aura reaches its stated attack rate.
-    tower.cooldown=plan.reload+Math.min(0,tower.cooldown??0);
+    tower.cooldown=towerReload(tower)+Math.min(0,tower.cooldown??0);
     tower.firedAt=g.tick;
+    if(tower.type==='roots'){
+      target.rootedUntil=g.tick+rootDuration(tower.level)+1;
+      sounds?.push({name:'roots',x:target.x,y:target.y});
+      continue;
+    }
     const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
-    sounds?.push({name:tower.type,...origin,lift:.9});
-    const shot={id:g.nextId++,...origin,origin,type:tower.type,target:target.id,critical,
+    const shot={origin,type:tower.type,target:target.id,critical,
       damageType:stats.damageType,penetration:stats.armorPenetration+stats.magicPenetration,
       power:Math.round(stats.damage*(critical?stats.critMultiplier:1))};
+    if(beam||flame){
+      if(g.tick>=(tower.nextCue??0)){
+        sounds?.push({name:tower.type,...origin,lift:.9});
+        tower.nextCue=g.tick+10;
+      }
+      if(beam)hit(target,shot,events,beamMultiplier(g.tick-tower.lockedAt));
+      else for(const enemy of g.enemies){
+        if(!eligible(enemy))continue;
+        const direction=Math.atan2(enemy.y-origin.y,enemy.x-origin.x)-tower.angle;
+        if(Math.cos(direction)>=Math.cos(flameHalfAngle))hit(enemy,shot,events);
+      }
+      continue;
+    }
+    sounds?.push({name:tower.type,...origin,lift:.9});
+    Object.assign(shot,origin,{id:g.nextId++});
+    if(tower.type==='poison')shot.poison={power:stats.poisonDamage,duration:poisonStats(tower.level).duration};
     if(tower.type==='glaive'){
       shot.bounces=glaiveBounces(tower);
       shot.hits=[];
@@ -419,7 +486,7 @@ function fight(g,sounds,events,auras){
   const enemiesById=new Map(g.enemies.map(enemy=>[enemy.id,enemy])),ricochets=[];
   g.shots=g.shots.filter(shot=>{
     const target=enemiesById.get(shot.target);
-    if(!target)return false;
+    if(!target||target.hp<=0)return false;
     const speed=shot.type==='sniper'?3.6:shot.type==='glaive'?1.15:.85;
     const d=distance(shot,target);
     if(d>speed){
@@ -431,6 +498,13 @@ function fight(g,sounds,events,auras){
     if(shot.slowRadius)impact.slowRadius=shot.slowRadius;
     sounds?.push(impact);
     hit(target,shot,events);
+    if(shot.poison&&target.hp>0){
+      const old=target.poison;
+      if(!old||old.power<=shot.poison.power){
+        target.poison={origin:shot.origin,type:shot.type,damageType:shot.damageType,penetration:shot.penetration,
+          power:shot.poison.power,nextTick:old?.nextTick??g.tick+poisonInterval,endsAt:g.tick+shot.poison.duration};
+      }
+    }
     if(shot.type==='frost'){
       const affected=shot.slowRadius?g.enemies.filter(e=>distance(target,e)<=shot.slowRadius):[target];
       for(const enemy of affected)if(!enemy.immune)enemy.slow=Math.max(enemy.slow??0,22);
@@ -476,10 +550,11 @@ export function advanceFrame(game,events){
 export function step(g,sounds,events){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
-  finishUpgrade(g,g,events);
-  for(const b of g.buildings)finishUpgrade(g,b,events);
+  finishUpgrade(g,g,events,sounds);
+  for(const b of g.buildings)finishUpgrade(g,b,events,sounds);
   const auras=activeAuras(g.buildings);
-  for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown-=fireRate(towerAuras(tower,auras));
+  const auraRadius=auraRange(g);
+  for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown-=fireRate(towerAuras(tower,auras,auraRadius));
   for(const builder of g.builders){
     if(builder.to){
       if(!advance(builder,builderSpeed(g)))continue;
@@ -510,6 +585,7 @@ export function step(g,sounds,events){
   }
   for(const stream of g.waves)if(stream.remaining&&stream.spawnIn--<=0)spawn(g,stream);
   for(const enemy of g.enemies){
+    if((enemy.rootedUntil??0)>g.tick)continue;
     const stats=enemyStats(enemy);
     const speed=enemy.slow>0&&!enemy.immune?stats.speed/2:stats.speed;
     let arrived=false;
@@ -541,7 +617,7 @@ export function step(g,sounds,events){
   }
   g.enemies=g.enemies.filter(e=>!e.arrived);
   if(g.phase==='lost')return;
-  fight(g,sounds,events,auras);
+  fight(g,sounds,events,auras,auraRadius);
   const alive=new Set(g.enemies.map(enemy=>enemy.waveId));
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;
