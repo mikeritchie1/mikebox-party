@@ -12,7 +12,7 @@ function approachPoint({side,vertical},depth,offset){
 const approachEnd=({vertical})=>vertical?cy:cx;
 const forkOffset=-24;
 export const gates=[32,-32].flatMap(branch=>approaches.map(approach=>
-  approachPoint(approach,approachEnd(approach),forkOffset+branch)
+  approachPoint(approach,approachEnd(approach)-2,forkOffset+branch)
 ));
 export function builderStart(id){
   const [x,y]=approachPoint(approaches[id%approaches.length],7,id<approaches.length?-2:2);
@@ -41,10 +41,8 @@ export const key=(x,y)=>y*width+x;
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
-export const buildable=b=>{
-  const level=elevation(b.x,b.y);
-  return footprint(b).every(p=>ground(p.x,p.y)&&elevation(p.x,p.y)===level);
-};
+export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
+export const buildable=b=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>foundationTile(b.type,p.x,p.y));
 export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
   point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
@@ -142,13 +140,20 @@ for(const approach of approaches){
 for(let y=cy-plazaRadius;y<=cy+plazaRadius;y++){
   for(let x=cx-plazaRadius;x<=cx+plazaRadius;x++)tiles[key(x,y)]='road';
 }
-for(const [x,y] of gates)tiles[key(x,y)]='gate';
+for(const [x,y] of gates){
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)tiles[key(x+dx,y+dy)]='gate';
+}
 for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++)tiles[key(x,y)]='keep';
 export function terrain(x,y){
   return x<0||x>=width||y<0||y>=height?'grass':tiles[key(x,y)];
 }
 export const elevation=(x,y)=>terrain(Math.round(x),Math.round(y))==='grass' ? .43 : 0;
-export function ground(x,y){
-  if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height)return false;
-  return ['grass','road'].includes(terrain(x,y));
+const isMapTile=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<width&&y<height;
+export function foundationTile(type,x,y){
+  return isMapTile(x,y)&&terrain(x,y)===(isTower(type)?'road':'grass');
+}
+// Older saves could place either class on either level.
+export function levelFoundation(site){
+  const kind=terrain(site.x,site.y);
+  return (kind==='road'||kind==='grass')&&footprint(site).every(({x,y})=>isMapTile(x,y)&&terrain(x,y)===kind);
 }

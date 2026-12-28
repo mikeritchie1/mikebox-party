@@ -1,5 +1,5 @@
 import {routes} from './keep-routes.js';
-import {withinFoundation,covers,buildTicks,center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius} from '../public/keep/rules.js';
+import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius} from '../public/keep/rules.js';
 
 const mapVersion=6;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
@@ -52,7 +52,7 @@ export function expandMap(game){
     const builder=jobs.get(key(b.x,b.y));
     function fits(x,y){
       const site={x,y};
-      if(!buildable(site)||placed.some(other=>overlaps(other,site)))return false;
+      if(!levelFoundation(site)||placed.some(other=>overlaps(other,site)))return false;
       return true;
     }
     const moved=!fits(b.x,b.y);
@@ -127,14 +127,16 @@ function workPoint(site){
   return {x:site.x+.5,y:site.y+1.85<height?site.y+1.85:site.y-.85};
 }
 
-function place(g,builder,{type,x,y,queue}){
-  requireMove(typeof type==='string'&&Object.hasOwn(plans,type)&&buildable({x,y}),'Choose a level 2 by 2 area entirely on grass or dirt. Stone lanes must stay clear.');
-  requireMove(builder.job==null||queue===true,'Hold Shift to queue another building.');
+function place(g,builder,{type,x,y}){
+  requireMove(typeof type==='string'&&Object.hasOwn(plans,type),'Choose a building to place.');
+  const tower=isTower(type);
+  requireMove(buildable({type,x,y}),tower?
+    'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
+    'Buildings need a 2 by 2 area entirely on raised grass.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
   requireMove(g.gold>=plans[type].cost,'Not enough gold.');
   const site={x,y,type,level:1,ready:false,cooldown:0};
-  const cells=footprint(site);
-  if(cells.some(p=>terrain(p.x,p.y)==='road')){
+  if(tower){
     for(const enemy of g.enemies){
       requireMove(enemy.flying||(!withinFoundation(site,enemy)),'Leave a route for passing enemies.');
     }
@@ -290,11 +292,17 @@ function advance(unit,speed){
   return false;
 }
 
-function hit(enemy,shot,scale=1){
+function hit(enemy,shot,events,scale=1){
   const stats=enemyStats(enemy);
   const resistance=shot.damageType==='Magic'?stats.magicResistance:stats.armor;
   const reduction=Math.min(100,Math.max(0,resistance-(shot.penetration??0)))/100;
-  enemy.hp-=Math.round(shot.power*scale*(1-reduction));
+  const damage=Math.round(shot.power*scale*(1-reduction));
+  const amount=Math.min(enemy.hp,damage);
+  enemy.hp-=damage;
+  const source=shot.towerOrigin??shot.origin;
+  if(amount>0&&source){
+    events?.push({type:'damage',x:source.x,y:source.y,tower:shot.type,amount,critical:shot.critical===true});
+  }
 }
 
 function fight(g,sounds,events,auras){
@@ -311,7 +319,7 @@ function fight(g,sounds,events,auras){
     tower.firedAt=g.tick;
     const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
     sounds?.push({name:tower.type,...origin,lift:.9});
-    const shot={id:g.nextId++,...origin,origin,type:tower.type,target:target.id,
+    const shot={id:g.nextId++,...origin,origin,type:tower.type,target:target.id,critical,
       damageType:stats.damageType,penetration:stats.armorPenetration+stats.magicPenetration,
       power:Math.round(stats.damage*(critical?stats.critMultiplier:1))};
     if(tower.type==='glaive'){
@@ -332,10 +340,10 @@ function fight(g,sounds,events,auras){
       return true;
     }
     sounds?.push({name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying});
-    hit(target,shot);
+    hit(target,shot,events);
     if(shot.type==='frost'&&!target.immune)target.slow=22;
     if(shot.type==='cannon'){
-      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(e,shot,.65);
+      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(e,shot,events,.65);
     }
     if(shot.bounces>0){
       const hits=[...shot.hits,target.id];
@@ -349,7 +357,7 @@ function fight(g,sounds,events,auras){
       }
       if(next){
         const origin={x:target.x,y:target.y};
-        ricochets.push({...shot,...origin,origin,id:g.nextId++,target:next.id,
+        ricochets.push({...shot,...origin,origin,towerOrigin:shot.towerOrigin??shot.origin,id:g.nextId++,target:next.id,
           originFlying:Boolean(target.flying),bounces:shot.bounces-1,hits});
       }
     }
@@ -358,8 +366,9 @@ function fight(g,sounds,events,auras){
   g.shots.push(...ricochets);
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
-    events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss});
-    g.gold+=5;
+    const gold=5;
+    events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss,gold});
+    g.gold+=gold;
     return false;
   });
 }

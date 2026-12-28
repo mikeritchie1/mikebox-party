@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {center,footprint,buildable,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans} from '../public/keep/rules.js';
+import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -43,7 +43,7 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   const game=prepare();
   game.gold=1300;
   for(const x of [cx-19,cx-17])for(let y=cy-5;y<cy+5;y+=2){
-    command(game,0,{op:'build',type:'mine',x,y,queue:true});
+    command(game,0,{op:'build',type:'aura',x,y});
   }
   ticks(game,500);
   assert.equal(game.buildings.length,10);
@@ -65,15 +65,14 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
 
-test('Shift reserves full sites immediately and completes jobs in click order',()=>{
+test('build orders reserve full sites and join the queue without Shift',()=>{
   const g=prepare();
   const build=(x,y,queue=true)=>command(g,0,{op:'build',type:'bolt',x,y,queue});
   build(cx+4,cy);
   assert.throws(()=>build(cx+5,cy+1),/taken/);
-  assert.throws(()=>build(cx+6,cy,false),/Shift/);
   assert.throws(()=>build(cx+11,cy),/Stone/);
-  build(cx+6,cy);
-  build(cx+8,cy);
+  build(cx+6,cy,false);
+  command(g,0,{op:'build',type:'bolt',x:cx+8,y:cy});
   assert.equal(g.gold,startingGold-3*55);
   assert.deepEqual(g.builders[0].queue,[key(cx+6,cy),key(cx+8,cy)]);
   ticks(g,9);
@@ -90,16 +89,24 @@ test('Shift reserves full sites immediately and completes jobs in click order',(
   assert.equal(g.builders[0].job,undefined);
 });
 
-test('a foundation must fit entirely on one level even when all four tiles are usable',()=>{
+test('towers require dirt paths and support buildings require raised grass',()=>{
   const g=prepare();
   const ledge={x:cx+11,y:cy+11};
   assert.deepEqual(footprint(ledge).map(p=>terrain(p.x,p.y)),['road','grass','grass','grass']);
-  assert.equal(buildable(ledge),false);
-  assert.throws(()=>command(g,0,{op:'build',type:'bolt',...ledge}),/level 2 by 2/);
+  const grass={x:cx+15,y:cy+11},path={x:cx+4,y:cy};
+  for(const type of ['bolt','aura']){
+    assert.equal(buildable({type,...ledge}),false);
+    assert.throws(()=>command(g,0,{op:'build',type,...grass}),/dirt path/);
+    assert.throws(()=>command(g,0,{op:'build',type,...ledge}),/dirt path/);
+  }
+  for(const type of ['mine','forge']){
+    assert.equal(buildable({type,...ledge}),false);
+    assert.throws(()=>command(g,0,{op:'build',type,...path}),/raised grass/);
+  }
   assert.equal(g.gold,startingGold);
   assert.equal(g.buildings.length,0);
-  command(g,0,{op:'build',type:'bolt',x:cx+4,y:cy,queue:true});
-  command(g,0,{op:'build',type:'bolt',x:cx+15,y:cy+11,queue:true});
+  command(g,0,{op:'build',type:'bolt',...path});
+  command(g,0,{op:'build',type:'mine',...grass});
   assert.equal(g.buildings.length,2);
 });
 
@@ -160,7 +167,10 @@ test('fast frames preserve firing, impact and splatter positions for instant kil
       {name:type+'-hit',x:enemy.x,y:enemy.y,flying:true}
     ]);
     assert.deepEqual(events.find(event=>event.type==='death'),{
-      type:'death',x:enemy.x,y:enemy.y,flying:true,boss:undefined
+      type:'death',x:enemy.x,y:enemy.y,flying:true,boss:undefined,gold:5
+    });
+    assert.deepEqual(events.find(event=>event.type==='damage'),{
+      type:'damage',x:cx+5.5,y:cy+.5,tower:type,amount:1,critical:false
     });
     assert.deepEqual(advanceFrame(g),[]);
   }
@@ -176,10 +186,13 @@ test('glaive upgrades add one ricochet and a blade never revisits an enemy',()=>
     game.enemies=Array.from({length:7},(_,i)=>({id:200+i,x:cx+4.5+i,y:cy+.5,hp:1000,speed:0}));
     const stats=towerStats(tower,game.buildings);
     assert.equal(stats.critChance,10);
-    const sounds=[];
-    for(let tick=0;tick<7;tick++)step(game,sounds);
+    const sounds=[],events=[];
+    for(let tick=0;tick<7;tick++)step(game,sounds,events);
     const impacts=sounds.filter(cue=>cue.name==='glaive-hit');
     assert.deepEqual(impacts.map(cue=>cue.x),game.enemies.slice(0,level+2).map(enemy=>enemy.x));
+    const damage=events.filter(event=>event.type==='damage');
+    assert.equal(damage.length,level+2);
+    assert.ok(damage.every(event=>event.x===tower.x+.5&&event.y===tower.y+.5));
     assert.equal(game.shots.length,0);
   }
 });
@@ -199,8 +212,12 @@ test('sniper reaches distant enemies and uses a five percent triple critical',t=
   step(game);
   random.mock.restore();
   assert.deepEqual(game.shots.map(shot=>shot.type),['sniper']);
-  ticks(game,4);
+  const events=[];
+  for(let tick=0;tick<4;tick++)step(game,undefined,events);
   assert.equal(enemy.hp,1000-3*stats.damage);
+  assert.deepEqual(events.find(event=>event.type==='damage'),{
+    type:'damage',x:tower.x+.5,y:tower.y+.5,tower:'sniper',amount:3*stats.damage,critical:true
+  });
   assert.equal(tower.firedAt,1);
   ticks(game,plans.sniper.reload-4);
   assert.equal(tower.firedAt,1+plans.sniper.reload);
@@ -276,12 +293,22 @@ test('each approach has a shared lane and two mirrored outer branches',()=>{
       for(let offset=12;offset<39;offset++)assert.equal(at(d,-24-offset),at(d,-24+offset));
     }
     for(const y of [-56,8]){
-      assert.equal(at(98,y),'road');
-      assert.equal(at(vertical?101:105,y),'gate');
+      assert.equal(at(96,y),'road');
+      assert.equal(at(vertical?99:103,y),'gate');
     }
     assert.equal(at(94,-24),'grass');
     assert.equal(at(78,-24),'road');
   }
+});
+
+test('each altar reserves a centered three by three patch entirely inside its lane',()=>{
+  const game=prepare();
+  for(const [x,y] of gates){
+    assert.equal(Math.min(x,y,width-1-x,height-1-y),2);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)assert.equal(terrain(x+dx,y+dy),'gate');
+    assert.throws(()=>command(game,0,{op:'build',type:'bolt',x,y}),/spawn altars/);
+  }
+  assert.equal(game.buildings.length,0);
 });
 
 test('the next wave starts 15 seconds after the last spawn and pays the cleared wave once',()=>{
@@ -377,7 +404,7 @@ test('redrawn bridges preserve construction jobs, shots and routes in v2 saves',
   game.shots=[{x:45,y:49,origin:{x:42,y:49}}];
   expandMap(game);
   const [mine]=game.buildings;
-  assert.ok(buildable(mine));
+  assert.ok(levelFoundation(mine));
   assert.equal(game.builders[0].job,key(mine.x,mine.y));
   assert.equal(game.builders[0].to.x,mine.x+.5);
   assert.deepEqual(game.shots[0].origin,center(mine));

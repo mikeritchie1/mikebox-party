@@ -1,5 +1,5 @@
 import {cue,inWorld} from './audio.js';
-import {withinFoundation,buildable,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,castleLives,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces} from './rules.js';
+import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,castleLives,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 
 const $=id=>document.getElementById(id);
@@ -194,9 +194,8 @@ function buildButton(){
   $('build-actions').hidden=!spot;
   if(!spot)return;
   const game=world.game;
-  const self=game.builders.find(builder=>builder.id===world.self);
-  button.disabled=selection.finishing||!buildable(spot)||game.buildings.some(b=>overlaps(b,spot))||
-    self?.job!=null||game.gold<plans[type].cost||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e));
+  button.disabled=selection.finishing||!buildable({...spot,type})||game.buildings.some(b=>overlaps(b,spot))||
+    game.gold<plans[type].cost||(isTower(type)&&game.enemies.some(e=>!e.flying&&withinFoundation(spot,e)));
 }
 function confirmBuild(){
   if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot);
@@ -204,18 +203,12 @@ function confirmBuild(){
 function placePlan(spot,keepPlacing=false){
   const plan=selection;
   if(plan.finishing)return;
-  const queue=keepPlacing||plan.queued===true||plan.pendingQueue>0;
   plan.finishing=!keepPlacing;
-  if(keepPlacing)plan.pendingQueue=(plan.pendingQueue??0)+1;
   buildButton();
-  order('build',{type:plan.type,...spot,queue},()=>{
-    if(keepPlacing){
-      plan.pendingQueue--;
-      plan.queued=true;
-    }else if(selection===plan)clear();
+  order('build',{type:plan.type,...spot},()=>{
+    if(!keepPlacing&&selection===plan)clear();
   },()=>{
-    if(keepPlacing)plan.pendingQueue--;
-    else plan.finishing=false;
+    if(!keepPlacing)plan.finishing=false;
     if(selection===plan)buildButton();
   });
 }
@@ -283,7 +276,7 @@ function tools(){
     button(name,()=>{tab=name;clear();},tab===name);
   }
   for(const [type,plan] of Object.entries(plans)){
-    if(Boolean(plan.range||plan.auraRadius)!==(tab==='Towers'))continue;
+    if(isTower(type)!==(tab==='Towers'))continue;
     const item=button('',()=>{
       selection=selection.type===type?{}:{type};
       if(selection.type)cue('select-'+type);
@@ -298,7 +291,8 @@ function tools(){
     item.title=plan.info;
   }
   bar.scrollLeft=scroll;
-  $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 · Touch to preview or click to build · Shift-click to queue':
+  $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 on '+
+    (isTower(selection.type)?'dirt paths':'raised grass')+' · Shift-click to keep placing':
     'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
 }
 function portrait(type){
@@ -370,6 +364,7 @@ function clear(){
 }
 function battleUpdate(event){
   playBattleEffect(event);
+  if(event.type==='damage')return;
   if(event.type==='death')return cueAt('splat',event);
   if(event.type==='collapse')cueAt('cannon-hit',event);
   if(event.type==='lifeLost'){

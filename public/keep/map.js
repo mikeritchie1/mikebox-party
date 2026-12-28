@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,ground,range,key,auraTypes,activeAuras,towerAuras,fireRate} from './rules.js';
+import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 
@@ -84,6 +84,7 @@ function groundShadow(parent,size){
 }
 const smokeShape=new T.IcosahedronGeometry(1,2);
 const effects=[];
+const floatingText=[];
 const impacts=[];
 const impactColors={'bolt-hit':0xffd091,'cannon-hit':0xff7e3a,'frost-hit':0x8ffaff,'glaive-hit':0xffca64,'sniper-hit':0xffecab};
 const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_,i)=>{
@@ -196,7 +197,11 @@ function animateBlood(now){
   }
 }
 export function playBattleEffect(event){
-  if(event.type==='death')return addBlood(event);
+  if(event.type==='damage')return addFloatingText(event);
+  if(event.type==='death'){
+    addFloatingText(event);
+    return addBlood(event);
+  }
   if(event.type!=='collapse'&&event.type!=='lifeLost')return;
   const collapse=event.type==='collapse';
   const root=group(scene,event.x,event.flying?flightHeight:elevation(event.x,event.y),event.y);
@@ -240,6 +245,7 @@ export function clearBattleEffects(){
   bloodBursts.length=0;
   for(const {root} of impacts)scene.remove(root);
   impacts.length=0;
+  floatingText.length=0;
 }
 function animateEffects(now){
   for(let i=effects.length-1;i>=0;i--){
@@ -424,6 +430,46 @@ function label(text,x,y,h,color){
 }
 const towerScale=1.62;
 const baseHeight=site=>Math.max(...footprint(site).map(p=>elevation(p.x,p.y)));
+const popupHeight={bolt:2.23,cannon:2.35,frost:3.72,glaive:2.91,sniper:2.94};
+function addFloatingText(event){
+  const {x,y}=event;
+  const damage=event.type==='damage';
+  const text=damage?String(event.amount):'+'+event.gold;
+  const h=damage?
+    baseHeight({x:x-.5,y:y-.5})+(popupHeight[event.tower]??2.6):
+    (event.flying?flightHeight:elevation(x,y))+.92;
+  const px=sx(x),py=sy(y,h);
+  if(screenWidth&&(px<-36||px>screenWidth+36||py<-24||py>screenHeight+42))return;
+  const start=performance.now();
+  const nearby=floatingText.filter(item=>item.x===x&&item.y===y&&start-item.start<260).length;
+  const lane=nearby%6;
+  const offset=lane%3===0?0:lane%3===1?-15:15;
+  const lift=Math.floor(lane/3)*13;
+  const color=damage?(event.critical?'#ff575b':'#fff'):'#ffd369';
+  floatingText.push({x,y,h,text,color,start,offset,lift,critical:event.critical});
+  if(floatingText.length>128)floatingText.shift();
+}
+function drawFloatingText(now){
+  for(let i=floatingText.length-1;i>=0;i--){
+    if(now-floatingText[i].start>=900)floatingText.splice(i,1);
+  }
+  if(!floatingText.length)return;
+  hud.save();
+  hud.textAlign='center';
+  hud.lineJoin='round';
+  hud.strokeStyle='#191323';
+  hud.lineWidth=3;
+  for(const {x,y,h,text,color,start,offset,lift,critical} of floatingText){
+    const t=Math.max(0,(now-start)/900);
+    const px=sx(x)+offset,py=sy(y,h)-lift-36*(1-(1-t)**2);
+    hud.globalAlpha=Math.min(1,(1-t)*2.8);
+    hud.font=critical?'bold 17px system-ui':'bold 14px system-ui';
+    hud.strokeText(text,px,py);
+    hud.fillStyle=color;
+    hud.fillText(text,px,py);
+  }
+  hud.restore();
+}
 function positionStructure(model,site){
   const {x,y}=center(site);
   const base=baseHeight(site);
@@ -583,7 +629,7 @@ export function draw(world,selection,pointer,previous,fraction){
     const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
     for(let y=Math.floor(view.y)-radiusY;y<=view.y+radiusY;y++){
       for(let x=Math.floor(view.x)-radiusX;x<=view.x+radiusX;x++){
-        if(ground(x,y)&&(!focus||x<focus.x||x>focus.x+1||y<focus.y||y>focus.y+1))tileOutline(x,y,'#21352242');
+        if(foundationTile(selection.type,x,y)&&(!focus||x<focus.x||x>focus.x+1||y<focus.y||y>focus.y+1))tileOutline(x,y,'#21352242');
       }
     }
   }
@@ -596,7 +642,7 @@ export function draw(world,selection,pointer,previous,fraction){
       circle(x,y,baseHeight(focus),plans.aura.auraRadius,'#'+color);
     }
     const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
-      !game.enemies.some(e=>!e.flying&&withinFoundation(focus,e));
+      !(isTower(type)&&game.enemies.some(e=>!e.flying&&withinFoundation(focus,e)));
     if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
     else plotOutline(focus,'#ff5c54','#ff403d44');
     if(selection.type&&(free||selection.spot&&buildable(focus))){
@@ -732,6 +778,7 @@ export function draw(world,selection,pointer,previous,fraction){
   }
   updateLand.fadeTrees(builderRays);
   fadeBlockers(builderRays,structures);
+  drawFloatingText(frameTime);
   for(const [id,model] of objects){
     if(!model.visible){
       release(model);
