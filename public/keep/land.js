@@ -224,8 +224,8 @@ export function landscape(scene){
       for(const tile of occupied)if(!cleared.has(tile)&&!faded.has(tile))toggle(tile,true);
       for(const tile of cleared)if(!occupied.has(tile)&&!faded.has(tile))toggle(tile,false);
       cleared=occupied;
-      const open=Math.max(game.wave+(game.phase==='battle'?0:1),...game.waves.map(s=>s.wave));
-      portals.forEach((ring,i)=>ring.material.emissive.setHex(i<open?0xff3311:0x160916));
+      const open=game.waves.some(stream=>stream.remaining>0);
+      portals.forEach(ring=>ring.material.emissive.setHex(open?0xff3311:0x160916));
     },
     fadeTrees(rays){
       const next=new Set();

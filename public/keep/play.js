@@ -1,8 +1,10 @@
 import {cue,inWorld} from './audio.js';
-import {withinFoundation,buildable,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules,castleLives} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,resetView,jump,pickTarget,pickPreview,playBattleEffect,clearBattleEffects,soundInView} from './map.js';
+import {withinFoundation,buildable,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,castleLives,approachNames,maxBuilders,checkpointSize,ticksPerSecond} from './rules.js';
+import {loadArt,draw,pan,zoom,cell,mapPoint,resetView,jump,pickTarget,pickPreview,playBattleEffect,clearBattleEffects,soundInView} from './map.js';
 
 const $=id=>document.getElementById(id);
+document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
+resetView();
 let member=localStorage.getItem('wildkeep-key');
 if(!member){
   member=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -40,7 +42,7 @@ presence.on('room-invitation',invite=>{
 $('decline-world').onclick=()=>$('incoming').close();
 $('accept-world').onclick=()=>{
   $('incoming').close();
-  if(incoming.gameId==='wildkeep'){selection={};enter(incoming.worldId);}
+  if(['siegefall','wildkeep'].includes(incoming.gameId)){selection={};enter(incoming.worldId);}
   else location.assign('/?room='+encodeURIComponent(incoming.code));
 };
 let world,previous,received,hover,tab='Towers',selection={},toolsKey='',noticeTimer;
@@ -126,7 +128,6 @@ $('join').onsubmit=e=>{
 };
 $('exit').onclick=()=>order('leave',{},()=>{
   world=previous=resume=null;
-  document.body.classList.remove('in-world');
   $('battle-log').replaceChildren();
   clearBattleEffects();
   inWorld(false);
@@ -167,7 +168,7 @@ $('wave').onclick=()=>{
   list.replaceChildren();
   for(let wave=1;wave<=waveCount;wave++){
     const rules=waveRules(wave);
-    if(wave%10===1){
+    if(wave%checkpointSize===1){
       const heading=document.createElement('h3');
       heading.textContent=rules.theme;
       list.append(heading);
@@ -177,7 +178,6 @@ $('wave').onclick=()=>{
     const traits=document.createElement('small');
     traits.textContent=rules.tags.join(' / ');
     button.append(traits);
-    button.classList.toggle('active',world.game.waves.some(stream=>stream.wave===wave));
     button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
     list.append(button);
   }
@@ -239,12 +239,13 @@ $('builder').onclick=()=>{
 
 function tools(){
   const g=world.game;
-  $('builder').disabled=!['prepare','battle','rest'].includes(g.phase);
+  $('builder').disabled=!['prepare','battle'].includes(g.phase);
   $('builder').setAttribute('aria-pressed',selection.builder===world.self);
   buildButton();
   const selected=selection.structure;
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
+  if(b)selection.structure=b;
   const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,b?.startedAt,g.phase]);
   if(toolsKey===key)return;
   toolsKey=key;
@@ -262,7 +263,7 @@ function tools(){
     const pos={x:b.x,y:b.y};
     bar.append(plans[b.type].name+' · Lv '+b.level);
     if(b.ready){
-      if(b.level<4)button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
+      if(b.level<maxLevel(b.type))button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
       button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos,()=>cueAt('sell',center(pos))));
     }
     button('Close',clear);
@@ -312,7 +313,7 @@ function details(){
     rows=[['Lives remaining',game.lives+' / '+castleLives]];
   }else if(tower&&plans[tower.type].range){
     const s=towerStats(tower,game.buildings);
-    rows=[['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
+    rows=[['Level',tower.level],['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
       ['Range',s.range.toFixed(1)],['Armor penetration',s.armorPenetration+'%'],
       ['Magic penetration',s.magicPenetration+'%'],['Crit chance',s.critChance+'%'],
       ['Crit multiplier',s.critMultiplier+'×']];
@@ -362,7 +363,8 @@ function battleUpdate(event){
   const messages={
     lifeLost:'A life has been lost',
     waveStart:'Wave '+event.wave+' started',
-    waveComplete:'Wave '+event.wave+' complete'
+    waveComplete:'Wave '+event.wave+' complete',
+    checkpoint:'Checkpoint reached · Wave '+event.wave
   };
   if(!messages[event.type])return;
   const row=document.createElement('div');
@@ -376,7 +378,6 @@ socket.on('world',message=>{
   previous=world?.id===message.id?world.game:null;
   if(!previous)clearBattleEffects();
   world=message;
-  document.body.classList.add('in-world');
   for(const event of message.events??[])battleUpdate(event);
   inWorld(true);
   for(const sound of message.sounds||[])cueAt(sound.name,sound);
@@ -385,34 +386,34 @@ socket.on('world',message=>{
   $('home').hidden=true;
   $('game').hidden=false;
   $('name').textContent=world.name;
-  $('team').textContent=online.length+' online';
+  $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[world.self%approachNames.length];
   $('coins').textContent='● '+g.gold;
   $('lives').textContent='♥ '+g.lives;
-  const nextWave=g.phase==='prepare'||g.phase==='rest';
+  const nextWave=g.phase==='prepare';
   const wave=nextWave?waveRules(g.wave+1):g.lineup;
   const active=g.waves.map(s=>s.wave);
-  $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave';
-  $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(wave?' · '+wave.tags.join(' / '):'');
-  if(active.length){
-    const latest=active.at(-1);
-    $('wave').textContent='Wave '+latest+' · '+(active.length>1?waveRules(latest).tags[0]+' · '+active.length+' active':waveRules(latest).tags.join(' / '));
-  }
-  $('wave').disabled=g.phase==='lobby';
-  if(g.phase==='won')$('wave').textContent='Victory · 30 waves';
+  $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave to test';
+  const traits=wave&&(active.length>1?wave.tags[0]+' · '+active.length+' active':wave.tags.join(' / '));
+  $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(traits?' · '+traits:'');
+  $('wave').disabled=g.phase==='lobby'||g.phase==='battle';
+  if(g.phase==='battle'&&$('waves').open)$('waves').close();
+  if(g.phase==='won')$('wave').textContent='Victory · '+waveCount+' waves';
+  $('countdown').hidden=g.phase!=='battle'||g.nextWaveAt==null;
+  if(!$('countdown').hidden)$('countdown').textContent='Next in '+Math.ceil((g.nextWaveAt-g.tick)/(ticksPerSecond*g.speed))+'s';
   const speed=$('speed');
   speed.hidden=['lobby','lost','won'].includes(g.phase);
   speed.textContent='▶▶ '+g.speed+'×';
   speed.title='World speed '+g.speed+'×. Switch everyone to '+(g.speed%3+1)+'×';
   speed.setAttribute('aria-label',speed.title);
-  $('start').hidden=!['prepare','rest','battle'].includes(g.phase);
-  $('start').disabled=g.wave>=waveCount;
-  $('start').textContent=g.wave>=waveCount?'Final wave':g.phase==='rest'?'Next · '+Math.ceil(g.wait/(10*g.speed))+'s':g.phase==='battle'?'Start wave '+(g.wave+1):'Start wave';
+  $('start').hidden=!nextWave;
+  $('start').textContent='Start wave '+(g.wave+1);
   $('lobby').hidden=!['lobby','lost'].includes(g.phase);
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
-  $('roster').textContent=g.builders.map(b=>b.name+(online.includes(b.id)?'':' (away)')).join(' · ');
+  $('roster').textContent=g.builders.map(b=>b.name+' ('+approachNames[b.id%approachNames.length]+
+    (online.includes(b.id)?')':', away)')).join(' · ');
   $('details').textContent=g.phase==='lost'?'Regroup with your buildings, '+castleLives+' lives and 120 extra gold.':
     'Defend the castle together. Each enemy that gets through costs one life. Share the invite link to add builders anytime.';
-  $('begin').textContent=g.phase==='lost'?'Retry wave '+g.wave:'Start game';
+  $('begin').textContent=g.phase==='lost'?'Retry from wave '+(g.checkpoint+1):'Start game';
   tools();
   details();
 });
@@ -442,17 +443,18 @@ canvas.onpointerdown=e=>{
     draggingPreview=e.pointerType==='touch'&&selection.spot&&pickPreview(e,selection.type)?e.pointerId:null;
     dragOffset=draggingPreview==null?null:offsetFromPreview(e);
   }else draggingPreview=null;
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  pointers.set(e.pointerId,mapPoint(e));
   if(pointers.size>1)gestured=true;
 };
 canvas.onpointermove=e=>{
   if(e.pointerType!=='touch')hover=e;
   const point=pointers.get(e.pointerId);
   if(!point)return;
-  const dx=e.clientX-point.x,dy=e.clientY-point.y;
+  const next=mapPoint(e);
+  const dx=next.x-point.x,dy=next.y-point.y;
   if(pointers.size>1){
     const before=pinch();
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    pointers.set(e.pointerId,next);
     const after=pinch();
     if(before.distance>0&&after.distance>0)zoom(after.distance/before.distance,before);
     pan(after.x-before.x,after.y-before.y);
@@ -460,7 +462,7 @@ canvas.onpointermove=e=>{
   }
   if(!gestured&&Math.hypot(dx,dy)<5)return;
   gestured=true;
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  pointers.set(e.pointerId,next);
   if(draggingPreview===e.pointerId&&selection.spot){
     const point=cell(e);
     selection.spot={x:point.x+dragOffset.x,y:point.y+dragOffset.y};
@@ -469,6 +471,11 @@ canvas.onpointermove=e=>{
 };
 canvas.onpointercancel=e=>pointers.delete(e.pointerId);
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
+window.addEventListener('resize',()=>{
+  pointers.clear();
+  draggingPreview=null;
+  hover=null;
+});
 canvas.onpointerleave=()=>hover=null;
 canvas.onpointerup=e=>{
   const wasPreview=draggingPreview===e.pointerId;
@@ -533,5 +540,5 @@ try{
   requestAnimationFrame(frame);
 }catch(error){
   console.error(error);
-  notice('Wildkeep requires WebGL 2. Check hardware acceleration in your browser.');
+  notice('Siegefall requires WebGL 2. Check hardware acceleration in your browser.');
 }

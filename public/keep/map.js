@@ -9,12 +9,15 @@ const mini=document.querySelector('#mini').getContext('2d');
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,160);
 const sun=new T.DirectionalLight(0xffe2b7,2.68);
 const sky=new T.HemisphereLight(0xd4e2ff,0xdeb897,1.51);
+const portraitPhone=matchMedia('(orientation:portrait) and (max-width:1100px)');
+const rotated=()=>portraitPhone.matches&&document.body.classList.contains('phone-device');
 // Show the wider approaches on desktop while keeping touch targets large on phones.
-const initialView=()=>({x:cx,y:cy,zoom:window.innerWidth>=900 ? .57 : 1});
+const initialView=()=>({x:cx,y:cy,zoom:(rotated()?innerHeight:innerWidth)>=900 ? .57 : 1});
 const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const objects=new Map();
+const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(plans[b.type].range?b.level:1);
 const raycaster=new T.Raycaster();
 let keep,obscured=new Set();
 function fade(model,active){
@@ -239,10 +242,9 @@ export function resetView(){
 export function zoom(factor,anchor){
   const next=T.MathUtils.clamp(view.zoom*factor,.36,2.65);
   if(anchor){
-    const rect=canvas.getBoundingClientRect();
     const shift=(1-view.zoom/next)/(baseScale()*view.zoom);
-    view.x+=(anchor.x-rect.left-screenWidth/2)*shift;
-    view.y+=(anchor.y-rect.top-screenHeight/2)*shift/sin;
+    view.x+=(anchor.x-screenWidth/2)*shift;
+    view.y+=(anchor.y-screenHeight/2)*shift/sin;
   }
   view.zoom=next;
 }
@@ -253,15 +255,23 @@ export function pan(dx,dy){
   view.y-=dy/(current*sin);
 }
 export function jump(event){
-  const rect=mini.canvas.getBoundingClientRect();
-  view.x=(event.clientX-rect.left)/rect.width*width;
-  view.y=(event.clientY-rect.top)/rect.height*height;
+  const {x,y}=localPoint(mini.canvas,event);
+  view.x=x/mini.canvas.clientWidth*width;
+  view.y=y/mini.canvas.clientHeight*height;
+}
+function localPoint(element,event){
+  const rect=element.getBoundingClientRect();
+  if(rotated())return {x:event.clientY-rect.top-element.clientLeft,y:rect.right-event.clientX-element.clientTop};
+  return {x:event.clientX-rect.left-element.clientLeft,y:event.clientY-rect.top-element.clientTop};
+}
+export function mapPoint(event){
+  return localPoint(canvas,event);
 }
 export function cell(event,snap=true){
-  const rect=canvas.getBoundingClientRect();
-  const exactX=view.x+(event.clientX-rect.left-screenWidth/2)/scale;
+  const point=mapPoint(event);
+  const exactX=view.x+(point.x-screenWidth/2)/scale;
   const x=Math.round(exactX);
-  const flat=view.y+(event.clientY-rect.top-screenHeight/2)/(scale*sin);
+  const flat=view.y+(point.y-screenHeight/2)/(scale*sin);
   const raised=Math.round(flat+.43*cos/sin);
   const exactY=flat+elevation(x,raised)*cos/sin;
   return snap?{x,y:Math.round(exactY)}:{
@@ -275,17 +285,17 @@ export function pickPreview(event,type){
   return raycaster.intersectObject(preview).length>0;
 }
 function pointRay(event){
-  const rect=canvas.getBoundingClientRect();
+  const {x,y}=mapPoint(event);
   raycaster.setFromCamera({
-    x:2*(event.clientX-rect.left)/rect.width-1,
-    y:1-2*(event.clientY-rect.top)/rect.height
+    x:2*x/screenWidth-1,
+    y:1-2*y/screenHeight
   },camera);
 }
 export function pickTarget(event,game){
   if(!screenWidth||!screenHeight)return;
   pointRay(event);
   const models=new Map([[keep,{castle:true}]]);
-  for(const b of game.buildings)models.set(objects.get(b.type+key(b.x,b.y)),{structure:b});
+  for(const b of game.buildings)models.set(objects.get(structureId(b)),{structure:b});
   for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
   for(const builder of game.builders)models.set(objects.get('builder'+builder.id),{builder:builder.id});
   const hits=raycaster.intersectObjects([...models.keys()].filter(model=>model?.visible));
@@ -402,9 +412,9 @@ function plotOutline(site,color,fill){
 }
 function drawOverview(game){
   mini.drawImage(overview,0,0);
-  const open=Math.max(game.wave+(game.phase==='battle'?0:1),...game.waves.map(s=>s.wave));
-  gates.forEach(([x,y],index)=>{
-    mini.fillStyle=index<open?'#ff663b':'#18191b';
+  const open=game.waves.some(stream=>stream.remaining>0);
+  gates.forEach(([x,y])=>{
+    mini.fillStyle=open?'#ff663b':'#18191b';
     mini.fillRect(x-2,y-2,5,5);
   });
   for(const [items,color] of [[game.buildings,'#faf0cd'],[game.enemies,'#ff312d'],[game.builders,'#58e8ff']]){
@@ -542,9 +552,9 @@ export function draw(world,selection,pointer,previous,fraction){
       label(status,pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
       if(!progress)continue;
     }
-    const model=object(b.type+key(b.x,b.y),()=>{
-      const structure=groundShadow(building(b.type),1.64);
-      if(b.type==='frost')glow(structure,0x40dfff,1.5,1.4);
+    const model=object(structureId(b),()=>{
+      const structure=groundShadow(building(b.type,b.level),1.64);
+      if(b.type==='frost')glow(structure,[0x40dfff,0x63ffd7,0xa484ff][b.level-1],1.5,1.4);
       if(b.type==='forge')glow(structure,0xff8124,.91,.28).position.z=.57;
       if(b.type==='cannon')structure.userData.flash=glow(structure.userData.gun,0xffb526,1,.09);
       return structure;
@@ -566,12 +576,12 @@ export function draw(world,selection,pointer,previous,fraction){
           gun.visible=elapsed>=plans.bolt.reload-1;
         }
         if(model.userData.flash){
-          model.userData.flash.position.x=.68;
+          model.userData.flash.position.x=gun.userData.muzzleX;
           model.userData.flash.scale.setScalar(Math.max(0,1.15-elapsed*.72));
         }
       }
     }
-    if(b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
+    if(!plans[b.type].range&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
   }
   for(const collection of ['builders','enemies','shots']){
     for(const item of game[collection]){

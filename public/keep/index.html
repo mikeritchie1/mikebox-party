@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Wildkeep · Mikebox</title>
+<title>Siegefall · Mikebox</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script src="/socket.io/socket.io.js"></script>
 <script type="module" src="play.js"></script>
 </head>
 <body>
+<div id="stage">
 <main id="home" class="panel">
   <a href="/">‹ Mikebox</a>
-  <h1>Wildkeep</h1>
+  <h1>Siegefall</h1>
   <label>Builder name<input id="player" maxlength="18" autocomplete="nickname" placeholder="Your name"></label>
   <section id="library">
     <h2>Your worlds</h2>
@@ -31,13 +32,13 @@
     <strong id="name"></strong>
     <button id="invite">Invite</button>
     <span id="team"></span>
-    <b id="lives"></b><button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button><b id="coins"></b>
+    <b id="lives"></b><button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button><b id="countdown" hidden></b><b id="coins"></b>
     <button id="music"></button><button id="effects"></button>
     <button id="speed" hidden>▶▶ 1×</button>
     <button id="start" class="gold"></button>
   </header>
   <div id="field">
-    <canvas id="map" aria-label="Wildkeep battlefield"></canvas>
+    <canvas id="map" aria-label="Siegefall battlefield"></canvas>
     <div id="battle-log" role="log" aria-label="Battle updates"></div>
     <canvas id="overlay" aria-hidden="true"></canvas>
     <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
@@ -56,11 +57,12 @@
   </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>
-<div id="rotate-wildkeep">Rotate your phone to play Wildkeep</div>
+<output hidden></output>
+</div>
 <dialog id="waves" class="panel" aria-labelledby="wave-title">
   <form method="dialog"><button>Close</button></form>
   <h2 id="wave-title">Test a wave</h2>
-  <p>Starts immediately alongside all active waves.</p>
+  <p>Starts a run from the selected wave through the next boss.</p>
   <div id="wave-options"></div>
 </dialog>
 <dialog id="share" class="panel">
@@ -75,6 +77,5 @@
   <p id="incoming-message"></p>
   <button class="gold" id="accept-world">Join world</button><button id="decline-world">Decline</button>
 </dialog>
-<output hidden></output>
 </body>
 </html>

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newGame, command, advanceFrame, expandMap } from './keep.js';
-import { cx, cy } from '../public/keep/rules.js';
+import { builderStart, maxBuilders } from '../public/keep/rules.js';
 
 export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves'){
   const active=new Map(),catalog=new Map();
@@ -15,7 +15,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
     for(const file of readdirSync(directory)){
       if(!/^[a-f0-9]{16}\.json$/.test(file))continue;
       try{index(JSON.parse(readFileSync(join(directory,file),'utf8')));}
-      catch(error){console.error('Unable to read Wildkeep save',file,error);}
+      catch(error){console.error('Unable to read Siegefall save',file,error);}
     }
   }
 
@@ -31,7 +31,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
       clearTimeout(session.retry);
       session.retry=null;
     }catch(error){
-      console.error('Wildkeep save failed',error);
+      console.error('Siegefall save failed',error);
       session.dirty=true;
       for(const socket of session.clients.keys())socket.emit('notice','Save failed. Retrying…');
       if(!session.retry)session.retry=setTimeout(()=>{
@@ -98,9 +98,9 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           }
           let id=world.members.indexOf(member);
           if(id===-1){
-            if(world.members.length>=8)throw new Error('This world has eight builders already.');
+            if(world.members.length>=maxBuilders)throw new Error('This world has eight builders already.');
             id=world.members.push(member)-1;
-            world.game.builders.push({id,name:player,x:cx+(id%4)-1.5,y:cy+(id<4?2:-2)});
+            world.game.builders.push({id,name:player,...builderStart(id)});
           }
           if(socket.data.session?.world!==world)leave(socket);
           const session=active.get(world.id)||{world,clients:new Map()};
@@ -116,7 +116,8 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
             const previousTick=game.tick;
             const events=[];
             const sounds=advanceFrame(game,events);
-            if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase))save(session);
+            if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase)||
+              events.some(event=>event.type==='checkpoint'))save(session);
             publish(session,sounds,events);
           },100).unref();
           return reply({id:world.id});
@@ -129,11 +130,11 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           if(!target)throw new Error('This player is no longer online.');
           if(target.handshake.auth.wildkeepMember===member)throw new Error('Choose another player.');
           const {world}=session;
-          if(world.members.length>=8&&!world.members.includes(target.handshake.auth.wildkeepMember)){
+          if(world.members.length>=maxBuilders&&!world.members.includes(target.handshake.auth.wildkeepMember)){
             throw new Error('This world has eight builders already.');
           }
           const sender=world.game.builders.find(builder=>builder.id===session.clients.get(socket));
-          target.emit('room-invitation',{gameId:'wildkeep',worldId:world.id,worldName:world.name,name:sender.name});
+          target.emit('room-invitation',{gameId:'siegefall',worldId:world.id,worldName:world.name,name:sender.name});
           return reply({});
         }
         command(session.world.game,session.clients.get(socket),data);

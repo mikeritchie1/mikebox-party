@@ -309,12 +309,14 @@ function beam(parent,color,start,end,radius){
   return rod;
 }
 
-function ballista(head,gun){
+function ballista(head,gun,level){
   const strings=[];
+  const limbs=[oak,0x77523c,0x385469][level-1];
   // Twin oak runners, a recessed bolt track and a pinned rear winch.
   box(head,iron,0,.02,0,1.14,.105,.135);
-  part(head,bow,oak,0,0,0,1,1,1);
+  part(head,bow,limbs,0,0,0,1,1,1);
   part(head,bow,walnut,-.033,-.045,0,.96,.6,.97);
+  if(level===3)part(head,bow,slate,.055,.092,0,.91,.45,.94);
   for(const side of [-1,1]){
     box(head,oak,-.015,.036,side*.095,1.15,.15,.094);
     box(head,walnut,-.08,-.038,side*.145,.71,.102,.043);
@@ -337,6 +339,15 @@ function ballista(head,gun){
     gem(gear,iron,0,0,0,.068,.068,.053);
     beam(gear,oak,[.085,0,0],[.085,0,side*.104],.022);
     box(gun,0xa93318,-.32,.154,side*.041,.153,.026,.064).rotation.y=side*.31;
+    if(level>=2){
+      box(head,slate,-.06,.055,side*.231,.79,.13,.1);
+      drum(head,brass,-.38,.128,side*.231,.061,.034);
+    }
+    if(level===3){
+      const brace=box(head,gold,.11,.097,side*.44,.52,.15,.08);
+      brace.rotation.y=side*.34;
+      jewel(gun,0x38e5ff,.59,.17,side*.044,.047,.055,.028);
+    }
   }
   // The string snaps forward on release, then the winch draws it back.
   head.userData.strings=strings;
@@ -346,10 +357,16 @@ function ballista(head,gun){
   part(gun,arrowhead,0xacb6ba,.702,.172,0,.165,.038,.049);
 }
 
-function turret(root,type){
+function turret(root,type,level){
   const cannon=type==='cannon';
+  const banner={
+    bolt:[blue,0x2a8a64,0x236aa5],
+    cannon:[0x912921,0xb85330,0x671c39],
+    frost:[blue,0x168c9c,0x634ba6]
+  }[type][level-1];
+  const metal=[iron,slate,brass][level-1];
   drum(root,slate,0,.065,0,.484,.13);
-  drum(root,stone,0,.333,0,.374,.535);
+  drum(root,[stone,0x9da9ad,0x394456][level-1],0,.333,0,.374,.535);
   for(const h of [.138,.554]){
     drum(root,iron,0,h,0,.423,.075);
     drum(root,brass,0,h+.027,0,.438,.021);
@@ -364,13 +381,22 @@ function turret(root,type){
         gem(support,brass,0,y,.529-y*.19,.024);
       }
     }else{
-      box(support,cannon?0x912921:blue,0,.366,.383,.205,.307,.025);
+      box(support,banner,0,.366,.383,.205,.307,.025);
       for(const side of [-1,1])box(support,brass,side*.098,.366,.401,.013,.315,.016);
       jewel(support,gold,0,.369,.409,.051,.09,.017);
     }
     box(support,iron,0,.617,.436,.068,.104,.115);
     gem(support,gold,0,.619,.498,.023);
+    if(level>=2&&i%2===0){
+      box(support,metal,0,.168,.435,.175,.14,.157);
+      box(support,metal,0,.525,.414,.186,.11,.14);
+    }
+    if(level===3&&i%3===0){
+      box(support,brass,0,.627,.487,.193,.17,.16);
+      jewel(support,banner,0,.643,.577,.055,.098,.026);
+    }
   }
+  if(level>=2)drum(root,metal,0,.093,0,.535,.085);
   drum(root,walnut,0,.618,0,.481,.1);
   for(let i=-3;i<=3;i++){
     const z=i*.122;
@@ -384,16 +410,23 @@ function turret(root,type){
   head.rotation.y=.55;
   root.userData.head=head;
   if(type==='frost'){
-    jewel(head,0x41baff,0,.519,0,.222,.612);
-    jewel(head,0x38e5ff,0,.543,0,.183,.607).rotation.y=.36;
+    const crystalColor=[0x41baff,0x40e1cc,0xaa8eff][level-1];
+    const glowColor=[0x38e5ff,0x7fffe9,0xd0b9ff][level-1];
+    jewel(head,crystalColor,0,.519,0,.222+(level-1)*.018,.612+(level-1)*.025);
+    jewel(head,glowColor,0,.543,0,.183,.607+(level-1)*.029).rotation.y=.36;
     ring(head,gold,0,.41,0,.39).rotation.x=1.17;
-    ring(head,0x38e5ff,0,.39,0,.36).rotation.x=2;
-    for(let i=0;i<6;i++)jewel(head,0x38e5ff,Math.cos(i)*.36,.7+.1*Math.sin(i*3),Math.sin(i)*.36,.038,.066);
+    ring(head,glowColor,0,.39,0,.36).rotation.x=2;
+    for(let i=0;i<6;i++)jewel(head,glowColor,Math.cos(i)*.36,.7+.1*Math.sin(i*3),Math.sin(i)*.36,.038,.066);
     for(let i=0;i<4;i++){
       const prong=group(head);
       prong.rotation.y=i*Math.PI/2;
-      jewel(prong,0x51a6ec,0,.1,.29,.115,.34).rotation.x=.33;
+      jewel(prong,crystalColor,0,.1,.29,.115,.34).rotation.x=.33;
       gem(prong,gold,0,.02,.31,.091);
+      if(level>=2)jewel(prong,glowColor,0,.47,.42,.071,.17+level*.035).rotation.x=.29;
+    }
+    if(level===3){
+      ring(head,gold,0,.77,0,.47).rotation.x=.77;
+      jewel(head,glowColor,0,1.22,0,.071,.16);
     }
     return;
   }
@@ -405,6 +438,8 @@ function turret(root,type){
       ring(head,iron,0,.03,sign*.27,.195);
       for(let j=0;j<4;j++)box(head,wood,0,.03,sign*.27,.396,.042,.05).rotation.z=j*Math.PI/4;
       drum(head,gold,0,.05,sign*.31,.071,.06).rotation.x=Math.PI/2;
+      if(level>=2)drum(head,metal,0,.045,sign*.315,.151,.048).rotation.x=Math.PI/2;
+      if(level===3)box(head,brass,-.087,.144,sign*.34,.375,.177,.104);
     }
     gun.rotation.z=.21;
     gem(gun,iron,-.19,.08,0,.19);
@@ -418,8 +453,21 @@ function turret(root,type){
     ring(gun,brass,.675,.08,0,.196).rotation.y=Math.PI/2;
     for(const x of [-.12,.41,.59])drum(gun,brass,x,.08,0,x===.41 ? .198 : .218,.042).rotation.z=Math.PI/2;
     drum(gun,0x0a101d,.42,.08,0,.125,.03).rotation.z=Math.PI/2;
+    gun.userData.muzzleX=.68+(level-1)*.11;
+    if(level>=2){
+      const x=gun.userData.muzzleX;
+      drum(gun,metal,x-.09,.08,0,.229,.26).rotation.z=Math.PI/2;
+      ring(gun,brass,x+.045,.08,0,.205).rotation.y=Math.PI/2;
+      drum(gun,0x0a101d,x+.042,.08,0,.142,.02).rotation.z=Math.PI/2;
+      if(level===3){
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3;
+          gem(gun,gold,x-.13,.08+.219*Math.cos(a),.219*Math.sin(a),.036);
+        }
+      }
+    }
   }else{
-    ballista(head,gun);
+    ballista(head,gun,level);
   }
   // Keep recoil independent of the rotating carriage during instancing.
   const strings=head.userData.strings||[];
@@ -493,7 +541,7 @@ export function smoke(root,progress){
   dust.instanceMatrix.needsUpdate=true;
 }
 
-export function building(type){
+export function building(type,level=1){
   const root=group();
   if(type==='mine'){
     for(let i=0;i<9;i++)crown(root,i%2?0x524c53:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32,.35,.32);
@@ -530,7 +578,7 @@ export function building(type){
     gem(root,0xff8124,0,.18,.46,.17,.21,.08);
     for(let i=0;i<4;i++)box(root,iron,i*.09-.136,.17,.54,.024,.33,.03);
     gem(root,0xff8124,.23,1.36,-.16,.1,.056);
-  }else turret(root,type);
+  }else turret(root,type,level);
   if(!root.userData.head)batchDetails(root);
   return root;
 }

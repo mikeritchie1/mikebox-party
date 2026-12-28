@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {center,footprint,buildable,cx,cy,gates,key,terrain,waveRules,towerStats} from '../public/keep/rules.js';
+import {center,footprint,buildable,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -19,6 +19,7 @@ function prepare(){
 test('World speed cycles and advances identical full ticks at each speed',()=>{
   const game=prepare(), reference=prepare();
   for(const g of [game,reference]){
+    g.wave=9;
     command(g,0,{op:'move',x:cx+10,y:cy});
     command(g,0,{op:'wave'});
   }
@@ -48,7 +49,7 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   assert.equal(game.buildings.length,10);
   assert.ok(game.buildings.every(b=>b.ready));
   assert.equal(routes(game.buildings).waypoint({x:gates[0][0],y:gates[0][1]}),undefined);
-  command(game,0,{op:'wave'});
+  command(game,0,{op:'jumpWave',wave:10});
   const events=[];
   const start=game.tick;
   while(game.phase==='battle'&&game.tick<start+1200)step(game,undefined,events);
@@ -57,13 +58,11 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   assert.equal(game.buildings.length,8);
   assert.ok(routes(game.buildings).waypoint({x:gates[0][0],y:gates[0][1]}));
   const arrivals=events.filter(e=>e.type==='lifeLost');
-  assert.equal(arrivals.length,10);
+  assert.equal(arrivals.length,8);
   for(const event of arrivals)assert.equal(Math.max(Math.abs(event.x-cx),Math.abs(event.y-cy)),1.5);
-  assert.equal(game.lives,20);
-  assert.deepEqual(events.at(-1),{type:'waveComplete',wave:1});
-  game.wait=1;
-  step(game,undefined,events);
-  assert.deepEqual(events.at(-1),{type:'waveStart',wave:2});
+  assert.equal(game.lives,22);
+  assert.deepEqual(events.at(-2),{type:'waveComplete',wave:10});
+  assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
 
 test('Shift reserves full sites immediately and completes jobs in click order',()=>{
@@ -75,7 +74,7 @@ test('Shift reserves full sites immediately and completes jobs in click order',(
   assert.throws(()=>build(cx+11,cy),/Stone/);
   build(cx+6,cy);
   build(cx+8,cy);
-  assert.equal(g.gold,245);
+  assert.equal(g.gold,startingGold-3*55);
   assert.deepEqual(g.builders[0].queue,[key(cx+6,cy),key(cx+8,cy)]);
   ticks(g,9);
   assert.equal(g.buildings[0].startedAt,g.tick);
@@ -97,7 +96,7 @@ test('a foundation must fit entirely on one level even when all four tiles are u
   assert.deepEqual(footprint(ledge).map(p=>terrain(p.x,p.y)),['road','grass','grass','grass']);
   assert.equal(buildable(ledge),false);
   assert.throws(()=>command(g,0,{op:'build',type:'bolt',...ledge}),/level 2 by 2/);
-  assert.equal(g.gold,410);
+  assert.equal(g.gold,startingGold);
   assert.equal(g.buildings.length,0);
   command(g,0,{op:'build',type:'bolt',x:cx+4,y:cy,queue:true});
   command(g,0,{op:'build',type:'bolt',x:cx+15,y:cy+11,queue:true});
@@ -112,23 +111,18 @@ test('diagonally touching corners seal a lane, a full one-tile opening works',()
   assert.ok(routes(walls).waypoint({x,y}));
 });
 
-test('wave picker preserves active spawns and the final boss ends the campaign',()=>{
+test('a test run is locked while active and the final wave spawns eight bosses',()=>{
   const g=prepare();
   const jump=wave=>command(g,0,{op:'jumpWave',wave});
   for(const n of [0,31,2.5,'4'])assert.throws(()=>jump(n));
-  const kinds=new Set();
-  for(const wave of [7,14,21,28]){
-    jump(wave);
-    step(g);
-    assert.equal(g.enemies.length,kinds.size+1);
-    assert.ok(g.enemies.at(-1).flying);
-    kinds.add(g.enemies.at(-1).kind);
-  }
-  assert.equal(kinds.size,4);
-  assert.equal(g.waves.length,4);
-  g.lives=500;
   jump(30);
-  ticks(g,2000);
+  assert.throws(()=>jump(1),/still running/);
+  assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
+  step(g);
+  assert.equal(g.enemies.length,gates.length);
+  assert.ok(g.enemies.every(enemy=>enemy.boss&&enemy.kind==='demon'));
+  assert.deepEqual(g.enemies.map(enemy=>[Math.round(enemy.x),Math.round(enemy.y)]),gates);
+  ticks(g,1200);
   assert.equal(g.wave,30);
   assert.equal(g.phase,'won');
   jump(1);
@@ -172,7 +166,7 @@ test('fast frames preserve firing, impact and splatter positions for instant kil
   }
 });
 
-test('Wildkeep builders complete upgrades, towers fire and projectiles kill enemies',()=>{
+test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{
   const g=prepare();
   const [x,y]=gates[0];
   const site={x:x+3,y:y-1};
@@ -187,37 +181,85 @@ test('Wildkeep builders complete upgrades, towers fire and projectiles kill enem
   step(g);
   assert.ok(g.shots.length);
   ticks(g,25);
-  assert.ok(g.gold>410-55-39);
+  assert.ok(g.gold>startingGold-55-39);
   assert.ok(Number.isFinite(g.buildings[0].angle));
 });
 
-test('all approaches have clear 8, 10, 14, 16 and 20 cell sections',()=>{
+test('each approach has a shared lane and two mirrored outer branches',()=>{
   for(const side of [-1,1])for(const vertical of [false,true]){
     const at=(d,o)=>terrain(cx+side*(vertical?-o:d),cy+side*(vertical?d:o));
-    for(const [d,offset,r] of [[17,0,5],[52,24,10],[76,-24,7],[vertical?100:104,8,8]]){
+    for(const [d,offset,r] of [[17,0,5],[52,24,10],[72,-24,7]]){
       for(let i=-r;i<=r+1;i++)assert.equal(at(d,offset+i),i===-r||i===r+1?'grass':'road');
     }
     for(let i=-4;i<=5;i++)assert.equal(at(40+i,10),i===-4||i===5?'grass':'road');
     for(let i=-6;i<=7;i++)assert.equal(at(65+i,0),i===-6||i===7?'grass':'stone');
     for(let i=-11;i<=11;i++)assert.equal(at(11,i),'road');
+    for(let d=78;d<(vertical?101:105);d++){
+      for(let offset=12;offset<39;offset++)assert.equal(at(d,-24-offset),at(d,-24+offset));
+    }
+    for(const y of [-56,8]){
+      assert.equal(at(98,y),'road');
+      assert.equal(at(vertical?101:105,y),'gate');
+    }
+    assert.equal(at(94,-24),'grass');
+    assert.equal(at(78,-24),'road');
   }
 });
 
-test('Start wave runs concurrent streams and pays each reward exactly once',()=>{
+test('the next wave starts 15 seconds after the last spawn and pays the cleared wave once',()=>{
   const g=prepare();
   command(g,0,{op:'wave'});
   step(g);
   const first=g.enemies[0];
-  command(g,0,{op:'wave'});
-  ticks(g,16);
+  assert.equal(g.enemies.length,gates.length);
+  assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
+  while(g.waves[0].remaining)step(g);
+  assert.equal(g.enemies.length,waveRules(1).count);
+  assert.equal(g.nextWaveAt-g.tick,150);
+  command(g,0,{op:'speed'});
+  assert.equal(g.nextWaveAt-g.tick,300);
+  ticks(g,299);
+  assert.equal(g.wave,1);
+  step(g);
   assert.ok(g.enemies.includes(first));
   assert.deepEqual(g.waves.map(w=>w.wave),[1,2]);
-  assert.equal(g.enemies.filter(e=>e.kind==='sheep').length,2);
-  assert.equal(g.enemies.filter(e=>e.kind==='hen').length,2);
-  g.lives=100;
-  ticks(g,1100);
-  assert.equal(g.lives,70);
-  assert.equal(g.gold,530);
+  assert.equal(g.enemies.filter(e=>e.kind==='hen').length,gates.length);
+  const sheep=g.enemies.filter(e=>e.kind==='sheep');
+  for(const enemy of sheep)enemy.hp=0;
+  const events=[];
+  step(g,undefined,events);
+  assert.equal(g.gold,startingGold+5*sheep.length+60);
+  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
+  step(g);
+  assert.equal(g.gold,startingGold+5*sheep.length+60);
+});
+
+test('campaign pauses after each cleared boss and retries from the last checkpoint',()=>{
+  const game=prepare();
+  const finish=()=>{
+    const starts=[];
+    for(let t=0;t<3500&&game.phase==='battle';t++){
+      for(const enemy of game.enemies)enemy.hp=0;
+      step(game,undefined,starts);
+    }
+    return starts.filter(event=>event.type==='waveStart').map(event=>event.wave);
+  };
+  command(game,0,{op:'wave'});
+  assert.deepEqual(finish(),[2,3,4,5,6,7,8,9,10]);
+  assert.equal(game.checkpoint,10);
+  assert.equal(game.phase,'prepare');
+  ticks(game,750);
+  assert.equal(game.wave,10);
+  command(game,0,{op:'wave'});
+  assert.equal(game.wave,11);
+  assert.deepEqual(finish(),[12,13,14,15,16,17,18,19,20]);
+  assert.equal(game.checkpoint,20);
+  command(game,0,{op:'wave'});
+  game.wave=24;
+  game.phase='lost';
+  command(game,0,{op:'retry'});
+  command(game,0,{op:'wave'});
+  assert.equal(game.wave,21);
 });
 
 test('expansion rekeys the current job and queued sites in v4 worlds',()=>{
@@ -228,6 +270,24 @@ test('expansion rekeys the current job and queued sites in v4 worlds',()=>{
   expandMap(game);
   ticks(game,80);
   assert.ok(game.buildings.every(b=>b.ready));
+});
+
+test('v5 worlds retain their progress and receive credit for legacy fourth tower tiers',()=>{
+  const game=prepare();
+  game.mapVersion=5;
+  game.phase='rest';
+  game.wave=10;
+  game.wait=50;
+  const tower={x:cx+5,y:cy,type:'bolt',level:4,ready:true};
+  game.buildings=[tower];
+  expandMap(game);
+  assert.equal(game.phase,'prepare');
+  assert.equal(game.checkpoint,10);
+  assert.equal(tower.level,3);
+  assert.equal(game.gold,startingGold+upgradeCost(tower));
+  assert.throws(()=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y}),/upgrade level/);
+  command(game,0,{op:'wave'});
+  assert.equal(game.wave,11);
 });
 
 test('redrawn bridges preserve construction jobs, shots and routes in v2 saves',()=>{
@@ -267,28 +327,21 @@ test('single-cell saves migrate adjacent towers once without losing jobs or bloc
 });
 
 test('every gate has a winding route to the keep',()=>{
-  const game=prepare();
-  game.wave=3;
-  command(game,0,{op:'wave'});
-  const paths=new Map();
-  for(let t=0;t<1250&&game.phase==='battle';t++){
-    step(game);
-    for(const enemy of game.enemies){
-      if(!paths.has(enemy.id))paths.set(enemy.id,{xs:new Set(),ys:new Set(),diagonal:false});
-      const path=paths.get(enemy.id);
-      path.xs.add(Math.round(enemy.x));
-      path.ys.add(Math.round(enemy.y));
+  const field=routes([]);
+  for(const [x,y] of gates){
+    const enemy={x,y};
+    const xs=new Set(),ys=new Set();
+    let diagonal=false,arrived=false;
+    for(let t=0;t<1250&&!arrived;t++){
+      arrived=field.move(enemy,.28);
+      if(arrived)break;
+      xs.add(Math.round(enemy.x));
+      ys.add(Math.round(enemy.y));
       const dx=Math.abs(enemy.x-enemy.to.x),dy=Math.abs(enemy.y-enemy.to.y);
-      if(Math.min(dx,dy)>.1&&Math.abs(dx-dy)>.1)path.diagonal=true;
+      if(Math.min(dx,dy)>.1&&Math.abs(dx-dy)>.1)diagonal=true;
       assert.notEqual(terrain(Math.round(enemy.x),Math.round(enemy.y)),'grass');
     }
-  }
-  assert.equal(game.phase,'rest');
-  assert.equal(game.lives,14);
-  assert.equal(paths.size,16);
-  for(const path of paths.values()){
-    assert.ok(path.xs.size>10&&path.ys.size>10);
-    assert.ok(path.diagonal);
+    assert.ok(arrived&&diagonal&&xs.size>10&&ys.size>10);
   }
 });
 
@@ -307,21 +360,17 @@ test('routes take a straight line to the closest castle corner and reroute aroun
   assert.fail('Enemy failed to arrive');
 });
 
-test('Wildkeep flying and boss waves overlap and apply the right castle damage',()=>{
+test('a flying wave spawns flyers at all eight gates with ordinary castle damage',()=>{
   assert.ok(waveRules(7).flying);
   assert.ok(waveRules(15).immune);
   assert.ok(waveRules(2).count>waveRules(3).count);
   const game=prepare();
   command(game,0,{op:'jumpWave',wave:7});
-  command(game,0,{op:'jumpWave',wave:10});
   step(game);
-  const [hawk,boss]=game.enemies;
-  assert.ok(hawk.flying&&boss.boss);
-  assert.equal(boss.attackDamage,1);
-  assert.deepEqual(hawk.to,routes([]).waypoint({x:gates[2][0],y:gates[2][1]}));
-  game.lives=50;
-  while(game.phase==='battle'&&game.tick<1400)step(game);
-  assert.equal(game.lives,19);
+  assert.equal(game.enemies.length,8);
+  assert.ok(game.enemies.every(enemy=>enemy.flying&&enemy.attackDamage===1));
+  const field=routes([]);
+  assert.deepEqual(game.enemies.map(enemy=>enemy.to),gates.map(([x,y])=>field.waypoint({x,y})));
 });
 
 test('flyers follow the low lane through bends and pass over a sealed line of towers',()=>{
@@ -360,7 +409,7 @@ test('saved flyers over a bank rejoin a lane and keep flying on later ticks',()=
   assert.notDeepEqual({x:enemy.x,y:enemy.y},position);
 });
 
-test('Wildkeep damage respects armor, magic resistance, penetration and status immunity',()=>{
+test('Siegefall damage respects armor, magic resistance, penetration and status immunity',()=>{
   const game=prepare();
   game.wave=4;
   command(game,0,{op:'wave'});
@@ -394,7 +443,7 @@ test('expanding a saved valley keeps construction and moving units aligned',()=>
   assert.ok(g.buildings[0].ready);
 });
 
-test('Wildkeep freezes the last session and restores it to a teammate after a restart',async t=>{
+test('Siegefall pairs eight builders by approach and restores their frozen world after a restart',async t=>{
   const worldDirectory=mkdtempSync(join(tmpdir(),'wildkeep-'));
   const sockets=[];
   let server;
@@ -418,6 +467,17 @@ test('Wildkeep freezes the last session and restores it to a teammate after a re
   const {id}=await host.emitWithAck('order',{op:'create',player:'Sam',name:'Woodland'});
   await host.emitWithAck('order',{op:'start',world:id});
   await guest.emitWithAck('order',{op:'join',id,player:'Ash'});
+  const teammates=['c','d','e','f','0','1'].map(connect);
+  let eightBuilders;
+  for(const [i,socket] of teammates.entries()){
+    const snapshot=once(socket,'world');
+    await socket.emitWithAck('order',{op:'join',id,player:'Builder '+(i+3)});
+    [eightBuilders]=await snapshot;
+  }
+  assert.deepEqual(eightBuilders.game.builders.map(({x,y})=>({x,y})),Array.from({length:8},(_,i)=>builderStart(i)));
+  const rejected=await connect('2').emitWithAck('order',{op:'join',id,player:'Ninth'});
+  assert.match(rejected.error,/eight builders/);
+  for(const socket of teammates)await socket.emitWithAck('order',{op:'leave'});
   const speedUpdate=once(host,'world');
   await guest.emitWithAck('order',{op:'speed',world:id});
   assert.equal((await speedUpdate)[0].game.speed,2);

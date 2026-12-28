@@ -1,6 +1,23 @@
 export const width=211, height=203, cx=105, cy=101;
 export const castleLives=30;
-export const gates=[[0,cy-8],[width-1,cy+8],[cx+8,0],[cx-8,height-1]];
+export const startingGold=660;
+export const approachNames=['West','East','North','South'];
+export const maxBuilders=8;
+const approaches=[
+  {side:-1,vertical:false},{side:1,vertical:false},{side:-1,vertical:true},{side:1,vertical:true}
+];
+function approachPoint({side,vertical},depth,offset){
+  return [cx+side*(vertical?-offset:depth),cy+side*(vertical?depth:offset)];
+}
+const approachEnd=({vertical})=>vertical?cy:cx;
+const forkOffset=-24;
+export const gates=[32,-32].flatMap(branch=>approaches.map(approach=>
+  approachPoint(approach,approachEnd(approach),forkOffset+branch)
+));
+export function builderStart(id){
+  const [x,y]=approachPoint(approaches[id%approaches.length],7,id<approaches.length?-2:2);
+  return {x,y};
+}
 export const plans={
   bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:90,range:4,power:26,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
@@ -22,6 +39,7 @@ export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
+export const maxLevel=type=>plans[type].range?3:4;
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export function towerStats(tower, buildings){
   const plan=plans[tower.type];
@@ -51,14 +69,19 @@ const roster=[
   ['troll','Basalt troll'],['reaper','Ash reaper'],['drake','Fire drake'],['infernal','Magma giant'],['demon','Lord of cinders']
 ];
 export const waveCount=roster.length;
+export const checkpointSize=10;
+export const waveGapSeconds=15;
+export const ticksPerSecond=10;
 export const unitNames=Object.fromEntries(roster);
 export function waveRules(wave){
   const [kind,name]=roster[wave-1];
   const theme=themes[Math.floor((wave-1)/10)];
-  const boss=wave%10===0, flying=wave%7===0, immune=wave%10===5;
+  const boss=wave%checkpointSize===0, flying=wave%7===0, immune=wave%10===5;
   const style=['Standard','Standard','Swarm','Tank','Haste'][wave%5];
   const tags=[name,boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  return {theme,kind,boss,flying,flyer:flying?kind:null,immune,style,tags,count:boss?1:8+wave*2+({Swarm:8,Tank:-4}[style]??0)};
+  const perGate=boss?1:9+Math.ceil(wave*.65)+({Swarm:4,Tank:-2}[style]??0);
+  return {theme,kind,boss,flying,flyer:flying?kind:null,immune,style,tags,perGate,
+    count:perGate*gates.length,spawnInterval:Math.max(3,6-Math.floor((wave-1)/8))};
 }
 export function enemyStats(enemy){
   return {
@@ -68,29 +91,29 @@ export function enemyStats(enemy){
   };
 }
 export const builderStats={health:100,attackDamage:0,speed:.52,armor:0,magicResistance:0};
-// Rotate the same switchbacks into all four quadrants. Bends overlap their
-// neighbours at the ends only, leaving grass between parallel stretches.
+// Four switchbacks lead inward. Each outer fork mirrors its two branches
+// across the center of its shared lane.
 const tiles=Array(width*height).fill('grass');
 const plazaRadius=11;
-for(const side of [-1,1]){
-  for(const vertical of [false,true]){
-    const end=vertical?cy:cx;
-    const first=40,second=65,last=end-15;
-    const points=[[0,0],[first,0],[first,24],[second,24],[second,-24],
-      [last,-24],[last,8],[end,8]];
-    const widths=[10,8,20,12,14,8,16];
+for(const approach of approaches){
+  const end=approachEnd(approach),split=78;
+  function paint(points,widths,branch=false){
     for(let i=1;i<points.length;i++){
-      const [a,b]=points[i-1], [u,v]=points[i];
-      const r=widths[i-1]/2;
-      for(let d=a-r+1;d<=Math.min(end,u+r);d++){
-        for(let offset=Math.min(b,v)-r+1;offset<=Math.max(b,v)+r;offset++){
-          const x=cx+side*(vertical?-offset:d),y=cy+side*(vertical?d:offset);
+      const [a,b]=points[i-1],[u,v]=points[i],r=Math.floor(widths[i-1]/2);
+      for(let d=a-r+(branch?0:1);d<=Math.min(branch?end:split,u+r);d++){
+        for(let offset=Math.min(b,v)-r+(branch?0:1);offset<=Math.max(b,v)+r;offset++){
+          const [x,y]=approachPoint(approach,d,offset);
           const inner=d>plazaRadius&&d<=plazaRadius+3;
-          const bridge=i===4&&offset>=-2&&offset<=2;
+          const bridge=!branch&&i===4&&Math.abs(offset)<=2;
           tiles[key(x,y)]=inner||bridge?'stone':'road';
         }
       }
     }
+  }
+  paint([[0,0],[40,0],[40,24],[65,24],[65,forkOffset],[split,forkOffset]],[10,8,20,12,14]);
+  for(const branch of [-1,1]){
+    const inner=forkOffset+branch*22,outer=forkOffset+branch*32;
+    paint([[split,forkOffset],[split,inner],[90,inner],[90,outer],[end,outer]],[9,9,9,9],true);
   }
 }
 for(let y=cy-plazaRadius;y<=cy+plazaRadius;y++){
