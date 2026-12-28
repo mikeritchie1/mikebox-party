@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height} from '../public/keep/rules.js';
+import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -60,7 +60,7 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   const arrivals=events.filter(e=>e.type==='lifeLost');
   assert.equal(arrivals.length,8);
   for(const event of arrivals)assert.equal(Math.max(Math.abs(event.x-cx),Math.abs(event.y-cy)),1.5);
-  assert.equal(game.lives,22);
+  assert.equal(game.lives,castleLives);
   assert.deepEqual(events.at(-2),{type:'waveComplete',wave:10});
   assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
@@ -223,6 +223,25 @@ test('sniper reaches distant enemies and uses a five percent triple critical',t=
   assert.equal(tower.firedAt,1+plans.sniper.reload);
 });
 
+test('Frostspire tiers widen the slow while leaving splash targets undamaged',()=>{
+  for(const level of [1,2,3]){
+    const game=prepare();
+    game.phase='battle';
+    game.wave=1;
+    game.buildings=[{type:'frost',ready:true,x:cx+4,y:cy,level,cooldown:0}];
+    game.enemies=[0,1,2,3,1.1].map((offset,index)=>({
+      id:200+index,x:cx+6.5+offset,y:cy+.5,hp:1000,speed:0,immune:index===4,flying:index===1
+    }));
+    const sounds=[];
+    for(let tick=0;tick<3;tick++)step(game,sounds);
+    assert.deepEqual(game.enemies.map(enemy=>Boolean(enemy.slow)),
+      [true,level>=2,level>=3,false,false]);
+    assert.ok(game.enemies[0].hp<1000);
+    assert.ok(game.enemies.slice(1).every(enemy=>enemy.hp===1000));
+    assert.equal(sounds.find(sound=>sound.name==='frost-hit').slowRadius??0,frostSlowRadius(level));
+  }
+});
+
 test('aura branches apply their own in-range buff, without stacking copies',()=>{
   const game=prepare();
   const sniper={type:'sniper',ready:true,x:cx+2,y:cy,level:1,cooldown:0,critChance:0};
@@ -365,6 +384,49 @@ test('campaign pauses after each cleared boss and retries from the last checkpoi
   command(game,0,{op:'retry'});
   command(game,0,{op:'wave'});
   assert.equal(game.wave,21);
+});
+
+test('castle upgrades increase current lives, grow in cost, and set checkpoint and retry refills',()=>{
+  const game=prepare();
+  game.lives=12;
+  const initialCost=castleLifeCost(game);
+  command(game,0,{op:'upgradeCastle'});
+  assert.equal(game.gold,startingGold-initialCost);
+  assert.equal(game.lives,13);
+  assert.equal(game.maxLives,31);
+  const nextCost=castleLifeCost(game);
+  assert.ok(nextCost>initialCost);
+  command(game,0,{op:'upgradeCastle'});
+  assert.equal(game.gold,startingGold-initialCost-nextCost);
+  assert.equal(game.lives,14);
+  assert.equal(game.maxLives,32);
+  game.gold=0;
+  assert.throws(()=>command(game,0,{op:'upgradeCastle'}),/Not enough gold/);
+  assert.equal(game.maxLives,32);
+
+  game.wave=9;
+  command(game,0,{op:'wave'});
+  step(game);
+  assert.equal(game.lives,14);
+  for(const enemy of game.enemies)enemy.hp=0;
+  step(game);
+  assert.equal(game.checkpoint,10);
+  assert.equal(game.lives,32);
+  command(game,0,{op:'wave'});
+  Object.assign(game,{phase:'lost',lives:0,wave:15});
+  command(game,0,{op:'retry'});
+  assert.equal(game.wave,10);
+  assert.equal(game.lives,32);
+  assert.equal(game.maxLives,32);
+});
+
+test('older saves receive the default castle capacity without resetting current lives',()=>{
+  const game=prepare();
+  delete game.maxLives;
+  game.lives=19;
+  expandMap(game);
+  assert.equal(game.maxLives,castleLives);
+  assert.equal(game.lives,19);
 });
 
 test('expansion rekeys the current job and queued sites in v4 worlds',()=>{

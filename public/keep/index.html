@@ -41,7 +41,10 @@
     <canvas id="map" aria-label="Siegefall battlefield"></canvas>
     <div id="battle-log" role="log" aria-label="Battle updates"></div>
     <canvas id="overlay" aria-hidden="true"></canvas>
-    <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
+    <div id="map-controls">
+      <button id="builder" aria-pressed="false" aria-label="Select builder" title="Select builder"><img class="portrait" src="portraits/builder.webp" alt=""></button>
+      <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
+    </div>
     <div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
     <div id="lobby" class="panel">
       <h2 id="heading"></h2><div id="roster"></div>
@@ -51,9 +54,12 @@
     </div>
   </div>
   <footer>
-    <button id="builder" aria-pressed="false" aria-label="Builder move mode"><img class="portrait" src="portraits/builder.webp" alt=""><span>Builder</span></button>
+    <div id="build-tabs" role="group" aria-label="Construction category">
+      <button id="tab-towers" aria-pressed="true">Towers</button>
+      <button id="tab-buildings" aria-pressed="false">Buildings</button>
+    </div>
     <div id="build-tools"><div id="tools"></div><small id="tip"></small></div>
-    <div id="build-actions" hidden><button id="cancel-build">Cancel</button><button id="confirm-build" class="gold">Build</button></div>
+    <div id="build-actions"><button id="cancel-build">Cancel</button><button id="confirm-build" class="gold">Build</button></div>
   </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>

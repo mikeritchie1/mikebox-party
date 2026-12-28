@@ -1,5 +1,7 @@
 export const width=211, height=203, cx=105, cy=101;
 export const castleLives=30;
+export const maxCastleLives=game=>game.maxLives??castleLives;
+export const castleLifeCost=game=>120+60*(maxCastleLives(game)-castleLives);
 export const startingGold=660;
 export const approachNames=['West','East','North','South'];
 export const maxBuilders=8;
@@ -21,7 +23,7 @@ export function builderStart(id){
 export const plans={
   bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:90,range:4,power:26,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
-  frost:{name:'Frostspire',cost:75,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slow enemies by half'},
+  frost:{name:'Frostspire',cost:75,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
   glaive:{name:'Glaive tower',cost:95,range:4.3,power:13,reload:13,damageType:'Physical',penetration:10,critChance:10,
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
   sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
@@ -36,6 +38,7 @@ export const auraTypes={
 };
 export const glaiveBounceRadius=3;
 export const glaiveBounces=tower=>tower.level+1;
+export const frostSlowRadius=level=>[0,1.45,2.55][level-1]??0;
 export const key=(x,y)=>y*width+x;
 // A building is addressed by its north-west tile. Combat uses its center.
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];

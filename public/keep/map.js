@@ -10,9 +10,9 @@ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,160);
 const sun=new T.DirectionalLight(0xffe2b7,2.68);
 const sky=new T.HemisphereLight(0xd4e2ff,0xdeb897,1.51);
 const portraitPhone=matchMedia('(orientation:portrait) and (max-width:1100px)');
-const rotated=()=>portraitPhone.matches&&document.body.classList.contains('phone-device');
+export const rotatedLayout=()=>portraitPhone.matches&&document.body.classList.contains('phone-device');
 // Show the wider approaches on desktop while keeping touch targets large on phones.
-const initialView=()=>({x:cx,y:cy,zoom:(rotated()?innerHeight:innerWidth)>=900 ? .57 : 1});
+const initialView=()=>({x:cx,y:cy,zoom:(rotatedLayout()?innerHeight:innerWidth)>=900 ? .57 : 1});
 const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
@@ -92,6 +92,10 @@ const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_
   return new T.Vector3(Math.cos(a)*r,.22*Math.sin(a*2)*r,Math.sin(a)*r);
 }));
 const strikeMaterials=new Map();
+const frostRipple=new T.RingGeometry(.87,1,48);
+const frostRippleMaterial=new T.MeshBasicMaterial({
+  color:0x89efff,transparent:true,opacity:.72,depthWrite:false,blending:T.AdditiveBlending
+});
 export function playImpact(sound){
   if(!Object.hasOwn(impactColors,sound.name)||!soundInView(sound))return;
   const color=impactColors[sound.name];
@@ -103,19 +107,30 @@ export function playImpact(sound){
   spark.rotation.set(.68,Math.random()*Math.PI,0);
   root.add(spark);
   const flash=glow(root,color,.8,0);
-  impacts.push({root,spark,flash,start:performance.now()});
+  let ripple;
+  if(sound.slowRadius){
+    ripple=new T.Mesh(frostRipple,frostRippleMaterial);
+    ripple.rotation.x=-Math.PI/2;
+    ripple.position.y=(sound.flying?-flightHeight:0)-.45;
+    ripple.scale.setScalar(.1);
+    root.add(ripple);
+  }
+  impacts.push({root,spark,flash,ripple,radius:sound.slowRadius,start:performance.now()});
   if(impacts.length>64)scene.remove(impacts.shift().root);
 }
 function animateImpacts(now){
   for(let i=impacts.length-1;i>=0;i--){
-    const {root,spark,flash,start}=impacts[i],t=(now-start)/210;
-    if(t>=1){
+    const {root,spark,flash,ripple,radius,start}=impacts[i],elapsed=now-start;
+    if(elapsed>=(ripple?420:210)){
       scene.remove(root);
       impacts.splice(i,1);
       continue;
     }
+    const t=Math.min(1,elapsed/210);
+    spark.visible=t<1;
     spark.scale.setScalar((.4+t*1.25)*(1-t));
     flash.scale.setScalar(.85*(1-t)**2);
+    if(ripple)ripple.scale.setScalar(radius*(1-(1-elapsed/420)**2));
   }
 }
 const bloodBursts=[];
@@ -302,7 +317,7 @@ export function jump(event){
 }
 function localPoint(element,event){
   const rect=element.getBoundingClientRect();
-  if(rotated())return {x:event.clientY-rect.top-element.clientLeft,y:rect.right-event.clientX-element.clientTop};
+  if(rotatedLayout())return {x:event.clientY-rect.top-element.clientLeft,y:rect.right-event.clientX-element.clientTop};
   return {x:event.clientX-rect.left-element.clientLeft,y:event.clientY-rect.top-element.clientTop};
 }
 export function mapPoint(event){
@@ -688,10 +703,15 @@ export function draw(world,selection,pointer,previous,fraction){
       if(type==='speed')marker.rotation.y=time*2.7;
       else marker.scale.setScalar(1+.025*Math.sin(time*3));
     }
-    const {head,gun,orbit}=model.userData;
+    const {head,gun,orbit,runes,operator}=model.userData;
     if(orbit){
       orbit.rotation.y=time*(b.aura==='speed'?2.7:.75);
       orbit.position.y=1.23+.07*Math.sin(time*2.6);
+    }
+    if(runes){
+      runes.rotation.y=-time*(b.aura==='speed'?3.1:1.1);
+      runes.position.y=1.21+.1*Math.sin(time*3.3);
+      runes.scale.setScalar(1+.055*Math.sin(time*4));
     }
     if(head){
       const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
@@ -707,6 +727,9 @@ export function draw(world,selection,pointer,previous,fraction){
           gun.visible=drawTime>=plans.bolt.reload-1;
         }
         if(b.type==='glaive')gun.visible=elapsed>=3;
+        if(operator&&b.type==='glaive'){
+          operator.userData.arms[1].rotation.x=-1.16-.59*Math.max(0,1-elapsed/3);
+        }
         if(model.userData.flash){
           model.userData.flash.position.x=gun.userData.muzzleX;
           model.userData.flash.scale.setScalar(Math.max(0,1.15-elapsed*.72));

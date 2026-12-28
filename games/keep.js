@@ -1,11 +1,11 @@
 import {routes} from './keep-routes.js';
-import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius} from '../public/keep/rules.js';
+import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius} from '../public/keep/rules.js';
 
 const mapVersion=6;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
 
 export function newGame(){
-  return {mapVersion,waves:[],speed:1,phase:'lobby',lives:castleLives,gold:startingGold,wave:0,checkpoint:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,wave:0,checkpoint:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
 }
 
 function nearest(p,valid){
@@ -28,6 +28,7 @@ function nearest(p,valid){
 
 export function expandMap(game){
   game.speed??=1;
+  game.maxLives??=castleLives;
   if(game.mapVersion>=mapVersion)return;
   const oldCoordinates=(game.mapVersion??0)<5;
   if(oldCoordinates){
@@ -177,7 +178,7 @@ export function command(g,id,action){
   }
   if(action.op==='retry'){
     requireMove(g.phase==='lost','The castle still stands.');
-    g.lives=castleLives;
+    g.lives=maxCastleLives(g);
     g.gold+=120;
     for(const tower of g.buildings)tower.cooldown=0;
     g.wave=g.checkpoint;
@@ -191,7 +192,7 @@ export function command(g,id,action){
   if(action.op==='jumpWave'){
     requireMove(['prepare','won','lost'].includes(g.phase),'The current set of waves is still running.');
     requireMove(Number.isInteger(action.wave)&&action.wave>=1&&action.wave<=waveCount,'Choose a wave from 1 to 30.');
-    if(g.phase==='lost')g.lives=castleLives;
+    if(g.phase==='lost')g.lives=maxCastleLives(g);
     g.waves=[];
     g.enemies=[];
     g.shots=[];
@@ -213,6 +214,7 @@ export function command(g,id,action){
     case 'wave':
       requireMove(g.phase==='prepare','The current set of waves is still running.');
       requireMove(g.wave<waveCount,'The campaign is complete.');
+      if(g.wave===g.checkpoint)g.lives=maxCastleLives(g);
       beginWave(g);
       break;
     case 'move':
@@ -223,6 +225,14 @@ export function command(g,id,action){
     case 'build':
       place(g,builder,action);
       break;
+    case 'upgradeCastle': {
+      const cost=castleLifeCost(g);
+      requireMove(g.gold>=cost,'Not enough gold to reinforce the castle.');
+      g.gold-=cost;
+      g.maxLives=maxCastleLives(g)+1;
+      g.lives++;
+      break;
+    }
     case 'upgrade':
     case 'sell': {
       const b=g.buildings.find(item=>item.x===x&&item.y===y);
@@ -326,6 +336,7 @@ function fight(g,sounds,events,auras){
       shot.bounces=glaiveBounces(tower);
       shot.hits=[];
     }
+    if(tower.type==='frost')shot.slowRadius=frostSlowRadius(tower.level);
     g.shots.push(shot);
   }
   const enemiesById=new Map(g.enemies.map(enemy=>[enemy.id,enemy])),ricochets=[];
@@ -339,9 +350,14 @@ function fight(g,sounds,events,auras){
       shot.y+=(target.y-shot.y)*speed/d;
       return true;
     }
-    sounds?.push({name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying});
+    const impact={name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying};
+    if(shot.slowRadius)impact.slowRadius=shot.slowRadius;
+    sounds?.push(impact);
     hit(target,shot,events);
-    if(shot.type==='frost'&&!target.immune)target.slow=22;
+    if(shot.type==='frost'){
+      const affected=shot.slowRadius?g.enemies.filter(e=>distance(target,e)<=shot.slowRadius):[target];
+      for(const enemy of affected)if(!enemy.immune)enemy.slow=Math.max(enemy.slow??0,22);
+    }
     if(shot.type==='cannon'){
       for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(e,shot,events,.65);
     }
@@ -456,6 +472,7 @@ export function step(g,sounds,events){
   });
   if(!g.waves.length&&!g.enemies.length&&g.wave%checkpointSize===0){
     g.checkpoint=g.wave;
+    g.lives=maxCastleLives(g);
     g.phase=g.wave>=waveCount?'won':'prepare';
     g.shots=[];
     for(const tower of g.buildings)tower.cooldown=0;

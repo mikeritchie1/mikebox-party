@@ -1,6 +1,6 @@
 import {cue,inWorld} from './audio.js';
-import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,castleLives,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,mapPoint,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
+import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius} from './rules.js';
+import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -191,7 +191,7 @@ $('minus').onclick=()=>zoom(1/1.35);
 function buildButton(){
   const {spot,type}=selection;
   const button=$('confirm-build');
-  $('build-actions').hidden=!spot;
+  $('build-actions').classList.toggle('placing',Boolean(spot));
   if(!spot)return;
   const game=world.game;
   button.disabled=selection.finishing||!buildable({...spot,type})||game.buildings.some(b=>overlaps(b,spot))||
@@ -229,6 +229,36 @@ $('builder').onclick=()=>{
   tools();
   details();
 };
+const buildTabs=[['Towers',$('tab-towers')],['Buildings',$('tab-buildings')]];
+const paletteScroll={Towers:0,Buildings:0};
+const palette=$('tools');
+let paletteSwipe;
+// Translate the finger into the palette's horizontal axis when the page is rotated.
+palette.addEventListener('pointerdown',event=>{
+  if(event.pointerType!=='touch'||!rotatedLayout()||palette.scrollWidth<=palette.clientWidth)return;
+  paletteSwipe={id:event.pointerId,x:mapPoint(event).x,scroll:palette.scrollLeft};
+});
+palette.addEventListener('pointermove',event=>{
+  if(paletteSwipe?.id!==event.pointerId)return;
+  const delta=mapPoint(event).x-paletteSwipe.x;
+  if(!paletteSwipe.dragging){
+    if(Math.abs(delta)<6)return;
+    paletteSwipe.dragging=true;
+    palette.setPointerCapture(event.pointerId);
+  }
+  palette.scrollLeft=paletteSwipe.scroll-delta;
+});
+for(const type of ['pointerup','pointercancel']){
+  palette.addEventListener(type,event=>{
+    if(paletteSwipe?.id===event.pointerId)paletteSwipe=null;
+  });
+}
+for(const [name,control] of buildTabs){
+  control.onclick=()=>{
+    tab=name;
+    clear();
+  };
+}
 
 function tools(){
   const g=world.game;
@@ -239,23 +269,43 @@ function tools(){
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
   if(b)selection.structure=b;
-  const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,b?.startedAt,g.phase]);
+  const castle=Boolean(selection.castle),inspecting=Boolean(b)||castle;
+  $('build-tabs').hidden=inspecting;
+  for(const [name,control] of buildTabs)control.setAttribute('aria-pressed',tab===name);
+  const lifeCost=castleLifeCost(g);
+  const canReinforce=castle&&['prepare','battle'].includes(g.phase)&&g.gold>=lifeCost;
+  const key=JSON.stringify([tab,selection.type,b?.x,b?.y,b?.level,b?.ready,b?.startedAt,g.phase,castle,castle&&lifeCost,canReinforce]);
   if(toolsKey===key)return;
   toolsKey=key;
   const bar=$('tools');
-  const scroll=bar.scrollLeft;
+  if(bar.dataset.palette)paletteScroll[bar.dataset.palette]=bar.scrollLeft;
+  delete bar.dataset.palette;
   bar.replaceChildren();
-  function button(text,click,active=false){
+  function button(text,click){
     const element=document.createElement('button');
     element.textContent=text;
     element.onclick=click;
-    element.classList.toggle('active',active);
     bar.append(element);
     return element;
   }
+  function toolTitle(text){
+    const title=document.createElement('strong');
+    title.className='tool-target';
+    title.textContent=text;
+    bar.append(title);
+  }
+  if(castle){
+    toolTitle('Castle');
+    const reinforce=button('+1 max life · '+lifeCost+' gold',()=>order('upgradeCastle'));
+    reinforce.classList.add('gold');
+    reinforce.disabled=!canReinforce;
+    button('Close',clear);
+    $('tip').textContent='Adds one life now and increases every checkpoint and retry refill.';
+    return;
+  }
   if(b){
     const pos={x:b.x,y:b.y};
-    bar.append((auraTypes[b.aura]?.name??plans[b.type].name)+' · Lv '+b.level);
+    toolTitle((auraTypes[b.aura]?.name??plans[b.type].name)+' · Lv '+b.level);
     if(b.ready){
       if(b.level<maxLevel(b.type)){
         if(b.type==='aura'){
@@ -272,9 +322,6 @@ function tools(){
     $('tip').textContent=b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way';
     return;
   }
-  for(const name of ['Towers','Buildings']){
-    button(name,()=>{tab=name;clear();},tab===name);
-  }
   for(const [type,plan] of Object.entries(plans)){
     if(isTower(type)!==(tab==='Towers'))continue;
     const item=button('',()=>{
@@ -282,15 +329,17 @@ function tools(){
       if(selection.type)cue('select-'+type);
       tools();
       details();
-    },selection.type===type);
+    });
     item.classList.add('plan');
+    item.classList.toggle('active',selection.type===type);
     const icon=portrait(type);
     const price=document.createElement('small');
     price.textContent='● '+plan.cost;
     item.append(icon,plan.name,price);
     item.title=plan.info;
   }
-  bar.scrollLeft=scroll;
+  bar.dataset.palette=tab;
+  bar.scrollLeft=paletteScroll[tab];
   $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 on '+
     (isTower(selection.type)?'dirt paths':'raised grass')+' · Shift-click to keep placing':
     'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
@@ -314,7 +363,7 @@ function details(){
   if(panel.hidden)return;
   let rows;
   if(selection.castle){
-    rows=[['Lives remaining',game.lives+' / '+castleLives]];
+    rows=[['Lives remaining',game.lives+' / '+maxCastleLives(game)],['Next life upgrade',castleLifeCost(game)+' gold']];
   }else if(tower&&plans[tower.type].range){
     const effects=towerAuras(tower,activeAuras(game.buildings));
     const s=towerStats(tower,game.buildings,effects);
@@ -323,6 +372,10 @@ function details(){
       ['Magic penetration',s.magicPenetration+'%'],['Crit chance',s.critChance+'%'],
       ['Crit multiplier',s.critMultiplier+'×']];
     if(tower.type==='glaive')rows.push(['Bounces',glaiveBounces(tower)]);
+    if(tower.type==='frost'){
+      const radius=frostSlowRadius(tower.level);
+      rows.push(['Slow radius',radius?radius.toFixed(2)+' tiles':'Single target']);
+    }
     if(effects.damage||effects.speed){
       rows.push(['Auras',Object.keys(effects).filter(key=>effects[key]).map(key=>auraTypes[key].name).join(', ')]);
     }
@@ -405,7 +458,7 @@ socket.on('world',message=>{
   $('name').textContent=world.name;
   $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[world.self%approachNames.length];
   $('coins').textContent='● '+g.gold;
-  $('lives').textContent='♥ '+g.lives;
+  $('lives').textContent='♥ '+g.lives+'/'+maxCastleLives(g);
   const nextWave=g.phase==='prepare';
   const wave=nextWave?waveRules(g.wave+1):g.lineup;
   const active=g.waves.map(s=>s.wave);
@@ -428,7 +481,7 @@ socket.on('world',message=>{
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
   $('roster').textContent=g.builders.map(b=>b.name+' ('+approachNames[b.id%approachNames.length]+
     (online.includes(b.id)?')':', away)')).join(' · ');
-  $('details').textContent=g.phase==='lost'?'Regroup with your buildings, '+castleLives+' lives and 120 extra gold.':
+  $('details').textContent=g.phase==='lost'?'Regroup with your buildings, '+maxCastleLives(g)+' lives and 120 extra gold.':
     'Defend the castle together. Each enemy that gets through costs one life. Share the invite link to add builders anytime.';
   $('begin').textContent=g.phase==='lost'?'Retry from wave '+(g.checkpoint+1):'Start game';
   tools();
@@ -490,6 +543,7 @@ canvas.onpointercancel=e=>pointers.delete(e.pointerId);
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
 window.addEventListener('resize',()=>{
   pointers.clear();
+  paletteSwipe=null;
   draggingPreview=null;
   hover=null;
 });

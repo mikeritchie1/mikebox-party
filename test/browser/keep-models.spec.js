@@ -9,15 +9,15 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
     const models={castle:castle(),foundation:foundation(),site:scaffolding(),builder:character('builder',0x278bea)};
     smoke(models.site,.6);
     for(const type of Object.keys(plans))models[type]=building(type);
+    const signature=model=>{
+      const geometry=[];
+      model.traverse(part=>{
+        if(part.isMesh)geometry.push([part.geometry.attributes.position.count,part.material.color?.getHex(),
+          part.count,part.position.toArray(),part.scale.toArray()]);
+      });
+      return JSON.stringify(geometry);
+    };
     for(const type of ['bolt','cannon','frost','glaive','sniper']){
-      const signature=model=>{
-        const geometry=[];
-        model.traverse(part=>{
-          if(part.isMesh)geometry.push([part.geometry.attributes.position.count,part.material.color?.getHex(),
-            part.count,part.position.toArray(),part.scale.toArray()]);
-        });
-        return JSON.stringify(geometry);
-      };
       models[type+'2']=building(type,2);
       models[type+'3']=building(type,3);
       if(new Set([models[type],models[type+'2'],models[type+'3']].map(signature)).size!==3){
@@ -26,6 +26,9 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
     }
     models.damageAura=building('aura',2,'damage');
     models.speedAura=building('aura',2,'speed');
+    if(new Set([models.aura,models.damageAura,models.speedAura].map(signature)).size!==3){
+      throw new Error('Inactive, damage and speed auras must have distinct models');
+    }
     const {head,gun}=models.bolt.userData;
     const [string]=head.userData.strings;
     drawBow(head,.5,plans.bolt.reload);
