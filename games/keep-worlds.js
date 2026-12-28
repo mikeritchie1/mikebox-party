@@ -112,12 +112,13 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           if(!session.timer)session.timer=setInterval(()=>{
             const game=world.game;
             if(['lobby','lost','won'].includes(game.phase))return;
-            if(game.phase==='prepare'&&!game.builders.some(builder=>builder.to||builder.job!=null))return;
+            if(game.phase==='prepare'&&!game.upgrade&&!game.buildings.some(b=>b.upgrade)&&
+              !game.builders.some(builder=>builder.to||builder.job!=null))return;
             const previousTick=game.tick;
             const events=[];
             const sounds=advanceFrame(game,events);
             if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase)||
-              events.some(event=>event.type==='checkpoint'))save(session);
+              events.some(event=>event.type==='checkpoint'||event.type==='upgradeComplete'))save(session);
             publish(session,sounds,events);
           },100).unref();
           return reply({id:world.id});

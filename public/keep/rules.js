@@ -9,6 +9,9 @@ export const towerLimitCost=game=>140+90*((towerLimit(game)-startingTowerLimit)/
 export const builderSpeedLevel=game=>game.builderSpeedLevel??1;
 export const builderSpeedCost=game=>[130,210][builderSpeedLevel(game)-1];
 export const builderSpeed=game=>[builderStats.speed,.78,1.08][builderSpeedLevel(game)-1];
+export const resaleLevel=game=>game.resaleLevel??0;
+export const resaleCost=game=>[400,650,950,1350,1850][resaleLevel(game)];
+export const resalePercent=game=>50+10*resaleLevel(game);
 export const goldPrice=(game,price)=>game.infiniteGold?0:price;
 export const approachNames=['West','East','North','South'];
 export const maxBuilders=8;
@@ -38,7 +41,9 @@ export const plans={
   aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage or attack-speed aura.'},
   mine:{name:'Gold mine',cost:100,info:'+1 gold per level for each enemy defeated'},
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'},
-  works:{name:'Hall of Works',cost:120,info:'Research a higher tower limit and faster builder movement.'}
+  works:{name:'Town Hall',cost:120,info:'Upgrade tower capacity and builder movement speed.'},
+  research:{name:'Research Center',cost:110,info:'Research upgrades will be available here in a future update.'},
+  bank:{name:'Bank',cost:180,info:'Upgrade the gold refund you receive when selling buildings.'}
 };
 export const auraTypes={
   damage:{name:'Damage aura',bonus:.20,color:0x54baff},
@@ -60,8 +65,8 @@ export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
-export const maxLevel=type=>type==='works'?1:type==='aura'?2:plans[type].range?3:4;
-export const sellRefund=b=>Math.floor((b.paid??plans[b.type].cost)*.7);
+export const maxLevel=type=>type==='aura'?2:plans[type].range?3:type==='mine'||type==='forge'?4:1;
+export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&b.ready&&Object.hasOwn(auraTypes,b.aura));
 export function towerAuras(tower,auras){
@@ -106,6 +111,9 @@ export const waveCount=roster.length;
 export const checkpointSize=10;
 export const waveGapSeconds=15;
 export const ticksPerSecond=10;
+export const upgradeTicks=5*ticksPerSecond;
+export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/upgradeTicks));
+export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind===kind)?.upgrade;
 export const unitNames=Object.fromEntries(roster);
 export function waveRules(wave){
   const [kind,name]=roster[wave-1];

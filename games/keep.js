@@ -1,4 +1,5 @@
 import {routes} from './keep-routes.js';
+import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
 
 const mapVersion=6;
@@ -133,6 +134,44 @@ function purchase(game,price){
   game.gold-=paid;
   return paid;
 }
+
+function startUpgrade(game,target,kind,price,aura){
+  requireMove(!target.upgrade,'An upgrade is already in progress here.');
+  const paid=purchase(game,price);
+  target.upgrade={id:game.nextId++,kind,paid,endsAt:game.tick+upgradeTicks,aura};
+}
+
+function cancelUpgrade(game,target){
+  game.gold+=target.upgrade.paid;
+  delete target.upgrade;
+}
+
+function finishUpgrade(game,target,events){
+  const project=target.upgrade;
+  if(!project||project.endsAt>game.tick)return;
+  delete target.upgrade;
+  switch(project.kind){
+    case 'life':
+      game.maxLives=maxCastleLives(game)+1;
+      game.lives++;
+      break;
+    case 'capacity':
+      game.towerLimit=towerLimit(game)+10;
+      break;
+    case 'builderSpeed':
+      game.builderSpeedLevel=builderSpeedLevel(game)+1;
+      break;
+    case 'resale':
+      game.resaleLevel=resaleLevel(game)+1;
+      break;
+    case 'level':
+      target.paid=(target.paid??plans[target.type].cost)+project.paid;
+      if(project.aura)target.aura=project.aura;
+      target.level++;
+      break;
+  }
+  events?.push({type:'upgradeComplete'});
+}
 const routeCache=new WeakMap();
 let airRoutes;
 function currentRoutes(game){
@@ -151,7 +190,7 @@ function place(g,builder,{type,x,y}){
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
     'Buildings need a 2 by 2 area entirely on raised grass.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
-  requireMove(!tower||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Research more slots at the Hall of Works.');
+  requireMove(!tower||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Upgrade capacity at the Town Hall.');
   const site={x,y,type,level:1,ready:false,cooldown:0};
   if(tower){
     for(const enemy of g.enemies){
@@ -169,6 +208,7 @@ function place(g,builder,{type,x,y}){
 }
 
 function removeBuilding(g,building){
+  if(building.upgrade)cancelUpgrade(g,building);
   const id=key(building.x,building.y);
   g.buildings.splice(g.buildings.indexOf(building),1);
   routeCache.delete(g);
@@ -220,8 +260,14 @@ export function command(g,id,action,events){
     g[mode]=!g[mode];
     return;
   }
-  requireMove(['prepare','battle'].includes(g.phase),'Start the game first.');
   const {x,y}=action;
+  if(action.op==='cancelUpgrade'){
+    const target=action.castle?g:g.buildings.find(b=>b.x===x&&b.y===y);
+    requireMove(target?.upgrade&&target.upgrade.id===action.id,'That upgrade is no longer in progress.');
+    cancelUpgrade(g,target);
+    return;
+  }
+  requireMove(['prepare','battle'].includes(g.phase),'Start the game first.');
   switch(action.op){
     case 'speed':
       g.speed=g.speed%3+1;
@@ -241,21 +287,26 @@ export function command(g,id,action,events){
       place(g,builder,action);
       break;
     case 'upgradeCastle': {
-      purchase(g,castleLifeCost(g));
-      g.maxLives=maxCastleLives(g)+1;
-      g.lives++;
+      startUpgrade(g,g,'life',castleLifeCost(g));
       break;
     }
     case 'research': {
-      requireMove(g.buildings.some(b=>b.type==='works'&&b.ready&&b.x===x&&b.y===y),'Choose a completed Hall of Works.');
-      if(action.tech==='capacity'){
-        purchase(g,towerLimitCost(g));
-        g.towerLimit=towerLimit(g)+10;
-      }else{
-        requireMove(action.tech==='builderSpeed'&&builderSpeedCost(g)!=null,'This research is already complete.');
-        purchase(g,builderSpeedCost(g));
-        g.builderSpeedLevel=builderSpeedLevel(g)+1;
-      }
+      const b=g.buildings.find(b=>b.x===x&&b.y===y);
+      requireMove(b?.type==='works'&&b.ready,'Choose a completed Town Hall.');
+      const tech=action.tech;
+      const price=tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):undefined;
+      requireMove(price!=null,'This research is already complete.');
+      requireMove(!sharedUpgrade(g,tech),'This upgrade is already in progress.');
+      startUpgrade(g,b,tech,price);
+      break;
+    }
+    case 'upgradeResale': {
+      const b=g.buildings.find(b=>b.x===x&&b.y===y);
+      requireMove(b?.type==='bank'&&b.ready,'Choose a completed Bank.');
+      const price=resaleCost(g);
+      requireMove(price!=null,'The sale refund is already at 100%.');
+      requireMove(!sharedUpgrade(g,'resale'),'This upgrade is already in progress.');
+      startUpgrade(g,b,'resale',price);
       break;
     }
     case 'upgrade':
@@ -263,7 +314,8 @@ export function command(g,id,action,events){
       const b=g.buildings.find(item=>item.x===x&&item.y===y);
       requireMove(b?.ready,'Choose a completed structure.');
       if(action.op==='sell'){
-        const gold=sellRefund(b);
+        requireMove(!b.upgrade,'Cancel the current upgrade before selling.');
+        const gold=sellRefund(g,b);
         g.gold+=gold;
         events?.push({type:'sale',...center(b),gold});
         removeBuilding(g,b);
@@ -272,9 +324,7 @@ export function command(g,id,action,events){
         if(b.type==='aura'){
           requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage or speed aura.');
         }
-        purchase(g,upgradeCost(b));
-        if(b.type==='aura')b.aura=action.aura;
-        b.level++;
+        startUpgrade(g,b,'level',upgradeCost(b),b.type==='aura'?action.aura:undefined);
       }
       break;
     }
@@ -426,6 +476,8 @@ export function advanceFrame(game,events){
 export function step(g,sounds,events){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
+  finishUpgrade(g,g,events);
+  for(const b of g.buildings)finishUpgrade(g,b,events);
   const auras=activeAuras(g.buildings);
   for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown-=fireRate(towerAuras(tower,auras));
   for(const builder of g.builders){

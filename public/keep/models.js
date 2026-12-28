@@ -1,7 +1,7 @@
 import * as T from './three/three.module.js';
 
 import {masonry,towerStone,shingles,patina,timber,plank} from './surfaces.js';
-import {auraTypes} from './rules.js';
+import {auraTypes,isTower} from './rules.js';
 
 const block=new T.BoxGeometry();
 const turf=block.clone(),road=block.clone();
@@ -802,10 +802,40 @@ export function building(type,level=1,aura){
     box(root,0xdce5b8,.265,.252,.626,.226,.022,.144).rotation.y=-.19;
     beam(root,trim,[.179,.263,.565],[.156,.263,.69],.018);
     beam(root,trim,[.374,.263,.558],[.350,.263,.692],.018);
+  }else if(type==='bank'){
+    box(root,slate,0,.06,0,1.08,.12,1.07);
+    box(root,stone,0,.44,0,.94,.77,.86);
+    box(root,trim,0,.85,0,1.06,.13,.99);
+    box(root,slate,0,.95,0,.98,.1,.91);
+    for(const x of [-.38,.38]){
+      box(root,trim,x,.46,.48,.12,.77,.13);
+      box(root,brass,x,.76,.49,.16,.10,.16);
+    }
+    box(root,iron,0,.38,.45,.43,.52,.11);
+    drum(root,brass,0,.42,.52,.13,.036).rotation.x=Math.PI/2;
+    drum(root,iron,0,.42,.548,.068,.028).rotation.x=Math.PI/2;
+    box(root,brass,0,.42,.573,.014,.118,.026).rotation.z=.55;
+    box(root,brass,0,.42,.573,.118,.014,.026).rotation.z=.55;
+    drum(root,gold,0,.99,.43,.145,.053).rotation.x=Math.PI/2;
+    box(root,brass,0,.99,.465,.042,.15,.017);
+  }else if(type==='research'){
+    box(root,slate,0,.06,0,1.04,.12,1.02);
+    box(root,stone,0,.34,0,.91,.57,.85);
+    box(root,trim,0,.65,0,.99,.12,.91);
+    crown(root,0x394478,0,.77,-.04,.58,.37,.53);
+    for(const x of [-.32,.32]){
+      box(root,slate,x,.41,.43,.2,.23,.055);
+      box(root,0x7dc6cf,x,.41,.466,.13,.15,.025);
+    }
+    box(root,walnut,0,.27,.436,.224,.43,.056);
+    gem(root,brass,.067,.27,.47,.025);
+    beam(root,iron,[0,.91,-.04],[.24,1.24,.25],.037);
+    beam(root,brass,[-.026,1.10,.04],[.26,1.26,.29],.087);
+    gem(root,0x86e1e8,.27,1.27,.30,.06);
   }else if(type==='glaive'||type==='sniper')mannedTower(root,type,level);
   else if(type==='aura')auraTower(root,aura);
   else turret(root,type,level);
-  if(type==='mine'||type==='forge'||type==='works')batchDetails(root);
+  if(!isTower(type))batchDetails(root);
   return root;
 }
 

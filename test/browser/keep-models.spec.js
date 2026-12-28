@@ -1,4 +1,10 @@
 import {test,expect} from '@playwright/test';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createPartyServer} from '../../server.js';
+import {newGame} from '../../games/keep.js';
+import {cx,cy,elevation} from '../../public/keep/rules.js';
 
 test('Siegefall tower tiers have distinct models and all rigs have finite transforms',async({page})=>{
   await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
@@ -57,4 +63,70 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
     return errors;
   });
   expect(invalid).toEqual([]);
+});
+
+test('Siegefall upgrade cards show live progress, and Close and Cancel act independently',async({page})=>{
+  const directory=mkdtempSync(join(tmpdir(),'siegefall-upgrades-'));
+  const id='abcd'.repeat(4),member='a'.repeat(64);
+  const game=newGame();
+  Object.assign(game,{phase:'prepare',gold:2000});
+  game.builders.push({id:0,x:cx-6,y:cy-2,name:'Builder'});
+  const sites=[['works',12,-7],['bank',14,6],['research',-13,7],['bolt',5,3]];
+  game.buildings=sites.map(([type,x,y])=>({type,x:cx+x,y:cy+y,ready:true,level:1}));
+  game.enemies.push({id:100,kind:'sheep',x:cx-6,y:cy+4,hp:20,max:20});
+  writeFileSync(join(directory,id+'.json'),JSON.stringify({id,name:'Upgrade test',members:[member],game}));
+  const server=createPartyServer({worldDirectory:directory});
+  await new Promise(resolve=>server.http.listen(0,'127.0.0.1',resolve));
+  try{
+    await page.setViewportSize({width:1180,height:780});
+    await page.addInitScript(member=>localStorage.setItem('wildkeep-key',member),member);
+    await page.goto('http://127.0.0.1:'+server.http.address().port+'/keep/?world='+id);
+    const palette=page.locator('#tools');
+    const coins=page.locator('#coins');
+    await expect(coins).toContainText('2000');
+    await page.locator('#tab-buildings').click();
+    for(const name of ['Town Hall','Bank','Research Center']){
+      await expect(palette.getByRole('button',{name:new RegExp(name)})).toBeVisible();
+    }
+    const canvas=await page.locator('#map').boundingBox();
+    const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
+    const angle=Math.PI*.303;
+    const pick=async(x,y,lift=0,dx=0)=>
+      page.mouse.click(canvas.x+canvas.width/2+x*scale+dx,
+        canvas.y+canvas.height/2+(y*Math.sin(angle)-lift*Math.cos(angle))*scale);
+    const selectSite=async([,x,y])=>pick(x+.5,y+.5,elevation(cx+x,cy+y)+.2);
+    await pick(-6,4,1.46*.72,10);
+    await expect(page.locator('#stats')).toContainText('Sheep');
+    await selectSite(sites[3]);
+    const cancel=palette.getByRole('button',{name:'Cancel upgrade'});
+    const close=palette.getByRole('button',{name:'Close'});
+    const progress=palette.getByRole('progressbar');
+    await expect(cancel).toBeDisabled();
+    await expect(palette.getByRole('button',{name:/Sell for 27 gold \(50%/})).toBeVisible();
+    await palette.getByRole('button',{name:/Level 2/}).click();
+    await expect(progress).toBeVisible();
+    await expect.poll(async()=>Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+    await close.click();
+    await expect(progress).toHaveCount(0);
+    await expect(coins).toContainText('1961');
+    await selectSite(sites[3]);
+    await cancel.click();
+    await expect(coins).toContainText('2000');
+    await expect(progress).toHaveCount(0);
+    await selectSite(sites[1]);
+    await page.locator('#speed').click();
+    await page.locator('#speed').click();
+    await palette.getByRole('button',{name:/Sale refund · Lv 1/}).click();
+    await expect(progress).toBeVisible();
+    await expect(page.locator('#stats')).toContainText('60%',{timeout:10000});
+    await expect(cancel).toBeDisabled();
+    await expect(palette.getByRole('button',{name:/Sell for 108 gold \(60%/})).toBeVisible();
+    await selectSite(sites[2]);
+    await expect(page.locator('#stats')).toContainText('Research Center');
+    await expect(palette.locator('.upgrade-card')).toHaveCount(0);
+  }finally{
+    await page.goto('about:blank');
+    await server.close();
+    rmSync(directory,{recursive:true,force:true});
+  }
 });

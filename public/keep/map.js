@@ -2,6 +2,7 @@ import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
+import {upgradeProgress} from './rules.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -362,7 +363,23 @@ export function pickTarget(event,game){
     if(!obscured.has(node))return models.get(node);
     fadedTarget??=models.get(node);
   }
-  return fadedTarget;
+  const point=mapPoint(event);
+  let closest=fadedTarget;
+  let best=(event.pointerType==='touch'?22:13)**2;
+  for(const enemy of game.enemies){
+    const model=objects.get(enemy.kind+enemy.id);
+    if(!model?.visible)continue;
+    const {x,y:lift,z}=model.position;
+    const top=sy(z,lift+1.46*model.scale.y);
+    const bottom=sy(z,lift);
+    const dx=point.x-sx(x);
+    const dy=point.y-T.MathUtils.clamp(point.y,top,bottom);
+    const distance=dx*dx+dy*dy;
+    if(distance>=best)continue;
+    best=distance;
+    closest={enemy:enemy.id};
+  }
+  return closest;
 }
 function lighting(){
   scene.add(sun,sky,sun.target);
@@ -442,6 +459,13 @@ function label(text,x,y,h,color){
   hud.strokeText(text,sx(x),sy(y,h));
   hud.fillStyle=color;
   hud.fillText(text,sx(x),sy(y,h));
+}
+function upgradeBar(project,tick,x,y,h){
+  const left=sx(x)-24,top=sy(y,h);
+  hud.fillStyle='#182333';
+  hud.fillRect(left,top,48,7);
+  hud.fillStyle='#ffcc6e';
+  hud.fillRect(left+1,top+1,46*upgradeProgress(project,tick),5);
 }
 const towerScale=1.62;
 const baseHeight=site=>Math.max(...footprint(site).map(p=>elevation(p.x,p.y)));
@@ -639,6 +663,7 @@ export function draw(world,selection,pointer,previous,fraction){
   const hover=selection.spot??(pointer&&cell(pointer));
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
   if(selection.castle)circle(cx,cy,.025,1.9,'#ffec98');
+  if(game.upgrade)upgradeBar(game.upgrade,tick,cx,cy,4.1);
   const structures=[keep],builderRays=[];
   if(selection.type){
     const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
@@ -737,6 +762,7 @@ export function draw(world,selection,pointer,previous,fraction){
       }
     }
     if(!plans[b.type].range&&b.type!=='aura'&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
+    if(b.upgrade)upgradeBar(b.upgrade,tick,pos.x,pos.y,base+Math.max(2.65,popupHeight[b.type]??0));
   }
   for(const collection of ['builders','enemies','shots']){
     for(const item of game[collection]){

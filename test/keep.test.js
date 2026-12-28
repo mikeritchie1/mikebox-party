@@ -8,6 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
+import {resaleCost,resalePercent,upgradeTicks} from '../public/keep/rules.js';
 import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
@@ -255,6 +256,9 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   assert.equal(game.gold,startingGold);
   upgrade(damage,'damage');
   upgrade(speed,'speed');
+  assert.throws(()=>upgrade(speed,'damage'),/already in progress/);
+  assert.deepEqual(towerStats(sniper,game.buildings),base);
+  ticks(game,upgradeTicks);
   assert.throws(()=>upgrade(speed,'damage'),/fully upgraded/);
   const inRange=towerStats(sniper,game.buildings);
   assert.equal(inRange.damage,Math.round(base.damage*1.2));
@@ -269,14 +273,15 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   game.enemies=[{id:200,x:cx+10,y:cy+.5,hp:10000,speed:0}];
   const sounds=[];
   ticks(game,1);
+  const firstShot=sniper.firedAt;
   assert.equal(game.shots[0].type,'sniper');
   assert.equal(game.shots[0].power,inRange.damage);
   for(let i=0;i<38;i++)step(game,sounds);
   assert.equal(sounds.filter(sound=>sound.name==='sniper').length,0);
   step(game,sounds);
-  assert.equal(sniper.firedAt,40);
+  assert.equal(sniper.firedAt,firstShot+39);
   ticks(game,38);
-  assert.equal(sniper.firedAt,78);
+  assert.equal(sniper.firedAt,firstShot+77);
   assert.equal(sounds.some(sound=>sound.name==='aura'),false);
 });
 
@@ -288,6 +293,9 @@ test('Siegefall builders complete upgrades, towers fire and projectiles kill ene
   assert.throws(()=>command(g,0,{op:'move',x:0,y:1}));
   ticks(g,240);
   command(g,0,{op:'upgrade',...site});
+  ticks(g,upgradeTicks-1);
+  assert.equal(g.buildings[0].level,1);
+  step(g);
   assert.equal(g.buildings[0].level,2);
   assert.equal(towerStats(g.buildings[0],g.buildings).critChance,0);
   assert.equal(towerStats(g.buildings[0],[{type:'forge',ready:true,level:2}]).critChance,5);
@@ -404,20 +412,21 @@ test('infinite gold makes purchases free and selling returns only paid gold',()=
   command(game,0,{op:'upgradeCastle'});
   assert.equal(game.gold,startingGold-55);
   command(game,0,{op:'infiniteGold'});
+  ticks(game,upgradeTicks);
   command(game,0,{op:'sell',...free},events);
   command(game,0,{op:'sell',...ordinary},events);
-  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:38}]);
-  assert.equal(game.gold,startingGold-55+38);
+  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:27}]);
+  assert.equal(game.gold,startingGold-55+27);
 });
 
-test('the Hall of Works raises the shared tower limit and builder speed',()=>{
+test('the Town Hall raises the shared tower limit and builder speed',()=>{
   const game=prepare();
   const hall={type:'works',x:cx+15,y:cy+11};
   const research=tech=>command(game,0,{op:'research',...hall,tech});
   assert.equal(game.towerLimit,20);
-  assert.throws(()=>research('capacity'),/completed Hall/);
+  assert.throws(()=>research('capacity'),/completed Town Hall/);
   command(game,0,{op:'build',...hall});
-  assert.throws(()=>research('builderSpeed'),/completed Hall/);
+  assert.throws(()=>research('builderSpeed'),/completed Town Hall/);
   ticks(game,140);
   assert.ok(game.buildings[0].ready);
   const towers=[];
@@ -430,6 +439,8 @@ test('the Hall of Works raises the shared tower limit and builder speed',()=>{
   assert.throws(()=>command(game,0,{op:'build',...towers[20]}),/Tower limit reached/);
   const expansion=towerLimitCost(game);
   research('capacity');
+  assert.equal(game.towerLimit,20);
+  ticks(game,upgradeTicks);
   assert.equal(game.towerLimit,30);
   assert.ok(towerLimitCost(game)>expansion);
   command(game,0,{op:'build',...towers[20]});
@@ -437,15 +448,68 @@ test('the Hall of Works raises the shared tower limit and builder speed',()=>{
   const firstSpeed=builderSpeed(game);
   const firstCost=builderSpeedCost(game);
   research('builderSpeed');
+  ticks(game,upgradeTicks);
   const secondSpeed=builderSpeed(game),secondCost=builderSpeedCost(game);
   research('builderSpeed');
+  ticks(game,upgradeTicks);
   assert.ok(firstSpeed<secondSpeed&&secondSpeed<builderSpeed(game));
   assert.equal(game.builderSpeedLevel,3);
   const builder=game.builders[0],before={x:builder.x,y:builder.y};
+  command(game,0,{op:'move',x:before.x-5,y:before.y});
   step(game);
   assert.ok(Math.abs(Math.hypot(builder.x-before.x,builder.y-before.y)-builderSpeed(game))<1e-8);
   assert.equal(game.gold,startingGold-120-expansion-55-firstCost-secondCost);
   assert.throws(()=>research('builderSpeed'),/already complete/);
+});
+
+test('a saved upgrade can be canceled for its exact payment and only once',()=>{
+  let game=prepare();
+  const pos={x:cx+4,y:cy};
+  command(game,0,{op:'build',type:'bolt',...pos});
+  ticks(game,100);
+  const gold=game.gold;
+  command(game,0,{op:'upgrade',...pos});
+  assert.equal(game.gold,gold-upgradeCost(game.buildings[0]));
+  ticks(game,upgradeTicks-1);
+  game=JSON.parse(JSON.stringify(game));
+  expandMap(game);
+  assert.throws(()=>command(game,0,{op:'sell',...pos}),/Cancel the current upgrade/);
+  const cancel={op:'cancelUpgrade',...pos,id:game.buildings[0].upgrade.id};
+  command(game,0,cancel);
+  assert.equal(game.gold,gold);
+  assert.throws(()=>command(game,0,cancel),/no longer in progress/);
+  command(game,0,{op:'upgrade',...pos});
+  assert.throws(()=>command(game,0,cancel),/no longer in progress/);
+  ticks(game,upgradeTicks);
+  assert.equal(game.buildings[0].level,2);
+  assert.equal(game.buildings[0].paid,55+39);
+});
+
+test('Bank research increases the shared resale refund through level five',()=>{
+  const game=prepare(),events=[];
+  game.gold=10000;
+  const bank={type:'bank',x:cx+12,y:cy+11};
+  const second={...bank,x:bank.x+2};
+  const centerSite={type:'research',x:bank.x+4,y:bank.y};
+  for(const site of [bank,second,centerSite])command(game,0,{op:'build',...site});
+  ticks(game,180);
+  assert.ok(game.buildings.every(b=>b.ready));
+  assert.throws(()=>command(game,0,{op:'upgrade',...centerSite}),/fully upgraded/);
+  assert.equal(resalePercent(game),50);
+  for(let level=1;level<=5;level++){
+    const priorGold=game.gold,price=resaleCost(game);
+    command(game,0,{op:'upgradeResale',...bank});
+    assert.equal(game.gold,priorGold-price);
+    assert.throws(()=>command(game,0,{op:'upgradeResale',...second}),/already in progress/);
+    assert.equal(resalePercent(game),40+10*level);
+    ticks(game,upgradeTicks);
+    assert.equal(resalePercent(game),50+10*level);
+  }
+  assert.throws(()=>command(game,0,{op:'upgradeResale',...bank}),/100%/);
+  command(game,0,{op:'sell',...bank},events);
+  command(game,0,{op:'sell',...centerSite},events);
+  assert.deepEqual(events.map(event=>event.gold),[plans.bank.cost,plans.research.cost]);
+  assert.equal(resalePercent(game),100);
 });
 
 test('completed gold mines increase kill bounties without paying separately for waves',()=>{
@@ -493,12 +557,15 @@ test('castle upgrades increase current lives, grow in cost, and set checkpoint a
   game.lives=12;
   const initialCost=castleLifeCost(game);
   command(game,0,{op:'upgradeCastle'});
+  assert.equal(game.lives,12);
+  ticks(game,upgradeTicks);
   assert.equal(game.gold,startingGold-initialCost);
   assert.equal(game.lives,13);
   assert.equal(game.maxLives,31);
   const nextCost=castleLifeCost(game);
   assert.ok(nextCost>initialCost);
   command(game,0,{op:'upgradeCastle'});
+  ticks(game,upgradeTicks);
   assert.equal(game.gold,startingGold-initialCost-nextCost);
   assert.equal(game.lives,14);
   assert.equal(game.maxLives,32);
