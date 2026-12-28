@@ -121,6 +121,19 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
         }
         const session=socket.data.session;
         if(!session||session.world.id!==data.world)throw new Error('Rejoin the world.');
+        if(data.op==='invite'){
+          const target=[...io.sockets.sockets.values()].find(peer=>
+            peer.connected&&peer.presenceProfile&&peer.presenceId===data.id);
+          if(!target)throw new Error('This player is no longer online.');
+          if(target.handshake.auth.wildkeepMember===member)throw new Error('Choose another player.');
+          const {world}=session;
+          if(world.members.length>=8&&!world.members.includes(target.handshake.auth.wildkeepMember)){
+            throw new Error('This world has eight builders already.');
+          }
+          const sender=world.game.builders.find(builder=>builder.id===session.clients.get(socket));
+          target.emit('room-invitation',{gameId:'wildkeep',worldId:world.id,worldName:world.name,name:sender.name});
+          return reply({});
+        }
         command(session.world.game,session.clients.get(socket),data);
         save(session);
         publish(session);

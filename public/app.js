@@ -277,7 +277,7 @@ function openInvitePlayers(){
 function showInvitation(){
   if(!pendingInvitation)return;
   const invite=pendingInvitation;
-  const game=gameDefinition(invite.gameId),title=game?.title||'Game',cover=game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
+  const game=gameDefinition(invite.gameId),title=invite.gameId==='wildkeep'?invite.worldName:game?.title||'Game',cover=game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
   openModal(`<div class="online-dialog"><h2 id="modal-title">Game invitation</h2><div class="invitation-route">${onlinePerson(invite)}<span class="invitation-arrow" aria-hidden="true">&#8594;</span><div class="online-person"><img class="invitation-game-image" src="${cover}" alt=""><strong>${esc(title)}</strong></div></div>${state?'<p>Joining will leave your current room.</p>':''}<div class="dialog-actions"><button class="button outline" data-action="decline-invitation">Cancel</button><button class="button dark" data-action="accept-invitation">Join game</button></div></div>`);
 }
 function renderInvitation(){
@@ -2243,7 +2243,7 @@ document.addEventListener('click', async event => {
   try {
     if (action === 'follow-player') {const result=await request('follow-player',{id:button.dataset.id});modal.close();busy=false;await joinListed(result.code,result.spectator);return;}
     if (action === 'send-invite') {await request('invite-player',{id:button.dataset.id});modal.close();toast('Invitation sent.');}
-    if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;await joinListed(invite.code,false);return;}
+    if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;if(invite.gameId==='wildkeep'){location.assign('/keep/?world='+encodeURIComponent(invite.worldId));return;}await joinListed(invite.code,false);return;}
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
     if (action === 'restart-from-menu') {
       try{await request('restart-game');}catch(error){

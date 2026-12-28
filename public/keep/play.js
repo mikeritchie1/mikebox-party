@@ -1,5 +1,5 @@
-import {plans,upgradeCost} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickStructure} from './map.js';
+import {plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
+import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickTarget} from './map.js';
 
 const $=id=>document.getElementById(id);
 let member=localStorage.getItem('wildkeep-key');
@@ -10,6 +10,38 @@ if(!member){
 const socket=io('/wildkeep',{auth:{member}});
 const profile=JSON.parse(localStorage.getItem('mikebox-profile')||'{}');
 $('player').value=localStorage.getItem('wildkeep-name')||profile.name||'Builder';
+const presence=io({auth:{wildkeepMember:member}});
+let incoming;
+function publishProfile(){
+  presence.emit('presence-profile',{name:$('player').value||'Builder',avatar:profile.avatar,avatarImage:profile.avatarImage},()=>{});
+}
+presence.on('connect',publishProfile);
+$('player').addEventListener('change',publishProfile);
+presence.on('online-players',players=>{
+  const roster=$('online-builders');
+  roster.replaceChildren();
+  if(!players.length)roster.textContent='No other players are online.';
+  for(const player of players){
+    const button=document.createElement('button');
+    button.textContent=player.name;
+    button.onclick=()=>order('invite',{id:player.id},()=>{
+      button.disabled=true;
+      button.textContent=player.name+' · Invited';
+    });
+    roster.append(button);
+  }
+});
+presence.on('room-invitation',invite=>{
+  incoming=invite;
+  $('incoming-message').textContent=invite.name+' invited you to '+(invite.worldName||'a Mikebox game')+'.';
+  $('incoming').showModal();
+});
+$('decline-world').onclick=()=>$('incoming').close();
+$('accept-world').onclick=()=>{
+  $('incoming').close();
+  if(incoming.gameId==='wildkeep'){selection={};enter(incoming.worldId);}
+  else location.assign('/?room='+encodeURIComponent(incoming.code));
+};
 let world,previous,received,hover,tab='Towers',selection={},toolsKey='',noticeTimer;
 let resume=new URLSearchParams(location.search).get('world');
 const invite=new URLSearchParams(location.search).get('invite');
@@ -148,13 +180,14 @@ function tools(){
     return;
   }
   for(const name of ['Towers','Buildings']){
-    button(name,()=>{tab=name;selection={};tools();},tab===name);
+    button(name,()=>{tab=name;clear();},tab===name);
   }
   for(const [type,plan] of Object.entries(plans)){
     if(Boolean(plan.range)!==(tab==='Towers'))continue;
     const item=button('',()=>{
       selection=selection.type===type?{}:{type};
       tools();
+      details();
     },selection.type===type);
     item.classList.add('plan');
     const icon=document.createElement('i');
@@ -167,9 +200,47 @@ function tools(){
   $('tip').textContent=selection.type?plans[selection.type].info+' · Place on dirt or grass · Tap again to cancel':
     'Right-click or tap to move · WASD or drag to pan · Space for castle · Stone lanes stay clear';
 }
+function details(){
+  const game=world.game;
+  const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
+  const enemy=game.enemies.find(e=>e.id===selection.enemy);
+  const builder=game.builders.find(unit=>unit.id===selection.builder);
+  const name=tower?plans[tower.type].name:builder?.name??(enemy?.boss?'Boss':({goblin:'Goblin',wolf:'Wolf',ogre:'Ogre'}[enemy?.kind]));
+  const panel=$('stats');
+  panel.hidden=!(builder||enemy||tower&&plans[tower.type].range);
+  if(panel.hidden)return;
+  let rows;
+  if(tower){
+    const s=towerStats(tower,game.buildings);
+    rows=[['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
+      ['Range',s.range.toFixed(1)],['Armor penetration',s.armorPenetration+'%'],
+      ['Magic penetration',s.magicPenetration+'%'],['Crit chance',s.critChance+'%'],
+      ['Crit multiplier',s.critMultiplier+'×']];
+  }else{
+    const s=builder?builderStats:enemyStats(enemy);
+    rows=[['Health',builder?s.health+' / '+s.health:enemy.hp+' / '+enemy.max],['Attack damage',s.attackDamage],
+      ['Movement speed',(s.speed*10*(enemy?.slow>0&&!enemy.immune ? .5 : 1)).toFixed(2)+'/s'],
+      ['Armor',s.armor+'%'],['Magic resistance',s.magicResistance+'%']];
+    if(enemy?.flying||enemy?.immune)rows.push(['Traits',[enemy.flying&&'Flying',enemy.immune&&'Immune'].filter(Boolean).join(', ')]);
+  }
+  const signature=JSON.stringify([name,rows]);
+  if(panel.dataset.content===signature)return;
+  panel.dataset.content=signature;
+  const list=document.createElement('dl');
+  const heading=document.createElement('strong');
+  heading.textContent=name;
+  for(const [term,value] of rows){
+    const label=document.createElement('dt'),stat=document.createElement('dd');
+    label.textContent=term;
+    stat.textContent=value;
+    list.append(label,stat);
+  }
+  panel.replaceChildren(heading,list);
+}
 function clear(){
   selection={};
   tools();
+  details();
 }
 socket.on('world',message=>{
   previous=world?.id===message.id?world.game:null;
@@ -182,7 +253,9 @@ socket.on('world',message=>{
   $('team').textContent=online.length+' online';
   $('coins').textContent='● '+g.gold;
   $('lives').textContent='♥ '+g.lives;
-  $('wave').textContent='Wave '+g.wave;
+  const nextWave=g.phase==='prepare'||g.phase==='rest';
+  const wave=nextWave?waveRules(g.wave+1):g.lineup;
+  $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(wave?' · '+wave.tags.join(' / '):'');
   $('start').hidden=!['prepare','rest'].includes(g.phase);
   $('start').textContent=g.phase==='rest'?'Next · '+Math.ceil(g.wait/10)+'s':'Start wave';
   $('lobby').hidden=!['lobby','lost'].includes(g.phase);
@@ -192,6 +265,7 @@ socket.on('world',message=>{
     'Defend the castle together. Each enemy that gets through costs one life. Share the invite link to add builders anytime.';
   $('begin').textContent=g.phase==='lost'?'Retry wave '+g.wave:'Start game';
   tools();
+  details();
 });
 
 const canvas=$('map');
@@ -200,45 +274,66 @@ canvas.onwheel=e=>{
   e.preventDefault();
   zoom(e.deltaY<0?1.15:1/1.15);
 };
-let drag;
+const pointers=new Map();
+let gestured=false;
+let touchMove=false;
+$('touch-move').onclick=()=>{
+  touchMove=!touchMove;
+  $('touch-move').setAttribute('aria-pressed',touchMove);
+};
+function pinch(){
+  const [a,b]=pointers.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
+}
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,moved:false};
+  if(!pointers.size)gestured=false;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size>1)gestured=true;
 };
 canvas.onpointermove=e=>{
   hover=e;
-  if(!drag)return;
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+  const point=pointers.get(e.pointerId);
+  if(!point)return;
+  const dx=e.clientX-point.x,dy=e.clientY-point.y;
+  if(pointers.size>1){
+    const before=pinch();
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const after=pinch();
+    if(before.distance>0&&after.distance>0)zoom(after.distance/before.distance,before);
+    pan(after.x-before.x,after.y-before.y);
+    return;
+  }
+  if(!gestured&&Math.hypot(dx,dy)<5)return;
+  gestured=true;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   pan(dx,dy);
-  drag={x:e.clientX,y:e.clientY,moved:true};
 };
-canvas.onpointercancel=()=>drag=null;
+canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
 canvas.onpointerleave=()=>hover=null;
 canvas.onpointerup=e=>{
-  const click=drag&&!drag.moved;
-  drag=null;
+  const click=pointers.delete(e.pointerId)&&!gestured;
   if(!world||!click||!$('lobby').hidden)return;
   const point=cell(e);
-  if(e.button===2){
+  if(e.button===2||(e.pointerType==='touch'&&touchMove)){
+    touchMove=false;
+    $('touch-move').setAttribute('aria-pressed','false');
     clear();
     return order('move',cell(e,false));
   }
   if(selection.type)return order('build',{type:selection.type,...point},clear);
-  const structure=pickStructure(e,world.game.buildings)||
-    world.game.buildings.find(b=>b.x===point.x&&b.y===point.y);
-  if(structure){
-    selection={structure};
-    return tools();
-  }
-  clear();
-  order('move',cell(e,false));
+  const target=pickTarget(e,world.game);
+  const structure=world.game.buildings.find(b=>b.x===point.x&&b.y===point.y);
+  selection=target||(structure?{structure}:{});
+  tools();
+  details();
 };
 const keys=new Set();
 $('mini').onpointerdown=jump;
 $('mini').onpointermove=e=>{if(e.buttons===1)jump(e);};
 document.addEventListener('keydown',e=>{
-  if(!world||$('share').open||!$('lobby').hidden||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(!world||document.querySelector('dialog[open]')||!$('lobby').hidden||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.key==='Escape')clear();
   if(e.code==='Space'){
     e.preventDefault();
@@ -250,8 +345,8 @@ document.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());
 let lastTime=0;
 function frame(now){
-  if(!world||$('share').open||!$('lobby').hidden)keys.clear();
-  const speed=Math.min(80,now-lastTime)*.68;
+  if(!world||document.querySelector('dialog[open]')||!$('lobby').hidden)keys.clear();
+  const speed=Math.min(80,now-lastTime)*.94;
   lastTime=now;
   pan((keys.has('KeyA')-keys.has('KeyD'))*speed,(keys.has('KeyW')-keys.has('KeyS'))*speed);
   if(world)draw(world,selection,hover,previous,Math.min(1,Math.max(0,(now-received)/100)));

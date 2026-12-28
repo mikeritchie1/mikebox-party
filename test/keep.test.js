@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {cx,cy,gates,key,terrain} from '../public/keep/rules.js';
+import {cx,cy,gates,key,terrain,waveRules,towerStats} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -25,16 +25,16 @@ test('Wildkeep lanes allow mazes, protect the last route and charge one life per
   const build=(x,y)=>command(game,0,{op:'build',type:'mine',x,y});
   game.gold=1000;
   assert.throws(()=>build(cx-12,cy),/Stone/);
-  for(let y=cy-2;y<cy+2;y++){
+  for(let y=cy-3;y<cy+3;y++){
     build(cx-8,y);
     ticks(game,30);
   }
-  assert.throws(()=>build(cx-8,cy+2),/route/);
-  assert.equal(game.gold,600);
+  assert.throws(()=>build(cx-8,cy+3),/route/);
+  assert.equal(game.gold,400);
   command(game,0,{op:'wave'});
   for(let i=0;i<600&&game.phase==='battle';i++)step(game);
   assert.equal(game.lives,20);
-  assert.equal(game.gold,800);
+  assert.equal(game.gold,670);
   assert.equal(game.phase,'rest');
   ticks(game,180);
   assert.equal(game.wave,2);
@@ -52,6 +52,8 @@ test('Wildkeep builders complete upgrades, towers fire and projectiles kill enem
   ticks(g,120);
   command(g,0,{op:'upgrade',...site});
   assert.equal(g.buildings[0].level,2);
+  assert.equal(towerStats(g.buildings[0],g.buildings).critChance,0);
+  assert.equal(towerStats(g.buildings[0],[{type:'forge',ready:true,level:2}]).critChance,5);
   command(g,0,{op:'wave'});
   step(g);
   assert.ok(g.shots.length);
@@ -99,6 +101,42 @@ test('routes take a straight line to the closest castle corner and reroute aroun
     assert.ok(Math.max(Math.abs(wall.x-enemy.x),Math.abs(wall.y-enemy.y))>=.739);
   }
   assert.fail('Enemy failed to arrive');
+});
+
+test('Wildkeep flying and boss waves bypass walls and apply the right castle damage',()=>{
+  assert.ok(waveRules(7).flying);
+  assert.ok(waveRules(15).immune);
+  assert.ok(waveRules(2).count>waveRules(3).count);
+  const game=prepare();
+  game.wave=69;
+  command(game,0,{op:'wave'});
+  step(game);
+  assert.equal(game.remaining,0);
+  const [boss]=game.enemies;
+  assert.ok(boss.boss&&boss.flying);
+  assert.equal(boss.attackDamage,5);
+  assert.deepEqual(boss.to,{x:cx,y:cy});
+  for(let i=0;i<600&&game.phase==='battle';i++)step(game);
+  assert.equal(game.lives,25);
+});
+
+test('Wildkeep damage respects armor, magic resistance, penetration and status immunity',()=>{
+  const game=prepare();
+  game.wave=4;
+  command(game,0,{op:'wave'});
+  step(game);
+  const [enemy]=game.enemies;
+  assert.ok(enemy.immune);
+  Object.assign(enemy,{armor:50,magicResistance:40});
+  const shot={x:enemy.x,y:enemy.y,target:enemy.id,power:20,penetration:10};
+  game.shots.push({...shot,type:'bolt',damageType:'Physical'},{...shot,type:'frost',damageType:'Magic'});
+  step(game);
+  assert.equal(enemy.hp,enemy.max-12-14);
+  assert.equal(enemy.slow,0);
+  enemy.immune=false;
+  game.shots.push({...shot,x:enemy.x,y:enemy.y,type:'frost',damageType:'Magic'});
+  step(game);
+  assert.equal(enemy.slow,22);
 });
 
 test('expanding a saved valley keeps construction and moving units aligned',()=>{

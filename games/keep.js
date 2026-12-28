@@ -1,5 +1,5 @@
 import {routes} from './keep-routes.js';
-import {width,height,cx,cy,gates,plans,ground,terrain,key,distance,upgradeCost,range} from '../public/keep/rules.js';
+import {width,height,cx,cy,gates,plans,ground,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats} from '../public/keep/rules.js';
 
 export function newGame(){
   return {mapVersion:2,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
@@ -39,7 +39,7 @@ function place(g,builder,{type,x,y}){
     const field=routes([...g.buildings,site]);
     requireMove(gates.every(([a,b])=>field.waypoint({x:a,y:b})),'Leave a route from every gate.');
     for(const enemy of g.enemies){
-      requireMove(distance(enemy,site)>.85&&field.waypoint(enemy),'Leave a route for passing enemies.');
+      requireMove(enemy.flying||(distance(enemy,site)>.85&&field.waypoint(enemy)),'Leave a route for passing enemies.');
     }
     routeCache.set(g,field);
   }
@@ -104,17 +104,27 @@ export function command(g,id,action){
 function beginWave(g){
   g.phase='battle';
   g.wave++;
-  g.remaining=8+g.wave*2;
+  g.lineup=waveRules(g.wave);
+  g.remaining=g.lineup.count;
   g.spawnIn=0;
 }
 
 function spawn(g){
-  const index=8+g.wave*2-g.remaining;
+  const lineup=g.lineup;
+  const index=(lineup?.count??8+g.wave*2)-g.remaining;
   const [x,y]=gates[(index+g.wave-1)%Math.min(4,g.wave)];
-  const kind=g.wave>=3&&g.remaining%5===0?'ogre':g.wave>=2&&index%3===0?'wolf':'goblin';
+  const kind=lineup?.boss?'ogre':({Tank:'ogre',Haste:'wolf',Swarm:'goblin'}[lineup?.style]??
+    (g.wave>=3&&g.remaining%5===0?'ogre':g.wave>=2&&index%3===0?'wolf':'goblin'));
   const multiplier={ogre:2.6,wolf:.8,goblin:1}[kind];
-  const hp=Math.round((24+g.wave*8)*1.095**(g.wave-1)*multiplier);
-  g.enemies.push({id:g.nextId++,kind,x,y,to:{x,y},hp,max:hp,slow:0});
+  const healthScale=lineup?.boss?9:({Swarm:.53,Tank:1.65,Haste:.76}[lineup?.style]??1);
+  const hp=Math.round((24+g.wave*8)*1.095**(g.wave-1)*multiplier*healthScale);
+  const stats=enemyStats({kind});
+  g.enemies.push({id:g.nextId++,kind,x,y,to:{x,y},hp,max:hp,slow:0,
+    boss:!!lineup?.boss,flying:!!lineup?.flying,immune:!!lineup?.immune,
+    attackDamage:lineup?.boss?5:1,
+    speed:stats.speed*(lineup?.boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[lineup?.style]??1)),
+    armor:lineup?.boss?40:({ogre:27,wolf:8,goblin:12}[kind]),
+    magicResistance:lineup?.boss?35:({ogre:15,wolf:12,goblin:6}[kind])});
   g.remaining--;
   g.spawnIn=Math.max(4,12-Math.floor(g.wave/2));
 }
@@ -130,18 +140,27 @@ function advance(unit,speed){
   return false;
 }
 
+function hit(enemy,shot,scale=1){
+  const stats=enemyStats(enemy);
+  const resistance=shot.damageType==='Magic'?stats.magicResistance:stats.armor;
+  const reduction=Math.min(100,Math.max(0,resistance-(shot.penetration??0)))/100;
+  enemy.hp-=Math.round(shot.power*scale*(1-reduction));
+}
+
 function fight(g){
-  const bonus=g.buildings.reduce((n,b)=>n+(b.ready&&b.type==='forge' ? .15*b.level : 0),1);
   for(const tower of g.buildings){
     const plan=plans[tower.type];
     if(!tower.ready||!plan.range)continue;
-    const target=g.enemies.find(e=>distance(e,tower)<=range(tower));
+    const stats=towerStats(tower,g.buildings);
+    const target=g.enemies.find(e=>e.hp>0&&distance(e,tower)<=stats.range);
     if(target)tower.angle=Math.atan2(target.y-tower.y,target.x-tower.x);
     if(tower.cooldown>0)tower.cooldown--;
     if(!target||tower.cooldown)continue;
     tower.cooldown=plan.reload;
-    g.shots.push({id:g.nextId++,x:tower.x,y:tower.y,type:tower.type,target:target.id,
-      power:Math.round(plan.power*bonus*(1+.75*(tower.level-1)))});
+    const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
+    g.shots.push({id:g.nextId++,x:tower.x,y:tower.y,origin:{x:tower.x,y:tower.y},type:tower.type,target:target.id,
+      damageType:stats.damageType,penetration:stats.armorPenetration+stats.magicPenetration,
+      power:Math.round(stats.damage*(critical?stats.critMultiplier:1))});
   }
   g.shots=g.shots.filter(shot=>{
     const target=g.enemies.find(e=>e.id===shot.target);
@@ -152,10 +171,10 @@ function fight(g){
       shot.y+=(target.y-shot.y)*.85/d;
       return true;
     }
-    target.hp-=shot.power;
-    if(shot.type==='frost')target.slow=22;
+    hit(target,shot);
+    if(shot.type==='frost'&&!target.immune)target.slow=22;
     if(shot.type==='cannon'){
-      for(const e of g.enemies)if(e!==target&&distance(target,e)<1.6)e.hp-=Math.round(shot.power*.65);
+      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(e,shot,.65);
     }
     return false;
   });
@@ -171,7 +190,7 @@ export function step(g){
   if(g.phase==='lobby'||g.phase==='lost')return;
   g.tick++;
   for(const builder of g.builders){
-    if(!builder.to||!advance(builder,.52))continue;
+    if(!builder.to||!advance(builder,builderStats.speed))continue;
     delete builder.to;
     if(builder.job!=null){
       const site=g.buildings.find(b=>key(b.x,b.y)===builder.job);
@@ -185,12 +204,14 @@ export function step(g){
   if(g.remaining&&g.spawnIn--<=0)spawn(g);
   const field=currentRoutes(g);
   for(const enemy of g.enemies){
-    const speed={wolf:.36,ogre:.17,goblin:.26}[enemy.kind];
-    const arrived=field.move(enemy,enemy.slow>0?speed/2:speed);
+    const stats=enemyStats(enemy);
+    const speed=enemy.slow>0&&!enemy.immune?stats.speed/2:stats.speed;
+    if(enemy.flying)enemy.to={x:cx,y:cy};
+    const arrived=enemy.flying?advance(enemy,speed):field.move(enemy,speed);
     if(enemy.slow>0)enemy.slow--;
     if(arrived){
       enemy.arrived=true;
-      g.lives--;
+      g.lives=Math.max(0,g.lives-stats.attackDamage);
       if(!g.lives){g.phase='lost';break;}
     }
   }

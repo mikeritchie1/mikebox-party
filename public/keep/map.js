@@ -47,12 +47,21 @@ let screenWidth=0,screenHeight=0;
 export function resetView(){
   Object.assign(view,{x:cx,y:cy,zoom:1});
 }
-export function zoom(factor){
-  view.zoom=T.MathUtils.clamp(view.zoom*factor,.56,2.4);
+export function zoom(factor,anchor){
+  const next=T.MathUtils.clamp(view.zoom*factor,.56,2.4);
+  if(anchor){
+    const rect=canvas.getBoundingClientRect();
+    const shift=(1-view.zoom/next)/(baseScale()*view.zoom);
+    view.x+=(anchor.x-rect.left-screenWidth/2)*shift;
+    view.y+=(anchor.y-rect.top-screenHeight/2)*shift/sin;
+  }
+  view.zoom=next;
 }
+const baseScale=()=>Math.max(screenWidth/27,screenHeight/14,26);
 export function pan(dx,dy){
-  view.x-=dx/scale;
-  view.y-=dy/(scale*sin);
+  const current=baseScale()*view.zoom;
+  view.x-=dx/current;
+  view.y-=dy/(current*sin);
 }
 export function jump(event){
   const rect=mini.canvas.getBoundingClientRect();
@@ -70,18 +79,21 @@ export function cell(event,snap=true){
     x:T.MathUtils.clamp(exactX,0,width-1),y:T.MathUtils.clamp(exactY,0,height-1)
   };
 }
-export function pickStructure(event,buildings){
+export function pickTarget(event,game){
   const rect=canvas.getBoundingClientRect();
   raycaster.setFromCamera({
     x:2*(event.clientX-rect.left)/rect.width-1,
     y:1-2*(event.clientY-rect.top)/rect.height
   },camera);
-  const models=buildings.map(b=>objects.get(b.type+key(b.x,b.y))).filter(Boolean);
-  const hit=raycaster.intersectObjects(models)[0];
+  const models=new Map();
+  for(const b of game.buildings)models.set(objects.get(b.type+key(b.x,b.y)),{structure:b});
+  for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
+  for(const builder of game.builders)models.set(objects.get('builder'+builder.id),{builder:builder.id});
+  const hit=raycaster.intersectObjects([...models.keys()].filter(model=>model?.visible))[0];
   if(!hit)return;
   let node=hit.object;
   while(node.parent!==scene)node=node.parent;
-  return buildings.find(b=>b.x===node.position.x&&b.y===node.position.z);
+  return models.get(node);
 }
 function lighting(){
   scene.add(sun,sky,sun.target);
@@ -139,7 +151,7 @@ function positionCamera(){
     hud.canvas.width=w;
     hud.canvas.height=h;
   }
-  scale=Math.max(w/27,h/14,26)*view.zoom;
+  scale=baseScale()*view.zoom;
   const halfX=w/(scale*2),halfY=h/(scale*2);
   view.x=T.MathUtils.clamp(view.x,halfX-1,width-halfX);
   view.y=T.MathUtils.clamp(view.y,halfY/sin-1,height-halfY/sin);
@@ -295,18 +307,23 @@ export function draw(world,selection,pointer,previous,fraction){
         const model=object('shot'+item.id,()=>projectile(item.type));
         const target=game.enemies.find(e=>e.id===item.target);
         const distance=target?Math.hypot(target.x-x,target.y-y):0;
-        model.position.set(x,.44+Math.min(.83,distance*.31),y);
+        const from=item.origin??item;
+        const travel=Math.hypot(x-from.x,y-from.y);
+        const progress=travel/Math.max(.1,travel+distance);
+        const initial=elevation(from.x,from.y)+1.08;
+        const destination=target?.flying?2.85:.44;
+        model.position.set(x,T.MathUtils.lerp(initial,destination,progress)+Math.sin(progress*Math.PI)*.25,y);
         if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
         continue;
       }
       const builder=collection==='builders';
       if(builder&&!online.includes(item.id)&&item.job==null)continue;
       const kind=builder?'builder':item.kind;
-      const model=object(kind+item.id,()=>character(kind,palette[item.id]));
-      const h=builder?builderHeight(x,y):0;
+      const model=object(kind+item.id,()=>character(kind,palette[item.id],item.flying,item.boss));
+      const h=builder?builderHeight(x,y):item.flying?2.35+.1*Math.sin(time*6+item.id):0;
       model.position.set(x,h,y);
       const dx=item.x-(old?.x??x),dy=item.y-(old?.y??y);
-      const moving=Math.hypot(dx,dy)>.001;
+      const moving=(fraction<1||!!item.to)&&Math.hypot(dx,dy)>.001;
       if(moving){
         const facing=Math.atan2(dx,dy);
         const delta=facing-model.rotation.y;
@@ -316,10 +333,12 @@ export function draw(world,selection,pointer,previous,fraction){
       }
       walk(model,time*(kind==='wolf'?19:12)+item.id,moving);
       if(builder){
+        if(item.id===selection.builder)circle(x,y,h,.53,'#ffec98');
         label(item.id===self?'You':item.name,x,y,h+1.49,'#fff6c8');
         if(item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
       }else{
-        const top=sy(y,kind==='ogre'?1.92:1.36);
+        if(item.id===selection.enemy)circle(x,y,elevation(x,y),.6,'#ffec98');
+        const top=sy(y,h+1.36);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
         hud.fillStyle=item.slow>0?'#a8eaff':'#fd5340';

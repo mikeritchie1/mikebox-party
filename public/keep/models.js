@@ -274,10 +274,18 @@ export function building(type){
   return root;
 }
 
-export function character(kind,color){
+export function character(kind,color,flying,boss){
   const root=group(),body=group(root);
   const legs=[],arms=[];
   root.userData={body,legs,arms};
+  if(flying){
+    root.userData.wings=[-1,1].map(side=>{
+      const wing=group(body,side*.2,.57,-.12);
+      gem(wing,0xa98eef,side*.30,0,-.11,.36,.055,.24).rotation.y=side*.45;
+      gem(wing,0x6b4e9d,side*.51,0,-.25,.19,.038,.115).rotation.y=side*.45;
+      return wing;
+    });
+  }
   if(kind==='wolf'){
     gem(body,slate,0,.36,0,.25,.25,.5);
     gem(body,iron,0,.54,.36,.255);
@@ -359,14 +367,21 @@ export function character(kind,color){
       else cone(arm,trim,.05,.13,.41,.086,.39).rotation.x=.65;
     }
   }
-  if(ogre)root.scale.setScalar(1.44);
+  if(boss){
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      cone(body,gold,Math.sin(a)*.18,1.1,Math.cos(a)*.18,.057,.23);
+    }
+    jewel(body,0xff8124,0,.55,.23,.095,.135);
+  }
   return root;
 }
 
 export function walk(model,phase,moving){
-  const {body,legs,arms}=model.userData;
-  const stride=moving?Math.sin(phase)*.65:0;
-  body.position.y=Math.abs(stride)*.1;
+  const {body,legs,arms,wings}=model.userData;
+  const stride=moving&&!wings?Math.sin(phase)*.65:0;
+  body.position.y=moving?Math.abs(stride)*.1:Math.sin(phase*.19)*.018;
   legs.forEach((leg,i)=>leg.rotation.x=[1,-1,-1,1][i]*stride);
   arms.forEach((arm,i)=>arm.rotation.x=(i?1:-1)*stride);
+  wings?.forEach((wing,i)=>wing.rotation.z=(i?1:-1)*(Math.sin(phase*1.55)*.72+.14));
 }
