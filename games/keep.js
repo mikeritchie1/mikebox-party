@@ -38,6 +38,11 @@ export function expandMap(game){
   game.builderSpeedLevel??=1;
   game.godMode??=false;
   game.infiniteGold??=false;
+  // A completed 30-wave campaign is now a cleared checkpoint.
+  if(game.phase==='won'&&game.wave===30){
+    game.checkpoint=30;
+    game.phase='prepare';
+  }
   if(game.nextWaveAt!=null){
     game.nextWaveTick=game.tick+Math.max(0,Math.ceil((game.nextWaveAt-game.tick)/game.speed));
     delete game.nextWaveAt;
@@ -254,7 +259,7 @@ export function command(g,id,action,events){
   }
   if(action.op==='jumpWave'){
     requireMove(['prepare','won','lost'].includes(g.phase),'The current set of waves is still running.');
-    requireMove(Number.isInteger(action.wave)&&action.wave>=1&&action.wave<=waveCount,'Choose a wave from 1 to 30.');
+    requireMove(Number.isInteger(action.wave)&&action.wave>=1&&action.wave<=waveCount,'Choose a wave from 1 to '+waveCount+'.');
     if(g.phase==='lost')g.lives=maxCastleLives(g);
     g.waves=[];
     g.enemies=[];
@@ -356,21 +361,22 @@ function scheduleWave(g){
 
 function spawn(g,stream){
   const {wave}=stream;
-  const {kind,boss,style,flying,immune,spawnInterval}=waveRules(wave);
+  const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
   const tier=Math.floor((wave-1)/10);
-  const healthScale=(boss?17:({Swarm:.65,Tank:1.65,Haste:.86}[style]??1))*(1+tier*.16);
+  const late=Math.max(0,wave-30),earlyWave=Math.min(wave,30);
+  const healthScale=(final?62:boss?17:({Swarm:.65,Tank:1.65,Haste:.86}[style]??1))*(1+Math.min(tier,5)*.16);
   // Eight simultaneous lanes make the first few waves a much larger opening.
   const openingScale=Math.min(1,.30+wave*.14);
-  const hp=Math.round((24+wave*2)*1.106**(wave-1)*healthScale*openingScale);
+  const hp=Math.round((24+earlyWave*2)*1.106**(earlyWave-1)*1.021**late*healthScale*openingScale);
   const count=Math.min(gates.length,stream.remaining);
   stream.gate??=0;
   for(let i=0;i<count;i++){
     const [x,y]=gates[stream.gate];
     g.enemies.push({id:g.nextId++,waveId:stream.id,kind,x,y,to:{x,y},hp,max:hp,slow:0,
-      boss,flying,immune,attackDamage:1,
-      speed:enemyStats({kind}).speed*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+(wave-1)*.006),
-      armor:boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0),
-      magicResistance:boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6});
+      boss,flying,immune,attackDamage:final?maxCastleLives(g):1,
+      speed:enemyStats({kind}).speed*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
+      armor:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
+      magicResistance:Math.min(70,boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6)});
     stream.gate=(stream.gate+1)%gates.length;
   }
   stream.remaining-=count;
@@ -585,7 +591,7 @@ export function step(g,sounds,events){
   }
   for(const stream of g.waves)if(stream.remaining&&stream.spawnIn--<=0)spawn(g,stream);
   for(const enemy of g.enemies){
-    if((enemy.rootedUntil??0)>g.tick)continue;
+    if(enemy.hp<=0||(enemy.rootedUntil??0)>g.tick)continue;
     const stats=enemyStats(enemy);
     const speed=enemy.slow>0&&!enemy.immune?stats.speed/2:stats.speed;
     let arrived=false;
@@ -610,7 +616,7 @@ export function step(g,sounds,events){
     if(enemy.slow>0)enemy.slow--;
     if(arrived){
       enemy.arrived=true;
-      if(!g.godMode)g.lives--;
+      if(!g.godMode)g.lives=enemy.kind==='satan'?0:Math.max(0,g.lives-stats.attackDamage);
       events?.push({type:g.godMode?'escape':'lifeLost',x:enemy.x,y:enemy.y,flying:enemy.flying});
       if(!g.lives){g.phase='lost';break;}
     }

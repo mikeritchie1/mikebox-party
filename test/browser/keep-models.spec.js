@@ -48,13 +48,20 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
     if(string.position.x>=released||gun.parent!==head||string.parent!==head){
       throw new Error('Ballista must draw back independently of the rotating carriage');
     }
+    if(waveCount!==100)throw new Error('Campaign must have 100 waves');
+    const newModels=new Set();
     for(let wave=1;wave<=waveCount;wave++){
       const {kind,flying,boss}=waveRules(wave);
       if(models[kind])throw new Error('Duplicate wave model '+kind);
       const unit=character(kind,undefined,flying,boss);
       walk(unit,.5,true);
-      if(flying&&(unit.userData.wings?.length!==2||unit.userData.legs.length))throw new Error(kind);
-      if(!flying&&!unit.userData.legs.length)throw new Error(kind);
+      if(flying&&(!unit.userData.glide&&unit.userData.wings?.length!==2||unit.userData.legs.length))throw new Error(kind);
+      if(!flying&&!unit.userData.legs.length&&!unit.userData.glide)throw new Error(kind);
+      if(wave>30){
+        const look=signature(unit);
+        if(newModels.has(look))throw new Error('Reused campaign model '+kind);
+        newModels.add(look);
+      }
       models[kind]=unit;
     }
     const errors=[];
@@ -131,6 +138,15 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await palette.getByRole('button',{name:/Aura range · Lv 1/}).click();
     await expect(progress).toBeVisible();
     await expect(page.locator('#stats')).toContainText('8.75 tiles',{timeout:10000});
+    await page.locator('#wave').click();
+    await page.locator('#wave-options').getByText('91–100 · The Infernal Dominion').click();
+    const finale=page.locator('#wave-options').getByRole('button',{name:/Wave 100.*Satan/});
+    await expect(finale).toBeVisible();
+    await expect.poll(()=>finale.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+    const finalCue=page.waitForResponse(response=>response.url().endsWith('/audio/select-satan.mp3'));
+    await finale.click();
+    await expect(page.locator('#wave')).toContainText('Wave 100');
+    expect((await finalCue).ok()).toBe(true);
   }finally{
     await page.goto('about:blank');
     await server.close();

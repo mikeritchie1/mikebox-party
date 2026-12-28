@@ -1,3 +1,5 @@
+import {campaignEnemies,campaignThemes} from './campaign.js';
+
 export const width=211, height=203, cx=105, cy=101;
 export const castleLives=30;
 export const maxCastleLives=game=>game.maxLives??castleLives;
@@ -125,7 +127,7 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
   };
 }
 export const buildTicks=30;
-export const themes=['Pastures & wilds','Goblin clans','Ashlands'];
+export const themes=['Pastures & wilds','Goblin clans','Ashlands',...campaignThemes];
 // Order defines progression. Each creature has its own rig or equipment profile.
 const roster=[
   ['sheep','Sheep'],['hen','Hen'],['pig','Pig'],['hare','Hare'],['goat','Mountain goat'],
@@ -133,7 +135,8 @@ const roster=[
   ['scout','Goblin scout'],['slinger','Goblin slinger'],['guard','Shield bearer'],['bat','Cave bat'],['sapper','Powder sapper'],
   ['shaman','Moss shaman'],['spearman','Thorn spearman'],['berserker','Axe berserker'],['knight','Blacksteel knight'],['king','Goblin king'],
   ['raven','Storm raven'],['imp','Ember imp'],['orc','Orc crusher'],['jackal','Dune jackal'],['cultist','Cinder priest'],
-  ['troll','Basalt troll'],['reaper','Ash reaper'],['drake','Fire drake'],['infernal','Magma giant'],['demon','Lord of cinders']
+  ['troll','Basalt troll'],['reaper','Ash reaper'],['drake','Fire drake'],['infernal','Magma giant'],['demon','Lord of cinders'],
+  ...Object.entries(campaignEnemies).map(([kind,unit])=>[kind,unit.name])
 ];
 export const waveCount=roster.length;
 export const checkpointSize=10;
@@ -145,17 +148,21 @@ export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind==
 export const unitNames=Object.fromEntries(roster);
 export function waveRules(wave){
   const [kind,name]=roster[wave-1];
+  const unit=campaignEnemies[kind];
   const theme=themes[Math.floor((wave-1)/10)];
-  const boss=wave%checkpointSize===0, flying=wave%7===0, immune=wave%10===5;
-  const style=['Standard','Standard','Swarm','Tank','Haste'][wave%5];
-  const tags=[name,boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  const perGate=boss?1:9+Math.ceil(wave*.82)+({Swarm:4,Tank:-2}[style]??0);
-  return {theme,kind,boss,flying,flyer:flying?kind:null,immune,style,tags,perGate,
-    count:perGate*gates.length,spawnInterval:Math.max(3,6-Math.floor((wave-1)/8))};
+  const final=wave===waveCount,boss=wave%checkpointSize===0;
+  const flying=unit?.flying??wave%7===0;
+  const immune=unit?unit.style==='Immune'||final:wave%10===5;
+  const style=unit?.style==='Immune'?'Standard':unit?.style??['Standard','Standard','Swarm','Tank','Haste'][wave%5];
+  const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
+  const baseline=wave<=30?9+Math.ceil(wave*.82):34+Math.floor((wave-30)*.36);
+  const perGate=boss?1:baseline+({Swarm:4,Tank:-2}[style]??0);
+  return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,perGate,
+    count:final?1:perGate*gates.length,spawnInterval:Math.max(3,6-Math.floor((wave-1)/8))};
 }
 export function enemyStats(enemy){
   return {
-    attackDamage:1,
+    attackDamage:enemy.attackDamage??1,
     speed:enemy.speed??({wolf:.36,hare:.35,bat:.32,hawk:.34,raven:.3,drake:.25,troll:.21,imp:.31,jackal:.34}[enemy.kind]??.28),
     armor:Math.round((enemy.armor??0)*(1-(enemy.corroded??0))), magicResistance:enemy.magicResistance??0
   };

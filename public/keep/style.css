@@ -99,15 +99,18 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 
 #waves{width:min(680px,94vw);max-height:90dvh;overflow:auto}
 #waves form{float:right}
-#wave-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:7px}
-#wave-options button{text-align:left;font-size:13px;padding:.7em}
+#wave-options{display:grid;gap:7px}
+#wave-options details{border:1px solid #6b5a42;border-radius:8px;background:#152235}
+#wave-options summary{padding:.55em .7em;color:#ffda91;cursor:pointer;font:700 1.05em Georgia}
+.wave-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;padding:0 7px 7px}
+#wave-options button{display:flex;align-items:center;gap:7px;min-height:53px;text-align:left;font-size:13px;padding:5px}
+#wave-options .portrait{width:38px;flex:none}
 #wave-options small{color:#ffda91;display:block}
 #wave::after{content:' ▾';color:#ffdc89}
 #wave:disabled::after{content:none}
 #wave:disabled{opacity:1}
 #music,#effects{font-size:.85em;padding:.55em}
 header [aria-pressed=false]{opacity:.7}
-#wave-options h3{grid-column:1/-1;margin:.5em 0 .1em;color:#ffda91;font:700 1.15em Georgia}
 
 #build-tabs{grid-column:1;display:grid;gap:3px}
 #build-tabs button{padding:.3em .65em}

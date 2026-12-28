@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {resaleCost,resalePercent,upgradeTicks} from '../public/keep/rules.js';
+import {resaleCost,resalePercent,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
@@ -120,10 +120,10 @@ test('diagonally touching corners seal a lane, a full one-tile opening works',()
   assert.ok(routes(walls).waypoint({x,y}));
 });
 
-test('a test run is locked while active and the final wave spawns eight bosses',()=>{
+test('a test run locks during battle and Satan is the sole wave 100 boss',()=>{
   const g=prepare();
   const jump=wave=>command(g,0,{op:'jumpWave',wave});
-  for(const n of [0,31,2.5,'4'])assert.throws(()=>jump(n));
+  for(const n of [0,101,2.5,'4'])assert.throws(()=>jump(n));
   jump(30);
   assert.throws(()=>jump(1),/still running/);
   assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
@@ -133,9 +133,64 @@ test('a test run is locked while active and the final wave spawns eight bosses',
   assert.deepEqual(g.enemies.map(enemy=>[Math.round(enemy.x),Math.round(enemy.y)]),gates);
   ticks(g,1200);
   assert.equal(g.wave,30);
+  assert.equal(g.phase,'prepare');
+  assert.equal(g.checkpoint,30);
+  jump(100);
+  step(g);
+  assert.equal(g.enemies.length,1);
+  assert.equal(g.enemies[0].kind,'satan');
+  assert.equal(g.enemies[0].attackDamage,castleLives);
+  g.enemies[0].hp=0;
+  step(g);
+  assert.equal(g.checkpoint,100);
   assert.equal(g.phase,'won');
   jump(1);
   assert.equal(g.phase,'battle');
+});
+
+test('previous victors keep their defenses and resume at wave 31',()=>{
+  const game=prepare();
+  Object.assign(game,{wave:30,checkpoint:30,phase:'won',gold:4321});
+  const tower={type:'beam',level:3,ready:true,x:cx+4,y:cy};
+  game.buildings.push(tower);
+  expandMap(game);
+  expandMap(game);
+  assert.equal(game.phase,'prepare');
+  assert.equal(game.checkpoint,30);
+  assert.equal(game.gold,4321);
+  assert.deepEqual(game.buildings,[tower]);
+  command(game,0,{op:'wave'});
+  assert.equal(game.wave,31);
+  assert.equal(game.lineup.kind,'tidecrab');
+});
+
+test('Satan reaching the castle causes defeat and preserves the last chapter checkpoint',()=>{
+  const game=prepare();
+  Object.assign(game,{checkpoint:90,wave:99,phase:'prepare'});
+  command(game,0,{op:'wave'});
+  step(game);
+  game.enemies=[{...game.enemies[0],x:cx+1.6,y:cy}];
+  step(game);
+  assert.equal(game.phase,'lost');
+  assert.equal(game.lives,0);
+  command(game,0,{op:'retry'});
+  assert.equal(game.wave,90);
+  command(game,0,{op:'wave'});
+  assert.equal(game.wave,91);
+});
+
+test('chapter bosses grow stronger through the bounded late-game curve',()=>{
+  let previousHealth=0;
+  for(let wave=10;wave<=waveCount;wave+=10){
+    const game=prepare();
+    command(game,0,{op:'jumpWave',wave});
+    step(game);
+    const boss=game.enemies[0];
+    assert.ok(boss.max>previousHealth);
+    assert.ok(boss.armor<100&&boss.magicResistance<100);
+    assert.equal(game.enemies.length,wave===waveCount?1:gates.length);
+    previousHealth=boss.max;
+  }
 });
 
 test('ballistas reload while the target is gone, independent of new orders',()=>{
@@ -664,6 +719,14 @@ test('campaign pauses after each cleared boss and retries from the last checkpoi
   command(game,0,{op:'retry'});
   command(game,0,{op:'wave'});
   assert.equal(game.wave,21);
+  assert.deepEqual(finish(),[22,23,24,25,26,27,28,29,30]);
+  for(let start=31;start<=waveCount;start+=10){
+    command(game,0,{op:'wave'});
+    const bosses=Array.from({length:9},(_,i)=>start+i+1);
+    assert.deepEqual(finish(),bosses);
+    assert.equal(game.checkpoint,start+9);
+    assert.equal(game.phase,start+9===waveCount?'won':'prepare');
+  }
 });
 
 test('castle upgrades increase current lives, grow in cost, and set checkpoint and retry refills',()=>{

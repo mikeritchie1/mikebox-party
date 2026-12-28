@@ -371,7 +371,7 @@ export function pickTarget(event,game){
     const model=objects.get(enemy.kind+enemy.id);
     if(!model?.visible)continue;
     const {x,y:lift,z}=model.position;
-    const top=sy(z,lift+1.46*model.scale.y);
+    const top=sy(z,lift+(model.userData.labelHeight??1.46)*model.scale.y);
     const bottom=sy(z,lift);
     const dx=point.x-sx(x);
     const dy=point.y-T.MathUtils.clamp(point.y,top,bottom);
@@ -944,7 +944,7 @@ export function draw(world,selection,pointer,previous,fraction){
           roots.scale.set(model.scale.x,model.scale.y*entry,model.scale.z);
         }
         if(item.id===selection.enemy)circle(x,y,elevation(x,y),.6,'#ffec98');
-        const top=sy(y,h+1.46*model.scale.y);
+        const top=sy(y,h+(model.userData.labelHeight??1.46)*model.scale.y);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
         hud.fillStyle=item.slow>0?'#a8eaff':item.poison?'#91e64d':item.corroded?'#4ee6c0':'#fd5340';

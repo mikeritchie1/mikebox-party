@@ -4,6 +4,7 @@ Structure and enemy selection sounds, splatter, poof, and battle announcements w
 The Town Hall selection cue layers the generated Mine and Forge cues.
 Glaive, Sniper, and Aura selection cues are edits of the generated Ballista, Cannon, and Frostspire cues. The Glaive impact is an edit of the generated Forge cue.
 Poison, Flamethrower, Beam, Entanglement, Corrosion, and Precision cues were generated with OpenAI Sound. Selection and poison impact cues are edits of those recordings.
+The wave 31–100 creature cues were generated with OpenAI Sound, edited into individual game effects, and level-matched. The Mourning Bell combines two generated effects.
 Recordings below were trimmed, converted to MP3 and in some cases retimed or pitched for play.
 
 Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/

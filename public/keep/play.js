@@ -4,6 +4,7 @@ import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTar
 import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
 import {auraDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
+import {campaignEnemies} from './campaign.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -169,20 +170,31 @@ $('begin').onclick=()=>order(world.game.phase==='lost'?'retry':'start');
 $('wave').onclick=()=>{
   const list=$('wave-options');
   list.replaceChildren();
-  for(let wave=1;wave<=waveCount;wave++){
-    const rules=waveRules(wave);
-    if(wave%checkpointSize===1){
-      const heading=document.createElement('h3');
-      heading.textContent=rules.theme;
-      list.append(heading);
+  const next=Math.min(waveCount,world.game.phase==='prepare'?world.game.wave+1:world.game.wave);
+  for(let first=1;first<=waveCount;first+=checkpointSize){
+    const chapter=document.createElement('details');
+    const summary=document.createElement('summary');
+    const last=Math.min(waveCount,first+checkpointSize-1);
+    summary.textContent=first+'–'+last+' · '+waveRules(first).theme;
+    chapter.open=next>=first&&next<=last;
+    const cards=document.createElement('div');
+    cards.className='wave-cards';
+    for(let wave=first;wave<=last;wave++){
+      const rules=waveRules(wave);
+      const button=document.createElement('button');
+      const icon=portrait(rules.kind);
+      icon.loading='lazy';
+      const label=document.createElement('span');
+      label.textContent='Wave '+wave+' · '+rules.count+(rules.count===1?' foe':' foes');
+      const traits=document.createElement('small');
+      traits.textContent=rules.tags.join(' / ');
+      label.append(traits);
+      button.append(icon,label);
+      button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
+      cards.append(button);
     }
-    const button=document.createElement('button');
-    button.textContent='Wave '+wave+' · '+rules.count+(rules.count===1?' foe':' foes');
-    const traits=document.createElement('small');
-    traits.textContent=rules.tags.join(' / ');
-    button.append(traits);
-    button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
-    list.append(button);
+    chapter.append(summary,cards);
+    list.append(chapter);
   }
   $('waves').showModal();
 };
@@ -558,7 +570,10 @@ function battleUpdate(event){
     cueAt('poof',event);
     cue('life-lost');
   }
-  if(event.type==='waveStart')cue('wave-start');
+  if(event.type==='waveStart'){
+    const {kind}=waveRules(event.wave);
+    cue(Object.hasOwn(campaignEnemies,kind)?'select-'+kind:'wave-start');
+  }
   if(event.type==='waveComplete')cue('wave-complete');
   const log=$('battle-log');
   const messages={

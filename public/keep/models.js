@@ -2,6 +2,8 @@ import * as T from './three/three.module.js';
 
 import {masonry,towerStone,shingles,patina,timber,plank} from './surfaces.js';
 import {auraTypes,isTower} from './rules.js';
+import {campaignEnemies} from './campaign.js';
+import {campaignModel} from './campaign-models.js';
 
 const block=new T.BoxGeometry();
 const turf=block.clone(),road=block.clone();
@@ -1233,10 +1235,17 @@ function equip(arm,weapon,kind){
   }
 }
 
+const campaignHeights=new Map();
 export function character(kind,color,flying,boss,level=1){
   const root=group(),body=group(root);
   const legs=[],arms=[];
   root.userData={body,legs,arms};
+  if(Object.hasOwn(campaignEnemies,kind)){
+    campaignModel(root,kind,{group,gem,box,cone,drum,chunk,crown,beam,batchDetails});
+    if(!campaignHeights.has(kind))campaignHeights.set(kind,new T.Box3().setFromObject(root).max.y+.15);
+    root.userData.labelHeight=campaignHeights.get(kind);
+    return root;
+  }
   if(flying)return flyer(root,kind);
   if(kind==='wolf')return wolf(root);
   if(Object.hasOwn(hides,kind))return animal(root,kind);
@@ -1388,10 +1397,13 @@ export function character(kind,color,flying,boss,level=1){
 }
 
 export function walk(model,phase,moving){
-  const {body,legs,arms,wings}=model.userData;
+  const {body,legs,arms,wings,glide,tail,rotor,mantleWings}=model.userData;
   const stride=moving&&!wings?Math.sin(phase)*.65:0;
-  body.position.y=moving?Math.abs(stride)*.1:Math.sin(phase*.19)*.018;
-  legs.forEach((leg,i)=>leg.rotation.x=[1,-1,-1,1][i]*stride);
+  body.position.y=glide?Math.sin(phase*.36)*.096:moving?Math.abs(stride)*.1:Math.sin(phase*.19)*.018;
+  legs.forEach((leg,i)=>leg.rotation.x=[1,-1,-1,1][i%4]*stride);
   arms.forEach((arm,i)=>arm.rotation.x=(i?1:-1)*stride);
   wings?.forEach((wing,i)=>wing.rotation.z=(i?1:-1)*(Math.sin(phase*1.55)*.72+.14));
+  mantleWings?.forEach((wing,i)=>wing.rotation.z=(i?1:-1)*(Math.sin(phase*.4)*.19+.20));
+  if(tail)tail.rotation.y=Math.sin(phase*.52)*(moving ? .24 : .10);
+  if(rotor)rotor.rotation.y=phase*2.1;
 }
