@@ -23,5 +23,5 @@ export const games = {
 };
 export function getGame(id='durak') { if(!Object.hasOwn(games,id))throw new Error('Unknown game.');return games[id]; }
 export const catalog=Object.values(games).map(({id,title,symbol,minimumPlayers,maxPlayers=8,comingSoon})=>({id,title,symbol,minimumPlayers,maxPlayers,comingSoon}));
+catalog.splice(1,0,{id:'siegefall',title:'Siegefall',minimumPlayers:1,maxPlayers:8});
 catalog.push({id:'werewolf',title:'One Night Ultimate Werewolf',entryOnly:true,comingSoon:true});
-catalog.push({id:'siegefall',title:'Siegefall',minimumPlayers:1,maxPlayers:8});

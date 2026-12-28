@@ -5,6 +5,7 @@ test('the game library shows eight complete tiles and scrolls by columns to Were
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const library = page.getByRole('region', { name: 'Choose a game' });
+  const siegefall = library.getByRole('button', { name: 'Siegefall', exact: true });
   await expect(library.locator('.game-cover')).toHaveCount(catalog.length);
   await expect.poll(() => library.locator('.game-cover')
     .evaluateAll(images => images.every(image => image.complete && image.naturalWidth === 1254))).toBe(true);
@@ -23,6 +24,7 @@ test('the game library shows eight complete tiles and scrolls by columns to Were
   for (const viewport of [{ width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(viewport);
     await expect.poll(geometry).toMatchObject({ complete: 8, rows: viewport.width > viewport.height ? 2 : 4 });
+    await expect(siegefall).toBeInViewport({ ratio: 1 });
     const captions = await library.locator('.card-table-tile h2, .werewolf-tile h2, .corridor-tile h2').evaluateAll(titles =>
       titles.map(title => ({
         size: getComputedStyle(title).fontSize,
