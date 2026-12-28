@@ -1,6 +1,6 @@
 import {cue,inWorld} from './audio.js';
-import {withinFoundation,buildable,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,castleLives,approachNames,maxBuilders,checkpointSize,ticksPerSecond} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,mapPoint,resetView,jump,pickTarget,pickPreview,playBattleEffect,clearBattleEffects,soundInView} from './map.js';
+import {withinFoundation,buildable,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,castleLives,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces} from './rules.js';
+import {loadArt,draw,pan,zoom,cell,mapPoint,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -250,6 +250,7 @@ function tools(){
   if(toolsKey===key)return;
   toolsKey=key;
   const bar=$('tools');
+  const scroll=bar.scrollLeft;
   bar.replaceChildren();
   function button(text,click,active=false){
     const element=document.createElement('button');
@@ -261,9 +262,17 @@ function tools(){
   }
   if(b){
     const pos={x:b.x,y:b.y};
-    bar.append(plans[b.type].name+' · Lv '+b.level);
+    bar.append((auraTypes[b.aura]?.name??plans[b.type].name)+' · Lv '+b.level);
     if(b.ready){
-      if(b.level<maxLevel(b.type))button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
+      if(b.level<maxLevel(b.type)){
+        if(b.type==='aura'){
+          for(const [aura,effect] of Object.entries(auraTypes)){
+            const label=effect.name+' · '+upgradeCost(b);
+            const upgrade=button(label,()=>order('upgrade',{...pos,aura}));
+            upgrade.classList.add('aura-'+aura);
+          }
+        }else button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
+      }
       button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos,()=>cueAt('sell',center(pos))));
     }
     button('Close',clear);
@@ -274,7 +283,7 @@ function tools(){
     button(name,()=>{tab=name;clear();},tab===name);
   }
   for(const [type,plan] of Object.entries(plans)){
-    if(Boolean(plan.range)!==(tab==='Towers'))continue;
+    if(Boolean(plan.range||plan.auraRadius)!==(tab==='Towers'))continue;
     const item=button('',()=>{
       selection=selection.type===type?{}:{type};
       if(selection.type)cue('select-'+type);
@@ -288,6 +297,7 @@ function tools(){
     item.append(icon,plan.name,price);
     item.title=plan.info;
   }
+  bar.scrollLeft=scroll;
   $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 · Touch to preview or click to build · Shift-click to queue':
     'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
 }
@@ -304,7 +314,7 @@ function details(){
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
   const builder=game.builders.find(unit=>unit.id===selection.builder);
   const kind=tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
-  const name=selection.castle?'Castle':tower?plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
+  const name=selection.castle?'Castle':tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   const panel=$('stats');
   panel.hidden=!kind;
   if(panel.hidden)return;
@@ -312,11 +322,20 @@ function details(){
   if(selection.castle){
     rows=[['Lives remaining',game.lives+' / '+castleLives]];
   }else if(tower&&plans[tower.type].range){
-    const s=towerStats(tower,game.buildings);
+    const effects=towerAuras(tower,activeAuras(game.buildings));
+    const s=towerStats(tower,game.buildings,effects);
     rows=[['Level',tower.level],['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
       ['Range',s.range.toFixed(1)],['Armor penetration',s.armorPenetration+'%'],
       ['Magic penetration',s.magicPenetration+'%'],['Crit chance',s.critChance+'%'],
       ['Crit multiplier',s.critMultiplier+'×']];
+    if(tower.type==='glaive')rows.push(['Bounces',glaiveBounces(tower)]);
+    if(effects.damage||effects.speed){
+      rows.push(['Auras',Object.keys(effects).filter(key=>effects[key]).map(key=>auraTypes[key].name).join(', ')]);
+    }
+  }else if(tower?.type==='aura'){
+    const aura=auraTypes[tower.aura];
+    rows=[['Level',tower.level],['Aura radius',plans.aura.auraRadius.toFixed(1)],
+      ['Effect',aura?'+'+Math.round(aura.bonus*100)+'% '+(tower.aura==='damage'?'damage':'attack speed'):'Choose an upgrade']];
   }else if(tower){
     rows=[['Level',tower.level]];
   }else{
@@ -380,7 +399,10 @@ socket.on('world',message=>{
   world=message;
   for(const event of message.events??[])battleUpdate(event);
   inWorld(true);
-  for(const sound of message.sounds||[])cueAt(sound.name,sound);
+  for(const sound of message.sounds||[]){
+    if(sound.name.endsWith('-hit'))playImpact(sound);
+    cueAt(sound.name,sound);
+  }
   received=performance.now();
   const {game:g,online}=world;
   $('home').hidden=true;

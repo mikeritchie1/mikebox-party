@@ -9,7 +9,7 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
     const models={castle:castle(),foundation:foundation(),site:scaffolding(),builder:character('builder',0x278bea)};
     smoke(models.site,.6);
     for(const type of Object.keys(plans))models[type]=building(type);
-    for(const type of ['bolt','cannon','frost']){
+    for(const type of ['bolt','cannon','frost','glaive','sniper']){
       const signature=model=>{
         const geometry=[];
         model.traverse(part=>{
@@ -24,6 +24,8 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
         throw new Error('Tower tiers must differ visually '+type);
       }
     }
+    models.damageAura=building('aura',2,'damage');
+    models.speedAura=building('aura',2,'speed');
     const {head,gun}=models.bolt.userData;
     const [string]=head.userData.strings;
     drawBow(head,.5,plans.bolt.reload);

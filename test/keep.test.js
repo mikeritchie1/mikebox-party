@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {center,footprint,buildable,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart} from '../public/keep/rules.js';
+import {center,footprint,buildable,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -164,6 +164,84 @@ test('fast frames preserve firing, impact and splatter positions for instant kil
     });
     assert.deepEqual(advanceFrame(g),[]);
   }
+});
+
+test('glaive upgrades add one ricochet and a blade never revisits an enemy',()=>{
+  for(const level of [1,2,3]){
+    const game=prepare();
+    game.phase='battle';
+    game.wave=1;
+    const tower={type:'glaive',ready:true,x:cx+2,y:cy,level,cooldown:0};
+    game.buildings=[tower];
+    game.enemies=Array.from({length:7},(_,i)=>({id:200+i,x:cx+4.5+i,y:cy+.5,hp:1000,speed:0}));
+    const stats=towerStats(tower,game.buildings);
+    assert.equal(stats.critChance,10);
+    const sounds=[];
+    for(let tick=0;tick<7;tick++)step(game,sounds);
+    const impacts=sounds.filter(cue=>cue.name==='glaive-hit');
+    assert.deepEqual(impacts.map(cue=>cue.x),game.enemies.slice(0,level+2).map(enemy=>enemy.x));
+    assert.equal(game.shots.length,0);
+  }
+});
+
+test('sniper reaches distant enemies and uses a five percent triple critical',t=>{
+  const game=prepare();
+  game.phase='battle';
+  game.wave=1;
+  const tower={type:'sniper',ready:true,x:cx+2,y:cy,level:1,cooldown:0};
+  game.buildings=[tower,{...tower,type:'bolt',y:cy+2}];
+  const enemy={id:200,x:cx+12.5,y:cy+.5,hp:1000,speed:0};
+  game.enemies=[enemy];
+  const stats=towerStats(tower,game.buildings);
+  assert.equal(stats.critChance,5);
+  assert.equal(stats.critMultiplier,3);
+  const random=t.mock.method(Math,'random',()=>.049);
+  step(game);
+  random.mock.restore();
+  assert.deepEqual(game.shots.map(shot=>shot.type),['sniper']);
+  ticks(game,4);
+  assert.equal(enemy.hp,1000-3*stats.damage);
+  assert.equal(tower.firedAt,1);
+  ticks(game,plans.sniper.reload-4);
+  assert.equal(tower.firedAt,1+plans.sniper.reload);
+});
+
+test('aura branches apply their own in-range buff, without stacking copies',()=>{
+  const game=prepare();
+  const sniper={type:'sniper',ready:true,x:cx+2,y:cy,level:1,cooldown:0,critChance:0};
+  const distant={...sniper,x:cx+20};
+  const damage={type:'aura',ready:true,x:cx+2,y:cy+3,level:1};
+  const speed={type:'aura',ready:true,x:cx+6,y:cy+3,level:1};
+  game.buildings=[sniper,distant,damage,speed];
+  const base=towerStats(sniper,game.buildings);
+  const upgrade=(tower,aura)=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y,aura});
+  assert.throws(()=>upgrade(damage),/Choose a damage or speed aura/);
+  assert.equal(game.gold,startingGold);
+  upgrade(damage,'damage');
+  upgrade(speed,'speed');
+  assert.throws(()=>upgrade(speed,'damage'),/upgrade level/);
+  const inRange=towerStats(sniper,game.buildings);
+  assert.equal(inRange.damage,Math.round(base.damage*1.2));
+  assert.equal(inRange.attacksPerSecond,base.attacksPerSecond*1.25);
+  const anotherAura={...damage,x:damage.x+2};
+  assert.deepEqual(towerStats(sniper,[...game.buildings,anotherAura]),inRange);
+  assert.deepEqual(towerStats(distant,game.buildings),base);
+  assert.deepEqual(towerStats(sniper,[sniper,{...damage,ready:false},{...speed,ready:false}]),base);
+
+  game.phase='battle';
+  game.wave=1;
+  game.enemies=[{id:200,x:cx+10,y:cy+.5,hp:10000,speed:0}];
+  const sounds=[];
+  ticks(game,1);
+  assert.equal(game.shots[0].type,'sniper');
+  assert.equal(game.shots[0].power,inRange.damage);
+  for(let i=0;i<38;i++)step(game,sounds);
+  assert.equal(sounds.filter(sound=>sound.name==='sniper').length,0);
+  step(game,sounds);
+  assert.equal(sniper.firedAt,40);
+  ticks(game,38);
+  assert.equal(sniper.firedAt,78);
+  assert.equal(sounds.some(sound=>sound.name==='aura'),false);
 });
 
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{

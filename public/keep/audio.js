@@ -3,6 +3,7 @@ import {plans,unitNames} from './rules.js';
 const levels={
   bolt:.62,'bolt-hit':.28,cannon:.31,'cannon-hit':.32,
   frost:.79,'frost-hit':.21,sell:.65,build:.3,click:.18,select:.16,
+  glaive:.5,'glaive-hit':.33,sniper:.51,'sniper-hit':.35,
   splat:.46,poof:.4,'wave-start':.5,'wave-complete':.55,'life-lost':.5
 };
 for(const kind of [...Object.keys(plans),...Object.keys(unitNames),'castle'])levels['select-'+kind]=.48;

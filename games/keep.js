@@ -1,5 +1,5 @@
 import {routes} from './keep-routes.js';
-import {withinFoundation,covers,buildTicks,center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond} from '../public/keep/rules.js';
+import {withinFoundation,covers,buildTicks,center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,builderStats,castleLives,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius} from '../public/keep/rules.js';
 
 const mapVersion=6;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
@@ -230,6 +230,10 @@ export function command(g,id,action){
         removeBuilding(g,b);
       }else{
         requireMove(b.level<maxLevel(b.type)&&g.gold>=upgradeCost(b),'Check your gold and upgrade level.');
+        if(b.type==='aura'){
+          requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage or speed aura.');
+          b.aura=action.aura;
+        }
         g.gold-=upgradeCost(b);
         b.level++;
       }
@@ -293,30 +297,38 @@ function hit(enemy,shot,scale=1){
   enemy.hp-=Math.round(shot.power*scale*(1-reduction));
 }
 
-function fight(g,sounds,events){
+function fight(g,sounds,events,auras){
   for(const tower of g.buildings){
     const plan=plans[tower.type];
     if(!tower.ready||!plan.range)continue;
-    const stats=towerStats(tower,g.buildings);
+    const stats=towerStats(tower,g.buildings,towerAuras(tower,auras));
     const origin=center(tower);
     const target=g.enemies.find(e=>e.hp>0&&distance(e,origin)<=stats.range);
     if(target)tower.angle=Math.atan2(target.y-origin.y,target.x-origin.x);
-    if(!target||tower.cooldown)continue;
-    tower.cooldown=plan.reload;
+    if(!target||tower.cooldown>0)continue;
+    // Carry fractions across shots so a speed aura reaches its stated attack rate.
+    tower.cooldown=plan.reload+Math.min(0,tower.cooldown??0);
     tower.firedAt=g.tick;
     const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
     sounds?.push({name:tower.type,...origin,lift:.9});
-    g.shots.push({id:g.nextId++,...origin,origin,type:tower.type,target:target.id,
+    const shot={id:g.nextId++,...origin,origin,type:tower.type,target:target.id,
       damageType:stats.damageType,penetration:stats.armorPenetration+stats.magicPenetration,
-      power:Math.round(stats.damage*(critical?stats.critMultiplier:1))});
+      power:Math.round(stats.damage*(critical?stats.critMultiplier:1))};
+    if(tower.type==='glaive'){
+      shot.bounces=glaiveBounces(tower);
+      shot.hits=[];
+    }
+    g.shots.push(shot);
   }
+  const enemiesById=new Map(g.enemies.map(enemy=>[enemy.id,enemy])),ricochets=[];
   g.shots=g.shots.filter(shot=>{
-    const target=g.enemies.find(e=>e.id===shot.target);
+    const target=enemiesById.get(shot.target);
     if(!target)return false;
-    if(distance(shot,target)>.85){
-      const d=distance(shot,target);
-      shot.x+=(target.x-shot.x)*.85/d;
-      shot.y+=(target.y-shot.y)*.85/d;
+    const speed=shot.type==='sniper'?3.6:shot.type==='glaive'?1.15:.85;
+    const d=distance(shot,target);
+    if(d>speed){
+      shot.x+=(target.x-shot.x)*speed/d;
+      shot.y+=(target.y-shot.y)*speed/d;
       return true;
     }
     sounds?.push({name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying});
@@ -325,8 +337,25 @@ function fight(g,sounds,events){
     if(shot.type==='cannon'){
       for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(e,shot,.65);
     }
+    if(shot.bounces>0){
+      const hits=[...shot.hits,target.id];
+      let next,nearest=glaiveBounceRadius;
+      for(const enemy of g.enemies){
+        if(enemy.hp<=0||hits.includes(enemy.id))continue;
+        const gap=distance(target,enemy);
+        if(gap>nearest||next&&gap===nearest)continue;
+        next=enemy;
+        nearest=gap;
+      }
+      if(next){
+        const origin={x:target.x,y:target.y};
+        ricochets.push({...shot,...origin,origin,id:g.nextId++,target:next.id,
+          originFlying:Boolean(target.flying),bounces:shot.bounces-1,hits});
+      }
+    }
     return false;
   });
+  g.shots.push(...ricochets);
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
     events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss});
@@ -345,7 +374,8 @@ export function advanceFrame(game,events){
 export function step(g,sounds,events){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
-  for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown--;
+  const auras=activeAuras(g.buildings);
+  for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown-=fireRate(towerAuras(tower,auras));
   for(const builder of g.builders){
     if(builder.to){
       if(!advance(builder,builderStats.speed))continue;
@@ -407,7 +437,7 @@ export function step(g,sounds,events){
   }
   g.enemies=g.enemies.filter(e=>!e.arrived);
   if(g.phase==='lost')return;
-  fight(g,sounds,events);
+  fight(g,sounds,events,auras);
   const alive=new Set(g.enemies.map(enemy=>enemy.waveId));
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;

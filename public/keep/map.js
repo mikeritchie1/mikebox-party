@@ -1,6 +1,6 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,ground,range,key} from './rules.js';
-import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial} from './models.js';
+import {withinFoundation,buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,ground,range,key,auraTypes,activeAuras,towerAuras,fireRate} from './rules.js';
+import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 
 const canvas=document.querySelector('#map');
@@ -17,7 +17,7 @@ const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const objects=new Map();
-const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(plans[b.type].range?b.level:1);
+const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??(plans[b.type].range?b.level:1));
 const raycaster=new T.Raycaster();
 let keep,obscured=new Set();
 function fade(model,active){
@@ -84,6 +84,39 @@ function groundShadow(parent,size){
 }
 const smokeShape=new T.IcosahedronGeometry(1,2);
 const effects=[];
+const impacts=[];
+const impactColors={'bolt-hit':0xffd091,'cannon-hit':0xff7e3a,'frost-hit':0x8ffaff,'glaive-hit':0xffca64,'sniper-hit':0xffecab};
+const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_,i)=>{
+  const a=Math.floor(i/2)*Math.PI/4,r=i%2?.6:.22;
+  return new T.Vector3(Math.cos(a)*r,.22*Math.sin(a*2)*r,Math.sin(a)*r);
+}));
+const strikeMaterials=new Map();
+export function playImpact(sound){
+  if(!Object.hasOwn(impactColors,sound.name)||!soundInView(sound))return;
+  const color=impactColors[sound.name];
+  if(!strikeMaterials.has(color))strikeMaterials.set(color,new T.LineBasicMaterial({
+    color,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending
+  }));
+  const root=group(scene,sound.x,(sound.flying?flightHeight:0)+.48,sound.y);
+  const spark=new T.LineSegments(strikeLines,strikeMaterials.get(color));
+  spark.rotation.set(.68,Math.random()*Math.PI,0);
+  root.add(spark);
+  const flash=glow(root,color,.8,0);
+  impacts.push({root,spark,flash,start:performance.now()});
+  if(impacts.length>64)scene.remove(impacts.shift().root);
+}
+function animateImpacts(now){
+  for(let i=impacts.length-1;i>=0;i--){
+    const {root,spark,flash,start}=impacts[i],t=(now-start)/210;
+    if(t>=1){
+      scene.remove(root);
+      impacts.splice(i,1);
+      continue;
+    }
+    spark.scale.setScalar((.4+t*1.25)*(1-t));
+    flash.scale.setScalar(.85*(1-t)**2);
+  }
+}
 const bloodBursts=[];
 const dropShape=new T.IcosahedronGeometry(1,0);
 const dropMaterial=new T.MeshStandardMaterial({color:0x991b26,roughness:.52});
@@ -205,6 +238,8 @@ export function clearBattleEffects(){
   effects.length=0;
   for(const burst of bloodBursts)disposeBlood(burst);
   bloodBursts.length=0;
+  for(const {root} of impacts)scene.remove(root);
+  impacts.length=0;
 }
 function animateEffects(now){
   for(let i=effects.length-1;i>=0;i--){
@@ -233,7 +268,7 @@ function release(model){
   model.traverse(part=>{if(part.isInstancedMesh)part.dispose();});
 }
 const overview=document.createElement('canvas');
-let scale=50,renderer,updateLand,lastGame;
+let scale=50,renderer,updateLand,lastGame,auras=[];
 let screenWidth=0,screenHeight=0,animationTime=0,lastFrame=0;
 
 export function resetView(){
@@ -430,6 +465,14 @@ function projectile(type){
     box(root,0xffdc7a,0,0,0,.59,.045,.045);
     for(const side of [-1,1])box(root,0xf43a24,-.21,0,side*.04,.19,.032,.066).rotation.y=side*.35;
     gem(root,0xffffff,.27,0,0,.12,.07,.07);
+  }else if(type==='glaive'){
+    root.userData.blade=glaiveBlade(root);
+    root.userData.blade.scale.setScalar(.57);
+    glow(root,0xffbf53,.62,.02);
+  }else if(type==='sniper'){
+    box(root,0xffd679,-.22,0,0,.82,.032,.032);
+    gem(root,0xfffac9,.18,0,0,.163,.042,.042);
+    glow(root,0xffbc5f,.51,0).position.x=.1;
   }else{
     gem(root,type==='cannon'?0x302c36:0x53eeff,0,0,0,.14);
     gem(root,type==='cannon'?0xff7321:0x96ffff,-.18,0,0,.16,.07,.07);
@@ -439,6 +482,27 @@ function projectile(type){
     }
   }
   return root;
+}
+const auraShapes={
+  damage:[new T.RingGeometry(1.02,1.17,48),new T.RingGeometry(1.06,1.12,48)],
+  speed:[new T.RingGeometry(1.15,1.29,12,1,0,Math.PI*.39),new T.RingGeometry(1.19,1.25,12,1,0,Math.PI*.39)]
+};
+const auraMaterials=Object.fromEntries(Object.entries(auraTypes).map(([name,{color}])=>[name,[
+  new T.MeshBasicMaterial({color,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending}),
+  new T.MeshBasicMaterial({color,transparent:true,opacity:.88,depthWrite:false,toneMapped:false})
+]]));
+function auraMarker(type){
+  const marker=group();
+  const count=type==='damage'?1:4;
+  for(let i=0;i<count;i++){
+    auraShapes[type].forEach((geometry,index)=>{
+      const mesh=new T.Mesh(geometry,auraMaterials[type][index]);
+      mesh.rotation.set(-Math.PI/2,0,i*Math.PI/2);
+      mesh.renderOrder=index;
+      marker.add(mesh);
+    });
+  }
+  return marker;
 }
 function object(id,create){
   if(!objects.has(id)){
@@ -493,6 +557,7 @@ export function draw(world,selection,pointer,previous,fraction){
   positionCamera();
   if(lastGame!==game){
     updateLand.sync(game);
+    auras=activeAuras(game.buildings);
     lastGame=game;
   }
   hud.clearRect(0,0,screenWidth,screenHeight);
@@ -500,6 +565,7 @@ export function draw(world,selection,pointer,previous,fraction){
   const frameTime=performance.now();
   animateEffects(frameTime);
   animateBlood(frameTime);
+  animateImpacts(frameTime);
   const now=frameTime/1000;
   animationTime+=Math.min(.1,now-lastFrame)*game.speed;
   lastFrame=now;
@@ -525,6 +591,10 @@ export function draw(world,selection,pointer,previous,fraction){
     const {type}=focus;
     const {x,y}=center(focus);
     if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#eaffda');
+    if(type==='aura'){
+      const color=auraTypes[focus.aura]?.color.toString(16)??'c4aaf9';
+      circle(x,y,baseHeight(focus),plans.aura.auraRadius,'#'+color);
+    }
     const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
       !game.enemies.some(e=>!e.flying&&withinFoundation(focus,e));
     if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
@@ -553,16 +623,30 @@ export function draw(world,selection,pointer,previous,fraction){
       if(!progress)continue;
     }
     const model=object(structureId(b),()=>{
-      const structure=groundShadow(building(b.type,b.level),1.64);
+      const structure=groundShadow(building(b.type,b.level,b.aura),1.64);
       if(b.type==='frost')glow(structure,[0x40dfff,0x63ffd7,0xa484ff][b.level-1],1.5,1.4);
       if(b.type==='forge')glow(structure,0xff8124,.91,.28).position.z=.57;
       if(b.type==='cannon')structure.userData.flash=glow(structure.userData.gun,0xffb526,1,.09);
+      if(b.type==='sniper')structure.userData.flash=glow(structure.userData.gun,0xffd386,.7,.417);
+      if(b.type==='aura')glow(structure.userData.orbit,auraTypes[b.aura]?.color??0xb399ee,1.3,0);
       return structure;
     });
     positionStructure(model,b);
     structures.push(model);
-    if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]);
-    const {head,gun}=model.userData;
+    if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]??1.5);
+    const towerEffects=towerAuras(b,auras);
+    for(const type of Object.keys(auraTypes)){
+      if(!towerEffects[type])continue;
+      const marker=object(type+'Aura'+siteKey,()=>auraMarker(type));
+      marker.position.set(pos.x,base+.028,pos.y);
+      if(type==='speed')marker.rotation.y=time*2.7;
+      else marker.scale.setScalar(1+.025*Math.sin(time*3));
+    }
+    const {head,gun,orbit}=model.userData;
+    if(orbit){
+      orbit.rotation.y=time*(b.aura==='speed'?2.7:.75);
+      orbit.position.y=1.23+.07*Math.sin(time*2.6);
+    }
     if(head){
       const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
       const angle=b.angle??-.55;
@@ -572,16 +656,18 @@ export function draw(world,selection,pointer,previous,fraction){
         const elapsed=b.cooldown>0&&b.firedAt!=null?Math.max(0,tick-b.firedAt):plans[b.type].reload;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
         if(b.type==='bolt'){
-          drawBow(head,elapsed,plans.bolt.reload);
-          gun.visible=elapsed>=plans.bolt.reload-1;
+          const drawTime=Math.min(plans.bolt.reload,elapsed*fireRate(towerEffects));
+          drawBow(head,drawTime,plans.bolt.reload);
+          gun.visible=drawTime>=plans.bolt.reload-1;
         }
+        if(b.type==='glaive')gun.visible=elapsed>=3;
         if(model.userData.flash){
           model.userData.flash.position.x=gun.userData.muzzleX;
           model.userData.flash.scale.setScalar(Math.max(0,1.15-elapsed*.72));
         }
       }
     }
-    if(!plans[b.type].range&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
+    if(!plans[b.type].range&&b.type!=='aura'&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
   }
   for(const collection of ['builders','enemies','shots']){
     for(const item of game[collection]){
@@ -595,10 +681,14 @@ export function draw(world,selection,pointer,previous,fraction){
         const from=item.origin??item;
         const travel=Math.hypot(x-from.x,y-from.y);
         const progress=travel/Math.max(.1,travel+distance);
-        const initial=.077+baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)})+towerScale*1.08;
+        const ricochet=item.originFlying!=null;
+        const siteHeight=baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)});
+        const initial=ricochet?(item.originFlying?flightHeight+.5:.44):
+          .077+siteHeight+towerScale*(item.type==='glaive'||item.type==='sniper'?1.22:1.08);
         const destination=target?.flying?flightHeight+.5:.44;
         model.position.set(x,T.MathUtils.lerp(initial,destination,progress)+Math.sin(progress*Math.PI)*.25,y);
         if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
+        if(model.userData.blade)model.userData.blade.rotation.y=time*25;
         continue;
       }
       const builder=collection==='builders';

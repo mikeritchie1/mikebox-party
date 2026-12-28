@@ -1,6 +1,7 @@
 import * as T from './three/three.module.js';
 
 import {masonry,towerStone,shingles,patina,timber,plank} from './surfaces.js';
+import {auraTypes} from './rules.js';
 
 const block=new T.BoxGeometry();
 const turf=block.clone(),road=block.clone();
@@ -541,7 +542,109 @@ export function smoke(root,progress){
   dust.instanceMatrix.needsUpdate=true;
 }
 
-export function building(type,level=1){
+const glaiveShape=new T.Shape();
+glaiveShape.moveTo(.05,-.09);
+glaiveShape.quadraticCurveTo(.37,-.18,.57,.025);
+glaiveShape.quadraticCurveTo(.39,.012,.29,.175);
+glaiveShape.lineTo(.06,.16);
+glaiveShape.closePath();
+const glaiveEdge=new T.ExtrudeGeometry(glaiveShape,{depth:.035,bevelEnabled:true,bevelThickness:.016,bevelSize:.013,bevelSegments:1,curveSegments:8});
+glaiveEdge.rotateX(-Math.PI/2);
+export function glaiveBlade(parent){
+  const blade=group(parent);
+  for(let i=0;i<3;i++){
+    const edge=group(blade);
+    edge.rotation.y=i*Math.PI*2/3;
+    part(edge,glaiveEdge,gold,0,0,0,1,1,1);
+    box(edge,iron,.157,.039,0,.16,.028,.061);
+  }
+  drum(blade,brass,0,.017,0,.11,.073);
+  gem(blade,0x38e5ff,0,.051,0,.056,.032);
+  batchDetails(blade);
+  return blade;
+}
+function mannedTower(root,type,level){
+  const sniper=type==='sniper';
+  const cloth=(sniper?[0x697442,0x43492d,0x273a33]:[0x187d75,0x15568a,0x2d3761])[level-1];
+  drum(root,slate,0,.07,0,.53,.14);
+  drum(root,sniper?walnut:stone,0,.39,0,.408,.62);
+  for(let i=0;i<6;i++){
+    const brace=group(root);
+    brace.rotation.y=i*Math.PI/3;
+    box(brace,level===3?brass:oak,0,.35,.419,.11+level*.026,.58,.13);
+    box(brace,cloth,.22,.32,.356,.31,.2,.1);
+    if(level>=2)box(brace,slate,0,.635,.48,.19,.13,.16);
+  }
+  drum(root,iron,0,.71,0,.53,.105);
+  drum(root,oak,0,.765,0,.485,.04);
+  if(level===3)ring(root,gold,0,.79,0,.5).rotation.x=Math.PI/2;
+  batchDetails(root);
+
+  const head=group(root,0,.8,0);
+  head.rotation.y=.55;
+  root.userData.head=head;
+  for(const side of [-1,1]){
+    box(head,leather,-.12,.105,side*.093,.155,.23,.127);
+    box(head,leather,-.061,.055,side*.093,.25,.108,.125);
+    box(head,cloth,.031,.35,side*.13,.32,.142,.127);
+    gem(head,level>=2?brass:leather,-.09,.42,side*.16,.117,.083);
+    gem(head,0xd69a6e,.214,.35,side*.111,.079);
+  }
+  gem(head,cloth,-.093,.34,0,.164,.23,.21);
+  gem(head,cloth,-.08,.608,0,.183,.2,.179);
+  gem(head,0xca8b62,.032,.598,0,.096,.12,.112);
+  box(head,sniper?leather:cloth,.091,.55,0,.07,.078,.192);
+  for(const z of [-.061,.061])gem(head,sniper?0xe5ab58:iron,.11,.64,z,.043);
+  part(head,mantle,cloth,-.145,.37,0,.37,.46,.32).rotation.y=Math.PI/2;
+  batchDetails(head);
+  const gun=group(head);
+  root.userData.gun=gun;
+  if(sniper){
+    box(gun,walnut,.03,.391,.015,.55,.12,.117);
+    box(gun,iron,.273,.403,.015,.4,.11,.105);
+    const muzzleX=.85+level*.08;
+    gun.userData.muzzleX=muzzleX;
+    drum(gun,slate,.54+level*.04,.417,.015,.047+level*.008,.58+level*.08).rotation.z=Math.PI/2;
+    drum(gun,level===3?gold:brass,muzzleX,.417,.015,.077,.135).rotation.z=Math.PI/2;
+    drum(gun,iron,.369,.55,.015,.06,.29+level*.04).rotation.z=Math.PI/2;
+    gem(gun,0x38e5ff,.535+level*.02,.55,.015,.049,.05,.05);
+    if(level>=2)box(gun,brass,.22,.379,0,.21,.101,.138);
+    batchDetails(gun);
+  }else{
+    const blade=glaiveBlade(gun);
+    blade.position.set(.29,.411,.2);
+    blade.scale.setScalar(.67+level*.12);
+    blade.rotation.z=.45;
+  }
+}
+function auraTower(root,aura){
+  const color=auraTypes[aura]?.color??0xb399ee;
+  drum(root,slate,0,.10,0,.61,.20);
+  drum(root,0x494264,0,.27,0,.50,.24);
+  drum(root,brass,0,.4,0,.52,.045);
+  drum(root,stone,0,.59,0,.235,.45);
+  for(let i=0;i<3;i++){
+    const column=group(root);
+    column.rotation.y=i*Math.PI*2/3;
+    box(column,0x494264,0,.44,.382,.18,.53,.17);
+    jewel(column,color,0,.7,.42,.08,.19,.075);
+    if(aura==='damage'){
+      jewel(column,color,0,.96,.35,.15,.43,.14).rotation.x=.31;
+    }else if(aura==='speed'){
+      const fin=box(column,gold,0,.81,.48,.085,.46,.19);
+      fin.rotation.x=.68;
+    }
+  }
+  batchDetails(root);
+  const orbit=group(root,0,1.23,0);
+  root.userData.orbit=orbit;
+  gem(orbit,color,0,0,0,.265,.28,.265);
+  ring(orbit,brass,0,0,0,aura ? .43 : .34).rotation.x=1.07;
+  if(aura)ring(orbit,color,0,0,0,.40).rotation.x=aura==='damage'?-1.05:1.55;
+  batchDetails(orbit);
+}
+
+export function building(type,level=1,aura){
   const root=group();
   if(type==='mine'){
     for(let i=0;i<9;i++)crown(root,i%2?0x524c53:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32,.35,.32);
@@ -578,8 +681,10 @@ export function building(type,level=1){
     gem(root,0xff8124,0,.18,.46,.17,.21,.08);
     for(let i=0;i<4;i++)box(root,iron,i*.09-.136,.17,.54,.024,.33,.03);
     gem(root,0xff8124,.23,1.36,-.16,.1,.056);
-  }else turret(root,type,level);
-  if(!root.userData.head)batchDetails(root);
+  }else if(type==='glaive'||type==='sniper')mannedTower(root,type,level);
+  else if(type==='aura')auraTower(root,aura);
+  else turret(root,type,level);
+  if(type==='mine'||type==='forge')batchDetails(root);
   return root;
 }
 

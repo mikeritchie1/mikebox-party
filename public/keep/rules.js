@@ -22,9 +22,20 @@ export const plans={
   bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:90,range:4,power:26,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
   frost:{name:'Frostspire',cost:75,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slow enemies by half'},
+  glaive:{name:'Glaive tower',cost:95,range:4.3,power:13,reload:13,damageType:'Physical',penetration:10,critChance:10,
+    info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
+  sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
+    info:'Very long range, slow reload, and triple-damage critical hits.'},
+  aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage or attack-speed aura.'},
   mine:{name:'Gold mine',cost:100,info:'+35 gold per level each wave'},
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'}
 };
+export const auraTypes={
+  damage:{name:'Damage aura',bonus:.20,color:0x54baff},
+  speed:{name:'Speed aura',bonus:.25,color:0xffc059}
+};
+export const glaiveBounceRadius=3;
+export const glaiveBounces=tower=>tower.level+1;
 export const key=(x,y)=>y*width+x;
 // A building is addressed by its north-west tile. Combat uses its center.
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
@@ -39,9 +50,20 @@ export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
-export const maxLevel=type=>plans[type].range?3:4;
+export const maxLevel=type=>type==='aura'?2:plans[type].range?3:4;
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
-export function towerStats(tower, buildings){
+export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&b.ready&&Object.hasOwn(auraTypes,b.aura));
+export function towerAuras(tower,auras){
+  const effects={damage:false,speed:false};
+  if(!tower.ready||!plans[tower.type].range)return effects;
+  const origin=center(tower);
+  for(const aura of auras){
+    if(distance(origin,center(aura))<=plans.aura.auraRadius)effects[aura.aura]=true;
+  }
+  return effects;
+}
+export const fireRate=effects=>effects.speed?1+auraTypes.speed.bonus:1;
+export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(buildings))){
   const plan=plans[tower.type];
   const physical=plan.damageType==='Physical';
   let forgeBonus=1,extraCrit=0;
@@ -51,10 +73,11 @@ export function towerStats(tower, buildings){
     extraCrit+=5*Math.max(0,building.level-1);
   }
   return {
-    damageType:plan.damageType, damage:Math.round(plan.power*forgeBonus*(1+.75*(tower.level-1))),
-    range:range(tower), attacksPerSecond:10/plan.reload,
+    damageType:plan.damageType, damage:Math.round(plan.power*forgeBonus*(1+.75*(tower.level-1))*(effects.damage?1+auraTypes.damage.bonus:1)),
+    range:range(tower), attacksPerSecond:ticksPerSecond*fireRate(effects)/plan.reload,
     armorPenetration:physical?plan.penetration:0, magicPenetration:physical?0:plan.penetration,
-    critChance:Math.min(100,(tower.critChance??0)+extraCrit), critMultiplier:tower.critMultiplier??1.5
+    critChance:Math.min(100,(tower.critChance??plan.critChance??0)+extraCrit),
+    critMultiplier:tower.critMultiplier??plan.critMultiplier??1.5
   };
 }
 export const buildTicks=30;
