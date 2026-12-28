@@ -8,6 +8,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { getGame, catalog } from './games/index.js';
+import { attachWorlds } from './games/keep-worlds.js';
 import { CARD_MOTION_SCALE } from './game.js';
 const reactionsFile = new URL('./reactions.json', import.meta.url);
 const reactions = JSON.parse(readFileSync(reactionsFile, 'utf8'));
@@ -32,7 +33,7 @@ function placePlayer(room, player, slot) {
   room.players.sort((a, b) => a.slot - b.slot);
 }
 
-export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
+export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirectory } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, {
@@ -43,6 +44,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1 } = {}) {
     },
   });
   const rooms = new Map();
+  attachWorlds(io,worldDirectory);
+  app.get('/',(req,res,next)=>req.query.game==='wildkeep'?res.redirect('/keep/'):next());
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');

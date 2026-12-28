@@ -2221,6 +2221,7 @@ document.addEventListener('click', async event => {
     return;
   }
   if (action === 'join') return openJoin();
+  if (action === 'select-game' && button.dataset.game==='wildkeep') return location.assign('/keep/');
   if (action === 'select-game') { history.replaceState(null,'',`/?game=${button.dataset.game}`); switchDashboard(button.dataset.game); return; }
   if (action === 'game-library') { userChoseLibrary=true; history.replaceState(null,'','/'); switchDashboard(null); return; }
   if(action==='games-previous'||action==='games-next'){

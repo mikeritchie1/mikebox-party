@@ -1,0 +1,65 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:linear-gradient(90deg,#081b28b5,#14233126),url(/images/games/wildkeep.webp) center 45%/cover fixed;display:grid;place-items:center;height:100dvh;color:#fff3d6;font:600 15px system-ui}
+button,input,a{font:inherit;color:inherit}
+button,a{cursor:pointer;text-decoration:none}
+button,input{border:1px solid #a88951;border-radius:9px;padding:.7em .9em;background:linear-gradient(#394357,#1e2939);box-shadow:inset 0 1px #ffffff26,0 2px 3px #060c1670}
+button:hover:not(:disabled),button.active{border-color:#ffe091;filter:brightness(1.24)}
+button.active{box-shadow:inset 0 0 0 2px #ffcf69}
+button:disabled{opacity:.56;cursor:default}
+button.gold{background:linear-gradient(#ffdb7a,#e09a31);color:#382611;text-shadow:0 1px #fff3b080;border-color:#ffe093;font-weight:800}
+.panel{color:#fff4da;background:linear-gradient(150deg,#263347fa,#101925fa);width:min(430px,94vw);max-height:96dvh;overflow:auto;padding:clamp(16px,4vw,32px);border:2px solid #caab70;border-radius:20px;box-shadow:0 16px 64px #09101a80,inset 0 0 0 4px #142130}
+h1,h2{font-family:Georgia,serif;color:#ffdc89;margin:.4em 0}
+h1{font-size:3em}
+h2{font-size:1.55em}
+p,small,label{color:#d0d9df;line-height:1.5}
+input{background:#101926;width:100%;min-width:0;margin:6px 0}
+form,#worlds{display:flex;gap:7px;align-items:center}
+#create,#worlds{align-items:stretch;flex-direction:column}
+#worlds{max-height:32dvh;overflow:auto}
+#worlds button{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;overflow-wrap:anywhere}
+#worlds small{flex:none}
+#new{width:100%;margin:14px 0 6px}
+dialog::backdrop{background:#07132699}
+#game{width:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#122223;overflow:hidden}
+header,footer{display:flex;align-items:center;justify-content:center;gap:clamp(5px,1vw,20px);background:linear-gradient(#293447,#101b2a);padding:7px 12px;z-index:1;border-bottom:2px solid #917348}
+header strong{font:700 1.3em Georgia;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header>*:not(strong){flex:none}
+#lives{color:#ff887a;margin-left:auto}
+#coins,#team,button small{color:#ffd36e}
+#field{position:relative;min-height:0;background:linear-gradient(#0d221dc9,#0d221dc9),url(meadow.webp) center/cover}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#zoom{position:absolute;right:8px;bottom:8px;display:grid;gap:5px}
+#zoom button{padding:4px;width:34px;font-size:19px}
+#lobby{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-height:96%;text-align:center}
+#roster{overflow-wrap:anywhere}
+footer{border-top:2px solid #917348;border-bottom:none;flex-direction:column;gap:4px;padding:6px}
+#tools{display:flex;gap:6px;max-width:100%;align-items:center;overflow:auto}
+#tools button{flex:none}
+#tools small{display:block}
+#tools .plan{display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:left;padding:4px 10px 4px 4px}
+.plan i{grid-row:span 2;width:46px;height:46px;background:url(pieces.webp);background-size:300% 300%;margin-right:6px}
+.plan i{position:relative}
+.plan i[data-type="bolt"]::after,.plan i[data-type="cannon"]::after{content:"";position:absolute;left:36%;top:22%;width:65%;height:18%;transform:rotate(-28deg);background:linear-gradient(#989eae,#192236);border:1px solid #332429;border-radius:3px;box-shadow:inset -4px 0 #dfaa4f}
+.plan i[data-type="bolt"]::after{background:#9e6130;height:9%;top:29%}
+.plan i[data-type="bolt"]::before{content:"";position:absolute;top:4%;left:39%;height:59%;width:32%;transform:rotate(-28deg);border-right:4px solid #623319;border-radius:50%}
+#tip{text-align:center;font-weight:500}
+output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:#111e2cf5;border:1px solid #efbb65;border-radius:10px;padding:12px 18px;pointer-events:none;z-index:3}
+@media(max-width:800px),(max-height:550px){
+ body{font-size:12px}
+ header,footer{padding:4px;gap:4px}
+ header button,#tools button{padding:6px}
+ #tools .plan{padding:2px 5px}
+ .plan i{width:30px;height:30px}
+ #tip{font-size:10px}
+ #game header strong{display:none}
+ #tools{gap:3px}
+ #lobby{padding:10px}
+}
+@media(max-width:520px){
+ header,#tools{flex-wrap:wrap;justify-content:center}
+ #team{display:none}
+ #lives{margin-left:0}
+ #tools .plan{font-size:11px}
+ #tools .plan i{width:23px;height:23px}
+}

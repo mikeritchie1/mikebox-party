@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wildkeep · Mikebox</title>
+<link rel="stylesheet" href="style.css">
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="play.js"></script>
+</head>
+<body>
+<main id="home" class="panel">
+  <a href="/">‹ Mikebox</a>
+  <h1>Wildkeep</h1>
+  <label>Builder name<input id="player" maxlength="18" autocomplete="nickname" placeholder="Your name"></label>
+  <section id="library">
+    <h2>Your worlds</h2>
+    <div id="worlds"></div>
+    <button id="new" class="gold">Host game</button>
+    <form id="join"><input id="code" aria-label="Invite code" placeholder="Invite code or link" required><button>Join</button></form>
+  </section>
+  <form id="create" hidden>
+    <label>New world<input id="title" maxlength="32" required placeholder="World name"></label>
+    <button class="gold">Create world</button><button type="button" id="back">Back</button>
+  </form>
+</main>
+<section id="game" hidden>
+  <header>
+    <button id="exit">‹ Worlds</button>
+    <strong id="name"></strong>
+    <button id="invite">Invite</button>
+    <span id="team"></span>
+    <b id="lives"></b><b id="wave"></b><b id="coins"></b>
+    <button id="start" class="gold"></button>
+  </header>
+  <div id="field">
+    <canvas id="map" aria-label="Wildkeep battlefield"></canvas>
+    <div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+    <div id="lobby" class="panel">
+      <h2 id="heading"></h2><div id="roster"></div>
+      <p id="details"></p>
+      <button id="begin" class="gold"></button>
+    </div>
+  </div>
+  <footer><div id="tools"></div><small id="tip"></small></footer>
+</section>
+<dialog id="share" class="panel">
+  <h2>Invite a builder</h2>
+  <p>Anyone with this link can join your team. Use the same server address your friends use.</p>
+  <input readonly id="link" aria-label="Invite link">
+  <button id="copy" class="gold">Copy link</button><button id="close">Done</button>
+</dialog>
+<output hidden></output>
+</body>
+</html>
