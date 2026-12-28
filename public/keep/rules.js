@@ -8,6 +8,12 @@ export const plans={
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'}
 };
 export const key=(x,y)=>y*width+x;
+// A building is addressed by its north-west tile. Combat uses its center.
+export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
+export const center=({x,y})=>({x:x+.5,y:y+.5});
+export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
+export const buildable=b=>footprint(b).every(p=>ground(p.x,p.y));
+export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
@@ -27,16 +33,19 @@ export function towerStats(tower, buildings){
     critChance:Math.min(100,(tower.critChance??0)+extraCrit), critMultiplier:tower.critMultiplier??1.5
   };
 }
+export const waveCount=30;
+export const unitNames={wolf:'Dire wolf',ogre:'Iron ogre',goblin:'Goblin raider',bat:'Cave bat',wyvern:'Wyvern',raven:'Storm raven',drake:'Fire drake'};
 export function waveRules(wave){
   const boss=wave%10===0, flying=wave%7===0, immune=wave%10===5;
   const style=['Standard','Standard','Swarm','Tank','Haste'][wave%5];
-  const tags=[boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  return {boss,flying,immune,style,tags,count:boss?1:8+wave*2+({Swarm:8,Tank:-4}[style]??0)};
+  const flyer=flying?['bat','wyvern','raven','drake'][(wave/7-1)%4]:null;
+  const tags=[boss?'Boss':style,flying&&'Flying',flyer&&unitNames[flyer],immune&&'Immune'].filter(Boolean);
+  return {boss,flying,flyer,immune,style,tags,count:boss?1:8+wave*2+({Swarm:8,Tank:-4}[style]??0)};
 }
 export function enemyStats(enemy){
   return {
     attackDamage:enemy.attackDamage??1,
-    speed:enemy.speed??({wolf:.36,ogre:.17,goblin:.26}[enemy.kind]),
+    speed:enemy.speed??({wolf:.36,ogre:.17,goblin:.26,bat:.32,wyvern:.24,raven:.3,drake:.23}[enemy.kind]),
     armor:enemy.armor??0, magicResistance:enemy.magicResistance??0
   };
 }

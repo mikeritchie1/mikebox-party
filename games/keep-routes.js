@@ -1,4 +1,4 @@
-import {width,height,cx,cy,key,terrain,distance} from '../public/keep/rules.js';
+import {width,height,cx,cy,key,footprint,terrain,distance} from '../public/keep/rules.js';
 
 // Expand walls by a unit's half width, leaving room to run through a one-tile gap.
 const margin=.24;
@@ -21,7 +21,7 @@ function visible(a,b,walls){
 }
 
 export function routes(buildings){
-  const occupied=new Set(buildings.map(b=>key(b.x,b.y)));
+  const occupied=new Set(buildings.flatMap(footprint).map(b=>key(b.x,b.y)));
   const blocked=(x,y)=>terrain(x,y)==='grass'||occupied.has(key(x,y));
   const corners=[],walls=[];
   // Collect wall runs and the convex corners where a taut path can change direction.

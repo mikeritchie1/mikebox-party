@@ -71,3 +71,12 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #touch-move{display:none}
 @media(pointer:coarse){#zoom #touch-move{display:block;width:auto;font-size:12px}#touch-move[aria-pressed=true]{outline:2px solid #ffcf69}}
+
+#waves{width:min(680px,94vw);max-height:90dvh;overflow:auto}
+#waves form{float:right}
+#wave-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:7px}
+#wave-options button{text-align:left;font-size:13px;padding:.7em}
+#wave-options small{color:#ffda91;display:block}
+#wave::after{content:' ▾';color:#ffdc89}
+#music,#effects{font-size:.85em;padding:.55em}
+header [aria-pressed=false]{opacity:.7}

@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {width,height,cx,cy,terrain,key,gates} from './rules.js';
+import {footprint,width,height,cx,cy,terrain,key,gates} from './rules.js';
 import {terrainMaterial} from './surfaces.js';
 import {group,box,gem,drum,cone,tile,chunk,branch,crown,surfaceOf} from './models.js';
 
@@ -184,7 +184,7 @@ export function landscape(scene){
     }
   }
   return game=>{
-    const occupied=new Set(game.buildings.map(b=>key(b.x,b.y)));
+    const occupied=new Set(game.buildings.flatMap(footprint).map(b=>key(b.x,b.y)));
     for(const builder of game.builders)occupied.add(key(Math.round(builder.x),Math.round(builder.y)));
     for(const tile of occupied)if(!cleared.has(tile))toggle(tile,true);
     for(const tile of cleared)if(!occupied.has(tile))toggle(tile,false);

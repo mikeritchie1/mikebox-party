@@ -1,4 +1,5 @@
-import {plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
+import {cue,acknowledge,inWorld} from './audio.js';
+import {covers,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickTarget} from './map.js';
 
 const $=id=>document.getElementById(id);
@@ -115,6 +116,8 @@ $('join').onsubmit=e=>{
 };
 $('exit').onclick=()=>order('leave',{},()=>{
   world=previous=resume=null;
+  inWorld(false);
+  $('waves').close();
   history.replaceState(null,'',location.pathname);
   $('game').hidden=true;
   $('home').hidden=false;
@@ -146,6 +149,22 @@ $('copy').onclick=async()=>{
 };
 $('close').onclick=()=>$('share').close();
 $('begin').onclick=()=>order(world.game.phase==='lost'?'retry':'start');
+$('wave').onclick=()=>{
+  const list=$('wave-options');
+  list.replaceChildren();
+  for(let wave=1;wave<=waveCount;wave++){
+    const rules=waveRules(wave);
+    const button=document.createElement('button');
+    button.textContent='Wave '+wave+' · '+rules.count+' foes';
+    const traits=document.createElement('small');
+    traits.textContent=rules.tags.join(' / ');
+    button.append(traits);
+    button.classList.toggle('active',wave===world.game.wave);
+    button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
+    list.append(button);
+  }
+  $('waves').showModal();
+};
 $('speed').onclick=()=>order('speed');
 $('start').onclick=()=>order('wave');
 $('plus').onclick=()=>zoom(1.35);
@@ -198,7 +217,7 @@ function tools(){
     item.append(icon,plan.name,price);
     item.title=plan.info;
   }
-  $('tip').textContent=selection.type?plans[selection.type].info+' · Place on dirt or grass · Tap again to cancel':
+  $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 · Shift-click to queue · Esc to cancel':
     'Right-click or tap to move · WASD or drag to pan · Space for castle · Stone lanes stay clear';
 }
 function details(){
@@ -206,7 +225,7 @@ function details(){
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
   const builder=game.builders.find(unit=>unit.id===selection.builder);
-  const name=tower?plans[tower.type].name:builder?.name??(enemy?.boss?'Boss':({goblin:'Goblin',wolf:'Wolf',ogre:'Ogre'}[enemy?.kind]));
+  const name=tower?plans[tower.type].name:builder?.name??(enemy?.boss?'Boss':unitNames[enemy?.kind]);
   const panel=$('stats');
   panel.hidden=!(builder||enemy||tower&&plans[tower.type].range);
   if(panel.hidden)return;
@@ -246,6 +265,8 @@ function clear(){
 socket.on('world',message=>{
   previous=world?.id===message.id?world.game:null;
   world=message;
+  inWorld(true);
+  for(const sound of message.sounds||[])cue(sound);
   received=performance.now();
   const {game:g,online}=world;
   $('home').hidden=true;
@@ -257,8 +278,10 @@ socket.on('world',message=>{
   const nextWave=g.phase==='prepare'||g.phase==='rest';
   const wave=nextWave?waveRules(g.wave+1):g.lineup;
   $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(wave?' · '+wave.tags.join(' / '):'');
+  $('wave').disabled=g.phase==='lobby';
+  if(g.phase==='won')$('wave').textContent='Victory · 30 waves';
   const speed=$('speed');
-  speed.hidden=['lobby','lost'].includes(g.phase);
+  speed.hidden=['lobby','lost','won'].includes(g.phase);
   speed.textContent='▶▶ '+g.speed+'×';
   speed.title='World speed '+g.speed+'×. Switch everyone to '+(g.speed%3+1)+'×';
   speed.setAttribute('aria-label',speed.title);
@@ -322,21 +345,28 @@ canvas.onpointerup=e=>{
   const click=pointers.delete(e.pointerId)&&!gestured;
   if(!world||!click||!$('lobby').hidden)return;
   const point=cell(e);
+  cue('select');
   if(e.button===2||(e.pointerType==='touch'&&touchMove)){
     touchMove=false;
     $('touch-move').setAttribute('aria-pressed','false');
     clear();
-    return order('move',cell(e,false));
+    return order('move',cell(e,false),acknowledge);
   }
-  if(selection.type)return order('build',{type:selection.type,...point},clear);
+  if(selection.type){
+    const queue=e.shiftKey;
+    const plan=selection;
+    return order('build',{type:plan.type,...point,queue},()=>{
+      if(!queue&&selection===plan)clear();
+    });
+  }
   const target=pickTarget(e,world.game);
-  const structure=world.game.buildings.find(b=>b.x===point.x&&b.y===point.y);
+  const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
   selection=target||(structure?{structure}:{});
   tools();
   details();
 };
 const keys=new Set();
-$('mini').onpointerdown=jump;
+$('mini').onpointerdown=e=>{cue('select');jump(e);};
 $('mini').onpointermove=e=>{if(e.buttons===1)jump(e);};
 document.addEventListener('keydown',e=>{
   if(!world||document.querySelector('dialog[open]')||!$('lobby').hidden||e.ctrlKey||e.altKey||e.metaKey)return;

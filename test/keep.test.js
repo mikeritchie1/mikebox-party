@@ -8,7 +8,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {cx,cy,gates,key,terrain,waveRules,towerStats} from '../public/keep/rules.js';
+import {center,footprint,buildable,cx,cy,gates,key,terrain,waveRules,towerStats} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -41,24 +41,86 @@ function ticks(game,n){
 test('Wildkeep lanes allow mazes, protect the last route and charge one life per arrival',()=>{
   const game=prepare();
   const build=(x,y)=>command(game,0,{op:'build',type:'mine',x,y});
-  game.gold=1300;
+  game.gold=800;
   assert.throws(()=>build(cx-13,cy),/Stone/);
-  for(let y=cy-5;y<cy+4;y++){
+  for(let y=cy-5;y<cy+3;y+=2){
     build(cx-17,y);
     ticks(game,45);
   }
-  assert.throws(()=>build(cx-17,cy+4),/route/);
+  assert.throws(()=>build(cx-17,cy+3),/route/);
   assert.equal(game.gold,400);
   command(game,0,{op:'wave'});
   for(let i=0;i<600&&game.phase==='battle';i++)step(game);
   assert.equal(game.lives,20);
-  assert.equal(game.gold,775);
+  assert.equal(game.gold,600);
   assert.equal(game.phase,'rest');
   ticks(game,180);
   assert.equal(game.wave,2);
   ticks(game,1500);
   assert.equal(game.lives,0);
   assert.equal(game.phase,'lost');
+});
+
+test('Shift reserves full sites immediately and completes jobs in click order',()=>{
+  const g=prepare();
+  const build=(x,y,queue=true)=>command(g,0,{op:'build',type:'bolt',x,y,queue});
+  build(cx+4,cy);
+  assert.throws(()=>build(cx+5,cy+1),/taken/);
+  assert.throws(()=>build(cx+6,cy,false),/Shift/);
+  assert.throws(()=>build(cx+11,cy),/Stone/);
+  build(cx+6,cy);
+  build(cx+8,cy);
+  assert.equal(g.gold,245);
+  assert.deepEqual(g.builders[0].queue,[key(cx+6,cy),key(cx+8,cy)]);
+  ticks(g,10);
+  assert.deepEqual(g.buildings.map(b=>b.ready),[true,false,false]);
+  ticks(g,4);
+  assert.deepEqual(g.buildings.map(b=>b.ready),[true,true,false]);
+  ticks(g,5);
+  assert.ok(g.buildings.every(b=>b.ready));
+  assert.equal(g.builders[0].job,undefined);
+});
+
+test('diagonally touching corners seal a lane, a full one-tile opening works',()=>{
+  const [x,y]=gates[0];
+  const walls=[-5,-3,-1,1,3].map((dy,i)=>({x:cx-18+(i>=2?2:0),y:cy+dy}));
+  assert.equal(routes(walls).waypoint({x,y}),undefined);
+  for(const b of walls.slice(2))b.y++;
+  assert.ok(routes(walls).waypoint({x,y}));
+});
+
+test('test waves replace the battlefield, use four airborne kinds and end at 30',()=>{
+  const g=prepare();
+  const jump=wave=>command(g,0,{op:'jumpWave',wave});
+  for(const n of [0,31,2.5,'4'])assert.throws(()=>jump(n));
+  const kinds=new Set();
+  for(const wave of [7,14,21,28]){
+    jump(wave);
+    step(g);
+    assert.equal(g.enemies.length,1);
+    assert.ok(g.enemies[0].flying);
+    kinds.add(g.enemies[0].kind);
+  }
+  assert.equal(kinds.size,4);
+  jump(30);
+  ticks(g,1000);
+  assert.equal(g.wave,30);
+  assert.equal(g.phase,'won');
+  jump(1);
+  assert.equal(g.phase,'battle');
+});
+
+test('fast frames carry firing, impact and kill cues even for instant hits',()=>{
+  for(const type of ['bolt','cannon','frost']){
+    const g=prepare();
+    g.phase='battle';
+    g.speed=3;
+    g.wave=1;
+    g.buildings=[{type,ready:true,x:cx+5,y:cy,level:1,cooldown:0}];
+    g.enemies=[{id:99,x:cx+5.5,y:cy+.5,kind:'bat',flying:true,hp:1}];
+    assert.deepEqual(advanceFrame(g),[type,type+'-hit','death']);
+    assert.deepEqual(advanceFrame(g),[]);
+  }
 });
 
 test('Wildkeep builders complete upgrades, towers fire and projectiles kill enemies',()=>{
@@ -101,13 +163,31 @@ test('redrawn bridges preserve construction jobs, shots and routes in v2 saves',
   game.shots=[{x:45,y:49,origin:{x:42,y:49}}];
   expandMap(game);
   const [mine]=game.buildings;
-  assert.equal(terrain(mine.x,mine.y),'grass');
+  assert.ok(buildable(mine));
   assert.equal(game.builders[0].job,key(mine.x,mine.y));
-  assert.deepEqual(game.builders[0].to,{x:mine.x,y:mine.y});
-  assert.deepEqual(game.shots[0].origin,{x:cx-13,y:cy});
+  assert.deepEqual(game.builders[0].to,center(mine));
+  assert.deepEqual(game.shots[0].origin,center(mine));
   assert.ok(routes(game.buildings).waypoint(game.enemies[0]));
   ticks(game,60);
   assert.ok(mine.ready);
+});
+
+test('single-cell saves migrate adjacent towers once without losing jobs or blocking gates',()=>{
+  const game=prepare();
+  game.mapVersion=3;
+  game.buildings=Array.from({length:5},(_,i)=>({x:cx-17,y:cy-4+i,type:'bolt',level:2,ready:i!==4}));
+  game.builders[0].job=key(cx-17,cy);
+  expandMap(game);
+  const tiles=game.buildings.flatMap(footprint).map(p=>key(p.x,p.y));
+  assert.equal(new Set(tiles).size,20);
+  assert.equal(game.builders[0].job,key(game.buildings[4].x,game.buildings[4].y));
+  const field=routes(game.buildings);
+  assert.ok(gates.every(([x,y])=>field.waypoint({x,y})));
+  const snapshot=structuredClone(game);
+  expandMap(game);
+  assert.deepEqual(game,snapshot);
+  ticks(game,65);
+  assert.ok(game.buildings.every(b=>b.ready&&b.level===2));
 });
 
 test('every gate has a winding route to the keep',()=>{
@@ -143,10 +223,10 @@ test('routes take a straight line to the closest castle corner and reroute aroun
   open.move(enemy,.26);
   const wall={x:cx-6,y:cy-2};
   const maze=routes([wall]);
-  assert.ok(maze.waypoint(enemy).y>wall.y+.5);
+  assert.ok(Math.abs(maze.waypoint(enemy).y-wall.y-.5)>1);
   for(let i=0;i<50;i++){
     if(maze.move(enemy,.26))return;
-    assert.ok(Math.max(Math.abs(wall.x-enemy.x),Math.abs(wall.y-enemy.y))>=.739);
+    for(const p of footprint(wall))assert.ok(Math.max(Math.abs(p.x-enemy.x),Math.abs(p.y-enemy.y))>=.739);
   }
   assert.fail('Enemy failed to arrive');
 });
@@ -195,7 +275,7 @@ test('expanding a saved valley keeps construction and moving units aligned',()=>
   g.enemies=[{x:5.5,y:13,to:{x:6,y:13}}];
   expandMap(g);
   expandMap(g);
-  assert.equal(g.builders[0].job,key(cx-2,cy));
+  assert.equal(g.builders[0].job,key(cx-3,cy));
   assert.equal(g.enemies[0].x,cx-13.5);
   assert.deepEqual(g.enemies[0].to,{x:cx-13,y:cy});
   ticks(g,10);

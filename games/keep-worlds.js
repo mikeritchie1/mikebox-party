@@ -41,10 +41,10 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
       },3000).unref();
     }
   }
-  function publish(session){
+  function publish(session,sounds=[]){
     const online=[...new Set(session.clients.values())];
     for(const [client,self] of session.clients){
-      client.emit('world',{game:session.world.game,name:session.world.name,id:session.world.id,online,self});
+      client.emit('world',{sounds,game:session.world.game,name:session.world.name,id:session.world.id,online,self});
     }
   }
   function leave(socket){
@@ -111,12 +111,12 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           publish(session);
           if(!session.timer)session.timer=setInterval(()=>{
             const game=world.game;
-            if(['lobby','lost'].includes(game.phase))return;
+            if(['lobby','lost','won'].includes(game.phase))return;
             if(game.phase==='prepare'&&!game.builders.some(builder=>builder.to))return;
             const previousTick=game.tick;
-            advanceFrame(game);
-            if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||game.phase==='lost')save(session);
-            publish(session);
+            const sounds=advanceFrame(game);
+            if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase))save(session);
+            publish(session,sounds);
           },100).unref();
           return reply({id:world.id});
         }

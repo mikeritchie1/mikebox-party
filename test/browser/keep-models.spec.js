@@ -5,7 +5,7 @@ test('Wildkeep models have finite transforms including batched parts and flying 
   await page.goto('/keep/');
   const invalid=await page.evaluate(async()=>{
     const {castle,building,character,walk,drawBow}=await import('./models.js');
-    const {plans}=await import('./rules.js');
+    const {plans,waveRules}=await import('./rules.js');
     const models={castle:castle()};
     for(const type of Object.keys(plans))models[type]=building(type);
     const {head,gun}=models.bolt.userData;
@@ -22,6 +22,13 @@ test('Wildkeep models have finite transforms including batched parts and flying 
         walk(unit,1,true);
         models[kind+(flying?' flying':'')]=unit;
       }
+    }
+    for(const wave of [7,14,21,28]){
+      const {flyer}=waveRules(wave);
+      const unit=character(flyer,undefined,true,false);
+      walk(unit,.5,true);
+      if(unit.userData.wings?.length!==2||unit.userData.legs.length)throw new Error(flyer);
+      models[flyer]=unit;
     }
     const errors=[];
     for(const [name,model] of Object.entries(models)){

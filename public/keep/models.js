@@ -59,7 +59,6 @@ function turned(points,sides=24){
   return new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),sides);
 }
 const bough=turned([[0,-.48],[.96,-.43],[.74,-.27],[.43,.01],[.19,.33],[0,.57]],14);
-const bodice=turned([[0,0],[.85,0],[1,.06],[.8,.32],[.96,.65],[1,.8],[.78,.92],[.42,1],[0,1]]);
 const boot=turned([[0,0],[.93,0],[1,.16],[.82,.48],[.76,.85],[.91,.88],[.91,1],[0,1]],12);
 const muzzle=turned([[0,0],[.8,.02],[1,.2],[.86,.6],[.59,.94],[.42,1],[0,1]]);
 const horn=turned([[0,0],[1,0],[.91,.24],[.7,.52],[.42,.78],[0,1]],12);
@@ -109,7 +108,7 @@ export function group(parent,x=0,y=0,z=0){
   return node;
 }
 function part(parent,geometry,color,x,y,z,w,h,d){
-  const cloth=geometry===mantle||geometry===flag;
+  const cloth=geometry===wingSkin||geometry===mantle||geometry===flag;
   const map=geometry===roof||[0xbd3e21,0xe45828].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
     [wood,leather,oak,walnut].includes(color)?(w>h&&geometry!==bow?plank:timber):geometry===rock||geometry===leafCluster?masonry:patina;
   const id=map.id+'-'+color+'-'+cloth;
@@ -470,115 +469,257 @@ export function building(type){
   return root;
 }
 
+// Elliptical cross sections allow a tapered jaw, curved snout and arched back.
+function sculpt(rows,sides=16){
+  const positions=[],uv=[],faces=[];
+  rows.forEach(([y,w,d,z],i)=>{
+    for(let j=0;j<=sides;j++){
+      const a=j*Math.PI*2/sides;
+      positions.push(w*Math.sin(a),y,z+d*Math.cos(a));
+      uv.push(j/sides,i/(rows.length-1));
+      if(i&&j){
+        const k=i*(sides+1)+j;
+        faces.push(k-sides-2,k-sides-1,k,k-sides-2,k,k-1);
+      }
+    }
+  });
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return geo;
+}
+const face=sculpt([[0,0,0,.09],[.04,.126,.11,.065],[.13,.196,.185,.033],
+  [.24,.215,.204,0],[.33,.19,.18,-.014],[.405,.122,.126,-.02],[.43,0,0,0]]);
+const cuirass=sculpt([[0,.19,.138,0],[.05,.204,.154,0],[.16,.173,.147,0],
+  [.29,.229,.18,.02],[.36,.247,.16,.009],[.43,.139,.105,0],[.44,0,0,0]]);
+const helm=turned([[0,0],[.94,0],[1,.08],[.94,.19],[.9,.52],[.74,.76],[.46,.93],[0,1]]);
+const beard=sculpt([[0,0,0,.04],[.04,.083,.055,.021],[.153,.159,.114,0],[.245,.19,.09,-.024],[.28,0,0,0]]);
+const beast=sculpt([[0,0,0,0],[.08,.127,.096,.022],[.28,.162,.133,.053],
+  [.51,.14,.123,.039],[.71,.213,.208,0],[.88,.195,.198,-.024],[1,0,0,-.06]]);
+const wingSkin=new T.PlaneGeometry(1,1,18,8);
+const web=wingSkin.attributes.position;
+for(let i=0;i<web.count;i++){
+  const u=web.getX(i)+.5,v=web.getY(i)+.5;
+  const span=.24+.51*Math.sin(u*Math.PI)-.16*u;
+  web.setXYZ(i,u,.21*Math.sin(Math.PI*u)-.07*v,.18-.29*u*u-v*(span-.12*Math.abs(Math.sin(u*4*Math.PI))));
+}
+wingSkin.computeVertexNormals();
+const wingBone=new T.TubeGeometry(new T.CatmullRomCurve3(
+  Array.from({length:9},(_,i)=>new T.Vector3(i/8,.21*Math.sin(Math.PI*i/8),.18-.29*(i/8)**2))),12,.029,6);
+const tail=new T.TubeGeometry(new T.CatmullRomCurve3([
+  new T.Vector3(0,0,0),new T.Vector3(0,-.07,-.22),new T.Vector3(.11,-.05,-.51),
+  new T.Vector3(.12,.084,-.69)]),16,.047,7);
+const scaleMail=0x46536a;
+function flyer(root,kind){
+  const {body}=root.userData;
+  const bat=kind==='bat',bird=kind==='raven',fire=kind==='drake';
+  const hide=bat?0x452747:bird?0x1b254a:fire?0xa32b19:0x176452;
+  const accent=bat?0xab5272:bird?0x46569a:fire?0xf48724:0x74bc58;
+  const size=bat ? .81:bird ? .94:fire?1.15:1;
+  body.scale.setScalar(size);
+  part(body,beast,hide,0,.375,-.41,1,1,.91).rotation.x=Math.PI/2;
+  gem(body,accent,0,.255,.146,.149,.103,.26);
+  part(body,face,hide,0,.31,.381,1,1,1);
+  if(fire){
+    // Broad neck frill and plated crest distinguish drakes from lean wyverns.
+    for(let i=-3;i<=3;i++){
+      const a=i*.43;
+      part(body,feather,i%2?accent:hide,0,.5,.28,.112,.448,.076).rotation.set(-.45,0,a,'ZXY');
+    }
+    for(let i=0;i<3;i++)jewel(body,brass,0,.712-i*.037,.421-i*.144,.099,.074,.113);
+  }
+  if(bird){
+    cone(body,brass,0,.472,.648,.109,.31).rotation.x=1.78;
+    for(let i=-2;i<=2;i++)part(body,feather,hide,0,.353,-.27,.093,.48,.055).rotation.set(-1.55,0,i*.194,'ZXY');
+  }else if(bat){
+    gem(body,accent,0,.456,.585,.099,.069,.061);
+  }else{
+    part(body,muzzle,hide,0,.46,.484,.174,.324,.123).rotation.x=1.6;
+    part(body,tail,hide,0,.35,-.34,1,1,1);
+    jewel(body,accent,.12,.428,-1.02,.07,.14,.085).rotation.x=-1.19;
+    for(let i=0;i<7;i++)cone(body,accent,0,.62-i*.027,.34-i*.136,.078,.238-i*.016).rotation.x=-.62;
+  }
+  for(const side of [-1,1]){
+    gem(body,0xffdc7a,side*.115,.542,.56,.048,.032,.032);
+    gem(body,0x261729,side*.115,.542,.589,.014,.023,.009);
+    gem(body,accent,side*.134,.593,.548,.082,.029,.038).rotation.z=side*.29;
+    if(!bat&&!bird){
+      gem(body,pelt,side*.05,.502,.775,.021,.018,.027);
+      for(let j=0;j<3;j++)jewel(body,accent,side*.168,.533-j*.04,.424-j*.065,.068,.093,.074);
+    }
+    if(bird){
+      for(let j=0;j<4;j++)part(body,feather,accent,side*.082,.65,.36-j*.054,.049,.259,.043).rotation.x=-1.17;
+    }
+    if(!bird){
+      part(body,horn,bat?accent:trim,side*.141,.581,.343,.086,bat ? .31:.27,.081)
+        .rotation.set(-.45,side<0?Math.PI:0,-side*.32);
+      cone(body,trim,side*.078,.39,bat ? .59:.715,.026,.114).rotation.x=Math.PI;
+    }
+    for(const dx of [-.035,.035])part(body,horn,brass,side*.123+dx,.264,.129,.031,.13,.034).rotation.x=2.56;
+  }
+  root.userData.wings=[-1,1].map(side=>{
+    const wing=group(body,side*.145,.447,.157);
+    wing.scale.x=side;
+    if(bird){
+      for(let i=0;i<10;i++){
+        const plume=part(wing,feather,i%2?hide:accent,.075+.043*i,.05,.11-.035*i,.118,1-i*.055,.054);
+        plume.rotation.set(0,i*.159,-1.52,'YXZ');
+      }
+      gem(wing,hide,.32,.065,-.072,.413,.105,.236);
+    }else{
+      part(wing,wingSkin,accent,0,0,0,1,1,1);
+      part(wing,wingBone,hide,0,0,0,1,1,1);
+      for(const u of [.25,.5,.75,1]){
+        const h=.21*Math.sin(Math.PI*u),z=.18-.29*u*u;
+        beam(wing,hide,[u,h,z],[u,h-.07,z-.24-.51*Math.sin(u*Math.PI)+.16*u],.017);
+      }
+      cone(wing,trim,.52,.233,.117,.036,.138);
+      if(fire)for(let j=1;j<=3;j++)jewel(wing,brass,j*.25,.21*Math.sin(j*Math.PI/4),.18-.29*(j/4)**2,.067,.068,.07);
+    }
+    batchDetails(wing);
+    return wing;
+  });
+  return root;
+}
+
+function wolf(root){
+  const {body,legs}=root.userData;
+  part(body,beast,fur,0,.372,-.52,1.2,1.04,1.12).rotation.x=1.55;
+  part(body,face,pelt,0,.402,.404,1.16,1.04,1);
+  part(body,muzzle,0xd1c2a4,0,.526,.502,.151,.278,.116).rotation.x=1.75;
+  gem(body,pelt,0,.512,.777,.075,.055,.051);
+  part(body,feather,fur,0,.401,-.425,.121,.544,.124).rotation.x=-1.18;
+  part(body,feather,trim,0,.548,-.813,.064,.209,.061).rotation.x=-1.18;
+  for(const side of [-1,1]){
+    cone(body,fur,side*.142,.811,.331,.104,.304).rotation.z=-side*.21;
+    cone(body,leather,side*.149,.813,.376,.07,.211).rotation.z=-side*.21;
+    gem(body,0xffdc7a,side*.128,.655,.574,.042,.029,.028).rotation.z=side*.23;
+    gem(body,pelt,side*.127,.655,.6,.012,.02,.01);
+    gem(body,0x858398,side*.139,.709,.566,.093,.029,.041).rotation.z=side*.28;
+    for(let j=0;j<3;j++)part(body,feather,j===2?trim:fur,side*.148,.642-j*.05,.518,.075,.184,.062)
+      .rotation.set(-2.04,0,-side*.62);
+    for(let j=0;j<3;j++)part(body,helm,j%2?brass:slate,side*.109,.55-j*.017,.077-j*.116,.135,.105,.145);
+    cone(body,trim,side*.081,.436,.678,.022,.121).rotation.x=Math.PI;
+    for(let i=0;i<5;i++){
+      part(body,feather,i%2?fur:0x657087,side*.12,.65-i*.018,.34-i*.09,.123,.321,.111)
+        .rotation.set(-1.92,0,-side*.33);
+    }
+    for(const z of [-.287,.24]){
+      const leg=group(body,side*.134,.366,z);
+      gem(leg,fur,0,-.061,0,.095,.16,.115);
+      part(leg,boot,pelt,0,-.342,0,.059,.238,.071);
+      gem(leg,pelt,0,-.321,.049,.077,.052,.105);
+      legs.push(leg);
+    }
+  }
+  drum(body,leather,0,.533,.312,.235,.089).rotation.x=.65;
+  jewel(body,brass,0,.425,.502,.071,.112,.041);
+  return root;
+}
+
 export function character(kind,color,flying,boss){
   const root=group(),body=group(root);
   const legs=[],arms=[];
   root.userData={body,legs,arms};
-  if(flying){
-    root.userData.wings=[-1,1].map(side=>{
-      const wing=group(body,side*.2,.57,-.12);
-      for(let i=0;i<6;i++){
-        const plume=part(wing,feather,i%2?0x9676dd:0xc1a5ff,side*.06,.012*i,.09-i*.05,.089,.69-i*.048,.041);
-        plume.rotation.order='YXZ';
-        plume.rotation.y=side*(.15+i*.154);
-        plume.rotation.z=-side*Math.PI/2;
-      }
-      return wing;
-    });
-  }
-  if(kind==='wolf'){
-    gem(body,fur,0,.36,0,.25,.25,.5);
-    gem(body,pelt,0,.54,.36,.255);
-    part(body,muzzle,0xc6c2b0,0,.49,.405,.15,.26,.112).rotation.x=Math.PI/2;
-    gem(body,pelt,0,.43,-.5,.11,.11,.29).rotation.x=.56;
-    gem(body,0xc6c2b0,0,.43,.39,.19,.17,.22);
-    gem(body,iron,0,.512,.658,.09,.072,.056);
-    for(let i=0;i<6;i++)cone(body,0x52617a,0,.67-i*.024,.17-i*.106,.121,.23).rotation.x=-.82;
-    for(const sign of [-1,1]){
-      cone(body,trim,sign*.078,.425,.624,.026,.125).rotation.x=Math.PI;
-      cone(body,fur,sign*.14,.77,.33,.1,.23);
-      gem(body,gold,sign*.105,.58,.56,.04);
-      for(const z of [-.25,.25]){
-        const leg=group(body,sign*.135,.33,z);
-        part(leg,boot,pelt,0,-.33,0,.072,.33,.084);
-        legs.push(leg);
-      }
-    }
-    return root;
-  }
+  if(flying)return flyer(root,['wyvern','drake','raven'].includes(kind)?kind:'bat');
+  if(kind==='wolf')return wolf(root);
   const builder=kind==='builder',ogre=kind==='ogre';
-  const skin=builder?0xefad69:ogre?0xc9573a:0x78b436;
-  const tunic=builder?color:ogre?iron:0x9e3027;
-  part(body,bodice,tunic,0,.203,0,.258,.475,.207);
-  drum(body,leather,0,.38,0,.24,.09);
-  box(body,gold,0,.38,.23,.09,.08,.03);
-  gem(body,skin,0,.79,0,.25,.26,.235);
-  drum(body,gold,0,.314,0,.225,.029);
-  part(body,mantle,ogre?0xb42d20:tunic,0,.409,-.221,.5,.52,.55).rotation.x=-.28;
-  gem(body,skin,0,.756,.243,.066,.064,.074);
+  const skin=builder?0xd79559:ogre?0xad4938:0x78a641;
+  const coat=builder?color:ogre?0x562c32:0xa33320;
+  const metal=builder?brass:ogre?slate:iron;
+  if(ogre)body.scale.set(1.32,1.1,1.22);
+  part(body,cuirass,coat,0,.273,0,1,1,1);
+  part(body,mantle,coat,0,.465,-.19,.485,.53,.57).rotation.x=-.32;
+  part(body,cuirass,builder?leather:scaleMail,0,.459,.009,1.015,.618,1.06);
+  for(const side of [-1,1]){
+    box(body,walnut,side*.098,.596,.175,.046,.321,.033).rotation.z=side*-.62;
+    gem(body,brass,side*.136,.658,.191,.023);
+  }
+  drum(body,leather,0,.413,0,.217,.085).scale.z=.19;
+  box(body,brass,0,.414,.195,.108,.088,.029);
+  box(body,iron,0,.415,.213,.061,.043,.015);
+  part(body,face,skin,0,.656,.022,1,1,1);
+  gem(body,skin,0,.806,.235,.061,.058,.063);
+  part(body,helm,builder?color:metal,0,.967,0,.257,.251,.246);
+  drum(body,builder?leather:brass,0,.983,0,.262,.049);
+  for(let i=0;i<10;i++){
+    const angle=i*Math.PI/5;
+    gem(body,gold,.261*Math.sin(angle),.984,.261*Math.cos(angle),.014);
+  }
   if(builder){
-    gem(body,color,0,.89,-.045,.3,.28,.28);
-    gem(body,gold,0,1.165,-.045,.046,.029);
-    for(let i=0;i<3;i++){
-      const seam=ring(body,leather,0,.89,-.045,.29);
-      seam.scale.set(.297,.278,.064);
-      seam.rotation.y=i*Math.PI/3;
+    // Riveted hard hat, beard, rolled plans and framed tool pack.
+    gem(body,brass,0,.957,.127,.272,.025,.208);
+    part(body,helm,brass,0,.974,0,.043,.256,.251);
+    part(body,beard,wood,0,.543,.16,1,1,1);
+    for(let i=-2;i<=2;i++){
+      part(body,feather,walnut,i*.047,.74,.231,.048,.2-.025*Math.abs(i),.045).rotation.x=2.85;
     }
-    gem(body,wood,0,.69,.12,.215,.15,.156);
-    box(body,leather,0,.53,-.232,.32,.34,.16);
-    for(const sign of [-1,1]){
-      box(body,gold,sign*.11,.53,-.319,.039,.31,.024);
-      gem(body,wood,sign*.077,.694,.259,.094,.044,.04).rotation.z=-sign*.29;
-    }
-    drum(body,leather,0,.965,-.025,.285,.095);
-    for(const sign of [-1,1]){
-      ring(body,gold,sign*.106,.965,.241,.086);
-      gem(body,0x57c4d3,sign*.106,.965,.233,.084,.083,.033);
+    box(body,leather,0,.571,-.239,.364,.311,.187);
+    box(body,oak,0,.606,-.334,.332,.073,.028);
+    beam(body,trim,[-.222,.75,-.254],[.222,.75,-.254],.064);
+    for(const s of [-1,1]){
+      beam(body,leather,[s*.103,.75,-.254],[s*.137,.75,-.254],.07);
+      box(body,brass,s*.107,.557,-.351,.038,.146,.027);
+      gem(body,walnut,s*.071,.771,.267,.099,.039,.043).rotation.z=-s*.23;
+      ring(body,brass,s*.094,1.081,.224,.079);
+      gem(body,0x258b9c,s*.094,1.081,.226,.076,.073,.035);
+      gem(body,0xb3fffc,s*.094-.021,1.107,.254,.022);
     }
   }else{
-    drum(body,ogre?slate:leather,0,.93,0,.24,.085);
-    gem(body,ogre?slate:0x9f2527,0,.98,-.03,.254,.135,.237);
-    for(const sign of [-1,1]){
-      cone(body,trim,sign*.128,.684,.217,.039,.176);
-      if(ogre)part(body,horn,trim,sign*.203,.96,0,.096,.322,.096).rotation.y=sign<0?Math.PI:0;
+    for(const s of [-1,1]){
+      cone(body,skin,s*.249,.914,-.022,.102,.318).rotation.z=-s*1.19;
+      cone(body,trim,s*.107,.764,.211,.033,.139);
+      if(ogre)part(body,horn,trim,s*.184,1.07,0,.091,.346,.09).rotation.y=s<0?Math.PI:0;
     }
-    if(!ogre)cone(body,0xff7043,0,1.17,-.082,.097,.35).rotation.x=-.45;
-  }
-  for(const sign of [-1,1]){
-    gem(body,trim,.095*sign,.813,.216,.047,.055,.026);
-    gem(body,iron,.095*sign,.813,.238,.026,.039,.022);
-    box(body,leather,.095*sign,.87,.218,.112,.029,.032).rotation.z=sign*.26;
-    if(!builder)cone(body,skin,.267*sign,.85,0,.103,.29).rotation.z=-sign*1.05;
-    const leg=group(body,sign*.11,.32,0);
-    legs.push(leg);
-    box(leg,leather,0,-.14,0,.14,.26,.14);
-    part(leg,boot,iron,0,-.32,.035,.098,.185,.135);
-    const arm=group(body,sign*.245,.59,0);
-    arms.push(arm);
-    gem(arm,ogre?slate:tunic,0,0,0,.125);
-    drum(arm,gold,0,-.05,0,.122,.034);
-    gem(arm,skin,0,-.155,.04,.092,.162,.1);
-    drum(arm,leather,0,-.204,.041,.102,.085);
-    if(sign<0&&!builder){
-      drum(arm,iron,-.08,-.11,.073,.224,.081).rotation.z=Math.PI/2;
-      ring(arm,gold,-.13,-.11,.073,.195).rotation.y=Math.PI/2;
-      gem(arm,gold,-.149,-.11,.073,.049,.08,.08);
+    if(!ogre)for(let i=0;i<5;i++){
+      part(body,feather,0xbb3420,0,1.171,.112-.06*i,.063,.223,.066).rotation.x=-.43-i*.19;
     }
-    if(sign===1){
-      drum(arm,wood,.05,-.18,.17,.034,.54).rotation.x=.65;
-      if(builder){
-        box(arm,slate,.05,.05,.35,.32,.16,.16);
-        box(arm,gold,.05,.05,.35,.065,.18,.18);
+    if(boss){
+      drum(body,gold,0,1.126,0,.251,.092);
+      for(let i=0;i<7;i++){
+        const a=i*2*Math.PI/7;
+        jewel(body,gold,.225*Math.sin(a),1.22,.225*Math.cos(a),.063,.186);
       }
-      else cone(arm,trim,.05,.13,.41,.086,.39).rotation.x=.65;
+      jewel(body,0xff8124,0,.596,.223,.088,.121,.052);
     }
   }
-  if(boss){
-    for(let i=0;i<5;i++){
-      const a=i*Math.PI*2/5;
-      cone(body,gold,Math.sin(a)*.18,1.1,Math.cos(a)*.18,.057,.23);
+  for(const s of [-1,1]){
+    gem(body,trim,s*.086,.872,.217,.044,.047,.025);
+    gem(body,0x251921,s*.086,.872,.239,.025,.036,.016);
+    gem(body,leather,s*.095,.923,.219,.079,.022,.025).rotation.z=s*.27;
+    const leg=group(body,s*.109,.343,0);
+    legs.push(leg);
+    gem(leg,coat,0,-.094,0,.095,.148,.099);
+    part(leg,boot,leather,0,-.342,.022,.094,.22,.125);
+    drum(leg,brass,0,-.169,.019,.1,.031);
+    gem(leg,iron,0,-.288,.094,.1,.064,.093);
+    const arm=group(body,s*.253,.667,0);
+    arms.push(arm);
+    gem(arm,coat,0,-.086,0,.096,.146,.103);
+    part(arm,helm,builder?color:metal,0,-.045,0,.145,.152,.151);
+    drum(arm,brass,0,-.043,0,.149,.033);
+    if(ogre)cone(arm,trim,s*.05,.123,0,.051,.191).rotation.z=-s*.44;
+    gem(arm,skin,0,-.186,.047,.088,.132,.091);
+    drum(arm,leather,0,-.211,.066,.101,.099).rotation.x=-.41;
+    gem(arm,walnut,0,-.284,.121,.096);
+    if(s<0&&!builder){
+      drum(arm,wood,-.08,-.151,.094,.225,.082).rotation.z=Math.PI/2;
+      ring(arm,brass,-.128,-.151,.094,.21).rotation.y=Math.PI/2;
+      gem(arm,metal,-.141,-.151,.094,.051,.084,.084);
     }
-    jewel(body,0xff8124,0,.55,.23,.095,.135);
+    if(s===1){
+      beam(arm,oak,[.032,-.425,.017],[.032,.057,.354],.033);
+      if(builder){
+        box(arm,iron,.032,.047,.356,.352,.158,.149).rotation.x=.57;
+        for(const i of [-1,1])box(arm,brass,.032+i*.105,.047,.356,.034,.17,.16).rotation.x=.57;
+        box(arm,scaleMail,.223,.047,.356,.084,.185,.184).rotation.x=.57;
+      }else{
+        box(arm,brass,.032,-.076,.26,.268,.046,.046);
+        part(arm,arrowhead,0xbac7d5,.032,.103,.401,.084,.346,.043).rotation.x=.616;
+      }
+    }
   }
   return root;
 }

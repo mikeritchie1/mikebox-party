@@ -31,7 +31,8 @@
     <strong id="name"></strong>
     <button id="invite">Invite</button>
     <span id="team"></span>
-    <b id="lives"></b><b id="wave"></b><b id="coins"></b>
+    <b id="lives"></b><button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button><b id="coins"></b>
+    <button id="music"></button><button id="effects"></button>
     <button id="speed" hidden>▶▶ 1×</button>
     <button id="start" class="gold"></button>
   </header>
@@ -44,11 +45,18 @@
       <h2 id="heading"></h2><div id="roster"></div>
       <p id="details"></p>
       <button id="begin" class="gold"></button>
+      <p><a href="audio/credits.txt" target="_blank" rel="noopener">Audio credits</a></p>
     </div>
   </div>
   <footer><div id="tools"></div><small id="tip"></small></footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>
+<dialog id="waves" class="panel" aria-labelledby="wave-title">
+  <form method="dialog"><button>Close</button></form>
+  <h2 id="wave-title">Test a wave</h2>
+  <p>Starts immediately for everyone and replaces the current enemies.</p>
+  <div id="wave-options"></div>
+</dialog>
 <dialog id="share" class="panel">
   <h2>Invite a builder</h2>
   <div id="online-builders" aria-label="Online players"></div>

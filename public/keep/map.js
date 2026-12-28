@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
+import {footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
 import {castle,building,drawBow,character,walk,group,gem,box} from './models.js';
 import {landscape,elevation} from './land.js';
 
@@ -212,6 +212,15 @@ function label(text,x,y,h,color){
   hud.fillStyle=color;
   hud.fillText(text,sx(x),sy(y,h));
 }
+const towerScale=1.82;
+const baseHeight=site=>Math.max(...footprint(site).map(p=>elevation(p.x,p.y)));
+function positionStructure(model,site){
+  const {x,y}=center(site);
+  const base=baseHeight(site);
+  model.position.set(x,base,y);
+  model.scale.set(towerScale,site.ready===false ? .64 : towerScale,towerScale);
+  return base;
+}
 function tileOutline(x,y,color,fill=false){
   const left=sx(x-.5),top=sy(y-.5,elevation(x,y));
   hud.lineWidth=1;
@@ -295,26 +304,35 @@ export function draw(world,selection,pointer,previous,fraction){
     }
   }
   if(focus){
-    const {x,y,type}=focus;
-    if(plans[type].range)circle(x,y,elevation(x,y),range(focus),'#eaffda');
-    const free=ground(x,y)&&!game.buildings.some(b=>b.x===x&&b.y===y);
-    tileOutline(x,y,selection.structure||free?'#c0ff7177':'#ff403d99',true);
+    const {type}=focus;
+    const {x,y}=center(focus);
+    if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#eaffda');
+    const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus));
+    for(const p of footprint(focus))tileOutline(p.x,p.y,selection.structure||free?'#c0ff7177':'#ff403d99',true);
     if(selection.type&&free){
       const preview=object('preview'+type,()=>building(type));
-      preview.position.set(x,elevation(x,y),y);
+      positionStructure(preview,focus);
     }
   }
   for(const b of game.buildings){
     const model=object(b.type+key(b.x,b.y),()=>{
       const structure=groundShadow(building(b.type),1.64);
+      if(footprint(b).some(p=>elevation(p.x,p.y)!==elevation(b.x,b.y))){
+        box(structure,0xd0c2ac,0,-.12,0,1.08,.26,1.08);
+      }
       if(b.type==='frost')glow(structure,0x40dfff,1.5,1.4);
       if(b.type==='forge')glow(structure,0xff8124,.91,.28).position.z=.57;
       if(b.type==='cannon')structure.userData.flash=glow(structure.userData.gun,0xffb526,1,.09);
       return structure;
     });
-    const base=elevation(b.x,b.y);
-    model.position.set(b.x,base,b.y);
-    model.scale.y=b.ready?1:.42;
+    const base=positionStructure(model,b);
+    const pos=center(b);
+    if(!b.ready){
+      const siteKey=key(b.x,b.y);
+      const owner=game.builders.find(unit=>unit.queue?.includes(siteKey));
+      const index=owner?.queue.indexOf(siteKey)??-1;
+      label(index>=0?'Queued '+(index+2):'Building',pos.x,pos.y,base+1.3,'#ffdd8c');
+    }
     const {head,gun}=model.userData;
     if(head){
       const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
@@ -334,7 +352,7 @@ export function draw(world,selection,pointer,previous,fraction){
         }
       }
     }
-    if(b.level>1)label('★'.repeat(b.level-1),b.x,b.y,base+2.1,'#ffd960');
+    if(b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
   }
   for(const collection of ['builders','enemies','shots']){
     for(const item of game[collection]){
@@ -347,7 +365,7 @@ export function draw(world,selection,pointer,previous,fraction){
         const from=item.origin??item;
         const travel=Math.hypot(x-from.x,y-from.y);
         const progress=travel/Math.max(.1,travel+distance);
-        const initial=elevation(from.x,from.y)+1.08;
+        const initial=baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)})+towerScale*1.08;
         const destination=target?.flying?2.85:.44;
         model.position.set(x,T.MathUtils.lerp(initial,destination,progress)+Math.sin(progress*Math.PI)*.25,y);
         if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
@@ -358,6 +376,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const kind=builder?'builder':item.kind;
       const model=object(kind+item.id,()=>{
         const unit=character(kind,palette[item.id],item.flying,item.boss);
+        unit.scale.setScalar(item.boss?1.12:builder ? .82 : item.flying ? .85 : .72);
         return item.flying?unit:groundShadow(unit,1.05);
       });
       const h=builder?builderHeight(x,y):item.flying?2.35+.1*Math.sin(time*6+item.id):0;
@@ -374,11 +393,11 @@ export function draw(world,selection,pointer,previous,fraction){
       walk(model,time*(kind==='wolf'?19:12)+item.id,moving);
       if(builder){
         if(item.id===selection.builder)circle(x,y,h,.53,'#ffec98');
-        label(item.id===self?'You':item.name,x,y,h+1.49,'#fff6c8');
+        label(item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
         if(item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
       }else{
         if(item.id===selection.enemy)circle(x,y,elevation(x,y),.6,'#ffec98');
-        const top=sy(y,h+1.36);
+        const top=sy(y,h+1.46*model.scale.y);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
         hud.fillStyle=item.slow>0?'#a8eaff':'#fd5340';
