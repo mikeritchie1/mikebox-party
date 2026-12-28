@@ -1,4 +1,5 @@
 export const width=211, height=203, cx=105, cy=101;
+export const castleLives=30;
 export const gates=[[0,cy-8],[width-1,cy+8],[cx+8,0],[cx-8,height-1]];
 export const plans={
   bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},

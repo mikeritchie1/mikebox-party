@@ -1,5 +1,6 @@
 Wildkeep audio
 Valley is an original instrumental generated with OpenAI Sound.
+Structure and enemy selection sounds, splatter, poof, and battle announcements were generated with OpenAI Sound and edited into short game cues.
 Recordings below were trimmed, converted to MP3 and in some cases retimed or pitched for play.
 
 Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
@@ -16,4 +17,3 @@ cannon — Cannon Fire by Thimras https://opengameart.org/content/cannon-fire
 cannon-hit — Explosion by TinyWorlds https://opengameart.org/content/explosion-0
 cannon-hit — Cannon Hit Wall by Thimras https://opengameart.org/content/cannon-hit-wall
 frost-hit — Freeze Spell by artisticdude https://opengameart.org/content/freeze-spell-0
-death — Grunts male death and pain by TheBardOfBlasphemy https://opengameart.org/content/grunts-male-death-and-pain

@@ -157,6 +157,7 @@ export function routes(buildings){
   const targets=new WeakMap();
   function move(enemy,remaining){
     let target=targets.get(enemy)??waypoint(enemy);
+    if(target)blockedEnemies.delete(enemy);
     while(target){
       const d=distance(enemy,target);
       if(d>remaining){

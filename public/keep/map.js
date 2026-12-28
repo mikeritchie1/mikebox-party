@@ -81,10 +81,89 @@ function groundShadow(parent,size){
 }
 const smokeShape=new T.IcosahedronGeometry(1,2);
 const effects=[];
+const bloodBursts=[];
+const dropShape=new T.IcosahedronGeometry(1,0);
+const dropMaterial=new T.MeshStandardMaterial({color:0x991b26,roughness:.52});
+const splashPlane=new T.PlaneGeometry(1,1);
+const dropPose=new T.Object3D();
+let splashTexture;
+const flightHeight=2.35;
+function bloodTexture(){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const brush=canvas.getContext('2d');
+  brush.fillStyle='#771222';
+  brush.beginPath();
+  for(let i=0;i<=36;i++){
+    const a=i*Math.PI/18,r=26+6*Math.sin(i*2.17)+4*Math.cos(i*1.14);
+    brush.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);
+  }
+  brush.fill();
+  for(let i=0;i<25;i++){
+    const a=i*2.4,r=25+(i*13)%32;
+    brush.beginPath();
+    brush.ellipse(64+r*Math.cos(a),64+r*Math.sin(a),1.5+(i*11)%6,1+(i*7)%3,a,0,2*Math.PI);
+    brush.fill();
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  return map;
+}
+function addBlood({x,y,flying,boss}){
+  splashTexture??=bloodTexture();
+  const root=group(scene,x,elevation(x,y),y);
+  const size=boss?1.35:1;
+  const stain=new T.Mesh(splashPlane,new T.MeshBasicMaterial({map:splashTexture,
+    transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  stain.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);
+  stain.position.y=.015;
+  stain.scale.setScalar(1.6*size);
+  root.add(stain);
+  const drops=new T.InstancedMesh(dropShape,dropMaterial,18);
+  drops.frustumCulled=false;
+  root.add(drops);
+  const jets=Array.from({length:drops.count},(_,i)=>{
+    const a=i*2.4,spread=(.55+Math.random()*1.25)*size;
+    return {x:Math.cos(a)*spread,y:Math.sin(a)*spread,up:.9+Math.random()*2,r:(.035+Math.random()*.065)*size};
+  });
+  bloodBursts.push({root,stain,drops,jets,height:(flying?flightHeight:0)+.45,start:performance.now()});
+  if(bloodBursts.length>96)disposeBlood(bloodBursts.shift());
+}
+function disposeBlood({root,stain,drops}){
+  scene.remove(root);
+  stain.material.dispose();
+  drops.dispose();
+}
+function animateBlood(now){
+  for(let i=bloodBursts.length-1;i>=0;i--){
+    const burst=bloodBursts[i];
+    const {stain,drops,jets,height}=burst;
+    const elapsed=(now-burst.start)/1000;
+    if(elapsed>=5){
+      disposeBlood(burst);
+      bloodBursts.splice(i,1);
+      continue;
+    }
+    const land=height>1?.65:.27;
+    stain.material.opacity=.82*T.MathUtils.smoothstep(elapsed,land,land+.28)*
+      (1-T.MathUtils.smoothstep(elapsed,2.7,5));
+    drops.visible=elapsed<1.1;
+    if(!drops.visible)continue;
+    jets.forEach((jet,j)=>{
+      const y=height+jet.up*elapsed-6.8*elapsed**2;
+      dropPose.position.set(jet.x*elapsed,y,jet.y*elapsed);
+      dropPose.scale.setScalar(y>0?jet.r*(1-.45*elapsed):0);
+      dropPose.updateMatrix();
+      drops.setMatrixAt(j,dropPose.matrix);
+    });
+    drops.instanceMatrix.needsUpdate=true;
+  }
+}
 export function playBattleEffect(event){
+  if(event.type==='death')return addBlood(event);
   if(event.type!=='collapse'&&event.type!=='lifeLost')return;
   const collapse=event.type==='collapse';
-  const root=group(scene,event.x,event.flying?2.35:elevation(event.x,event.y),event.y);
+  const root=group(scene,event.x,event.flying?flightHeight:elevation(event.x,event.y),event.y);
   if(collapse)root.position.y=Math.max(...footprint({x:event.x-.5,y:event.y-.5}).map(p=>elevation(p.x,p.y)));
   const cloud=new T.MeshStandardMaterial({color:collapse?0x956d55:0xbfb0ff,transparent:true,depthWrite:false});
   const flash=glow(root,collapse?0xff7519:0x9698ff,1,collapse?1.25:.8);
@@ -121,6 +200,8 @@ function disposeEffect(effect){
 export function clearBattleEffects(){
   for(const effect of effects)disposeEffect(effect);
   effects.length=0;
+  for(const burst of bloodBursts)disposeBlood(burst);
+  bloodBursts.length=0;
 }
 function animateEffects(now){
   for(let i=effects.length-1;i>=0;i--){
@@ -201,8 +282,9 @@ function pointRay(event){
   },camera);
 }
 export function pickTarget(event,game){
+  if(!screenWidth||!screenHeight)return;
   pointRay(event);
-  const models=new Map();
+  const models=new Map([[keep,{castle:true}]]);
   for(const b of game.buildings)models.set(objects.get(b.type+key(b.x,b.y)),{structure:b});
   for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
   for(const builder of game.builders)models.set(objects.get('builder'+builder.id),{builder:builder.id});
@@ -275,6 +357,10 @@ function positionCamera(){
 }
 const sx=x=>screenWidth/2+(x-view.x)*scale;
 const sy=(y,h=0)=>screenHeight/2+((y-view.y)*sin-h*cos)*scale;
+export function soundInView({x,y,flying,lift=.45}){
+  const px=sx(x),py=sy(y,(flying?flightHeight:elevation(x,y))+lift);
+  return px>=0&&px<screenWidth&&py>=0&&py<screenHeight;
+}
 function circle(x,y,h,r,color){
   hud.beginPath();
   hud.ellipse(sx(x),sy(y,h),r*scale,r*scale*sin,0,0,Math.PI*2);
@@ -403,6 +489,7 @@ export function draw(world,selection,pointer,previous,fraction){
   for(const model of objects.values())model.visible=false;
   const frameTime=performance.now();
   animateEffects(frameTime);
+  animateBlood(frameTime);
   const now=frameTime/1000;
   animationTime+=Math.min(.1,now-lastFrame)*game.speed;
   lastFrame=now;
@@ -414,6 +501,7 @@ export function draw(world,selection,pointer,previous,fraction){
   const nearby=p=>Math.abs(p.x-view.x)<=camera.right+4&&Math.abs(p.y-view.y)<=camera.top/sin+6;
   const hover=selection.spot??(pointer&&cell(pointer));
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
+  if(selection.castle)circle(cx,cy,.025,1.9,'#ffec98');
   const structures=[keep],builderRays=[];
   if(selection.type){
     const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
@@ -498,7 +586,7 @@ export function draw(world,selection,pointer,previous,fraction){
         const travel=Math.hypot(x-from.x,y-from.y);
         const progress=travel/Math.max(.1,travel+distance);
         const initial=.077+baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)})+towerScale*1.08;
-        const destination=target?.flying?2.85:.44;
+        const destination=target?.flying?flightHeight+.5:.44;
         model.position.set(x,T.MathUtils.lerp(initial,destination,progress)+Math.sin(progress*Math.PI)*.25,y);
         if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
         continue;
@@ -511,7 +599,7 @@ export function draw(world,selection,pointer,previous,fraction){
         unit.scale.setScalar(item.boss?1.12:builder ? .82 : item.flying ? .85 : .72);
         return item.flying?unit:groundShadow(unit,1.05);
       });
-      const h=builder?builderHeight(x,y):item.flying?2.35+.1*Math.sin(time*6+item.id):0;
+      const h=builder?builderHeight(x,y):item.flying?flightHeight+.1*Math.sin(time*6+item.id):0;
       model.position.set(x,h,y);
       const dx=item.x-(old?.x??x),dy=item.y-(old?.y??y);
       const moving=(fraction<1||!!item.to)&&Math.hypot(dx,dy)>.001;

@@ -1,8 +1,26 @@
-import {routes,castleContact} from './keep-routes.js';
-import {withinFoundation,covers,buildTicks,center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats} from '../public/keep/rules.js';
+import {routes} from './keep-routes.js';
+import {withinFoundation,covers,buildTicks,center,footprint,buildable,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats,castleLives} from '../public/keep/rules.js';
 
 export function newGame(){
-  return {mapVersion:5,waves:[],speed:1,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion:5,waves:[],speed:1,phase:'lobby',lives:castleLives,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+}
+
+function nearest(p,valid){
+  let best,minimum=Infinity;
+  const ox=Math.round(p.x),oy=Math.round(p.y);
+  for(let r=0;r<=Math.max(width,height)&&r<=minimum+.5;r++){
+    for(let i=-r;i<=r;i++){
+      for(const [x,y] of [[ox+i,oy-r],[ox+i,oy+r],[ox-r,oy+i],[ox+r,oy+i]]){
+        if(x<0||x>=width||y<0||y>=height)continue;
+        const d=Math.hypot(x-p.x,y-p.y);
+        if(d<minimum&&valid(x,y)){
+          minimum=d;
+          best={x,y};
+        }
+      }
+    }
+  }
+  return best;
 }
 
 export function expandMap(game){
@@ -22,23 +40,6 @@ export function expandMap(game){
   // Keep existing defenses in place wherever possible. New bridges and bends
   // can cover a former build site or strand a walking unit mid-wave.
   const jobs=new Map(game.builders.filter(b=>b.job!=null).map(b=>[b.job,b]));
-  function nearest(p,valid){
-    let best,minimum=Infinity;
-    const ox=Math.round(p.x),oy=Math.round(p.y);
-    for(let r=0;r<=Math.max(width,height)&&r<=minimum+.5;r++){
-      for(let i=-r;i<=r;i++){
-        for(const [x,y] of [[ox+i,oy-r],[ox+i,oy+r],[ox-r,oy+i],[ox+r,oy+i]]){
-          if(x<0||x>=width||y<0||y>=height)continue;
-          const d=Math.hypot(x-p.x,y-p.y);
-          if(d<minimum&&valid(x,y)){
-            minimum=d;
-            best={x,y};
-          }
-        }
-      }
-    }
-    return best;
-  }
   const placed=[],origins=new Map(),relocated=new Map();
   for(const b of game.buildings){
     const previous=key(b.x,b.y);
@@ -91,6 +92,7 @@ function requireMove(condition,message){
 }
 
 const routeCache=new WeakMap();
+let airRoutes;
 function currentRoutes(game){
   if(!routeCache.has(game))routeCache.set(game,routes(game.buildings));
   return routeCache.get(game);
@@ -148,7 +150,7 @@ export function command(g,id,action){
   }
   if(action.op==='retry'){
     requireMove(g.phase==='lost','The castle still stands.');
-    g.lives=30;
+    g.lives=castleLives;
     g.gold+=120;
     for(const tower of g.buildings)tower.cooldown=0;
     g.wave--;
@@ -160,7 +162,7 @@ export function command(g,id,action){
   }
   if(action.op==='jumpWave'){
     requireMove(g.phase!=='lobby'&&Number.isInteger(action.wave)&&action.wave>=1&&action.wave<=waveCount,'Choose a wave from 1 to 30.');
-    if(g.phase==='lost')g.lives=30;
+    if(g.phase==='lost')g.lives=castleLives;
     beginWave(g,action.wave);
     return;
   }
@@ -242,7 +244,7 @@ function hit(enemy,shot,scale=1){
   enemy.hp-=Math.round(shot.power*scale*(1-reduction));
 }
 
-function fight(g,sounds){
+function fight(g,sounds,events){
   for(const tower of g.buildings){
     const plan=plans[tower.type];
     if(!tower.ready||!plan.range)continue;
@@ -254,7 +256,7 @@ function fight(g,sounds){
     tower.cooldown=plan.reload;
     tower.firedAt=g.tick;
     const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
-    sounds?.add(tower.type);
+    sounds?.push({name:tower.type,...origin,lift:.9});
     g.shots.push({id:g.nextId++,...origin,origin,type:tower.type,target:target.id,
       damageType:stats.damageType,penetration:stats.armorPenetration+stats.magicPenetration,
       power:Math.round(stats.damage*(critical?stats.critMultiplier:1))});
@@ -268,7 +270,7 @@ function fight(g,sounds){
       shot.y+=(target.y-shot.y)*.85/d;
       return true;
     }
-    sounds?.add(shot.type+'-hit');
+    sounds?.push({name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying});
     hit(target,shot);
     if(shot.type==='frost'&&!target.immune)target.slow=22;
     if(shot.type==='cannon'){
@@ -278,7 +280,7 @@ function fight(g,sounds){
   });
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
-    sounds?.add('death');
+    events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss});
     g.gold+=5;
     return false;
   });
@@ -286,9 +288,9 @@ function fight(g,sounds){
 
 // Run whole simulation ticks so fast play preserves targeting, collisions and cooldowns.
 export function advanceFrame(game,events){
-  const sounds=new Set();
+  const sounds=[];
   for(let i=0;i<game.speed;i++)step(game,sounds,events);
-  return [...sounds];
+  return sounds;
 }
 
 export function step(g,sounds,events){
@@ -309,7 +311,7 @@ export function step(g,sounds,events){
       if(g.tick-site.startedAt<buildTicks)continue;
       site.ready=true;
       delete site.startedAt;
-      sounds?.add('build');
+      sounds?.push({name:'build',...center(site),lift:.75});
       if(builder.queue?.length){
         builder.job=builder.queue.shift();
         builder.to=workPoint(g.buildings.find(b=>key(b.x,b.y)===builder.job));
@@ -329,8 +331,12 @@ export function step(g,sounds,events){
     const speed=enemy.slow>0&&!enemy.immune?stats.speed/2:stats.speed;
     let arrived=false;
     if(enemy.flying){
-      enemy.to=castleContact(enemy);
-      arrived=advance(enemy,speed);
+      airRoutes??=routes([]);
+      if(!airRoutes.hasRoute(enemy)){
+        // Older saves may have a flyer mid-flight above a raised bank.
+        Object.assign(enemy,nearest(enemy,(x,y)=>terrain(x,y)!=='grass'&&airRoutes.waypoint({x,y})));
+      }
+      arrived=airRoutes.move(enemy,speed);
     }else{
       const field=currentRoutes(g);
       if(field.hasRoute(enemy))arrived=field.move(enemy,speed);
@@ -339,7 +345,6 @@ export function step(g,sounds,events){
         if(building){
           removeBuilding(g,building);
           events?.push({type:'collapse',...center(building)});
-          sounds?.add('cannon-hit');
         }
       }
     }
@@ -353,7 +358,7 @@ export function step(g,sounds,events){
   }
   g.enemies=g.enemies.filter(e=>!e.arrived);
   if(g.phase==='lost')return;
-  fight(g,sounds);
+  fight(g,sounds,events);
   const alive=new Set(g.enemies.map(enemy=>enemy.waveId));
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;

@@ -152,7 +152,7 @@ test('ballistas reload while the target is gone, independent of new orders',()=>
   assert.equal(tower.cooldown,0);
 });
 
-test('fast frames carry firing, impact and kill cues even for instant hits',()=>{
+test('fast frames preserve firing, impact and splatter positions for instant kills',()=>{
   for(const type of ['bolt','cannon','frost']){
     const g=prepare();
     g.phase='battle';
@@ -160,7 +160,14 @@ test('fast frames carry firing, impact and kill cues even for instant hits',()=>
     g.wave=1;
     g.buildings=[{type,ready:true,x:cx+5,y:cy,level:1,cooldown:0}];
     g.enemies=[{id:99,x:cx+5.5,y:cy+.5,kind:'bat',flying:true,hp:1}];
-    assert.deepEqual(advanceFrame(g),[type,type+'-hit','death']);
+    const enemy=g.enemies[0],events=[];
+    assert.deepEqual(advanceFrame(g,events),[
+      {name:type,x:cx+5.5,y:cy+.5,lift:.9},
+      {name:type+'-hit',x:enemy.x,y:enemy.y,flying:true}
+    ]);
+    assert.deepEqual(events.find(event=>event.type==='death'),{
+      type:'death',x:enemy.x,y:enemy.y,flying:true,boss:undefined
+    });
     assert.deepEqual(advanceFrame(g),[]);
   }
 });
@@ -311,10 +318,46 @@ test('Wildkeep flying and boss waves overlap and apply the right castle damage',
   const [hawk,boss]=game.enemies;
   assert.ok(hawk.flying&&boss.boss);
   assert.equal(boss.attackDamage,1);
-  assert.deepEqual(hawk.to,{x:cx+1.5,y:cy-1.5});
+  assert.deepEqual(hawk.to,routes([]).waypoint({x:gates[2][0],y:gates[2][1]}));
   game.lives=50;
   while(game.phase==='battle'&&game.tick<1400)step(game);
   assert.equal(game.lives,19);
+});
+
+test('flyers follow the low lane through bends and pass over a sealed line of towers',()=>{
+  const game=prepare();
+  const [x,y]=gates[0];
+  game.phase='battle';
+  game.wave=7;
+  game.buildings=Array.from({length:5},(_,i)=>({x:cx-19,y:cy-5+i*2,type:'mine',ready:true,level:1}));
+  assert.equal(routes(game.buildings).waypoint({x,y}),undefined);
+  const enemy={id:99,x,y,kind:'hawk',flying:true,hp:100,slow:0};
+  game.enemies=[enemy];
+  const events=[];
+  let passedOver=false;
+  while(game.phase==='battle'&&game.tick<1000){
+    step(game,undefined,events);
+    assert.notEqual(terrain(Math.round(enemy.x),Math.round(enemy.y)),'grass');
+    passedOver||=game.buildings.some(tower=>Math.abs(enemy.x-tower.x-.5)<1&&Math.abs(enemy.y-tower.y-.5)<1);
+  }
+  assert.ok(passedOver);
+  assert.equal(game.buildings.length,5);
+  assert.ok(events.some(event=>event.type==='lifeLost'&&event.flying));
+  assert.ok(events.every(event=>event.type!=='collapse'));
+});
+
+test('saved flyers over a bank rejoin a lane and keep flying on later ticks',()=>{
+  const game=prepare();
+  game.phase='battle';
+  game.wave=7;
+  const enemy={id:99,x:cx+14,y:cy+11,kind:'hawk',flying:true,hp:100,slow:0};
+  assert.equal(terrain(enemy.x,enemy.y),'grass');
+  game.enemies=[enemy];
+  step(game);
+  assert.notEqual(terrain(Math.round(enemy.x),Math.round(enemy.y)),'grass');
+  const position={x:enemy.x,y:enemy.y};
+  step(game);
+  assert.notDeepEqual({x:enemy.x,y:enemy.y},position);
 });
 
 test('Wildkeep damage respects armor, magic resistance, penetration and status immunity',()=>{

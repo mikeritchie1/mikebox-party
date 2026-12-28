@@ -1,6 +1,6 @@
 import {cue,inWorld} from './audio.js';
-import {withinFoundation,buildable,overlaps,covers,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,resetView,jump,pickTarget,pickPreview,playBattleEffect,clearBattleEffects} from './map.js';
+import {withinFoundation,buildable,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules,castleLives} from './rules.js';
+import {loadArt,draw,pan,zoom,cell,resetView,jump,pickTarget,pickPreview,playBattleEffect,clearBattleEffects,soundInView} from './map.js';
 
 const $=id=>document.getElementById(id);
 let member=localStorage.getItem('wildkeep-key');
@@ -54,6 +54,10 @@ function notice(message){
   output.hidden=false;
   clearTimeout(noticeTimer);
   noticeTimer=setTimeout(()=>output.hidden=true,3000);
+}
+function cueAt(name,point){
+  const id=world.id;
+  cue(name,()=>world?.id===id&&soundInView(point));
 }
 function order(op,data={},done,failed){
   if(!socket.connected){
@@ -259,7 +263,7 @@ function tools(){
     bar.append(plans[b.type].name+' · Lv '+b.level);
     if(b.ready){
       if(b.level<4)button('Upgrade · '+upgradeCost(b),()=>order('upgrade',pos)).classList.add('gold');
-      button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos,()=>cue('sell')));
+      button('Sell · '+Math.floor(plans[b.type].cost*.7),()=>order('sell',pos,()=>cueAt('sell',center(pos))));
     }
     button('Close',clear);
     $('tip').textContent=b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way';
@@ -272,6 +276,7 @@ function tools(){
     if(Boolean(plan.range)!==(tab==='Towers'))continue;
     const item=button('',()=>{
       selection=selection.type===type?{}:{type};
+      if(selection.type)cue('select-'+type);
       tools();
       details();
     },selection.type===type);
@@ -297,13 +302,15 @@ function details(){
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
   const builder=game.builders.find(unit=>unit.id===selection.builder);
-  const kind=tower?.type??(builder?'builder':enemy?.kind);
-  const name=tower?plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
+  const kind=tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
+  const name=selection.castle?'Castle':tower?plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   const panel=$('stats');
   panel.hidden=!kind;
   if(panel.hidden)return;
   let rows;
-  if(tower&&plans[tower.type].range){
+  if(selection.castle){
+    rows=[['Lives remaining',game.lives+' / '+castleLives]];
+  }else if(tower&&plans[tower.type].range){
     const s=towerStats(tower,game.buildings);
     rows=[['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
       ['Range',s.range.toFixed(1)],['Armor penetration',s.armorPenetration+'%'],
@@ -332,7 +339,8 @@ function details(){
   }
   const title=document.createElement('div');
   title.className='stats-title';
-  title.append(portrait(kind),heading);
+  if(!selection.castle)title.append(portrait(kind));
+  title.append(heading);
   panel.replaceChildren(title,list);
 }
 function clear(){
@@ -342,6 +350,14 @@ function clear(){
 }
 function battleUpdate(event){
   playBattleEffect(event);
+  if(event.type==='death')return cueAt('splat',event);
+  if(event.type==='collapse')cueAt('cannon-hit',event);
+  if(event.type==='lifeLost'){
+    cueAt('poof',event);
+    cue('life-lost');
+  }
+  if(event.type==='waveStart')cue('wave-start');
+  if(event.type==='waveComplete')cue('wave-complete');
   const log=$('battle-log');
   const messages={
     lifeLost:'A life has been lost',
@@ -363,7 +379,7 @@ socket.on('world',message=>{
   document.body.classList.add('in-world');
   for(const event of message.events??[])battleUpdate(event);
   inWorld(true);
-  for(const sound of message.sounds||[])cue(sound);
+  for(const sound of message.sounds||[])cueAt(sound.name,sound);
   received=performance.now();
   const {game:g,online}=world;
   $('home').hidden=true;
@@ -394,7 +410,7 @@ socket.on('world',message=>{
   $('lobby').hidden=!['lobby','lost'].includes(g.phase);
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
   $('roster').textContent=g.builders.map(b=>b.name+(online.includes(b.id)?'':' (away)')).join(' · ');
-  $('details').textContent=g.phase==='lost'?'Regroup with your buildings, 30 lives and 120 extra gold.':
+  $('details').textContent=g.phase==='lost'?'Regroup with your buildings, '+castleLives+' lives and 120 extra gold.':
     'Defend the castle together. Each enemy that gets through costs one life. Share the invite link to add builders anytime.';
   $('begin').textContent=g.phase==='lost'?'Retry wave '+g.wave:'Start game';
   tools();
@@ -460,13 +476,17 @@ canvas.onpointerup=e=>{
   const click=pointers.delete(e.pointerId)&&!gestured;
   if(!world||!click||!$('lobby').hidden)return;
   const point=cell(e);
-  cue('select');
-  if(e.button===2&&selection.type)return clear();
+  if(e.button===2&&selection.type){
+    cue('select');
+    return clear();
+  }
   if(e.button!==0&&e.button!==2)return;
   if(e.button===2||selection.builder===world.self){
+    cue('select');
     return order('move',cell(e,false));
   }
   if(selection.type){
+    cue('select');
     if(e.pointerType==='touch'){
       if(!wasPreview)selection.spot=point;
       buildButton();
@@ -476,7 +496,12 @@ canvas.onpointerup=e=>{
   }
   const target=pickTarget(e,world.game);
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
-  selection=target||(structure?{structure}:{});
+  selection=target||(structure?{structure}:{castle:terrain(point.x,point.y)==='keep'});
+  const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);
+  if(selection.structure)cueAt('select-'+selection.structure.type,{...center(selection.structure),lift:.85});
+  else if(enemy)cueAt('select-'+enemy.kind,enemy);
+  else if(selection.castle)cueAt('select-castle',{x:cx,y:cy,lift:1.4});
+  else cue('select');
   tools();
   details();
 };
