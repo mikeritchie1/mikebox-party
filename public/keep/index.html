@@ -38,9 +38,10 @@
   </header>
   <div id="field">
     <canvas id="map" aria-label="Wildkeep battlefield"></canvas>
+    <div id="battle-log" role="log" aria-label="Battle updates"></div>
     <canvas id="overlay" aria-hidden="true"></canvas>
     <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
-    <div id="zoom"><button id="touch-move" aria-pressed="false">Move</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+    <div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
     <div id="lobby" class="panel">
       <h2 id="heading"></h2><div id="roster"></div>
       <p id="details"></p>
@@ -48,9 +49,14 @@
       <p><a href="audio/credits.txt" target="_blank" rel="noopener">Audio credits</a></p>
     </div>
   </div>
-  <footer><div id="tools"></div><small id="tip"></small></footer>
+  <footer>
+    <button id="builder" aria-pressed="false" aria-label="Builder move mode"><i></i><span>Builder</span></button>
+    <div id="build-tools"><div id="tools"></div><small id="tip"></small></div>
+    <button id="confirm-build" class="gold" hidden>Build</button>
+  </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>
+<div id="rotate-wildkeep">Rotate your phone to play Wildkeep</div>
 <dialog id="waves" class="panel" aria-labelledby="wave-title">
   <form method="dialog"><button>Close</button></form>
   <h2 id="wave-title">Test a wave</h2>

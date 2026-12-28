@@ -38,27 +38,32 @@ function ticks(game,n){
   for(let i=0;i<n;i++)step(game);
 }
 
-test('Wildkeep lanes allow mazes, protect the last route and charge one life per arrival',()=>{
+test('a sealed lane triggers one-hit breaches and castle contact emits a life event',()=>{
   const game=prepare();
-  const build=(x,y)=>command(game,0,{op:'build',type:'mine',x,y});
-  game.gold=800;
-  assert.throws(()=>build(cx-13,cy),/Stone/);
-  for(let y=cy-5;y<cy+3;y+=2){
-    build(cx-17,y);
-    ticks(game,72);
+  game.gold=1300;
+  for(const x of [cx-19,cx-17])for(let y=cy-5;y<cy+5;y+=2){
+    command(game,0,{op:'build',type:'mine',x,y,queue:true});
   }
-  assert.throws(()=>build(cx-17,cy+3),/route/);
-  assert.equal(game.gold,400);
+  ticks(game,500);
+  assert.equal(game.buildings.length,10);
+  assert.ok(game.buildings.every(b=>b.ready));
+  assert.equal(routes(game.buildings).waypoint({x:gates[0][0],y:gates[0][1]}),undefined);
   command(game,0,{op:'wave'});
-  for(let i=0;i<950&&game.phase==='battle';i++)step(game);
+  const events=[];
+  const start=game.tick;
+  while(game.phase==='battle'&&game.tick<start+1200)step(game,undefined,events);
+  const breaches=events.filter(e=>e.type==='collapse');
+  assert.equal(breaches.length,2);
+  assert.equal(game.buildings.length,8);
+  assert.ok(routes(game.buildings).waypoint({x:gates[0][0],y:gates[0][1]}));
+  const arrivals=events.filter(e=>e.type==='lifeLost');
+  assert.equal(arrivals.length,10);
+  for(const event of arrivals)assert.equal(Math.max(Math.abs(event.x-cx),Math.abs(event.y-cy)),1.5);
   assert.equal(game.lives,20);
-  assert.equal(game.gold,600);
-  assert.equal(game.phase,'rest');
-  ticks(game,180);
-  assert.equal(game.wave,2);
-  ticks(game,2100);
-  assert.equal(game.lives,0);
-  assert.equal(game.phase,'lost');
+  assert.deepEqual(events.at(-1),{type:'waveComplete',wave:1});
+  game.wait=1;
+  step(game,undefined,events);
+  assert.deepEqual(events.at(-1),{type:'waveStart',wave:2});
 });
 
 test('Shift reserves full sites immediately and completes jobs in click order',()=>{
@@ -292,11 +297,11 @@ test('Wildkeep flying and boss waves overlap and apply the right castle damage',
   step(game);
   const [hawk,boss]=game.enemies;
   assert.ok(hawk.flying&&boss.boss);
-  assert.equal(boss.attackDamage,5);
-  assert.deepEqual(hawk.to,{x:cx,y:cy});
+  assert.equal(boss.attackDamage,1);
+  assert.deepEqual(hawk.to,{x:cx+1.5,y:cy-1.5});
   game.lives=50;
   while(game.phase==='battle'&&game.tick<1400)step(game);
-  assert.equal(game.lives,15);
+  assert.equal(game.lives,19);
 });
 
 test('Wildkeep damage respects armor, magic resistance, penetration and status immunity',()=>{

@@ -1,6 +1,6 @@
-import {cue,acknowledge,inWorld} from './audio.js';
-import {covers,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickTarget} from './map.js';
+import {cue,inWorld} from './audio.js';
+import {withinFoundation,buildable,overlaps,covers,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
+import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickTarget,pickPreview,playBattleEffect,clearBattleEffects} from './map.js';
 
 const $=id=>document.getElementById(id);
 let member=localStorage.getItem('wildkeep-key');
@@ -116,6 +116,9 @@ $('join').onsubmit=e=>{
 };
 $('exit').onclick=()=>order('leave',{},()=>{
   world=previous=resume=null;
+  document.body.classList.remove('in-world');
+  $('battle-log').replaceChildren();
+  clearBattleEffects();
   inWorld(false);
   $('waves').close();
   history.replaceState(null,'',location.pathname);
@@ -175,8 +178,43 @@ $('start').onclick=()=>order('wave');
 $('plus').onclick=()=>zoom(1.35);
 $('minus').onclick=()=>zoom(1/1.35);
 
+function buildButton(){
+  const {spot,type}=selection;
+  const button=$('confirm-build');
+  button.hidden=!spot;
+  if(!spot)return;
+  const game=world.game;
+  const self=game.builders.find(builder=>builder.id===world.self);
+  button.disabled=!buildable(spot)||game.buildings.some(b=>overlaps(b,spot))||
+    self?.job!=null||game.gold<plans[type].cost||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e));
+}
+function confirmBuild(){
+  const plan=selection;
+  if(plan.spot&&!$('confirm-build').disabled){
+    order('build',{type:plan.type,...plan.spot},()=>{if(selection===plan)clear();});
+  }
+}
+const confirmButton=$('confirm-build');
+confirmButton.onclick=confirmBuild;
+// A touch drag can suppress the synthetic click on the next tap.
+confirmButton.addEventListener('touchend',event=>{
+  const touch=event.changedTouches[0];
+  if(document.elementFromPoint(touch.clientX,touch.clientY)!==confirmButton)return;
+  event.preventDefault();
+  cue('click');
+  confirmBuild();
+},{passive:false});
+$('builder').onclick=()=>{
+  selection=selection.builder===world.self?{}:{builder:world.self};
+  tools();
+  details();
+};
+
 function tools(){
   const g=world.game;
+  $('builder').disabled=!['prepare','battle','rest'].includes(g.phase);
+  $('builder').setAttribute('aria-pressed',selection.builder===world.self);
+  buildButton();
   const selected=selection.structure;
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
@@ -222,8 +260,8 @@ function tools(){
     item.append(icon,plan.name,price);
     item.title=plan.info;
   }
-  $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 · Shift-click to queue · Esc to cancel':
-    'Right-click or tap to move · WASD or drag to pan · Space for castle · Stone lanes stay clear';
+  $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 · Touch to preview or click to build · Shift-click to queue':
+    'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
 }
 function details(){
   const game=world.game;
@@ -267,9 +305,28 @@ function clear(){
   tools();
   details();
 }
+function battleUpdate(event){
+  playBattleEffect(event);
+  const log=$('battle-log');
+  const messages={
+    lifeLost:'A life has been lost',
+    waveStart:'Wave '+event.wave+' started',
+    waveComplete:'Wave '+event.wave+' complete'
+  };
+  if(!messages[event.type])return;
+  const row=document.createElement('div');
+  row.className=event.type;
+  row.textContent=messages[event.type];
+  log.append(row);
+  while(log.children.length>3)log.firstElementChild.remove();
+  setTimeout(()=>row.remove(),4700);
+}
 socket.on('world',message=>{
   previous=world?.id===message.id?world.game:null;
+  if(!previous)clearBattleEffects();
   world=message;
+  document.body.classList.add('in-world');
+  for(const event of message.events??[])battleUpdate(event);
   inWorld(true);
   for(const sound of message.sounds||[])cue(sound);
   received=performance.now();
@@ -317,23 +374,28 @@ canvas.onwheel=e=>{
 };
 const pointers=new Map();
 let gestured=false;
-let touchMove=false;
-$('touch-move').onclick=()=>{
-  touchMove=!touchMove;
-  $('touch-move').setAttribute('aria-pressed',touchMove);
-};
+let draggingPreview=null,dragOffset=null;
+function offsetFromPreview(e){
+  const point=cell(e);
+  return {x:selection.spot.x-point.x,y:selection.spot.y-point.y};
+}
 function pinch(){
   const [a,b]=pointers.values();
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
 }
 canvas.onpointerdown=e=>{
+  if(e.pointerType==='touch')hover=null;
   canvas.setPointerCapture(e.pointerId);
-  if(!pointers.size)gestured=false;
+  if(!pointers.size){
+    gestured=false;
+    draggingPreview=e.pointerType==='touch'&&selection.spot&&pickPreview(e,selection.type)?e.pointerId:null;
+    dragOffset=draggingPreview==null?null:offsetFromPreview(e);
+  }else draggingPreview=null;
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size>1)gestured=true;
 };
 canvas.onpointermove=e=>{
-  hover=e;
+  if(e.pointerType!=='touch')hover=e;
   const point=pointers.get(e.pointerId);
   if(!point)return;
   const dx=e.clientX-point.x,dy=e.clientY-point.y;
@@ -348,23 +410,31 @@ canvas.onpointermove=e=>{
   if(!gestured&&Math.hypot(dx,dy)<5)return;
   gestured=true;
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  pan(dx,dy);
+  if(draggingPreview===e.pointerId&&selection.spot){
+    const point=cell(e);
+    selection.spot={x:point.x+dragOffset.x,y:point.y+dragOffset.y};
+    buildButton();
+  }else pan(dx,dy);
 };
 canvas.onpointercancel=e=>pointers.delete(e.pointerId);
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
 canvas.onpointerleave=()=>hover=null;
 canvas.onpointerup=e=>{
+  const wasPreview=draggingPreview===e.pointerId;
+  if(wasPreview)draggingPreview=null;
   const click=pointers.delete(e.pointerId)&&!gestured;
   if(!world||!click||!$('lobby').hidden)return;
   const point=cell(e);
   cue('select');
-  if(e.button===2||(e.pointerType==='touch'&&touchMove)){
-    touchMove=false;
-    $('touch-move').setAttribute('aria-pressed','false');
-    clear();
-    return order('move',cell(e,false),acknowledge);
+  if(e.button===2||selection.builder===world.self){
+    return order('move',cell(e,false));
   }
   if(selection.type){
+    if(e.pointerType==='touch'){
+      if(!wasPreview)selection.spot=point;
+      buildButton();
+      return;
+    }
     const queue=e.shiftKey;
     const plan=selection;
     return order('build',{type:plan.type,...point,queue},()=>{
@@ -402,6 +472,7 @@ function frame(now){
 }
 try{
   loadArt();
+  $('builder').firstElementChild.style.backgroundImage='url('+iconFor('builder')+')';
   requestAnimationFrame(frame);
 }catch(error){
   console.error(error);

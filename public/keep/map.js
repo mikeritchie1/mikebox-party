@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
+import {withinFoundation,buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box} from './models.js';
 import {landscape,elevation} from './land.js';
 
@@ -61,6 +61,71 @@ function groundShadow(parent,size){
   parent.add(shadow);
   return parent;
 }
+const smokeShape=new T.IcosahedronGeometry(1,2);
+const effects=[];
+export function playBattleEffect(event){
+  if(event.type!=='collapse'&&event.type!=='lifeLost')return;
+  const collapse=event.type==='collapse';
+  const root=group(scene,event.x,event.flying?2.35:elevation(event.x,event.y),event.y);
+  if(collapse)root.position.y=Math.max(...footprint({x:event.x-.5,y:event.y-.5}).map(p=>elevation(p.x,p.y)));
+  const cloud=new T.MeshStandardMaterial({color:collapse?0x956d55:0xbfb0ff,transparent:true,depthWrite:false});
+  const flash=glow(root,collapse?0xff7519:0x9698ff,1,collapse?1.25:.8);
+  const puffs=Array.from({length:collapse?12:6},(_,i)=>{
+    const mesh=new T.Mesh(smokeShape,cloud);
+    root.add(mesh);
+    return mesh;
+  });
+  const sparks=new T.BufferGeometry();
+  const points=[];
+  for(let i=0;i<7;i++){
+    const angle=i*2.4;
+    let last=new T.Vector3(0,.8,0);
+    for(let j=1;j<=4;j++){
+      const r=j*.23;
+      const next=new T.Vector3(Math.cos(angle+j%2*.35)*r,.8+Math.sin(i+j)*j*.26,Math.sin(angle+j%2*.35)*r);
+      points.push(last,next);
+      last=next;
+    }
+  }
+  sparks.setFromPoints(points);
+  const light=new T.LineBasicMaterial({color:collapse?0xffb850:0xe0d6ff,transparent:true,depthWrite:false});
+  const bolts=new T.LineSegments(sparks,light);
+  root.add(bolts);
+  effects.push({root,flash,puffs,cloud,bolts,start:performance.now(),collapse});
+  if(effects.length>36)disposeEffect(effects.shift());
+}
+function disposeEffect(effect){
+  scene.remove(effect.root);
+  effect.cloud.dispose();
+  effect.bolts.geometry.dispose();
+  effect.bolts.material.dispose();
+}
+export function clearBattleEffects(){
+  for(const effect of effects)disposeEffect(effect);
+  effects.length=0;
+}
+function animateEffects(now){
+  for(let i=effects.length-1;i>=0;i--){
+    const effect=effects[i];
+    const {collapse,root,cloud,bolts,puffs,flash}=effect;
+    const t=(now-effect.start)/(collapse?1050:630);
+    if(t>=1){
+      disposeEffect(effect);
+      effects.splice(i,1);
+      continue;
+    }
+    flash.scale.setScalar((collapse?5:2.8)*Math.max(.001,1-t*4));
+    bolts.material.opacity=Math.max(0,1-t*3.4);
+    bolts.scale.setScalar(.65+t*(collapse?2.5:1));
+    cloud.opacity=(1-t)**1.4*(collapse ? .96 : .71);
+    puffs.forEach((mesh,j)=>{
+      const a=j*2.4,r=(collapse?1.2:.52)*(.6+t);
+      mesh.position.set(r*Math.cos(a),.2+(collapse?1.3:.6)*(j%3+t*2),r*Math.sin(a));
+      mesh.scale.setScalar((collapse ? .59 : .25)*(.92+1.46*t));
+    });
+    root.visible=true;
+  }
+}
 function release(model){
   scene.remove(model);
   model.traverse(part=>{if(part.isInstancedMesh)part.dispose();});
@@ -104,12 +169,21 @@ export function cell(event,snap=true){
     x:T.MathUtils.clamp(exactX,0,width-1),y:T.MathUtils.clamp(exactY,0,height-1)
   };
 }
-export function pickTarget(event,game){
+export function pickPreview(event,type){
+  const preview=objects.get('preview'+type);
+  if(!preview?.visible)return false;
+  pointRay(event);
+  return raycaster.intersectObject(preview).length>0;
+}
+function pointRay(event){
   const rect=canvas.getBoundingClientRect();
   raycaster.setFromCamera({
     x:2*(event.clientX-rect.left)/rect.width-1,
     y:1-2*(event.clientY-rect.top)/rect.height
   },camera);
+}
+export function pickTarget(event,game){
+  pointRay(event);
   const models=new Map();
   for(const b of game.buildings)models.set(objects.get(b.type+key(b.x,b.y)),{structure:b});
   for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
@@ -140,8 +214,8 @@ function renderIcons(){
   const portrait=new T.OrthographicCamera(-1,1,1,-1,.1,20);
   portrait.position.set(2,3,4);
   portrait.lookAt(0,.8,0);
-  for(const type of Object.keys(plans)){
-    const model=building(type);
+  for(const type of [...Object.keys(plans),'builder']){
+    const model=type==='builder'?character('builder',palette[0]):building(type);
     scene.add(model);
     renderer.render(scene,portrait);
     icons.set(type,canvas.toDataURL());
@@ -290,7 +364,9 @@ export function draw(world,selection,pointer,previous,fraction){
   }
   hud.clearRect(0,0,screenWidth,screenHeight);
   for(const model of objects.values())model.visible=false;
-  const now=performance.now()/1000;
+  const frameTime=performance.now();
+  animateEffects(frameTime);
+  const now=frameTime/1000;
   animationTime+=Math.min(.1,now-lastFrame)*game.speed;
   lastFrame=now;
   const time=animationTime;
@@ -299,7 +375,7 @@ export function draw(world,selection,pointer,previous,fraction){
   const tick=T.MathUtils.lerp(previous?.tick??game.tick,game.tick,fraction);
   // Avoid constructing articulated meshes for distant streams on the larger map.
   const nearby=p=>Math.abs(p.x-view.x)<=camera.right+4&&Math.abs(p.y-view.y)<=camera.top/sin+6;
-  const hover=pointer&&cell(pointer);
+  const hover=selection.spot??(pointer&&cell(pointer));
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
   if(selection.type){
     const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
@@ -313,9 +389,10 @@ export function draw(world,selection,pointer,previous,fraction){
     const {type}=focus;
     const {x,y}=center(focus);
     if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#eaffda');
-    const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus));
+    const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
+      !game.enemies.some(e=>!e.flying&&withinFoundation(focus,e));
     for(const p of footprint(focus))tileOutline(p.x,p.y,selection.structure||free?'#c0ff7177':'#ff403d99',true);
-    if(selection.type&&free){
+    if(selection.type&&(free||selection.spot)){
       const preview=object('preview'+type,()=>building(type));
       positionStructure(preview,focus);
     }

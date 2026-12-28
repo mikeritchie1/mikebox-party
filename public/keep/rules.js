@@ -13,6 +13,8 @@ export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const buildable=b=>footprint(b).every(p=>ground(p.x,p.y));
+export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
+  point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
@@ -56,7 +58,7 @@ export function waveRules(wave){
 }
 export function enemyStats(enemy){
   return {
-    attackDamage:enemy.attackDamage??1,
+    attackDamage:1,
     speed:enemy.speed??({wolf:.36,hare:.35,bat:.32,hawk:.34,raven:.3,drake:.25,troll:.21,imp:.31,jackal:.34}[enemy.kind]??.28),
     armor:enemy.armor??0, magicResistance:enemy.magicResistance??0
   };

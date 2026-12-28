@@ -41,10 +41,10 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
       },3000).unref();
     }
   }
-  function publish(session,sounds=[]){
+  function publish(session,sounds=[],events=[]){
     const online=[...new Set(session.clients.values())];
     for(const [client,self] of session.clients){
-      client.emit('world',{sounds,game:session.world.game,name:session.world.name,id:session.world.id,online,self});
+      client.emit('world',{sounds,events,game:session.world.game,name:session.world.name,id:session.world.id,online,self});
     }
   }
   function leave(socket){
@@ -114,9 +114,10 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
             if(['lobby','lost','won'].includes(game.phase))return;
             if(game.phase==='prepare'&&!game.builders.some(builder=>builder.to||builder.job!=null))return;
             const previousTick=game.tick;
-            const sounds=advanceFrame(game);
+            const events=[];
+            const sounds=advanceFrame(game,events);
             if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase))save(session);
-            publish(session,sounds);
+            publish(session,sounds,events);
           },100).unref();
           return reply({id:world.id});
         }
@@ -137,7 +138,8 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
         }
         command(session.world.game,session.clients.get(socket),data);
         save(session);
-        publish(session);
+        const events=['wave','jumpWave'].includes(data.op)?[{type:'waveStart',wave:session.world.game.wave}]:[];
+        publish(session,[],events);
         reply({});
       }catch(error){
         reply({error:error.code?'Unable to load the world.':error.message});

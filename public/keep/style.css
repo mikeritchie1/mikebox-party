@@ -69,8 +69,6 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #stats{position:absolute;z-index:2;right:12px;top:12%;max-width:48vw;padding:10px 14px;background:#172539f5;border:1px solid #b99555;border-radius:9px;color:#ffe7b9;pointer-events:none}
 #stats dl{display:grid;grid-template-columns:auto auto;gap:3px 13px;margin:6px 0 0;font-size:.85em}
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-#touch-move{display:none}
-@media(pointer:coarse){#zoom #touch-move{display:block;width:auto;font-size:12px}#touch-move[aria-pressed=true]{outline:2px solid #ffcf69}}
 
 #waves{width:min(680px,94vw);max-height:90dvh;overflow:auto}
 #waves form{float:right}
@@ -81,3 +79,21 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #music,#effects{font-size:.85em;padding:.55em}
 header [aria-pressed=false]{opacity:.7}
 #wave-options h3{grid-column:1/-1;margin:.5em 0 .1em;color:#ffda91;font:700 1.15em Georgia}
+
+footer{position:relative;flex-direction:row;justify-content:space-between}
+#build-tools{min-width:0;display:flex;flex:1;align-items:center;flex-direction:column;gap:3px}
+#builder,#confirm-build{flex:none}
+#builder{display:flex;align-items:center;gap:4px;padding:4px 8px}
+#builder i{width:33px;height:33px;background-size:contain;background-position:center}
+#builder[aria-pressed=true]{border-color:#7feeff;box-shadow:inset 0 0 0 1px #7feeff}
+#battle-log{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:grid;gap:4px;text-align:center;z-index:1;pointer-events:none;font-size:clamp(12px,2.5vmin,16px)}
+#battle-log div{padding:3px 12px;border-radius:8px;background:#101820e8;color:#fff0af}
+#battle-log .lifeLost{color:#ff7777}
+#battle-log .waveComplete{color:#a5efa4}
+#rotate-wildkeep{display:none}
+@media (orientation:portrait) and (max-width:1100px) and (pointer:coarse){
+  body.in-world #rotate-wildkeep{display:grid;place-items:center;position:fixed;inset:0;z-index:20;background:#152830;color:#ffe5aa;text-align:center;padding:24px}
+  body.in-world #game,body.in-world dialog{visibility:hidden}
+}
+
+button{touch-action:manipulation}

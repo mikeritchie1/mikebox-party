@@ -1,14 +1,13 @@
 // Combat cues arrive with the frame that produced them, including same-tick kills.
 const levels={
   bolt:.62,'bolt-hit':.28,cannon:.31,'cannon-hit':.32,
-  frost:.79,'frost-hit':.21,sell:.65,death:.3,build:.3,click:.18,select:.16,
-  yes:.52,command:.52,double:.52,ready:.52
+  frost:.79,'frost-hit':.21,sell:.65,death:.3,build:.3,click:.18,select:.16
 };
 const music=new Audio('./audio/valley.mp3');
 music.loop=true;
 music.volume=.64;
 const buffers=new Map(),last=new Map();
-let context,bus,voice,playing=false;
+let context,bus,playing=false;
 const enabled={music:localStorage.getItem('keep-music')!=='off',effects:localStorage.getItem('keep-effects')!=='off'};
 
 function unlock(){
@@ -35,7 +34,7 @@ export function inWorld(active){
   playing=active;
   updateMusic();
 }
-export async function cue(name,spoken=false){
+export async function cue(name){
   if(!context||!enabled.effects||document.hidden||!buffers.has(name))return;
   const now=performance.now();
   if(now-(last.get(name)??-Infinity)<(name==='death'?270:95))return;
@@ -45,17 +44,9 @@ export async function cue(name,spoken=false){
   const source=context.createBufferSource(),gain=context.createGain();
   source.buffer=buffer;
   gain.gain.value=levels[name];
-  if(spoken){
-    voice?.stop();
-    voice=source;
-  }else source.playbackRate.value=.94+Math.random()*.12;
+  source.playbackRate.value=.94+Math.random()*.12;
   source.connect(gain).connect(bus);
   source.start();
-}
-const replies=['yes','command','double','ready'];
-let reply=0;
-export function acknowledge(){
-  cue(replies[reply++%replies.length],true);
 }
 for(const name of Object.keys(enabled)){
   const button=document.getElementById(name);
