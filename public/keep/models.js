@@ -1,6 +1,6 @@
 import * as T from './three/three.module.js';
 
-import {masonry,towerStone,shingles,patina,timber} from './surfaces.js';
+import {masonry,towerStone,shingles,patina,timber,plank} from './surfaces.js';
 
 const block=new T.BoxGeometry();
 const turf=block.clone(),road=block.clone();
@@ -15,13 +15,36 @@ for(let i=0;i<cube.attributes.position.count;i++){
   cube.attributes.position.setXYZ(i,core.x,core.y,core.z);
 }
 const roof=new T.LatheGeometry([[0,0],[1,0],[1,.07],[.83,.18],[.46,.52],[.16,1],[0,1]].map(p=>new T.Vector2(...p)),32);
-const hoop=new T.TorusGeometry(1,.073,6,32);
-const crystal=turned([[0,-1],[.85,-.48],[1,.3],[0,1]],7);
-const bow=new T.TubeGeometry(new T.CatmullRomCurve3(
-  Array.from({length:11},(_,i)=>{
-    const t=i/5-1;
-    return new T.Vector3(.31-.33*t*t,.08,.57*t);
-  })),24,.062,8);
+const hoop=new T.TorusGeometry(1,.057,6,32);
+const crystal=turned([[0,-1],[.85,-.48],[1,.3],[0,1]],7).toNonIndexed();
+crystal.computeVertexNormals();
+// Sweep a tapered, recurved stave. Keep the lengthwise UVs aligned to the grain.
+function bowLimb(){
+  const vertices=[],uv=[],indices=[];
+  const profile=[[-1,-.65],[-.7,-1],[.7,-1],[1,-.65],[1,.65],[.7,1],[-.7,1],[-1,.65]];
+  for(let i=0;i<=40;i++){
+    const t=(i-20)/20;
+    const x=.33-.62*t*t+.22*t**6;
+    const radius=.075-.044*t*t;
+    for(let j=0;j<8;j++){
+      const [dx,dy]=profile[j];
+      vertices.push(x+dx*radius,.074+dy*radius,t*.74);
+      uv.push(j/8,(t+1)/2);
+      if(i){
+        const a=i*8+j,b=i*8+(j+1)%8;
+        indices.push(a-8,b-8,a,b-8,b,a);
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setIndex(indices);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const bow=bowLimb();
+const arrowhead=new T.OctahedronGeometry(1);
 const feather=turned([[0,0],[.88,.22],[1,.48],[.75,.78],[0,1]],10);
 const rock=new T.IcosahedronGeometry(1,0);
 const leafCluster=new T.IcosahedronGeometry(1,1);
@@ -75,6 +98,8 @@ const point=new T.ConeGeometry(1,1,16);
 const round=new T.SphereGeometry(1,18,12);
 const materials=new Map();
 const slate=0x33415b,stone=0xd0c2ac,trim=0xffe4b4,blue=0x1f58bf,gold=0xffbd45;
+const fur=0x414a5b,pelt=0x282836;
+const oak=0xc58241,walnut=0x96532b,brass=0xd89b4a;
 const wood=0x804023,iron=0x21283a,leather=0x552b23;
 
 export function group(parent,x=0,y=0,z=0){
@@ -86,12 +111,26 @@ export function group(parent,x=0,y=0,z=0){
 function part(parent,geometry,color,x,y,z,w,h,d){
   const cloth=geometry===mantle||geometry===flag;
   const map=geometry===roof||[0xbd3e21,0xe45828].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
-    color===wood||color===leather?timber:geometry===rock||geometry===leafCluster?masonry:patina;
+    [wood,leather,oak,walnut].includes(color)?(w>h&&geometry!==bow?plank:timber):geometry===rock||geometry===leafCluster?masonry:patina;
   const id=map.id+'-'+color+'-'+cloth;
   if(!materials.has(id)){
-    const metal=[gold,iron,slate].includes(color);
+    const metal=[gold,iron,slate,brass].includes(color);
     const material=new T.MeshStandardMaterial({color,roughness:metal ? .32 : .82,metalness:metal ? .32 : 0});
     material.map=material.bumpMap=map;
+    if(metal){
+      // Broad sky reflections, a dark horizon and a warm edge catchlight.
+      material.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float band = reflect(-normalize(vViewPosition),normal).y;
+          float shine = smoothstep(.32,.53,band)*(1.-smoothstep(.53,.85,band));
+          float edge = pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+          outgoingLight *= .71 + .48*smoothstep(-.12,.04,band);
+          outgoingLight += (vec3(.12,.142,.18)+diffuseColor.rgb*.56)*shine
+                         + vec3(.32,.25,.16)*edge;
+          #include <opaque_fragment>
+        `);
+      };
+    }
     material.bumpScale=map===patina ? .013 : .042;
     if(cloth)material.side=T.DoubleSide;
     if(map===masonry||map===towerStone)material.color.multiplyScalar(1.38);
@@ -132,7 +171,7 @@ function batchDetails(root){
     batches.get(id).push(mesh);
   });
   for(const parts of batches.values()){
-    if(parts.length<3)continue;
+    if(parts.length<2)continue;
     const batch=new T.InstancedMesh(parts[0].geometry,parts[0].material,parts.length);
     batch.castShadow=batch.receiveShadow=true;
     parts.forEach((part,index)=>{
@@ -146,9 +185,17 @@ function batchDetails(root){
 function spire(parent,x,z,h,r){
   const turret=group(parent,x,0,z);
   drum(turret,stone,0,h/2,0,r,h);
+  for(let i=0;i<8;i++){
+    const pier=group(turret);
+    pier.rotation.y=(i+.5)*Math.PI/4;
+    box(pier,stone,0,h*.45,r,.092,h*.87,.105);
+    box(pier,brass,0,h-.22,r,.116,.066,.131);
+    box(pier,slate,0,.276,r,.137,.17,.152);
+  }
   for(const y of [.13,h-.18,h]){
     drum(turret,slate,0,y-.045,0,r*1.135,.087);
     drum(turret,trim,0,y,0,r*1.14,.082);
+    ring(turret,brass,0,y+.032,0,r*1.125).rotation.x=Math.PI/2;
   }
   for(let i=0;i<8;i++){
     const wall=group(turret);
@@ -159,14 +206,29 @@ function spire(parent,x,z,h,r){
     box(wall,trim,0,h-.64,r,.18,.055,.08);
     box(wall,trim,0,h+.08,r*.97,.14,.14,.15);
   }
-  const height=r*1.94+.28;
-  for(let i=0;i<4;i++){
-    const radius=r*(1.36-i*.29),base=h+.11+i*height*.195;
-    drum(turret,i===0?gold:0x162844,0,base,0,radius,.055);
-    part(turret,roof,[0x14377c,0x1d4ba8,blue,0x307bed][i],0,base+.02,0,radius,height*(i===3 ? .42 : .36),radius);
+  const height=r*2.24+.2;
+  // Swept eaves and gilded seams following the bell-shaped roof.
+  const radius=r*1.37;
+  drum(turret,brass,0,h+.112,0,radius,.055);
+  part(turret,roof,0x2255b4,0,h+.13,0,radius,height,radius);
+  for(let i=0;i<8;i++){
+    const rib=group(turret,0,h+.13,0);
+    rib.rotation.y=(i+.5)*Math.PI/4;
+    const path=[[1,.067],[.83,.18],[.46,.52],[.16,1]];
+    for(let j=1;j<path.length;j++){
+      const [a,b]=path[j-1],[c,d]=path[j];
+      beam(rib,brass,[0,b*height,a*radius],[0,d*height,c*radius],.012);
+    }
+    if(i%2===0){
+      box(rib,slate,0,.203*height,radius*.825,.14,.17,.144);
+      box(rib,0xffdc7a,0,.208*height,radius*.825+.074,.065,.106,.022);
+      cone(rib,0x172e54,0,.203*height+.153,radius*.825,.131,.17);
+      drum(rib,brass,0,.203*height+.079,radius*.825,.133,.024);
+    }
   }
-  drum(turret,gold,0,h+height+.1,0,.046,.24);
-  jewel(turret,gold,0,h+height+.27,0,.09,.17);
+  drum(turret,gold,0,h+height+.12,0,radius*.175,.073);
+  cone(turret,brass,0,h+height+.239,0,radius*.166,.222);
+  gem(turret,gold,0,h+height+.346,0,.045);
 }
 function arch(parent,r,y,z){
   for(let i=-4;i<=4;i++){
@@ -176,7 +238,8 @@ function arch(parent,r,y,z){
 }
 export function castle(){
   const root=group();
-  box(root,slate,0,.1,0,3.22,.2,3.22);
+  drum(root,stone,0,.092,0,1.81,.184);
+  drum(root,slate,0,.168,0,1.742,.056);
   box(root,stone,0,.68,0,2.68,1.16,2.68);
   box(root,0x615750,0,1.27,0,2.6,.05,2.6);
   ring(root,gold,0,1.285,0,.762).rotation.x=Math.PI/2;
@@ -198,41 +261,119 @@ export function castle(){
       jewel(wall,gold,.735*sign,.96,1.496,.1,.16,.032);
       box(wall,gold,.735*sign,1.257,1.46,.36,.055,.08);
       drum(wall,iron,.57*sign,.49,1.57,.041,.52);
-      gem(wall,0xff8124,.57*sign,.84,1.57,.067,.145);
+      drum(wall,brass,.57*sign,.71,1.57,.11,.104);
+      gem(wall,0xff8124,.57*sign,.84,1.57,.086,.165);
+      gem(wall,0xffdc7a,.57*sign,.845,1.624,.06,.128);
     }
     for(let i=0;i<3;i++)box(wall,stone,0,.128-i*.048,1.54+i*.145,.99,.09,.2);
-    spire(wall,1.14,1.14,1.63,.39);
+    spire(wall,1.06,1.06,side===1||side===2?2.01:1.49,.406);
+    box(wall,blue,0,1.505,1.48,.446,.53,.055);
+    box(wall,blue,0,1.26,1.48,.31,.31,.049).rotation.z=Math.PI/4;
+    for(const s of [-1,1]){
+      box(wall,brass,.109*s,1.153,1.518,.31,.026,.024).rotation.z=s*Math.PI/4;
+    }
+    for(const side of [-1,1]){
+      box(wall,brass,side*.208,1.505,1.516,.024,.53,.024);
+      box(wall,gold,side*.116,1.504,1.53,.047,.175,.026).rotation.z=-side*.49;
+    }
+    box(wall,gold,0,1.775,1.51,.54,.042,.052);
+    jewel(wall,gold,0,1.52,1.54,.074,.187,.023);
+    box(wall,gold,0,1.475,1.55,.257,.035,.025);
   }
   spire(root,0,0,2.34,.71);
-  drum(root,gold,0,4.35,0,.027,.96);
-  part(root,flag,blue,0,4.52,0,1.06,.62,1);
-  part(root,flag,gold,0,4.52,.012,1.06,.11,1);
-  jewel(root,gold,0,4.9,0,.066,.13);
+  drum(root,gold,0,4.51,0,.027,1.05);
+  part(root,flag,blue,0,4.75,0,1.06,.62,1);
+  part(root,flag,gold,0,4.75,.012,1.06,.11,1);
+  jewel(root,gold,0,5.06,0,.066,.13);
   batchDetails(root);
   return root;
 }
 
-function turret(root,type){
-  drum(root,slate,0,.1,0,.49,.2);
-  drum(root,stone,0,.43,0,.395,.65);
-  for(const h of [.21,.63])drum(root,gold,0,h,0,.424,.046);
-  const accent={bolt:0x2c765e,cannon:0x9c262c,frost:blue}[type];
-  for(let i=0;i<8;i++){
-    const buttress=group(root);
-    buttress.rotation.y=i*Math.PI/4;
-    box(buttress,i%2?accent:slate,0,.415,.399,i%2 ? .2 : .119,.389,.093);
-    jewel(buttress,gold,0,.44,.455,.05,.092,.032);
-    box(buttress,slate,0,.758,.436,.125,.12,.054);
-    box(buttress,trim,0,.84,.38,.17,.15,.11);
+function beam(parent,color,start,end,radius){
+  const a=new T.Vector3(...start),b=new T.Vector3(...end);
+  const center=a.clone().lerp(b,.5);
+  const rod=drum(parent,color,center.x,center.y,center.z,radius,a.distanceTo(b));
+  rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());
+  return rod;
+}
+
+function ballista(head,gun){
+  const strings=[];
+  // Twin oak runners, a recessed bolt track and a pinned rear winch.
+  box(head,iron,0,.02,0,1.14,.105,.135);
+  part(head,bow,oak,0,0,0,1,1,1);
+  part(head,bow,walnut,-.033,-.045,0,.96,.6,.97);
+  for(const side of [-1,1]){
+    box(head,oak,-.015,.036,side*.095,1.15,.15,.094);
+    box(head,walnut,-.08,-.038,side*.145,.71,.102,.043);
+    for(const x of [-.51,-.26,.318,.486]){
+      box(head,iron,x,.04,side*.097,.058,.165,.106);
+      drum(head,brass,x,.129,side*.097,.023,.018);
+    }
+    for(const t of [.28,.61,.91]){
+      const x=.33-.62*t*t+.22*t**6;
+      const cuff=box(head,brass,x,.074,side*t*.74,.169-.086*t*t,.168-.08*t*t,.046);
+      cuff.rotation.y=side*Math.atan((-1.24*t+1.32*t**5)/.74);
+      gem(head,gold,x,.165-.044*t*t,side*t*.74,.017);
+    }
+    strings.push(beam(head,trim,[-.07,.125,side*.74],[-.426,.14,0],.013));
+    drum(head,brass,-.07,.08,side*.74,.044,.132);
+    beam(head,iron,[-.41,-.025,side*.17],[-.41,-.025,side*.236],.124);
+    const gear=group(head,-.41,-.025,side*.247);
+    for(let i=0;i<6;i++)box(gear,brass,0,0,0,.29,.036,.04).rotation.z=i*Math.PI/6;
+    ring(gear,gold,0,0,0,.105);
+    gem(gear,iron,0,0,0,.068,.068,.053);
+    beam(gear,oak,[.085,0,0],[.085,0,side*.104],.022);
+    box(gun,0xa93318,-.32,.154,side*.041,.153,.026,.064).rotation.y=side*.31;
   }
-  drum(root,slate,0,.71,0,.47,.12);
-  drum(root,trim,0,.79,0,.45,.08);
-  drum(root,gold,0,.86,0,.29,.07);
+  // The string snaps forward on release, then the winch draws it back.
+  head.userData.strings=strings;
+  beam(gun,oak,[-.43,.154,0],[.658,.154,0],.031);
+  beam(gun,brass,[.55,.154,0],[.62,.154,0],.046);
+  part(gun,arrowhead,iron,.695,.154,0,.173,.049,.107);
+  part(gun,arrowhead,0xacb6ba,.702,.172,0,.165,.038,.049);
+}
+
+function turret(root,type){
+  const cannon=type==='cannon';
+  drum(root,slate,0,.065,0,.484,.13);
+  drum(root,stone,0,.333,0,.374,.535);
+  for(const h of [.138,.554]){
+    drum(root,iron,0,h,0,.423,.075);
+    drum(root,brass,0,h+.027,0,.438,.021);
+  }
+  for(let i=0;i<12;i++){
+    const support=group(root);
+    support.rotation.y=i*Math.PI/6;
+    if(i%2){
+      box(support,walnut,0,.346,.391,.099,.51,.113).rotation.x=-.19;
+      for(const y of [.147,.54]){
+        box(support,iron,0,y,.46-y*.19,.126,.087,.135);
+        gem(support,brass,0,y,.529-y*.19,.024);
+      }
+    }else{
+      box(support,cannon?0x912921:blue,0,.366,.383,.205,.307,.025);
+      for(const side of [-1,1])box(support,brass,side*.098,.366,.401,.013,.315,.016);
+      jewel(support,gold,0,.369,.409,.051,.09,.017);
+    }
+    box(support,iron,0,.617,.436,.068,.104,.115);
+    gem(support,gold,0,.619,.498,.023);
+  }
+  drum(root,walnut,0,.618,0,.481,.1);
+  for(let i=-3;i<=3;i++){
+    const z=i*.122;
+    box(root,i%2?oak:walnut,0,.682,z,2*Math.sqrt(.202-z*z),.036,.117);
+  }
+  ring(root,brass,0,.679,0,.464).rotation.x=Math.PI/2;
+  drum(root,iron,0,.729,0,.234,.081);
+  drum(root,brass,0,.771,0,.198,.047);
   batchDetails(root);
-  const head=group(root,0,1,0);
+  const head=group(root,0,.89,0);
+  head.rotation.y=.55;
   root.userData.head=head;
   if(type==='frost'){
-    jewel(head,0x38e5ff,0,.43,0,.27,.61);
+    jewel(head,0x41baff,0,.519,0,.222,.612);
+    jewel(head,0x38e5ff,0,.543,0,.183,.607).rotation.y=.36;
     ring(head,gold,0,.41,0,.39).rotation.x=1.17;
     ring(head,0x38e5ff,0,.39,0,.36).rotation.x=2;
     for(let i=0;i<6;i++)jewel(head,0x38e5ff,Math.cos(i)*.36,.7+.1*Math.sin(i*3),Math.sin(i)*.36,.038,.066);
@@ -253,31 +394,44 @@ function turret(root,type){
       for(let j=0;j<4;j++)box(head,wood,0,.03,sign*.27,.396,.042,.05).rotation.z=j*Math.PI/4;
       drum(head,gold,0,.05,sign*.31,.071,.06).rotation.x=Math.PI/2;
     }
-    gun.rotation.z=.12;
+    gun.rotation.z=.21;
     gem(gun,iron,-.19,.08,0,.19);
-    part(gun,barrel,slate,.205,.08,0,.201,.84,.201).rotation.z=-Math.PI/2;
+    part(gun,barrel,slate,.205,.08,0,.213,.94,.213).rotation.z=-Math.PI/2;
     ring(gun,gold,.19,.08,0,.193).rotation.y=Math.PI/2;
     gem(gun,gold,-.18,.3,0,.052);
-    ring(gun,slate,.625,.08,0,.173).rotation.y=Math.PI/2;
-    for(const x of [-.12,.41,.56])drum(gun,gold,x,.08,0,.19,.06).rotation.z=Math.PI/2;
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5;
+      gem(gun,brass,-.12,.08+.188*Math.cos(a),.188*Math.sin(a),.021);
+    }
+    ring(gun,brass,.675,.08,0,.196).rotation.y=Math.PI/2;
+    for(const x of [-.12,.41,.59])drum(gun,brass,x,.08,0,x===.41 ? .198 : .218,.042).rotation.z=Math.PI/2;
     drum(gun,0x0a101d,.42,.08,0,.125,.03).rotation.z=Math.PI/2;
   }else{
-    box(head,leather,0,-.04,0,.85,.19,.22);
-    part(head,bow,wood,0,0,0,1,1,1);
-    for(const sign of [-1,1]){
-      box(head,slate,-.12,.078,sign*.102,.63,.063,.04);
-      drum(head,gold,-.32,.125,sign*.11,.052,.1);
-      box(head,trim,-.165,.08,sign*.28,.025,.025,.62).rotation.y=sign*.46;
-      gem(head,gold,0,.08,sign*.57,.07);
-    }
-    box(gun,gold,.09,.13,0,1.1,.06,.06);
-    cone(gun,iron,.63,.13,0,.112,.29).rotation.z=-Math.PI/2;
+    ballista(head,gun);
   }
+  // Keep recoil independent of the rotating carriage during instancing.
+  const strings=head.userData.strings||[];
+  for(const string of strings)string.removeFromParent();
+  gun.removeFromParent();
+  batchDetails(head);
+  batchDetails(gun);
+  head.add(gun,...strings);
 }
+export function drawBow(head,elapsed,reload){
+  const pull=elapsed<.5?1-2*elapsed:Math.min(1,(elapsed-.5)/(reload-1));
+  const dx=.192-.618*pull+.07;
+  head.userData.strings.forEach((string,i)=>{
+    const z=i ? .74 : -.74;
+    string.position.set(-.07+dx/2,.139,z/2);
+    string.rotation.set(Math.PI/2,0,Math.atan2(dx*Math.sign(z),.74));
+    string.scale.y=Math.hypot(dx,z);
+  });
+}
+
 export function building(type){
   const root=group();
   if(type==='mine'){
-    for(let i=0;i<9;i++)crown(root,i%2?slate:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32,.35,.32);
+    for(let i=0;i<9;i++)crown(root,i%2?0x524c53:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32,.35,.32);
     box(root,iron,0,.3,.37,.44,.53,.16);
     for(const sign of [-1,1])box(root,wood,sign*.25,.28,.45,.1,.56,.12);
     box(root,wood,0,.59,.45,.68,.13,.12);
@@ -288,6 +442,13 @@ export function building(type){
       gem(root,0xffdc7a,sign*.265,.4,.54,.05,.085);
     }
     for(let i=0;i<3;i++)box(root,wood,0,.025,.52+i*.14,.39,.043,.069);
+    const cart=group(root,0,.157,.669);
+    box(cart,walnut,0,0,0,.286,.153,.223);
+    for(const sign of [-1,1]){
+      box(cart,iron,0,sign*.068,0,.301,.026,.246);
+      for(const z of [-.072,.072])drum(cart,iron,sign*.143,-.077,z,.051,.034).rotation.z=Math.PI/2;
+    }
+    for(let i=0;i<5;i++)chunk(cart,gold,.091*Math.sin(i*2),.097,.062*Math.cos(i*2),.058);
   }else if(type==='forge'){
     box(root,stone,0,.34,0,.82,.68,.79);
     for(const sign of [-1,1]){
@@ -326,20 +487,20 @@ export function character(kind,color,flying,boss){
     });
   }
   if(kind==='wolf'){
-    gem(body,slate,0,.36,0,.25,.25,.5);
-    gem(body,iron,0,.54,.36,.255);
+    gem(body,fur,0,.36,0,.25,.25,.5);
+    gem(body,pelt,0,.54,.36,.255);
     part(body,muzzle,0xc6c2b0,0,.49,.405,.15,.26,.112).rotation.x=Math.PI/2;
-    gem(body,iron,0,.43,-.5,.11,.11,.29).rotation.x=.56;
+    gem(body,pelt,0,.43,-.5,.11,.11,.29).rotation.x=.56;
     gem(body,0xc6c2b0,0,.43,.39,.19,.17,.22);
     gem(body,iron,0,.512,.658,.09,.072,.056);
     for(let i=0;i<6;i++)cone(body,0x52617a,0,.67-i*.024,.17-i*.106,.121,.23).rotation.x=-.82;
     for(const sign of [-1,1]){
       cone(body,trim,sign*.078,.425,.624,.026,.125).rotation.x=Math.PI;
-      cone(body,slate,sign*.14,.77,.33,.1,.23);
+      cone(body,fur,sign*.14,.77,.33,.1,.23);
       gem(body,gold,sign*.105,.58,.56,.04);
       for(const z of [-.25,.25]){
         const leg=group(body,sign*.135,.33,z);
-        part(leg,boot,iron,0,-.33,0,.072,.33,.084);
+        part(leg,boot,pelt,0,-.33,0,.072,.33,.084);
         legs.push(leg);
       }
     }

@@ -2,22 +2,66 @@ import {routes} from './keep-routes.js';
 import {width,height,cx,cy,gates,plans,ground,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats} from '../public/keep/rules.js';
 
 export function newGame(){
-  return {mapVersion:2,speed:1,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion:3,speed:1,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
 }
 
 export function expandMap(game){
   game.speed??=1;
-  if(game.mapVersion)return;
+  if(game.mapVersion>=3)return;
+  const oldWidth=game.mapVersion===2?111:39;
+  const dx=cx-Math.floor(oldWidth/2),dy=cy-(game.mapVersion===2?49:13);
+  const shift=p=>{p.x+=dx;p.y+=dy;};
   for(const item of [...game.builders,...game.buildings,...game.enemies,...game.shots]){
-    item.x+=cx-19;
-    item.y+=cy-13;
-    if(item.to){
-      item.to.x+=cx-19;
-      item.to.y+=cy-13;
-    }
-    if(item.job!=null)item.job=key(item.job%39+cx-19,Math.floor(item.job/39)+cy-13);
+    shift(item);
+    if(item.to)shift(item.to);
+    if(item.origin)shift(item.origin);
+    if(item.job!=null)item.job=key(item.job%oldWidth+dx,Math.floor(item.job/oldWidth)+dy);
   }
-  game.mapVersion=2;
+  // Keep existing defenses in place wherever possible. New bridges and bends
+  // can cover a former build site or strand a walking unit mid-wave.
+  const occupied=new Set(game.buildings.map(b=>key(b.x,b.y)));
+  function nearest(p,valid){
+    let best,minimum=Infinity;
+    const ox=Math.round(p.x),oy=Math.round(p.y);
+    for(let r=0;r<=Math.max(width,height)&&r<=minimum+.5;r++){
+      for(let i=-r;i<=r;i++){
+        for(const [x,y] of [[ox+i,oy-r],[ox+i,oy+r],[ox-r,oy+i],[ox+r,oy+i]]){
+          if(x<0||x>=width||y<0||y>=height)continue;
+          const d=Math.hypot(x-p.x,y-p.y);
+          if(d<minimum&&valid(x,y)){
+            minimum=d;
+            best={x,y};
+          }
+        }
+      }
+    }
+    return best;
+  }
+  const placed=[];
+  const accessible=field=>gates.every(([x,y])=>field.waypoint({x,y}));
+  let field=routes(game.buildings.filter(b=>terrain(b.x,b.y)==='road'));
+  const reroute=!accessible(field);
+  if(reroute)field=routes([]);
+  for(const b of game.buildings){
+    const origin=key(b.x,b.y);
+    const next=reroute&&terrain(b.x,b.y)==='road'?routes([...placed,b]):field;
+    if(!ground(b.x,b.y)||(next!==field&&!accessible(next))){
+      const site=nearest(b,(x,y)=>terrain(x,y)==='grass'&&!occupied.has(key(x,y)));
+      occupied.add(key(site.x,site.y));
+      for(const builder of game.builders)if(builder.job===origin){
+        builder.job=key(site.x,site.y);
+        builder.to={...site};
+      }
+      Object.assign(b,site);
+    }else field=next;
+    placed.push(b);
+  }
+  for(const enemy of game.enemies){
+    if(enemy.flying||field.waypoint(enemy))continue;
+    Object.assign(enemy,nearest(enemy,(x,y)=>terrain(x,y)==='road'&&field.waypoint({x,y})));
+    delete enemy.to;
+  }
+  game.mapVersion=3;
 }
 
 function requireMove(condition,message){

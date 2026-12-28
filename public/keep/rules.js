@@ -1,5 +1,5 @@
-export const width=111, height=99, cx=55, cy=49;
-export const gates=[[0,cy-5],[width-1,cy+5],[cx+5,0],[cx-5,height-1]];
+export const width=139, height=131, cx=69, cy=65;
+export const gates=[[0,cy-6],[width-1,cy+6],[cx+6,0],[cx-6,height-1]];
 export const plans={
   bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:90,range:4,power:26,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
@@ -41,29 +41,31 @@ export function enemyStats(enemy){
   };
 }
 export const builderStats={health:100,attackDamage:0,speed:.52,armor:0,magicResistance:0};
-// The original 39 by 27 valley fits inside the straight approaches.
+// Stamp an even-width brush in local lane coordinates, rotating it for each gate.
 const tiles=Array(width*height).fill('grass');
+const plazaRadius=11;
 for(const side of [-1,1]){
   for(const vertical of [false,true]){
     const end=vertical?cy:cx;
-    const first=vertical?18:24;
-    const points=[[0,0],[first,0],[first,10],[first+10,10],[first+10,-9],
-      [end-10,-9],[end-10,5],[end,5]];
+    const first=vertical?25:27,second=first+16,last=end-11;
+    const points=[[0,0],[first,0],[first,14],[second,14],[second,-14],
+      [last,-14],[last,6],[end,6]];
     for(let i=1;i<points.length;i++){
       const [a,b]=points[i-1], [u,v]=points[i];
-      for(let d=Math.min(a,u)-3;d<=Math.max(a,u)+3;d++){
-        for(let offset=Math.min(b,v)-3;offset<=Math.max(b,v)+3;offset++){
+      for(let d=a-4;d<=Math.min(end,u+5);d++){
+        for(let offset=Math.min(b,v)-4;offset<=Math.max(b,v)+5;offset++){
           const x=cx+side*(vertical?-offset:d),y=cy+side*(vertical?d:offset);
-          if(x<0||y<0||x>=width||y>=height)continue;
-          const inner=vertical?d>=7&&d<=9:d>=10&&d<=13;
-          const bridge=d>=first+8&&d<=first+12&&Math.abs(offset)<=3;
+          const inner=d>plazaRadius&&d<=plazaRadius+3;
+          const bridge=d>=second-4&&d<=second+5&&offset>=-2&&offset<=2;
           tiles[key(x,y)]=inner||bridge?'stone':'road';
         }
       }
     }
   }
 }
-for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++)tiles[key(x,y)]='road';
+for(let y=cy-plazaRadius;y<=cy+plazaRadius;y++){
+  for(let x=cx-plazaRadius;x<=cx+plazaRadius;x++)tiles[key(x,y)]='road';
+}
 for(const [x,y] of gates)tiles[key(x,y)]='gate';
 for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++)tiles[key(x,y)]='keep';
 export function terrain(x,y){

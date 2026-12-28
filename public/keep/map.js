@@ -1,16 +1,18 @@
 import * as T from './three/three.module.js';
 import {width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
-import {castle,building,character,walk,group,gem,box} from './models.js';
+import {castle,building,drawBow,character,walk,group,gem,box} from './models.js';
 import {landscape,elevation} from './land.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
 const mini=document.querySelector('#mini').getContext('2d');
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,160);
-const sun=new T.DirectionalLight(0xffecd0,2.74);
-const sky=new T.HemisphereLight(0xe8f4ff,0xc7adba,1.38);
-const view={x:cx,y:cy,zoom:1};
-const angle=Math.PI*.31,sin=Math.sin(angle),cos=Math.cos(angle);
+const sun=new T.DirectionalLight(0xffe2b7,2.68);
+const sky=new T.HemisphereLight(0xd4e2ff,0xdeb897,1.51);
+// Show the wider approaches on desktop while keeping touch targets large on phones.
+const initialView=()=>({x:cx,y:cy,zoom:window.innerWidth>=900 ? .57 : 1});
+const view=initialView();
+const angle=Math.PI*.255,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const icons=new Map(),objects=new Map();
 const raycaster=new T.Raycaster();
@@ -68,10 +70,10 @@ let scale=50,renderer,updateLand,lastGame;
 let screenWidth=0,screenHeight=0,animationTime=0,lastFrame=0;
 
 export function resetView(){
-  Object.assign(view,{x:cx,y:cy,zoom:1});
+  Object.assign(view,initialView());
 }
 export function zoom(factor,anchor){
-  const next=T.MathUtils.clamp(view.zoom*factor,.56,2.4);
+  const next=T.MathUtils.clamp(view.zoom*factor,.44,2.65);
   if(anchor){
     const rect=canvas.getBoundingClientRect();
     const shift=(1-view.zoom/next)/(baseScale()*view.zoom);
@@ -80,7 +82,7 @@ export function zoom(factor,anchor){
   }
   view.zoom=next;
 }
-const baseScale=()=>Math.max(screenWidth/27,screenHeight/14,26);
+const baseScale=()=>Math.max(screenWidth/21,screenHeight/11,30);
 export function pan(dx,dy){
   const current=baseScale()*view.zoom;
   view.x-=dx/current;
@@ -154,12 +156,12 @@ export function loadArt(){
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   scene.background=new T.Color(0x385c53);
   updateLand=landscape(scene);
-  const keep=groundShadow(castle(),5.9);
+  const keep=groundShadow(castle(),6.3);
   for(const x of [-.57,.57])glow(keep,0xff9629,.92,.9).position.set(x,.9,1.65);
   keep.position.set(cx,0,cy);
   scene.add(keep);
-  overview.width=width;
-  overview.height=height;
+  mini.canvas.width=overview.width=width;
+  mini.canvas.height=overview.height=height;
   const map=overview.getContext('2d');
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     map.fillStyle={grass:'#385936',road:'#d3ac6a',stone:'#b3ada2',keep:'#fff',gate:'#f24'}[terrain(x,y)];
@@ -316,12 +318,16 @@ export function draw(world,selection,pointer,previous,fraction){
     const {head,gun}=model.userData;
     if(head){
       const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
-      const angle=b.angle??0;
+      const angle=b.angle??-.55;
       const turn=(old?.angle??angle)-angle;
       head.rotation.y=b.type==='frost'?time:-angle-Math.atan2(Math.sin(turn),Math.cos(turn))*(1-fraction);
       if(gun){
-        const elapsed=plans[b.type].reload-b.cooldown+fraction;
+        const elapsed=plans[b.type].reload-(b.cooldown??0)+fraction;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
+        if(b.type==='bolt'){
+          drawBow(head,elapsed,plans.bolt.reload);
+          gun.visible=elapsed>=plans.bolt.reload-1;
+        }
         if(model.userData.flash){
           model.userData.flash.position.x=.68;
           model.userData.flash.scale.setScalar(Math.max(0,1.15-elapsed*.72));

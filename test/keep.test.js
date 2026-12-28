@@ -41,18 +41,18 @@ function ticks(game,n){
 test('Wildkeep lanes allow mazes, protect the last route and charge one life per arrival',()=>{
   const game=prepare();
   const build=(x,y)=>command(game,0,{op:'build',type:'mine',x,y});
-  game.gold=1000;
-  assert.throws(()=>build(cx-12,cy),/Stone/);
-  for(let y=cy-3;y<cy+3;y++){
-    build(cx-8,y);
-    ticks(game,30);
+  game.gold=1300;
+  assert.throws(()=>build(cx-13,cy),/Stone/);
+  for(let y=cy-5;y<cy+4;y++){
+    build(cx-17,y);
+    ticks(game,45);
   }
-  assert.throws(()=>build(cx-8,cy+3),/route/);
+  assert.throws(()=>build(cx-17,cy+4),/route/);
   assert.equal(game.gold,400);
   command(game,0,{op:'wave'});
   for(let i=0;i<600&&game.phase==='battle';i++)step(game);
   assert.equal(game.lives,20);
-  assert.equal(game.gold,670);
+  assert.equal(game.gold,775);
   assert.equal(game.phase,'rest');
   ticks(game,180);
   assert.equal(game.wave,2);
@@ -67,7 +67,7 @@ test('Wildkeep builders complete upgrades, towers fire and projectiles kill enem
   const site={x:x+3,y:y-1};
   command(g,0,{op:'build',type:'bolt',...site});
   assert.throws(()=>command(g,0,{op:'move',x:0,y:1}));
-  ticks(g,120);
+  ticks(g,150);
   command(g,0,{op:'upgrade',...site});
   assert.equal(g.buildings[0].level,2);
   assert.equal(towerStats(g.buildings[0],g.buildings).critChance,0);
@@ -78,6 +78,36 @@ test('Wildkeep builders complete upgrades, towers fire and projectiles kill enem
   ticks(g,25);
   assert.ok(g.gold>410-55-39);
   assert.ok(Number.isFinite(g.buildings[0].angle));
+});
+
+test('all four approaches and bends are ten tiles wide around a 23-square plaza',()=>{
+  for(const side of [-1,1])for(const vertical of [false,true]){
+    const at=(d,o)=>terrain(cx+side*(vertical?-o:d),cy+side*(vertical?d:o));
+    const first=vertical?25:27;
+    for(const [d,offset] of [[17,0],[first+8,14],[first+23,-14],[vertical?64:68,6]]){
+      for(let i=-5;i<=6;i++)assert.equal(at(d,offset+i),i===-5||i===6?'grass':'road');
+    }
+    for(let i=-5;i<=6;i++)assert.equal(at(first+16+i,0),i===-5||i===6?'grass':'stone');
+    for(let i=-11;i<=11;i++)assert.equal(at(11,i),'road');
+  }
+});
+
+test('redrawn bridges preserve construction jobs, shots and routes in v2 saves',()=>{
+  const game=prepare();
+  game.mapVersion=2;
+  game.buildings=[{type:'mine',x:42,y:49,ready:false}];
+  game.builders=[{id:0,x:55,y:51,job:49*111+42,to:{x:42,y:49}}];
+  game.enemies=[{x:1,y:44}];
+  game.shots=[{x:45,y:49,origin:{x:42,y:49}}];
+  expandMap(game);
+  const [mine]=game.buildings;
+  assert.equal(terrain(mine.x,mine.y),'grass');
+  assert.equal(game.builders[0].job,key(mine.x,mine.y));
+  assert.deepEqual(game.builders[0].to,{x:mine.x,y:mine.y});
+  assert.deepEqual(game.shots[0].origin,{x:cx-13,y:cy});
+  assert.ok(routes(game.buildings).waypoint(game.enemies[0]));
+  ticks(game,60);
+  assert.ok(mine.ready);
 });
 
 test('every gate has a winding route to the keep',()=>{
