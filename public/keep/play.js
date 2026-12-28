@@ -146,6 +146,7 @@ $('copy').onclick=async()=>{
 };
 $('close').onclick=()=>$('share').close();
 $('begin').onclick=()=>order(world.game.phase==='lost'?'retry':'start');
+$('speed').onclick=()=>order('speed');
 $('start').onclick=()=>order('wave');
 $('plus').onclick=()=>zoom(1.35);
 $('minus').onclick=()=>zoom(1/1.35);
@@ -256,8 +257,13 @@ socket.on('world',message=>{
   const nextWave=g.phase==='prepare'||g.phase==='rest';
   const wave=nextWave?waveRules(g.wave+1):g.lineup;
   $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(wave?' · '+wave.tags.join(' / '):'');
+  const speed=$('speed');
+  speed.hidden=['lobby','lost'].includes(g.phase);
+  speed.textContent='▶▶ '+g.speed+'×';
+  speed.title='World speed '+g.speed+'×. Switch everyone to '+(g.speed%3+1)+'×';
+  speed.setAttribute('aria-label',speed.title);
   $('start').hidden=!['prepare','rest'].includes(g.phase);
-  $('start').textContent=g.phase==='rest'?'Next · '+Math.ceil(g.wait/10)+'s':'Start wave';
+  $('start').textContent=g.phase==='rest'?'Next · '+Math.ceil(g.wait/(10*g.speed))+'s':'Start wave';
   $('lobby').hidden=!['lobby','lost'].includes(g.phase);
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
   $('roster').textContent=g.builders.map(b=>b.name+(online.includes(b.id)?'':' (away)')).join(' · ');

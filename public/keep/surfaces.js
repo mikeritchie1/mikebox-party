@@ -43,47 +43,76 @@ export const shingles=texture(512,(ctx,size)=>{
   for(let row=0;row<6;row++){
     for(let col=-1;col<24;col++){
       const x=(col+(row%2)*.5)*size/24,y=row*size/6;
-      const v=214+Math.floor(random()*42);
-      ctx.fillStyle='rgb('+v+','+v+',255)';
+      const v=176+Math.floor(random()*79);
+      ctx.fillStyle='rgb('+v+','+v+','+Math.min(255,v+26)+')';
       ctx.beginPath();
       ctx.roundRect(x+1,y+3,20.4,size/6-3,5);
       ctx.fill();
-      ctx.fillStyle='#ffffff5c';
+      const shade=ctx.createLinearGradient(0,y,0,y+size/6);
+      shade.addColorStop(0,'#10163288');
+      shade.addColorStop(1,'#ffffff12');
+      ctx.fillStyle=shade;
+      ctx.fill();
+      ctx.fillStyle='#ffffff85';
       ctx.fillRect(x+1,y+size/6-8,20,6);
     }
   }
 });
 
-export const masonry=texture(512,(ctx,size)=>{
-  ctx.fillStyle='#786962';
+const loader=new T.TextureLoader();
+const [grass,path,leaves,stone]=await Promise.all(['grass','path','leaves','stone'].map(async name=>{
+  const map=await loader.loadAsync(new URL(name+'.webp',import.meta.url).href);
+  map.colorSpace=T.SRGBColorSpace;
+  map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+  map.anisotropy=4;
+  return map;
+}));
+export const masonry=stone;
+export const towerStone=stone.clone();
+towerStone.repeat.set(3,1);
+export const timber=texture(256,(ctx,size)=>{
+  ctx.fillStyle='#ffefda';
   ctx.fillRect(0,0,size,size);
-  for(let row=0;row<7;row++)for(let col=-1;col<9;col++){
-    const x=col*64+(row%2)*32,y=row*size/7;
-    const v=210+Math.floor(random()*42);
-    ctx.fillStyle='rgb('+v+','+v+','+(v-5)+')';
+  for(let i=0;i<130;i++){
+    const x=random()*size,offset=random()*15;
+    ctx.strokeStyle=i%3?'#622c132e':'#ffffff99';
+    ctx.lineWidth=random()*4;
     ctx.beginPath();
-    ctx.roundRect(x+1,y+2,62,69,6);
-    ctx.fill();
-    ctx.fillStyle='#fff6';
-    ctx.fillRect(x+6,y+3,52,4);
-    ctx.fillStyle='#51352240';
-    ctx.fillRect(x+6,y+64,52,6);
+    ctx.moveTo(x,0);
+    ctx.bezierCurveTo(x-offset,90,x+offset,160,x,size);
+    ctx.stroke();
   }
 });
+export const patina=texture(256,(ctx,size)=>{
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,size,size);
+  ctx.globalAlpha=.35;
+  ctx.drawImage(grain.image,0,0,size,size);
+});
 
-export function terrainMaterial(){
+export function terrainMaterial(surface){
+  const foliage=surface==='leaves';
+  const paint={grass,path,leaves,stone}[surface]||patina;
   const material=new T.MeshStandardMaterial({roughness:1});
+  material.customProgramCacheKey=()=>surface;
   material.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:grain};
+    shader.uniforms.paint={value:paint};
     shader.vertexShader='varying vec3 vLand;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvLand=(instanceMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 vLand; uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='varying vec3 vLand; uniform sampler2D grain,paint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 uvLand = vLand.xz + vec2(.38,.62)*vLand.y;
       float noise = texture2D(grain,uvLand*.087).r;
-      float detail = texture2D(grain,uvLand*.42).r;
-      diffuseColor.rgb *= .49 + noise * 1.02 + detail * .65;
-      diffuseColor.rgb *= mix(vec3(.72,.83,.90),vec3(1.13,1.06,.92),smoothstep(.20,.55,noise));
+      vec2 warp = texture2D(grain,uvLand*.25).rg - .35;
+      vec3 brush = texture2D(paint,uvLand * ${foliage?'.68':'.28'} + warp*.27).rgb;
+      ${foliage?
+        'diffuseColor.rgb *= .42 + 1.85*brush.g;':
+        surface==='grass'||surface==='path'?
+        'diffuseColor.rgb = mix(diffuseColor.rgb,brush,.72);':
+        'diffuseColor.rgb *= .45 + brush;'}
+      diffuseColor.rgb *= .69 + noise * .96;
+      diffuseColor.rgb *= mix(vec3(.70,.86,1.),vec3(1.12,1.04,.92),smoothstep(.18,.56,noise));
     `);
   };
   return material;

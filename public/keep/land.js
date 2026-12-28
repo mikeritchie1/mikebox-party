@@ -1,7 +1,7 @@
 import * as T from './three/three.module.js';
-import {width,height,terrain,key,gates} from './rules.js';
+import {width,height,cx,cy,terrain,key,gates} from './rules.js';
 import {terrainMaterial} from './surfaces.js';
-import {group,box,gem,drum,cone,tile,chunk,branch,crown} from './models.js';
+import {group,box,gem,drum,cone,tile,chunk,branch,crown,surfaceOf} from './models.js';
 
 export const elevation=(x,y)=>terrain(Math.round(x),Math.round(y))==='grass' ? .43 : 0;
 const grass=[0x79ae39,0x7eb03b,0x7aac3b,0x7dac39];
@@ -10,7 +10,7 @@ const leaves=[0x124538,0x1c6748,0x419346,0x8cbd37];
 const stone=[0x998e82,0xaaa18e,0xb2a897,0x938d85];
 
 function tree(root,random){
-  const h=.8+random()*.47;
+  const h=.74+random()*.57;
   root.scale.setScalar(h);
   drum(root,0x714225,0,.47,0,.127,.94);
   if(random()<.54){
@@ -33,9 +33,9 @@ function tree(root,random){
       const r=.55-i*.026;
       const canopy=crown(root,palette[Math.floor(i/5)],Math.sin(i*2.4)*r,1.1+i*.068,Math.cos(i*2.4)*r,.41+random()*.12,.43,.46);
       canopy.rotation.y=i;
-      for(let j=0;j<3;j++){
-        chunk(root,palette[Math.min(2,Math.floor(i/5)+1)],canopy.position.x+Math.sin(j*2)*.29,
-          canopy.position.y+.25,canopy.position.z+Math.cos(j*2)*.29,.18,.115,.18);
+      for(let j=0;j<2;j++){
+        crown(root,palette[Math.min(2,Math.floor(i/5)+1)],canopy.position.x+Math.sin(j*2)*.29,
+          canopy.position.y+.25,canopy.position.z+Math.cos(j*2)*.29,.235,.17,.22);
       }
     }
   }
@@ -83,7 +83,7 @@ export function landscape(scene){
     const type=terrain(x,y);
     if(type==='grass'){
       tile(root,0x78694f,0,.115,0,1,.45,1);
-      tile(root,pick(grass),0,.366,0,1,.128,1);
+      tile(root,pick(grass),0,.366,0,1,.128,1,'grass');
       const plants=group(null,x,.43,y);
       const border=x<0||y<0||x>=width||y>=height;
       const banks=[[-1,0],[1,0],[0,-1],[0,1]].filter(([dx,dy])=>!elevation(x+dx,y+dy));
@@ -117,7 +117,7 @@ export function landscape(scene){
         box(root,pick(stone),dx,-.05,dz,.48,.1,.48);
       }
     }else{
-      tile(root,pick(earth),0,-.1,0,1,.2,1);
+      tile(root,pick(earth),0,-.1,0,1,.2,1,'path');
       for(let i=0;i<3;i++){
         const size=.022+random()*.06;
         chunk(root,pick([0xc38b52,0xf0cf95,0xb88959]),random()-.5,0,random()-.5,size,.018,size*.7);
@@ -125,9 +125,28 @@ export function landscape(scene){
     }
     collect(root);
   }
-  const material=terrainMaterial();
+  // Flush, weathered paving around the central keep. Leave the playable grid untouched.
+  const courtyard=group(null,cx,0,cy);
+  for(let row=0;row<3;row++){
+    const count=32+row*6;
+    for(let i=0;i<count;i++){
+      const arc=group(courtyard);
+      arc.rotation.y=(i+(row%2)*.5)*Math.PI*2/count;
+      const radius=1.91+row*.345;
+      const tint=row===2?0xc39761:pick([0xb89a74,0xbfa47f,0xcdae86]);
+      box(arc,tint,0,-.013,radius,.35,.068,.332);
+      if(row===2&&i%11===0){
+        box(arc,0x8f663e,0,.024,radius,.23,.026,.23).rotation.y=Math.PI/4;
+        box(arc,0xffdb7c,0,.038,radius,.14,.024,.14).rotation.y=Math.PI/4;
+      }
+    }
+  }
+  collect(courtyard);
+  const materials=new Map();
   for(const batches of chunks.values())for(const [geometry,batch] of batches){
-    const mesh=new T.InstancedMesh(geometry,material,batch.length);
+    const surface=surfaceOf(geometry);
+    if(!materials.has(surface))materials.set(surface,terrainMaterial(surface));
+    const mesh=new T.InstancedMesh(geometry,materials.get(surface),batch.length);
     batch.mesh=mesh;
     batch.forEach(({matrix,color},index)=>{
       mesh.setMatrixAt(index,matrix);
@@ -144,6 +163,10 @@ export function landscape(scene){
       const post=group(root);
       post.rotation.y=i*Math.PI/4;
       const tall=i%2===0;
+      for(const side of [-1,1]){
+        const rune=box(post,0xff8124,side*.105,.094,.71,.048,.025,.36);
+        rune.rotation.y=side*.52;
+      }
       box(post,0x30263e,0,.2,1.12,.79,.4,.48);
       box(post,0x57334c,0,.43,1.12,.66,.15,.4);
       box(post,0xf07e37,0,.5,1.12,.53,.04,.35);

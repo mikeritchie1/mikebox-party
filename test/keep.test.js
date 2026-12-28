@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
-import {newGame,command,step,expandMap} from '../games/keep.js';
+import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
 import {cx,cy,gates,key,terrain,waveRules,towerStats} from '../public/keep/rules.js';
 
@@ -16,6 +16,24 @@ function prepare(){
   command(game,0,{op:'start'});
   return game;
 }
+test('World speed cycles and advances identical full ticks at each speed',()=>{
+  const game=prepare(), reference=prepare();
+  for(const g of [game,reference]){
+    command(g,0,{op:'move',x:cx+10,y:cy});
+    command(g,0,{op:'wave'});
+  }
+  for(const speed of [1,2,3,1]){
+    assert.equal(game.speed,speed);
+    for(let i=0;i<12;i++)advanceFrame(game);
+    ticks(reference,12*speed);
+    assert.deepEqual({...game,speed:1},reference);
+    command(game,0,{op:'speed',speed:99});
+  }
+  delete game.speed;
+  expandMap(game);
+  assert.equal(game.speed,1);
+});
+
 function ticks(game,n){
   for(let i=0;i<n;i++)step(game);
 }
@@ -178,6 +196,9 @@ test('Wildkeep freezes the last session and restores it to a teammate after a re
   const {id}=await host.emitWithAck('order',{op:'create',player:'Sam',name:'Woodland'});
   await host.emitWithAck('order',{op:'start',world:id});
   await guest.emitWithAck('order',{op:'join',id,player:'Ash'});
+  const speedUpdate=once(host,'world');
+  await guest.emitWithAck('order',{op:'speed',world:id});
+  assert.equal((await speedUpdate)[0].game.speed,2);
   await host.emitWithAck('order',{op:'leave'});
   await guest.emitWithAck('order',{op:'wave',world:id});
   const [snapshot]=await once(guest,'world');

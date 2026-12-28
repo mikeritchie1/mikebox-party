@@ -1,8 +1,9 @@
 import * as T from './three/three.module.js';
 
-import {masonry,shingles} from './surfaces.js';
+import {masonry,towerStone,shingles,patina,timber} from './surfaces.js';
 
 const block=new T.BoxGeometry();
+const turf=block.clone(),road=block.clone();
 const cube=new T.BoxGeometry(1,1,1,3,3,3);
 const vertex=new T.Vector3(),core=new T.Vector3();
 for(let i=0;i<cube.attributes.position.count;i++){
@@ -15,7 +16,13 @@ for(let i=0;i<cube.attributes.position.count;i++){
 }
 const roof=new T.LatheGeometry([[0,0],[1,0],[1,.07],[.83,.18],[.46,.52],[.16,1],[0,1]].map(p=>new T.Vector2(...p)),32);
 const hoop=new T.TorusGeometry(1,.073,6,32);
-const crystal=new T.OctahedronGeometry(1);
+const crystal=turned([[0,-1],[.85,-.48],[1,.3],[0,1]],7);
+const bow=new T.TubeGeometry(new T.CatmullRomCurve3(
+  Array.from({length:11},(_,i)=>{
+    const t=i/5-1;
+    return new T.Vector3(.31-.33*t*t,.08,.57*t);
+  })),24,.062,8);
+const feather=turned([[0,0],[.88,.22],[1,.48],[.75,.78],[0,1]],10);
 const rock=new T.IcosahedronGeometry(1,0);
 const leafCluster=new T.IcosahedronGeometry(1,1);
 for(let i=0;i<leafCluster.attributes.position.count;i++){
@@ -25,7 +32,37 @@ for(let i=0;i<leafCluster.attributes.position.count;i++){
   vertex.multiplyScalar(bulge);
   position.setXYZ(i,vertex.x,vertex.y,vertex.z);
 }
-const bough=new T.ConeGeometry(1,1,9,3);
+function turned(points,sides=24){
+  return new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),sides);
+}
+const bough=turned([[0,-.48],[.96,-.43],[.74,-.27],[.43,.01],[.19,.33],[0,.57]],14);
+const bodice=turned([[0,0],[.85,0],[1,.06],[.8,.32],[.96,.65],[1,.8],[.78,.92],[.42,1],[0,1]]);
+const boot=turned([[0,0],[.93,0],[1,.16],[.82,.48],[.76,.85],[.91,.88],[.91,1],[0,1]],12);
+const muzzle=turned([[0,0],[.8,.02],[1,.2],[.86,.6],[.59,.94],[.42,1],[0,1]]);
+const horn=turned([[0,0],[1,0],[.91,.24],[.7,.52],[.42,.78],[0,1]],12);
+const barrel=turned([[0,-.5],[.78,-.48],[1,-.39],[1,-.28],[.8,.3],[.96,.39],[.96,.5],[.58,.5],[.55,.17],[0,.17]]);
+const mantle=new T.PlaneGeometry(1,1,16,8);
+const flag=mantle.clone();
+for(const shape of [horn,mantle,flag]){
+  const p=shape.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    if(shape===horn)p.setXYZ(i,x+y*y*.98,y,z);
+    if(shape===mantle)p.setXYZ(i,x*(1-y*.38),y,.08*Math.cos(22*x)-.34*y*y);
+    if(shape===flag){
+      const t=x+.5;
+      p.setXYZ(i,t,y*(1-.6*t)+.11*Math.sin(6*t),.12*Math.sin(7*t));
+    }
+  }
+  shape.computeVertexNormals();
+}
+export function surfaceOf(geometry){
+  if(geometry===turf)return 'grass';
+  if(geometry===road)return 'path';
+  if(geometry===leafCluster||geometry===bough)return 'leaves';
+  if(geometry===rock||geometry===cube)return 'stone';
+  return 'detail';
+}
 for(let i=0;i<bough.attributes.position.count;i++){
   const attr=bough.attributes.position;
   const t=Math.atan2(attr.getX(i),attr.getZ(i));
@@ -35,7 +72,7 @@ for(let i=0;i<bough.attributes.position.count;i++){
 bough.computeVertexNormals();
 const pillar=new T.CylinderGeometry(1,1,1,24);
 const point=new T.ConeGeometry(1,1,16);
-const round=new T.SphereGeometry(1,12,8);
+const round=new T.SphereGeometry(1,18,12);
 const materials=new Map();
 const slate=0x33415b,stone=0xd0c2ac,trim=0xffe4b4,blue=0x1f58bf,gold=0xffbd45;
 const wood=0x804023,iron=0x21283a,leather=0x552b23;
@@ -47,16 +84,18 @@ export function group(parent,x=0,y=0,z=0){
   return node;
 }
 function part(parent,geometry,color,x,y,z,w,h,d){
-  const id=geometry===roof?'roof'+color:color;
+  const cloth=geometry===mantle||geometry===flag;
+  const map=geometry===roof||[0xbd3e21,0xe45828].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
+    color===wood||color===leather?timber:geometry===rock||geometry===leafCluster?masonry:patina;
+  const id=map.id+'-'+color+'-'+cloth;
   if(!materials.has(id)){
     const metal=[gold,iron,slate].includes(color);
     const material=new T.MeshStandardMaterial({color,roughness:metal ? .32 : .82,metalness:metal ? .32 : 0});
-    if(geometry===roof)material.map=shingles;
-    if(color===stone){
-      material.map=masonry;
-      material.bumpMap=masonry;
-      material.bumpScale=.06;
-    }
+    material.map=material.bumpMap=map;
+    material.bumpScale=map===patina ? .013 : .042;
+    if(cloth)material.side=T.DoubleSide;
+    if(map===masonry||map===towerStone)material.color.multiplyScalar(1.38);
+    else material.color.multiplyScalar(1.18);
     if([0x38e5ff,0xff8124,0xffdc7a].includes(color)){
       material.emissive.setHex(color);
       material.emissiveIntensity=.65;
@@ -70,7 +109,7 @@ function part(parent,geometry,color,x,y,z,w,h,d){
   parent.add(mesh);
   return mesh;
 }
-export const tile=(p,c,x,y,z,w,h,d)=>part(p,block,c,x,y,z,w,h,d);
+export const tile=(p,c,x,y,z,w,h,d,surface)=>part(p,surface==='grass'?turf:surface==='path'?road:block,c,x,y,z,w,h,d);
 export const branch=(p,c,x,y,z,r,h)=>part(p,bough,c,x,y,z,r,h,r);
 export const chunk=(p,c,x,y,z,w,h=w,d=w)=>part(p,rock,c,x,y,z,w,h,d);
 export const crown=(p,c,x,y,z,w,h,d)=>part(p,leafCluster,c,x,y,z,w,h,d);
@@ -140,6 +179,7 @@ export function castle(){
   box(root,slate,0,.1,0,3.22,.2,3.22);
   box(root,stone,0,.68,0,2.68,1.16,2.68);
   box(root,0x615750,0,1.27,0,2.6,.05,2.6);
+  ring(root,gold,0,1.285,0,.762).rotation.x=Math.PI/2;
   for(let side=0;side<4;side++){
     const wall=group(root);
     wall.rotation.y=side*Math.PI/2;
@@ -165,10 +205,9 @@ export function castle(){
   }
   spire(root,0,0,2.34,.71);
   drum(root,gold,0,4.35,0,.027,.96);
-  for(let i=0;i<12;i++){
-    const fold=Math.sin(i*.52);
-    box(root,i===4?gold:blue,.04+i*.067,4.57+fold*.046,.09*fold,.078,.43-.012*i,.06);
-  }
+  part(root,flag,blue,0,4.52,0,1.06,.62,1);
+  part(root,flag,gold,0,4.52,.012,1.06,.11,1);
+  jewel(root,gold,0,4.9,0,.066,.13);
   batchDetails(root);
   return root;
 }
@@ -216,20 +255,16 @@ function turret(root,type){
     }
     gun.rotation.z=.12;
     gem(gun,iron,-.19,.08,0,.19);
-    drum(gun,iron,.18,.08,0,.172,.8).rotation.z=Math.PI/2;
-    drum(gun,slate,.03,.08,0,.195,.33).rotation.z=Math.PI/2;
+    part(gun,barrel,slate,.205,.08,0,.201,.84,.201).rotation.z=-Math.PI/2;
     ring(gun,gold,.19,.08,0,.193).rotation.y=Math.PI/2;
     gem(gun,gold,-.18,.3,0,.052);
     ring(gun,slate,.625,.08,0,.173).rotation.y=Math.PI/2;
     for(const x of [-.12,.41,.56])drum(gun,gold,x,.08,0,.19,.06).rotation.z=Math.PI/2;
-    drum(gun,0x0a101d,.6,.08,0,.125,.03).rotation.z=Math.PI/2;
+    drum(gun,0x0a101d,.42,.08,0,.125,.03).rotation.z=Math.PI/2;
   }else{
     box(head,leather,0,-.04,0,.85,.19,.22);
+    part(head,bow,wood,0,0,0,1,1,1);
     for(const sign of [-1,1]){
-      for(let j=0;j<5;j++){
-        const t=(j+.5)/5;
-        box(head,j===4?gold:wood,.31-.33*t*t,.08,sign*.57*t,.087,.135,.17).rotation.y=-sign*Math.atan(1.15*t);
-      }
       box(head,slate,-.12,.078,sign*.102,.63,.063,.04);
       drum(head,gold,-.32,.125,sign*.11,.052,.1);
       box(head,trim,-.165,.08,sign*.28,.025,.025,.62).rotation.y=sign*.46;
@@ -242,7 +277,7 @@ function turret(root,type){
 export function building(type){
   const root=group();
   if(type==='mine'){
-    for(let i=0;i<9;i++)chunk(root,i%2?slate:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32);
+    for(let i=0;i<9;i++)crown(root,i%2?slate:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32,.35,.32);
     box(root,iron,0,.3,.37,.44,.53,.16);
     for(const sign of [-1,1])box(root,wood,sign*.25,.28,.45,.1,.56,.12);
     box(root,wood,0,.59,.45,.68,.13,.12);
@@ -281,15 +316,19 @@ export function character(kind,color,flying,boss){
   if(flying){
     root.userData.wings=[-1,1].map(side=>{
       const wing=group(body,side*.2,.57,-.12);
-      gem(wing,0xa98eef,side*.30,0,-.11,.36,.055,.24).rotation.y=side*.45;
-      gem(wing,0x6b4e9d,side*.51,0,-.25,.19,.038,.115).rotation.y=side*.45;
+      for(let i=0;i<6;i++){
+        const plume=part(wing,feather,i%2?0x9676dd:0xc1a5ff,side*.06,.012*i,.09-i*.05,.089,.69-i*.048,.041);
+        plume.rotation.order='YXZ';
+        plume.rotation.y=side*(.15+i*.154);
+        plume.rotation.z=-side*Math.PI/2;
+      }
       return wing;
     });
   }
   if(kind==='wolf'){
     gem(body,slate,0,.36,0,.25,.25,.5);
     gem(body,iron,0,.54,.36,.255);
-    box(body,stone,0,.48,.55,.22,.14,.2);
+    part(body,muzzle,0xc6c2b0,0,.49,.405,.15,.26,.112).rotation.x=Math.PI/2;
     gem(body,iron,0,.43,-.5,.11,.11,.29).rotation.x=.56;
     gem(body,0xc6c2b0,0,.43,.39,.19,.17,.22);
     gem(body,iron,0,.512,.658,.09,.072,.056);
@@ -300,7 +339,7 @@ export function character(kind,color,flying,boss){
       gem(body,gold,sign*.105,.58,.56,.04);
       for(const z of [-.25,.25]){
         const leg=group(body,sign*.135,.33,z);
-        box(leg,iron,0,-.16,0,.115,.32,.115);
+        part(leg,boot,iron,0,-.33,0,.072,.33,.084);
         legs.push(leg);
       }
     }
@@ -309,15 +348,21 @@ export function character(kind,color,flying,boss){
   const builder=kind==='builder',ogre=kind==='ogre';
   const skin=builder?0xefad69:ogre?0xc9573a:0x78b436;
   const tunic=builder?color:ogre?iron:0x9e3027;
-  gem(body,tunic,0,.44,0,.245,.31,.2);
+  part(body,bodice,tunic,0,.203,0,.258,.475,.207);
   drum(body,leather,0,.38,0,.24,.09);
   box(body,gold,0,.38,.23,.09,.08,.03);
   gem(body,skin,0,.79,0,.25,.26,.235);
   drum(body,gold,0,.314,0,.225,.029);
-  box(body,tunic,0,.454,-.216,.396,.447,.048).rotation.x=-.28;
+  part(body,mantle,ogre?0xb42d20:tunic,0,.409,-.221,.5,.52,.55).rotation.x=-.28;
   gem(body,skin,0,.756,.243,.066,.064,.074);
   if(builder){
     gem(body,color,0,.89,-.045,.3,.28,.28);
+    gem(body,gold,0,1.165,-.045,.046,.029);
+    for(let i=0;i<3;i++){
+      const seam=ring(body,leather,0,.89,-.045,.29);
+      seam.scale.set(.297,.278,.064);
+      seam.rotation.y=i*Math.PI/3;
+    }
     gem(body,wood,0,.69,.12,.215,.15,.156);
     box(body,leather,0,.53,-.232,.32,.34,.16);
     for(const sign of [-1,1]){
@@ -334,7 +379,7 @@ export function character(kind,color,flying,boss){
     gem(body,ogre?slate:0x9f2527,0,.98,-.03,.254,.135,.237);
     for(const sign of [-1,1]){
       cone(body,trim,sign*.128,.684,.217,.039,.176);
-      if(ogre)cone(body,trim,sign*.222,1.05,0,.079,.32).rotation.z=-sign*.57;
+      if(ogre)part(body,horn,trim,sign*.203,.96,0,.096,.322,.096).rotation.y=sign<0?Math.PI:0;
     }
     if(!ogre)cone(body,0xff7043,0,1.17,-.082,.097,.35).rotation.x=-.45;
   }
@@ -346,7 +391,7 @@ export function character(kind,color,flying,boss){
     const leg=group(body,sign*.11,.32,0);
     legs.push(leg);
     box(leg,leather,0,-.14,0,.14,.26,.14);
-    box(leg,iron,0,-.25,.04,.17,.13,.24);
+    part(leg,boot,iron,0,-.32,.035,.098,.185,.135);
     const arm=group(body,sign*.245,.59,0);
     arms.push(arm);
     gem(arm,ogre?slate:tunic,0,0,0,.125);

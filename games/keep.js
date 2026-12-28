@@ -2,10 +2,11 @@ import {routes} from './keep-routes.js';
 import {width,height,cx,cy,gates,plans,ground,terrain,key,distance,upgradeCost,waveRules,towerStats,enemyStats,builderStats} from '../public/keep/rules.js';
 
 export function newGame(){
-  return {mapVersion:2,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+  return {mapVersion:2,speed:1,phase:'lobby',lives:30,gold:410,wave:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
 }
 
 export function expandMap(game){
+  game.speed??=1;
   if(game.mapVersion)return;
   for(const item of [...game.builders,...game.buildings,...game.enemies,...game.shots]){
     item.x+=cx-19;
@@ -70,6 +71,9 @@ export function command(g,id,action){
   requireMove(['prepare','battle','rest'].includes(g.phase),'Start the game first.');
   const {x,y}=action;
   switch(action.op){
+    case 'speed':
+      g.speed=g.speed%3+1;
+      break;
     case 'wave':
       requireMove(g.phase!=='battle','A wave is already running.');
       beginWave(g);
@@ -185,7 +189,11 @@ function fight(g){
   });
 }
 
-// Ten simulation ticks per second. All deadlines use simulation time so empty worlds freeze.
+// Run whole simulation ticks so fast play preserves targeting, collisions and cooldowns.
+export function advanceFrame(game){
+  for(let i=0;i<game.speed;i++)step(game);
+}
+
 export function step(g){
   if(g.phase==='lobby'||g.phase==='lost')return;
   g.tick++;

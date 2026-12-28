@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { newGame, command, step, expandMap } from './keep.js';
+import { newGame, command, advanceFrame, expandMap } from './keep.js';
 import { cx, cy } from '../public/keep/rules.js';
 
 export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves'){
@@ -113,8 +113,9 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
             const game=world.game;
             if(['lobby','lost'].includes(game.phase))return;
             if(game.phase==='prepare'&&!game.builders.some(builder=>builder.to))return;
-            step(game);
-            if(game.tick%50===0||game.phase==='lost')save(session);
+            const previousTick=game.tick;
+            advanceFrame(game);
+            if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||game.phase==='lost')save(session);
             publish(session);
           },100).unref();
           return reply({id:world.id});

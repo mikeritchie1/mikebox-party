@@ -1,0 +1,29 @@
+import {test,expect} from '@playwright/test';
+
+test('Wildkeep models have finite transforms including batched parts and flying enemies',async({page})=>{
+  await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+  await page.goto('/keep/');
+  const invalid=await page.evaluate(async()=>{
+    const {castle,building,character,walk}=await import('./models.js');
+    const {plans}=await import('./rules.js');
+    const models={castle:castle()};
+    for(const type of Object.keys(plans))models[type]=building(type);
+    for(const kind of ['builder','wolf','goblin','ogre']){
+      for(const flying of [false,true]){
+        const unit=character(kind,0x278bea,flying,kind==='ogre');
+        walk(unit,1,true);
+        models[kind+(flying?' flying':'')]=unit;
+      }
+    }
+    const errors=[];
+    for(const [name,model] of Object.entries(models)){
+      model.updateMatrixWorld();
+      model.traverse(part=>{
+        if(!part.matrixWorld.elements.every(Number.isFinite)||
+          (part.isInstancedMesh&&!part.instanceMatrix.array.every(Number.isFinite)))errors.push(name);
+      });
+    }
+    return errors;
+  });
+  expect(invalid).toEqual([]);
+});
