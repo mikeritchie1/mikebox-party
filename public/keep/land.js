@@ -1,13 +1,14 @@
 import * as T from './three/three.module.js';
-import {footprint,width,height,cx,cy,terrain,key,gates} from './rules.js';
+import {footprint,width,height,cx,cy,terrain,elevation,gates} from './rules.js';
 import {terrainMaterial} from './surfaces.js';
-import {group,box,gem,drum,cone,tile,chunk,branch,crown,surfaceOf} from './models.js';
+import {group,box,gem,drum,cone,tile,chunk,branch,crown,surfaceOf,fadedMaterial} from './models.js';
 
-export const elevation=(x,y)=>terrain(Math.round(x),Math.round(y))==='grass' ? .43 : 0;
 const grass=[0x79ae39,0x7eb03b,0x7aac3b,0x7dac39];
 const earth=[0xe6b478,0xe4b274,0xe9b878,0xe4b375];
 const leaves=[0x124538,0x1c6748,0x419346,0x8cbd37];
 const stone=[0x998e82,0xaaa18e,0xb2a897,0x938d85];
+const borderSize=4;
+const sceneryKey=(x,y)=>(y+borderSize)*(width+2*borderSize)+x+borderSize;
 
 function tree(root,random){
   const h=.74+random()*.57;
@@ -58,7 +59,7 @@ function parapet(parent,dx,dy,end){
 
 // Batch scenery by primitive. Each tree is tied to its tile so building there clears it.
 export function landscape(scene){
-  const chunks=new Map(),foliage=new Map();
+  const chunks=new Map(),foliage=new Map(),trees=new Map();
   let seed=991;
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
   const pick=palette=>palette[Math.floor(random()*palette.length)];
@@ -79,13 +80,14 @@ export function landscape(scene){
       batch.push({matrix:mesh.matrixWorld,color:mesh.material.color});
     });
   }
-  for(let y=-4;y<height+4;y++)for(let x=-4;x<width+4;x++){
+  for(let y=-borderSize;y<height+borderSize;y++)for(let x=-borderSize;x<width+borderSize;x++){
     const root=group(null,x,0,y);
     const type=terrain(x,y);
     if(type==='grass'){
       tile(root,0x78694f,0,.115,0,1,.45,1);
       tile(root,pick(grass),0,.366,0,1,.128,1,'grass');
       const plants=group(null,x,.43,y);
+      const tileKey=sceneryKey(x,y);
       const border=x<0||y<0||x>=width||y>=height;
       const banks=[[-1,0],[1,0],[0,-1],[0,1]].filter(([dx,dy])=>!elevation(x+dx,y+dy));
       for(const [dx,dy] of banks){
@@ -100,7 +102,14 @@ export function landscape(scene){
         }
       }
       const forest=Math.sin(x*.51)+Math.cos(y*.49)+Math.sin((x+y)*.22);
-      if(!banks.length&&(border||random()<(forest>.7 ? .42 : .048)))tree(plants,random);
+      if(!banks.length&&(border||random()<(forest>.7 ? .42 : .048))){
+        tree(plants,random);
+        const s=plants.scale.x;
+        trees.set(tileKey,new T.Box3(
+          new T.Vector3(x-.77*s,plants.position.y+.48*s,y-.77*s),
+          new T.Vector3(x+.77*s,plants.position.y+2.76*s,y+.77*s)
+        ));
+      }
       else if(random()<.66){
         for(let i=0;i<4;i++){
           const blade=chunk(plants,i%2?0x569639:0xa9ce47,random()*.42-.2,.09,random()*.34-.15,.04,.09+random()*.1,.03);
@@ -111,7 +120,7 @@ export function landscape(scene){
           for(let i=0;i<4;i++)chunk(plants,bloom,random()*.44-.22,.22+random()*.09,random()*.44-.22,.061);
         }
       }else if(random()<.085)chunk(plants,pick(stone),0,.045,0,.23,.2,.19);
-      collect(plants,border?undefined:key(x,y));
+      collect(plants,!border||trees.has(tileKey)?tileKey:undefined);
     }else if(type==='stone'||type==='keep'){
       tile(root,0x71675c,0,-.12,0,1,.2,1);
       for(const dx of [-.25,.25])for(const dz of [-.25,.25]){
@@ -180,7 +189,10 @@ export function landscape(scene){
     return ring;
   });
   let cleared=new Set();
+  const faded=new Map();
   const hidden=new T.Matrix4().makeScale(0,0,0);
+  const transform=new T.Matrix4();
+  const tint=new T.Color();
   function toggle(tile,hide){
     for(const {batch,index} of foliage.get(tile)||[]){
       if(hide)batch.mesh.setMatrixAt(index,hidden);
@@ -188,13 +200,58 @@ export function landscape(scene){
       batch.mesh.instanceMatrix.needsUpdate=true;
     }
   }
-  return game=>{
-    const occupied=new Set(game.buildings.flatMap(footprint).map(b=>key(b.x,b.y)));
-    for(const builder of game.builders)occupied.add(key(Math.round(builder.x),Math.round(builder.y)));
-    for(const tile of occupied)if(!cleared.has(tile))toggle(tile,true);
-    for(const tile of cleared)if(!occupied.has(tile))toggle(tile,false);
-    cleared=occupied;
-    const open=Math.max(game.wave+(game.phase==='battle'?0:1),...game.waves.map(s=>s.wave));
-    portals.forEach((ring,i)=>ring.material.emissive.setHex(i<open?0xff3311:0x160916));
+  function translucentTree(tile){
+    const batches=new Map();
+    for(const {batch,index} of foliage.get(tile)){
+      if(!batches.has(batch))batches.set(batch,[]);
+      batches.get(batch).push(index);
+    }
+    return [...batches].map(([batch,indices])=>{
+      const {geometry,material}=batch.mesh;
+      const mesh=new T.InstancedMesh(geometry,fadedMaterial(material),indices.length);
+      indices.forEach((index,i)=>{
+        mesh.setMatrixAt(i,transform.fromArray(batch.transforms,index*16));
+        batch.mesh.getColorAt(index,tint);
+        mesh.setColorAt(i,tint);
+      });
+      scene.add(mesh);
+      return mesh;
+    });
+  }
+  return {
+    sync(game){
+      const occupied=new Set(game.buildings.flatMap(footprint).map(p=>sceneryKey(p.x,p.y)));
+      for(const tile of occupied)if(!cleared.has(tile)&&!faded.has(tile))toggle(tile,true);
+      for(const tile of cleared)if(!occupied.has(tile)&&!faded.has(tile))toggle(tile,false);
+      cleared=occupied;
+      const open=Math.max(game.wave+(game.phase==='battle'?0:1),...game.waves.map(s=>s.wave));
+      portals.forEach((ring,i)=>ring.material.emissive.setHex(i<open?0xff3311:0x160916));
+    },
+    fadeTrees(rays){
+      const next=new Set();
+      for(const ray of rays){
+        const x=Math.round(ray.origin.x),y=Math.floor(ray.origin.z);
+        for(let py=y-1;py<=y+4;py++){
+          for(let px=x-1;px<=x+1;px++){
+            const tile=sceneryKey(px,py),bounds=trees.get(tile);
+            if(bounds&&!cleared.has(tile)&&ray.intersectsBox(bounds))next.add(tile);
+          }
+        }
+      }
+      for(const [tile,meshes] of faded){
+        if(next.has(tile))continue;
+        for(const mesh of meshes){
+          scene.remove(mesh);
+          mesh.dispose();
+        }
+        faded.delete(tile);
+        if(!cleared.has(tile))toggle(tile,false);
+      }
+      for(const tile of next){
+        if(faded.has(tile))continue;
+        toggle(tile,true);
+        faded.set(tile,translucentTree(tile));
+      }
+    }
   };
 }

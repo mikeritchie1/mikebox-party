@@ -96,6 +96,19 @@ const pillar=new T.CylinderGeometry(1,1,1,24);
 const point=new T.ConeGeometry(1,1,16);
 const round=new T.SphereGeometry(1,18,12);
 const materials=new Map();
+const fadeMaterials=new WeakMap();
+export function fadedMaterial(material){
+  if(!fadeMaterials.has(material)){
+    const faded=material.clone();
+    faded.onBeforeCompile=material.onBeforeCompile;
+    faded.customProgramCacheKey=material.customProgramCacheKey;
+    faded.transparent=true;
+    faded.depthWrite=false;
+    faded.opacity*=.29;
+    fadeMaterials.set(material,faded);
+  }
+  return fadeMaterials.get(material);
+}
 const slate=0x33415b,stone=0xd0c2ac,trim=0xffe4b4,blue=0x1f58bf,gold=0xffbd45;
 const fur=0x414a5b,pelt=0x282836;
 const oak=0xc58241,walnut=0x96532b,brass=0xd89b4a;

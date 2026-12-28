@@ -1,7 +1,7 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,ground,range,key} from './rules.js';
-import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box} from './models.js';
-import {landscape,elevation} from './land.js';
+import {withinFoundation,buildTicks,footprint,buildable,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,ground,range,key} from './rules.js';
+import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial} from './models.js';
+import {landscape} from './land.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -14,8 +14,26 @@ const initialView=()=>({x:cx,y:cy,zoom:window.innerWidth>=900 ? .57 : 1});
 const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
-const icons=new Map(),objects=new Map();
+const objects=new Map();
 const raycaster=new T.Raycaster();
+let keep,obscured=new Set();
+function fade(model,active){
+  model.traverse(part=>{
+    if(!part.material)return;
+    if(!active){
+      part.material=part.userData.originalMaterial;
+      part.castShadow=part.userData.originalCastShadow;
+      delete part.userData.originalMaterial;
+      delete part.userData.originalCastShadow;
+      return;
+    }
+    const material=part.material;
+    part.userData.originalMaterial=material;
+    part.userData.originalCastShadow=part.castShadow;
+    part.castShadow=false;
+    part.material=fadedMaterial(material);
+  });
+}
 const glowMaterials=new Map();
 function glow(parent,color,size,y){
   if(!glowMaterials.has(color)){
@@ -188,11 +206,15 @@ export function pickTarget(event,game){
   for(const b of game.buildings)models.set(objects.get(b.type+key(b.x,b.y)),{structure:b});
   for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
   for(const builder of game.builders)models.set(objects.get('builder'+builder.id),{builder:builder.id});
-  const hit=raycaster.intersectObjects([...models.keys()].filter(model=>model?.visible))[0];
-  if(!hit)return;
-  let node=hit.object;
-  while(node.parent!==scene)node=node.parent;
-  return models.get(node);
+  const hits=raycaster.intersectObjects([...models.keys()].filter(model=>model?.visible));
+  let fadedTarget;
+  for(const hit of hits){
+    let node=hit.object;
+    while(node.parent!==scene)node=node.parent;
+    if(!obscured.has(node))return models.get(node);
+    fadedTarget??=models.get(node);
+  }
+  return fadedTarget;
 }
 function lighting(){
   scene.add(sun,sky,sun.target);
@@ -206,31 +228,14 @@ function lighting(){
   sun.shadow.bias=-.00025;
   sun.position.set(-8,16,8);
 }
-export function iconFor(type){
-  return icons.get(type);
-}
-function renderIcons(){
-  renderer.setSize(112,112,false);
-  const portrait=new T.OrthographicCamera(-1,1,1,-1,.1,20);
-  portrait.position.set(2,3,4);
-  portrait.lookAt(0,.8,0);
-  for(const type of [...Object.keys(plans),'builder']){
-    const model=type==='builder'?character('builder',palette[0]):building(type);
-    scene.add(model);
-    renderer.render(scene,portrait);
-    icons.set(type,canvas.toDataURL());
-    release(model);
-  }
-}
 export function loadArt(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   lighting();
-  renderIcons();
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   scene.background=new T.Color(0x385c53);
   updateLand=landscape(scene);
-  const keep=groundShadow(castle(),6.3);
+  keep=groundShadow(castle(),6.3);
   for(const x of [-.57,.57])glow(keep,0xff9629,.92,.9).position.set(x,.9,1.65);
   keep.position.set(cx,0,cy);
   scene.add(keep);
@@ -295,15 +300,19 @@ function positionStructure(model,site){
   model.scale.setScalar(towerScale);
   return base;
 }
-function tileOutline(x,y,color,fill=false){
+function tileOutline(x,y,color){
   const left=sx(x-.5),top=sy(y-.5,elevation(x,y));
   hud.lineWidth=1;
   hud.strokeStyle=color;
   hud.strokeRect(left,top,scale,scale*sin);
-  if(fill){
-    hud.fillStyle=color;
-    hud.fillRect(left,top,scale,scale*sin);
-  }
+}
+function plotOutline(site,color,fill){
+  const left=sx(site.x-.5),top=sy(site.y-.5,baseHeight(site));
+  hud.fillStyle=fill;
+  hud.fillRect(left,top,2*scale,2*scale*sin);
+  hud.lineWidth=2;
+  hud.strokeStyle=color;
+  hud.strokeRect(left,top,2*scale,2*scale*sin);
 }
 function drawOverview(game){
   mini.drawImage(overview,0,0);
@@ -355,11 +364,39 @@ function builderHeight(x,y){
   const south=T.MathUtils.lerp(elevation(a,b+1),elevation(a+1,b+1),x-a);
   return T.MathUtils.lerp(north,south,y-b);
 }
+const towardCamera=new T.Vector3(0,sin,cos);
+const bounds=new T.Box3();
+const coverRay=new T.Raycaster(new T.Vector3(),towardCamera.clone().negate(),0,12);
+function blocksBuilder(model,ray){
+  if(!ray.intersectsBox(bounds))return false;
+  coverRay.ray.origin.copy(ray.origin).addScaledVector(ray.direction,coverRay.far);
+  return coverRay.intersectObject(model).some(({object})=>{
+    if(object===model.userData.dust)return false;
+    while(object!==model){
+      if(!object.visible)return false;
+      object=object.parent;
+    }
+    return true;
+  });
+}
+function fadeBlockers(builders,structures){
+  const next=new Set();
+  for(const model of structures){
+    const {x,z}=model.position;
+    const nearby=builders.filter(ray=>Math.abs(ray.origin.x-x)<4&&Math.abs(ray.origin.z-z)<7);
+    if(!nearby.length)continue;
+    bounds.setFromObject(model);
+    if(nearby.some(ray=>blocksBuilder(model,ray)))next.add(model);
+  }
+  for(const model of obscured)if(!next.has(model))fade(model,false);
+  for(const model of next)if(!obscured.has(model))fade(model,true);
+  obscured=next;
+}
 export function draw(world,selection,pointer,previous,fraction){
   const {game,online,self}=world;
   positionCamera();
   if(lastGame!==game){
-    updateLand(game);
+    updateLand.sync(game);
     lastGame=game;
   }
   hud.clearRect(0,0,screenWidth,screenHeight);
@@ -377,11 +414,12 @@ export function draw(world,selection,pointer,previous,fraction){
   const nearby=p=>Math.abs(p.x-view.x)<=camera.right+4&&Math.abs(p.y-view.y)<=camera.top/sin+6;
   const hover=selection.spot??(pointer&&cell(pointer));
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
+  const structures=[keep],builderRays=[];
   if(selection.type){
     const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
     for(let y=Math.floor(view.y)-radiusY;y<=view.y+radiusY;y++){
       for(let x=Math.floor(view.x)-radiusX;x<=view.x+radiusX;x++){
-        if(ground(x,y))tileOutline(x,y,'#21352242');
+        if(ground(x,y)&&(!focus||x<focus.x||x>focus.x+1||y<focus.y||y>focus.y+1))tileOutline(x,y,'#21352242');
       }
     }
   }
@@ -391,8 +429,9 @@ export function draw(world,selection,pointer,previous,fraction){
     if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#eaffda');
     const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
       !game.enemies.some(e=>!e.flying&&withinFoundation(focus,e));
-    for(const p of footprint(focus))tileOutline(p.x,p.y,selection.structure||free?'#c0ff7177':'#ff403d99',true);
-    if(selection.type&&(free||selection.spot)){
+    if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
+    else plotOutline(focus,'#ff5c54','#ff403d44');
+    if(selection.type&&(free||selection.spot&&buildable(focus))){
       const preview=object('preview'+type,()=>building(type));
       positionStructure(preview,focus);
     }
@@ -406,6 +445,7 @@ export function draw(world,selection,pointer,previous,fraction){
     const progress=b.ready?1:b.startedAt==null?0:T.MathUtils.clamp((tick-b.startedAt)/buildTicks,0,1);
     if(!b.ready){
       const frame=object('site'+siteKey,scaffolding);
+      structures.push(frame);
       frame.position.set(pos.x,base,pos.y);
       smoke(frame,progress);
       const owner=game.builders.find(unit=>unit.queue?.includes(siteKey));
@@ -422,6 +462,7 @@ export function draw(world,selection,pointer,previous,fraction){
       return structure;
     });
     positionStructure(model,b);
+    structures.push(model);
     if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]);
     const {head,gun}=model.userData;
     if(head){
@@ -483,6 +524,7 @@ export function draw(world,selection,pointer,previous,fraction){
       }
       walk(model,time*(kind==='wolf'?19:12)+item.id,moving);
       if(builder){
+        for(const offset of [.38,.75])builderRays.push(new T.Ray(new T.Vector3(x,h+offset,y),towardCamera));
         if(item.job!=null&&!item.to){
           model.rotation.y=item.y>Math.floor(item.job/width)?Math.PI:0;
           model.userData.arms[1].rotation.x=-1.14+.74*Math.sin(time*10);
@@ -500,6 +542,8 @@ export function draw(world,selection,pointer,previous,fraction){
       }
     }
   }
+  updateLand.fadeTrees(builderRays);
+  fadeBlockers(builderRays,structures);
   for(const [id,model] of objects){
     if(!model.visible){
       release(model);

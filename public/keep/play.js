@@ -1,6 +1,6 @@
 import {cue,inWorld} from './audio.js';
 import {withinFoundation,buildable,overlaps,covers,waveCount,unitNames,plans,upgradeCost,towerStats,enemyStats,builderStats,waveRules} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,resetView,jump,iconFor,pickTarget,pickPreview,playBattleEffect,clearBattleEffects} from './map.js';
+import {loadArt,draw,pan,zoom,cell,resetView,jump,pickTarget,pickPreview,playBattleEffect,clearBattleEffects} from './map.js';
 
 const $=id=>document.getElementById(id);
 let member=localStorage.getItem('wildkeep-key');
@@ -55,10 +55,16 @@ function notice(message){
   clearTimeout(noticeTimer);
   noticeTimer=setTimeout(()=>output.hidden=true,3000);
 }
-function order(op,data={},done){
-  if(!socket.connected)return notice('Reconnecting…');
+function order(op,data={},done,failed){
+  if(!socket.connected){
+    failed?.();
+    return notice('Reconnecting…');
+  }
   socket.emit('order',{op,world:world?.id,...data},result=>{
-    if(result.error)return notice(result.error);
+    if(result.error){
+      failed?.();
+      return notice(result.error);
+    }
     done?.(result);
   });
 }
@@ -181,29 +187,46 @@ $('minus').onclick=()=>zoom(1/1.35);
 function buildButton(){
   const {spot,type}=selection;
   const button=$('confirm-build');
-  button.hidden=!spot;
+  $('build-actions').hidden=!spot;
   if(!spot)return;
   const game=world.game;
   const self=game.builders.find(builder=>builder.id===world.self);
-  button.disabled=!buildable(spot)||game.buildings.some(b=>overlaps(b,spot))||
+  button.disabled=selection.finishing||!buildable(spot)||game.buildings.some(b=>overlaps(b,spot))||
     self?.job!=null||game.gold<plans[type].cost||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e));
 }
 function confirmBuild(){
-  const plan=selection;
-  if(plan.spot&&!$('confirm-build').disabled){
-    order('build',{type:plan.type,...plan.spot},()=>{if(selection===plan)clear();});
-  }
+  if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot);
 }
-const confirmButton=$('confirm-build');
-confirmButton.onclick=confirmBuild;
-// A touch drag can suppress the synthetic click on the next tap.
-confirmButton.addEventListener('touchend',event=>{
-  const touch=event.changedTouches[0];
-  if(document.elementFromPoint(touch.clientX,touch.clientY)!==confirmButton)return;
-  event.preventDefault();
-  cue('click');
-  confirmBuild();
-},{passive:false});
+function placePlan(spot,keepPlacing=false){
+  const plan=selection;
+  if(plan.finishing)return;
+  const queue=keepPlacing||plan.queued===true||plan.pendingQueue>0;
+  plan.finishing=!keepPlacing;
+  if(keepPlacing)plan.pendingQueue=(plan.pendingQueue??0)+1;
+  buildButton();
+  order('build',{type:plan.type,...spot,queue},()=>{
+    if(keepPlacing){
+      plan.pendingQueue--;
+      plan.queued=true;
+    }else if(selection===plan)clear();
+  },()=>{
+    if(keepPlacing)plan.pendingQueue--;
+    else plan.finishing=false;
+    if(selection===plan)buildButton();
+  });
+}
+for(const [id,action] of [['confirm-build',confirmBuild],['cancel-build',clear]]){
+  const button=$(id);
+  button.onclick=action;
+  // A touch drag can suppress the synthetic click on the next tap.
+  button.addEventListener('touchend',event=>{
+    const touch=event.changedTouches[0];
+    if(button.disabled||document.elementFromPoint(touch.clientX,touch.clientY)!==button)return;
+    event.preventDefault();
+    cue('click');
+    action();
+  },{passive:false});
+}
 $('builder').onclick=()=>{
   selection=selection.builder===world.self?{}:{builder:world.self};
   tools();
@@ -253,8 +276,7 @@ function tools(){
       details();
     },selection.type===type);
     item.classList.add('plan');
-    const icon=document.createElement('i');
-    icon.style.backgroundImage='url('+iconFor(type)+')';
+    const icon=portrait(type);
     const price=document.createElement('small');
     price.textContent='● '+plan.cost;
     item.append(icon,plan.name,price);
@@ -263,22 +285,32 @@ function tools(){
   $('tip').textContent=selection.type?plans[selection.type].info+' · 2×2 · Touch to preview or click to build · Shift-click to queue':
     'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
 }
+function portrait(type){
+  const img=document.createElement('img');
+  img.className='portrait';
+  img.src='portraits/'+type+'.webp';
+  img.alt='';
+  return img;
+}
 function details(){
   const game=world.game;
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
   const builder=game.builders.find(unit=>unit.id===selection.builder);
+  const kind=tower?.type??(builder?'builder':enemy?.kind);
   const name=tower?plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   const panel=$('stats');
-  panel.hidden=!(builder||enemy||tower&&plans[tower.type].range);
+  panel.hidden=!kind;
   if(panel.hidden)return;
   let rows;
-  if(tower){
+  if(tower&&plans[tower.type].range){
     const s=towerStats(tower,game.buildings);
     rows=[['Damage',s.damage+' '+s.damageType],['Attack speed',s.attacksPerSecond.toFixed(2)+'/s'],
       ['Range',s.range.toFixed(1)],['Armor penetration',s.armorPenetration+'%'],
       ['Magic penetration',s.magicPenetration+'%'],['Crit chance',s.critChance+'%'],
       ['Crit multiplier',s.critMultiplier+'×']];
+  }else if(tower){
+    rows=[['Level',tower.level]];
   }else{
     const s=builder?builderStats:enemyStats(enemy);
     rows=[['Health',builder?s.health+' / '+s.health:enemy.hp+' / '+enemy.max],['Attack damage',s.attackDamage],
@@ -286,7 +318,7 @@ function details(){
       ['Armor',s.armor+'%'],['Magic resistance',s.magicResistance+'%']];
     if(enemy?.flying||enemy?.immune)rows.push(['Traits',[enemy.flying&&'Flying',enemy.immune&&'Immune'].filter(Boolean).join(', ')]);
   }
-  const signature=JSON.stringify([name,rows]);
+  const signature=JSON.stringify([kind,name,rows]);
   if(panel.dataset.content===signature)return;
   panel.dataset.content=signature;
   const list=document.createElement('dl');
@@ -298,7 +330,10 @@ function details(){
     stat.textContent=value;
     list.append(label,stat);
   }
-  panel.replaceChildren(heading,list);
+  const title=document.createElement('div');
+  title.className='stats-title';
+  title.append(portrait(kind),heading);
+  panel.replaceChildren(title,list);
 }
 function clear(){
   selection={};
@@ -426,6 +461,8 @@ canvas.onpointerup=e=>{
   if(!world||!click||!$('lobby').hidden)return;
   const point=cell(e);
   cue('select');
+  if(e.button===2&&selection.type)return clear();
+  if(e.button!==0&&e.button!==2)return;
   if(e.button===2||selection.builder===world.self){
     return order('move',cell(e,false));
   }
@@ -435,11 +472,7 @@ canvas.onpointerup=e=>{
       buildButton();
       return;
     }
-    const queue=e.shiftKey;
-    const plan=selection;
-    return order('build',{type:plan.type,...point,queue},()=>{
-      if(!queue&&selection===plan)clear();
-    });
+    return placePlan(point,e.shiftKey);
   }
   const target=pickTarget(e,world.game);
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
@@ -472,7 +505,6 @@ function frame(now){
 }
 try{
   loadArt();
-  $('builder').firstElementChild.style.backgroundImage='url('+iconFor('builder')+')';
   requestAnimationFrame(frame);
 }catch(error){
   console.error(error);

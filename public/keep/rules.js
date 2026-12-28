@@ -12,7 +12,10 @@ export const key=(x,y)=>y*width+x;
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
-export const buildable=b=>footprint(b).every(p=>ground(p.x,p.y));
+export const buildable=b=>{
+  const level=elevation(b.x,b.y);
+  return footprint(b).every(p=>ground(p.x,p.y)&&elevation(p.x,p.y)===level);
+};
 export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
   point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
@@ -97,6 +100,7 @@ for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++)tiles[key(x,y)]='keep';
 export function terrain(x,y){
   return x<0||x>=width||y<0||y>=height?'grass':tiles[key(x,y)];
 }
+export const elevation=(x,y)=>terrain(Math.round(x),Math.round(y))==='grass' ? .43 : 0;
 export function ground(x,y){
   if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height)return false;
   return ['grass','road'].includes(terrain(x,y));

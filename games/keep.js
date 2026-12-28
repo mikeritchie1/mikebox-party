@@ -101,7 +101,7 @@ function workPoint(site){
 }
 
 function place(g,builder,{type,x,y,queue}){
-  requireMove(typeof type==='string'&&Object.hasOwn(plans,type)&&buildable({x,y}),'Choose a 2 by 2 area on grass or dirt. Stone lanes must stay clear.');
+  requireMove(typeof type==='string'&&Object.hasOwn(plans,type)&&buildable({x,y}),'Choose a level 2 by 2 area entirely on grass or dirt. Stone lanes must stay clear.');
   requireMove(builder.job==null||queue===true,'Hold Shift to queue another building.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
   requireMove(g.gold>=plans[type].cost,'Not enough gold.');

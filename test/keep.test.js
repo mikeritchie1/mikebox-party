@@ -91,6 +91,19 @@ test('Shift reserves full sites immediately and completes jobs in click order',(
   assert.equal(g.builders[0].job,undefined);
 });
 
+test('a foundation must fit entirely on one level even when all four tiles are usable',()=>{
+  const g=prepare();
+  const ledge={x:cx+11,y:cy+11};
+  assert.deepEqual(footprint(ledge).map(p=>terrain(p.x,p.y)),['road','grass','grass','grass']);
+  assert.equal(buildable(ledge),false);
+  assert.throws(()=>command(g,0,{op:'build',type:'bolt',...ledge}),/level 2 by 2/);
+  assert.equal(g.gold,410);
+  assert.equal(g.buildings.length,0);
+  command(g,0,{op:'build',type:'bolt',x:cx+4,y:cy,queue:true});
+  command(g,0,{op:'build',type:'bolt',x:cx+15,y:cy+11,queue:true});
+  assert.equal(g.buildings.length,2);
+});
+
 test('diagonally touching corners seal a lane, a full one-tile opening works',()=>{
   const [x,y]=gates[0];
   const walls=[-5,-3,-1,1,3].map((dy,i)=>({x:cx-18+(i>=2?2:0),y:cy+dy}));
