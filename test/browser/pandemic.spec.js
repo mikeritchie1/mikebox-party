@@ -23,10 +23,17 @@ async function setup(browser,{checkDeal=false,sharedHands=false,scale=1,trackSet
   for(let i=0;i<bots;i++)await host.getByRole('button',{name:/Add bot to empty slot/}).first().click();
   if(trackSetup)await tv.evaluate(()=>{
     window.setupSeen=[];window.setupMotions=new Set();window.setupMarkers={};window.infectionSounds=[];
+    window.epidemicEntrance=null;
     window.cardSound=kind=>{
       if(document.querySelector('.pandemic-setup-flight[data-motion="infection"]'))window.infectionSounds.push(kind);
     };
     new MutationObserver(()=>{
+      const entrance=document.querySelector('[data-setup-step="epidemics"]');
+      if(entrance&&!window.epidemicEntrance){
+        const frames=selector=>entrance.querySelector(selector).getAnimations()[0]?.effect.getKeyframes();
+        const cards=frames('.pandemic-setup-epidemics'),stock=frames('.pandemic-setup-stacks');
+        if(cards&&stock)window.epidemicEntrance={cards,stock};
+      }
       const banner=document.querySelector('.pandemic-checklist[aria-label="Setup checklist"] .pandemic-checklist-detail');
       if(banner){
         const title=banner.querySelector('strong').textContent;
@@ -212,7 +219,9 @@ test('all city cards share the atlas template and locate each city on the map',a
     expect(game.players[0].city).toBe('atlanta');
     await host.locator('.pandemic-actions [data-p-action=play-card]').click();
     await expect(host.locator('.pandemic-map')).toHaveCount(0);
-    await host.getByRole('button',{name:/Direct flight.*London/}).click();
+    await expect(host.locator('.pandemic-action-list')).toHaveCount(0);
+    await expect(host.locator('.pandemic-actions').getByRole('button',{name:'Share knowledge',exact:true})).toBeDisabled();
+    await host.locator('.pandemic-actions').getByRole('button',{name:'Direct flight',exact:true}).click();
     await expect.poll(()=>game.players[0].city).toBe('london');
     await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
     game.players[0].role='operations-expert';
@@ -221,9 +230,13 @@ test('all city cards share the atlas template and locate each city on the map',a
     await hand.getByRole('button',{name:'Madrid card',exact:true}).click();
     await host.locator('.pandemic-actions [data-p-action=play-card]').click();
     await expect(host.locator('.pandemic-card-preview')).toHaveCount(0);
-    await expect(host.locator('.pandemic-action-list button')).toHaveCount(48);
-    await host.getByRole('textbox',{name:'Filter actions'}).fill('Madrid');
-    await host.locator('.pandemic-action-list').getByRole('button',{name:/^Direct flight.*Madrid/}).click();
+    await expect(host.locator('.pandemic-action-list')).toHaveCount(0);
+    await host.getByRole('button',{name:'Show board',exact:true}).click();
+    await expect(host.locator('.pandemic-flight-route')).toBeVisible();
+    const destination=host.getByRole('button',{name:'Direct flight to Madrid',exact:true});
+    await expect(destination).toHaveClass(/pandemic-city-flight/);
+    await destination.click();
+    await host.getByRole('button',{name:'Hand only',exact:true}).click();
     await expect.poll(()=>game.players[0].city).toBe('madrid');
     expect(game.operationsUsed).toBe(false);
     game.players[0].hand.push('airlift');
@@ -410,6 +423,11 @@ test('Pandemic presents setup in order before opening the first turn',async({bro
     await expect(play).toContainText('Play phase');
     expect(await play.boundingBox()).toEqual(setupBox);
     const stages=await tv.evaluate(()=>window.setupSeen);
+    const entrance=await tv.evaluate(()=>window.epidemicEntrance);
+    expect(entrance.cards[0].opacity).toBe('0');
+    expect(entrance.cards[0].transform).toMatch(/^translateY\(/);
+    expect(entrance.cards.find(frame=>frame.transform==='none').offset)
+      .toBeLessThan(entrance.stock.find(frame=>frame.opacity==='1').offset);
     expect(stages[0]).toContain('Set up Pandemic');
     const markers=await tv.evaluate(()=>window.setupMarkers);
     expect(markers['Set up Pandemic']).toEqual([]);

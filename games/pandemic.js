@@ -87,7 +87,7 @@ export function createGame(seats,random=randomInt,settings={}){
 // Only live rooms play the timed presentation. The engine starts with the
 // completed setup so rules, legal moves and simulations share one state.
 export function startPresentation(g,scale){
-  const dealInterval=Math.round(230*CARD_MOTION_SCALE),splitInterval=Math.round(95*CARD_MOTION_SCALE),cubeInterval=560;
+  const dealInterval=Math.round(230*CARD_MOTION_SCALE),splitInterval=Math.round(55*CARD_MOTION_SCALE),cubeInterval=560;
   const steps=[{kind:'prepare',duration:2200},{kind:'deal',interval:dealInterval,duration:g.players.reduce((sum,p)=>sum+p.hand.length,0)*dealInterval+1050},
     {kind:'pawns',duration:g.players.length*560+650},{kind:'station',duration:1050},
     {kind:'outbreak-marker',duration:1350},{kind:'infection-marker',duration:1350}];
