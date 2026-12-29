@@ -1,8 +1,8 @@
-import {researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,activeSpawnSlots} from './rules.js';
+import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget} from './map.js';
-import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
+import {resaleCost,resaleLevel,resalePercent,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeProgress} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
@@ -244,7 +244,7 @@ function buildButton(){
   $('build-actions').classList.toggle('placing',Boolean(spot));
   if(!spot)return;
   const game=world.game;
-  button.disabled=game.wave<constructionWave(type)||researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
+  button.disabled=researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
     type==='works'&&townHallPlaced(game)||
     game.gold<goldPrice(game,plans[type].cost)||(isTower(type)&&(
       usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
@@ -354,7 +354,7 @@ function tools(){
   const speedLevel=builderSpeedLevel(g);
   const pending=castle?g.upgrade:b?.upgrade;
   const bank=b?.type==='bank';
-  const bankPrice=resaleCost(g);
+  const bankPrice=resaleCost(g),waveGoldPrice=waveGoldUpgradeCost(g),waveGoldTier=waveGoldLevel(g);
   const tier=researchTier(g);
   const research=b?.type==='research',researchPrice=auraRangeCost(g),researchLevel=auraRangeLevel(g);
   const affordable=price=>g.gold>=goldPrice(g,price);
@@ -362,10 +362,11 @@ function tools(){
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
-    selection.builder,selection.worker,selection.blink,tier,g.wave,g.blinkUnlocked,townHallPlaced(g),
+    selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,townHallPlaced(g),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
     inspecting?null:Object.values(plans).map(plan=>affordable(plan.cost)),pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
-    auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
+    auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id,
+      waveGoldTier,affordable(waveGoldPrice),sharedUpgrade(g,'waveGold')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
     b?.type==='works'&&[capacity,speedLevel,affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
       unitCapacity(g),affordable(unitCapacityCost(g)),affordable(blinkCost(g)),
@@ -438,12 +439,10 @@ function tools(){
   }
   function upgradeCard(kind,icon,name,price,description,action,aura){
     const upgrading=pending?.kind===kind&&pending.aura===aura;
-    const shared=['capacity','builderSpeed','resale','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
-    const requiredWave=kind==='level'&&b?upgradeWave(b):0;
-    const enabled=g.wave>=requiredWave&&!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
+    const shared=['capacity','builderSpeed','resale','waveGold','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
+    const enabled=!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
     if(upgrading)description='Upgrading '+name+'. Cancel to get back '+pending.paid+' gold.';
     else if(shared)description='This upgrade is already in progress.';
-    else if(g.wave<requiredWave)description='Available at wave '+requiredWave+'. '+description;
     else if(!affordable(price))description='Not enough gold. '+description;
     const card=button('',()=>{
       describe(description);
@@ -581,9 +580,16 @@ function tools(){
           upgradeCard('auraRange','upgrade-aura-range','Aura range · Lv '+(researchLevel+1),researchPrice,
             'Permanently increases all support aura radii to '+next+' tiles.',()=>order('research',{...pos,tech:'auraRange'}));
         }
-      }else if(bank&&bankPrice!=null){
-        upgradeCard('resale','upgrade-sale','Sale refund · Lv '+(resaleLevel(g)+1),bankPrice,
-          'Raises the shared sale refund from '+resale+'% to '+(resale+10)+'%.',()=>order('upgradeResale',pos));
+      }else if(bank){
+        if(waveGoldPrice!=null){
+          const next=waveCompletionGold({waveGoldLevel:waveGoldTier+1});
+          upgradeCard('waveGold','bank','Wave reward · Lv '+(waveGoldTier+1),waveGoldPrice,
+            'Raises the shared reward to '+next+' gold per completed wave.',()=>order('upgradeWaveGold',pos));
+        }
+        if(bankPrice!=null){
+          upgradeCard('resale','upgrade-sale','Sale refund · Lv '+(resaleLevel(g)+1),bankPrice,
+            'Raises the shared sale refund from '+resale+'% to '+(resale+10)+'%.',()=>order('upgradeResale',pos));
+        }
       }else if(b.level<maxLevel(b.type)){
         if(b.type==='aura'&&!b.aura){
           for(const [aura,effect] of Object.entries(auraTypes)){
@@ -620,15 +626,13 @@ function tools(){
       sell.onmouseenter=sell.onfocus=()=>describe(sell.title);
     }
     closeControls(pos,b.ready&&(b.type==='works'||research||bank||maxLevel(b.type)>1));
-    describe(pending?'Upgrade in progress.':bank&&bankPrice==null?'Sale refund maxed out at 100%.':
+    describe(pending?'Upgrade in progress.':
       b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Right-click this plot to build.');
     return;
   }
   for(const [type,plan] of Object.entries(plans)){
     if(isTower(type)!==(tab==='Towers'))continue;
-    let requirement='';
-    if(tier<(researchRequirements[type]??0))requirement=towerRequirement(type);
-    else if(g.wave<constructionWave(type))requirement=plan.name+' becomes available at wave '+constructionWave(type)+'.';
+    const requirement=tier<(researchRequirements[type]??0)?towerRequirement(type):'';
     const locked=Boolean(requirement);
     const shortOfGold=!affordable(plan.cost);
     const unavailableDescription=requirement||(shortOfGold?'Not enough gold. '+plan.info:'');
@@ -719,7 +723,8 @@ function details(){
   }else if(tower?.type==='academy'){
     rows=[['Trained and queued',trainedCount(game)+' / '+unitCapacity(game)],['Training queue',tower.training?.length??0]];
   }else if(tower?.type==='bank'){
-    rows=[['Refund level',resaleLevel(game)+' / 5'],['Sale refund',resalePercent(game)+'%']];
+    rows=[['Wave reward',waveCompletionGold(game)+' gold'],['Wave reward level',waveGoldLevel(game)+' / 4'],
+      ['Refund level',resaleLevel(game)+' / 5'],['Sale refund',resalePercent(game)+'%']];
   }else if(tower?.type==='research'){
     rows=[['Research Center level',tower.level+' / 4'],['Aura range level',auraRangeLevel(game)+' / 3'],['Aura radius',auraRange(game)+' tiles']];
   }else if(tower){
@@ -785,7 +790,7 @@ function battleUpdate(event){
   const messages={
     lifeLost:'A life has been lost',
     waveStart:'Wave '+event.wave+' started',
-    waveComplete:'Wave '+event.wave+' complete',
+    waveComplete:'Wave '+event.wave+' complete · +'+event.gold+' gold',
     checkpoint:'Checkpoint reached · Wave '+event.wave,
     upgradeComplete:'Upgrade completed · '+event.name,
     buildComplete:event.name+' built'

@@ -1,7 +1,7 @@
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots,gates,key} from '../public/keep/rules.js';
 import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
-  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements,constructionWave,upgradeWave} from '../public/keep/rules.js';
+  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements} from '../public/keep/rules.js';
 
 // Array positions are saved with worlds. Rank is independent of the saved style ID.
 export const styles=[
@@ -136,7 +136,7 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
   if(focus&&towers.filter(b=>b.level===3).length<coreTiers&&g.wave>=10)return level(focus);
   if(rank===7&&g.wave>=28&&towers.length>=8&&forges.length<2)return build('forge');
   const forge=forges.find(b=>b.ready&&!b.upgrade&&b.level<maxLevel('forge'));
-  if(forge?.ready&&!forge.upgrade&&forge.level<maxLevel('forge')&&g.wave>=upgradeWave(forge)){
+  if(forge){
     if(!expandable||affordable(upgradeCost(forge)))return level(forge);
   }
   if(rank===7&&expandable&&g.wave>=45&&towers.length<14){
@@ -147,8 +147,8 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
   const lab=owned.find(b=>b.type==='research');
   const researchWave=rank===7?18:rank===6?16:rank===3?18:22;
   if(tier<goal&&g.wave>=researchWave){
-    if(!lab&&g.wave>=constructionWave('research'))return build('research');
-    if(lab?.ready&&!lab.upgrade&&g.wave>=upgradeWave(lab))return level(lab);
+    if(!lab)return build('research');
+    if(lab.ready&&!lab.upgrade)return level(lab);
   }
   if(focus&&(!expandable||rank>=3||towers.length>=baseline+2))return level(focus);
   if(expandable)return build(nextType(mix.filter(unlocked)));

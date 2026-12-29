@@ -549,16 +549,34 @@ function tileOutline(x,y,color){
   hud.strokeStyle=color;
   hud.strokeRect(left,top,scale,scale*sin);
 }
-function plotOutline(site,color,fill,size=2){
+function plotOutline(site,color,size=2){
   const lift=size===1?elevation(site.x,site.y):baseHeight(site);
   const left=sx(site.x-.5),top=sy(site.y-.5,lift);
-  if(fill){
-    hud.fillStyle=fill;
-    hud.fillRect(left,top,size*scale,size*scale*sin);
-  }
   hud.lineWidth=2;
   hud.strokeStyle=color;
   hud.strokeRect(left,top,size*scale,size*scale*sin);
+}
+function placementOutline(site,cells){
+  for(const free of [true,false]){
+    hud.beginPath();
+    for(const tile of cells){
+      if(tile.free!==free)continue;
+      hud.rect(tile.left,tile.top,tile.right-tile.left,tile.bottom-tile.top);
+    }
+    hud.fillStyle=free?'#a9ff5533':'#ff403d44';
+    hud.fill();
+  }
+  for(const tile of cells){
+    const {x,y,left,right,top,bottom,free}=tile;
+    hud.beginPath();
+    if(y===site.y){hud.moveTo(left,top);hud.lineTo(right,top);}
+    if(y===site.y+1){hud.moveTo(left,bottom);hud.lineTo(right,bottom);}
+    if(x===site.x){hud.moveTo(left,top);hud.lineTo(left,bottom);}
+    if(x===site.x+1){hud.moveTo(right,top);hud.lineTo(right,bottom);}
+    hud.lineWidth=2;
+    hud.strokeStyle=free?'#b5ff62':'#ff5c54';
+    hud.stroke();
+  }
 }
 function drawOrderTarget(now){
   if(!orderTarget)return;
@@ -569,7 +587,7 @@ function drawOrderTarget(now){
   }
   hud.save();
   hud.globalAlpha=Math.max(0,1-(pulse%1)/.75);
-  plotOutline(orderTarget,'#b5ff62',null,orderTarget.size);
+  plotOutline(orderTarget,'#b5ff62',orderTarget.size);
   hud.restore();
 }
 function drawOverview(game){
@@ -813,16 +831,18 @@ export function draw(world,selection,pointer,previous,fraction){
       circle(x,y,baseHeight(focus),auraRadius,'#'+color);
     }
     if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),'#6be7c7');
-    if(selection.structure)plotOutline(focus,'#b5ff62','#a9ff5533');
+    if(selection.structure)plotOutline(focus,'#b5ff62');
     else{
       const tower=isTower(type);
       const cells=footprint(focus).map(tile=>{
         const ground=buildableTile(type,tile.x,tile.y,game);
         const free=ground&&!game.buildings.some(b=>covers(b,tile.x,tile.y))&&
           !(tower&&game.enemies.some(e=>!e.flying&&withinFoundation(tile,e,undefined,1)));
-        plotOutline(tile,free?'#b5ff62':'#ff5c54',free?'#a9ff5533':'#ff403d44',1);
-        return {ground,free};
+        const lift=elevation(tile.x,tile.y);
+        return {...tile,ground,free,left:sx(tile.x-.5),right:sx(tile.x+.5),
+          top:sy(tile.y-.5,lift),bottom:sy(tile.y+.5,lift)};
       });
+      placementOutline(focus,cells);
       const free=cells.every(tile=>tile.free)&&(type!=='works'||!townHallPlaced(game))&&
         (!tower||usedTowerSlots(game)<towerLimit(game));
       if(free||selection.spot&&cells.every(tile=>tile.ground)){

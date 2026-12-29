@@ -1,9 +1,9 @@
 import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
-import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
+import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots,workPoint} from '../public/keep/rules.js';
-import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
+import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
 import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,flameHalfAngle,
@@ -234,6 +234,9 @@ function finishUpgrade(game,target,events,sounds){
     case 'resale':
       game.resaleLevel=resaleLevel(game)+1;
       break;
+    case 'waveGold':
+      game.waveGoldLevel=waveGoldLevel(game)+1;
+      break;
     case 'auraRange':
       game.auraRangeLevel=auraRangeLevel(game)+1;
       break;
@@ -249,7 +252,7 @@ function finishUpgrade(game,target,events,sounds){
   }
   const name={
     life:'Castle vitality',capacity:'Tower capacity',builderSpeed:'Builder speed',blink:'Blink',
-    unitCapacity:'Unit capacity',resale:'Sale refund',auraRange:'Aura range'
+    unitCapacity:'Unit capacity',resale:'Sale refund',waveGold:'Wave reward',auraRange:'Aura range'
   }[project.kind];
   const structure=auraTypes[target.aura]?.name??plans[target.type]?.name;
   const level=target.aura?target.level-1:target.level;
@@ -265,7 +268,6 @@ function currentRoutes(game){
 function place(g,builder,{type,x,y}){
   requireMove(typeof type==='string'&&Object.hasOwn(plans,type),'Choose a building to place.');
   const tower=isTower(type);
-  requireMove(g.wave>=constructionWave(type),plans[type].name+' becomes available at wave '+constructionWave(type)+'.');
   requireMove(researchTier(g,builder.bot?builder.spawnSlot:undefined)>=(researchRequirements[type]??0),towerRequirement(type));
   requireMove(buildable({type,x,y}),tower?
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
@@ -518,13 +520,16 @@ export function command(g,id,action,events){
       startUpgrade(g,b,tech,price,builder);
       break;
     }
-    case 'upgradeResale': {
+    case 'upgradeResale':
+    case 'upgradeWaveGold': {
       const b=g.buildings.find(b=>b.x===x&&b.y===y);
       requireMove(b?.type==='bank'&&b.ready,'Choose a completed Bank.');
-      const price=resaleCost(g);
-      requireMove(price!=null,'The sale refund is already at 100%.');
-      requireMove(!sharedUpgrade(g,'resale'),'This upgrade is already in progress.');
-      startUpgrade(g,b,'resale',price,builder);
+      const resale=action.op==='upgradeResale';
+      const kind=resale?'resale':'waveGold';
+      const price=resale?resaleCost(g):waveGoldUpgradeCost(g);
+      requireMove(price!=null,resale?'The sale refund is already at 100%.':'The wave reward is already at 500 gold.');
+      requireMove(!sharedUpgrade(g,kind),'This upgrade is already in progress.');
+      startUpgrade(g,b,kind,price,builder);
       break;
     }
     case 'upgrade':
@@ -542,7 +547,6 @@ export function command(g,id,action,events){
         removeBuilding(g,b);
       }else{
         requireMove(b.level<maxLevel(b.type),'This structure is already fully upgraded.');
-        requireMove(g.wave>=upgradeWave(b),'This upgrade becomes available at wave '+upgradeWave(b)+'.');
         if(b.type==='aura'&&!b.aura){
           requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage, speed, or precision aura.');
         }
@@ -913,15 +917,17 @@ export function step(g,sounds,events){
   }
   g.enemies=g.enemies.filter(e=>!e.arrived);
   if(g.phase==='lost'){
-    for(const stream of g.waves)recordWave(g,stream,true);
+    for(const stream of g.waves)recordWave(g,stream,{partial:true});
     return;
   }
   fight(g,sounds,events,auras,auraRadius);
   const alive=new Set(g.enemies.map(enemy=>enemy.waveId));
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;
-    recordWave(g,stream);
-    events?.push({type:'waveComplete',wave:stream.wave});
+    const gold=waveCompletionGold(g);
+    g.gold+=gold;
+    recordWave(g,stream,{completionGold:gold});
+    events?.push({type:'waveComplete',wave:stream.wave,gold});
     return false;
   });
   if(!waveFieldClear(g))return;

@@ -8,7 +8,7 @@ export function branch(g,stream,slot){
   };
 }
 
-export function recordWave(g,stream,partial=false){
+export function recordWave(g,stream,{partial=false,completionGold=0}={}){
   const {wave,id}=stream;
   const rows=Object.values(stream.results??{});
   for(const row of rows){
@@ -32,5 +32,5 @@ export function recordWave(g,stream,partial=false){
   const livesLost=rows.reduce((sum,r)=>sum+r.livesLost,0);
   const leaks=rows.reduce((sum,r)=>sum+r.leaks,0);
   (g.completed??=[]).push({wave,id,kind,style,boss,flying,immune,livesLost,leaks,hp:waveHealth(wave),reward:killGold(wave),
-    tick:g.tick,partial,godMode:g.godMode,infiniteGold:g.infiniteGold,rows});
+    tick:g.tick,partial,completionGold,godMode:g.godMode,infiniteGold:g.infiniteGold,rows});
 }

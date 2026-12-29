@@ -183,7 +183,7 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   expect(errors).toEqual([]);
 });
 
-test('placement colors each cell and builder targets pulse three times without a fill',async({page})=>{
+test('placement shades cells inside one perimeter and selection and orders use outlines',async({page})=>{
   await page.setViewportSize({width:1180,height:780});
   await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
     window.orders=[];
@@ -202,22 +202,33 @@ test('placement colors each cell and builder targets pulse three times without a
     window.frameTime=performance.now();
     performance.now=()=>window.frameTime;
     const hud=document.querySelector('#overlay').getContext('2d');
-    const clear=hud.clearRect.bind(hud),stroke=hud.strokeRect.bind(hud),fill=hud.fillRect.bind(hud);
-    hud.clearRect=(...args)=>{
+    const trace=(method,record)=>{
+      const draw=hud[method].bind(hud);
+      hud[method]=(...args)=>{record(...args);draw(...args);};
+    };
+    let edges,tiles;
+    trace('clearRect',()=>{
       window.outlines=[];
       window.plotFills=[];
-      clear(...args);
-    };
-    hud.strokeRect=(x,y,width,height)=>{
+      window.perimeters=[];
+    });
+    trace('beginPath',()=>{edges=[];tiles=0;});
+    trace('moveTo',(x,y)=>edges.push([x,y]));
+    trace('lineTo',(x,y)=>edges.push([x,y]));
+    trace('rect',()=>tiles++);
+    trace('stroke',()=>{
+      if(['#b5ff62','#ff5c54'].includes(hud.strokeStyle)){
+        window.perimeters.push({color:hud.strokeStyle,edges});
+      }
+    });
+    trace('strokeRect',(x,y,width)=>{
       if(['#b5ff62','#ff5c54'].includes(hud.strokeStyle)){
         window.outlines.push({width,color:hud.strokeStyle,alpha:hud.globalAlpha});
       }
-      stroke(x,y,width,height);
-    };
-    hud.fillRect=(...args)=>{
-      if(/^rgba\((169, 255, 85|255, 64, 61),/.test(hud.fillStyle))window.plotFills.push(hud.fillStyle);
-      fill(...args);
-    };
+    });
+    trace('fill',()=>{
+      if(tiles&&/^rgba\((169, 255, 85|255, 64, 61),/.test(hud.fillStyle))window.plotFills.push(tiles);
+    });
     window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0]});
   },game);
   const canvas=await page.locator('#map').boundingBox();
@@ -231,15 +242,37 @@ test('placement colors each cell and builder targets pulse three times without a
   const frame=ms=>page.evaluate(async ms=>{
     window.frameTime+=ms;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    return {outlines:window.outlines,fills:window.plotFills};
+    return {outlines:window.outlines,fills:window.plotFills,perimeters:window.perimeters};
   },ms);
   const click=({x,y})=>page.mouse.click(x,y,{button:'right'});
-  await page.locator('#tools').getByRole('button',{name:/Ballista/}).click();
-  const preview=screen(4,3);
-  await page.mouse.move(preview.x,preview.y);
-  const placement=await frame(0);
-  expect(placement.outlines.map(({color})=>color)).toEqual(['#b5ff62','#ff5c54','#b5ff62','#ff5c54']);
-  expect(placement.fills).toHaveLength(4);
+  const tools=page.locator('#tools');
+  const towerPoint=screen(5,3);
+  await page.mouse.click(towerPoint.x,towerPoint.y);
+  const selection=await frame(0);
+  expect(selection.fills).toEqual([]);
+  expect(selection.outlines).toEqual([{width:2*scale,color:'#b5ff62',alpha:1}]);
+  await tools.getByRole('button',{name:'Close'}).click();
+  await tools.getByRole('button',{name:/Ballista/}).click();
+  for(const [x,fills,colors] of [
+    [7,[4],['#b5ff62','#b5ff62','#b5ff62','#b5ff62']],
+    [5,[4],['#ff5c54','#ff5c54','#ff5c54','#ff5c54']],
+    [4,[2,2],['#b5ff62','#ff5c54','#b5ff62','#ff5c54']]
+  ]){
+    const preview=screen(x,3);
+    await page.mouse.move(preview.x,preview.y);
+    const {outlines,perimeters,fills:shaded}=await frame(0);
+    expect(outlines).toEqual([]);
+    expect(shaded).toEqual(fills);
+    expect(perimeters.map(({color})=>color)).toEqual(colors);
+    const points=perimeters.flatMap(({edges})=>edges);
+    expect(points).toHaveLength(16);
+    const xs=points.map(([x])=>x),ys=points.map(([,y])=>y);
+    for(let i=0;i<points.length;i+=2){
+      const [[x1,y1],[x2,y2]]=points.slice(i,i+2);
+      expect(x1===x2&&[Math.min(...xs),Math.max(...xs)].includes(x1)||
+        y1===y2&&[Math.min(...ys),Math.max(...ys)].includes(y1)).toBe(true);
+    }
+  }
 
   await click(screen(5,3));
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',x:tower.x+.5,y:tower.y+1.85});
@@ -273,6 +306,9 @@ test('placement colors each cell and builder targets pulse three times without a
     expect(outline.fills).toEqual([]);
     expect(outline.outlines[0].width).toBeCloseTo(scale);
   }
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0],
+    events:[{type:'waveComplete',wave:1,gold:100}]}),game);
+  await expect(page.locator('#battle-log')).toContainText('Wave 1 complete · +100 gold');
 });
 
 test('Siegefall selection shows ability cooldowns and currently received auras',async({page})=>{
@@ -418,7 +454,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
   const directory=mkdtempSync(join(tmpdir(),'siegefall-upgrades-'));
   const id='abcd'.repeat(4),member='a'.repeat(64);
   const game=newGame();
-  Object.assign(game,{phase:'prepare',gold:2000,wave:20,checkpoint:20});
+  Object.assign(game,{phase:'prepare',gold:3000});
   game.builders.push({id:0,x:cx-6,y:cy-2,name:'Builder'});
   const sites=[['works',12,-7],['bank',14,6],['research',-13,7],['bolt',5,3]];
   game.buildings=sites.map(([type,x,y])=>({type,x:cx+x,y:cy+y,ready:true,level:1}));
@@ -432,7 +468,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await page.goto('http://127.0.0.1:'+server.http.address().port+'/keep/?world='+id);
     const palette=page.locator('#tools');
     const coins=page.locator('#coins');
-    await expect(coins).toContainText('2000');
+    await expect(coins).toContainText('3000');
     await page.locator('#tab-buildings').click();
     for(const name of ['Town Hall','Bank','Research Center']){
       await expect(palette.getByRole('button',{name:new RegExp(name)})).toBeVisible();
@@ -457,14 +493,19 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await expect.poll(async()=>Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
     await close.click();
     await expect(progress).toHaveCount(0);
-    await expect(coins).toContainText('1750');
+    await expect(coins).toContainText('2750');
     await selectSite(sites[3]);
     await cancel.click();
-    await expect(coins).toContainText('2000');
+    await expect(coins).toContainText('3000');
     await expect(progress).toHaveCount(0);
     await selectSite(sites[1]);
     await page.locator('#speed').click();
     await page.locator('#speed').click();
+    const waveReward=palette.getByRole('button',{name:/Wave reward · Lv 1/});
+    await expect(page.locator('#stats')).toContainText('100 gold');
+    await waveReward.click();
+    await expect(progress).toBeVisible();
+    await expect(page.locator('#stats')).toContainText('200 gold',{timeout:10000});
     await palette.getByRole('button',{name:/Sale refund · Lv 1/}).click();
     await expect(progress).toBeVisible();
     await expect(page.locator('#stats')).toContainText('60%',{timeout:10000});

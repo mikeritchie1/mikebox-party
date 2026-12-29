@@ -10,7 +10,7 @@ import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap,configureWaveGates} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
-import {resaleCost,resalePercent,upgradeTicks,waveCount} from '../public/keep/rules.js';
+import {resaleCost,resalePercent,waveGoldUpgradeCost,waveCompletionGold,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
 import {blinkCooldownTicks,buildTicks} from '../public/keep/rules.js';
@@ -175,7 +175,7 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   assert.equal(arrivals.length,1);
   for(const event of arrivals)assert.equal(Math.max(Math.abs(event.x-cx),Math.abs(event.y-cy)),1.5);
   assert.equal(game.lives,castleLives);
-  assert.deepEqual(events.at(-2),{type:'waveComplete',wave:10});
+  assert.deepEqual(events.at(-2),{type:'waveComplete',wave:10,gold:100});
   assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
 
@@ -722,15 +722,11 @@ test('advanced tower construction requires a completed Research Center of the co
   const site={x:cx+15,y:cy+11};
   const build=type=>command(game,0,{op:'build',type,x:cx+4,y:cy});
   assert.throws(()=>build('glaive'),/level 1/);
-  assert.throws(()=>command(game,0,{op:'build',type:'research',...site}),/wave 5/);
-  game.wave=5;
   command(game,0,{op:'build',type:'research',...site});
   assert.throws(()=>build('glaive'),/level 1/);
   ticks(game,140);
   for(const [index,types] of [['glaive'],['sniper','aura','poison'],['flame','beam'],['roots','corrosion']].entries()){
     if(index){
-      assert.throws(()=>command(game,0,{op:'upgrade',...site}),new RegExp('wave '+index*15));
-      game.wave=index*15;
       command(game,0,{op:'upgrade',...site});
       assert.throws(()=>build(types[0]),new RegExp('level '+(index+1)));
       ticks(game,upgradeTicks);
@@ -874,8 +870,8 @@ test('the final spawn starts the countdown and the next wave can overlap',()=>{
   for(const enemy of sheep)enemy.hp=0;
   const events=[];
   step(g,undefined,events);
-  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
-  assert.equal(g.gold,startingGold+killGold(1)*sheep.length);
+  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1,gold:100}]);
+  assert.equal(g.gold,startingGold+killGold(1)*sheep.length+100);
   assert.equal(g.nextWaveTick,undefined);
 
   const legacy=prepare();
@@ -931,7 +927,6 @@ test('infinite gold makes purchases free and selling returns only paid gold',()=
 
 test('the Town Hall raises the shared tower limit and builder speed',()=>{
   const game=prepare();
-  game.wave=8;
   game.gold=3000;
   const hall={type:'works',x:cx+15,y:cy+11};
   const research=tech=>command(game,0,{op:'research',...hall,tech});
@@ -972,8 +967,6 @@ test('the Town Hall raises the shared tower limit and builder speed',()=>{
   assert.ok(Math.abs(Math.hypot(builder.x-before.x,builder.y-before.y)-builderSpeed(game))<1e-8);
   assert.equal(game.gold,3000-plans.works.cost-expansion-plans.bolt.cost-firstCost-secondCost);
   assert.throws(()=>research('builderSpeed'),/already complete/);
-  assert.throws(()=>command(game,0,{op:'upgrade',...hall}),/wave 15/);
-  game.wave=15;
   command(game,0,{op:'upgrade',...hall});
   ticks(game,upgradeTicks);
   assert.equal(game.buildings[0].level,2);
@@ -1030,7 +1023,7 @@ test('Bank research increases the shared resale refund through level five',()=>{
   assert.equal(resalePercent(game),100);
 });
 
-test('completed gold mines increase kill bounties without paying separately for waves',()=>{
+test('completed gold mines increase kill bounties',()=>{
   const game=prepare();
   game.phase='battle';
   game.wave=1;
@@ -1040,6 +1033,43 @@ test('completed gold mines increase kill bounties without paying separately for 
   step(game,undefined,events);
   assert.equal(events.find(event=>event.type==='death').gold,7);
   assert.equal(game.gold,startingGold+7);
+});
+
+test('the Bank raises the shared wave payout from 100 to 500 in four upgrades',()=>{
+  const game=prepare();
+  game.gold=10000;
+  configureWaveGates(game,[0]);
+  const bank={type:'bank',x:cx+13,y:cy+11};
+  const second={...bank,x:bank.x+2};
+  const upgrade=site=>command(game,0,{op:'upgradeWaveGold',...site});
+  command(game,0,{op:'build',...bank});
+  assert.throws(()=>upgrade(bank),/completed Bank/);
+  command(game,0,{op:'build',...second});
+  ticks(game,180);
+
+  for(const gold of [100,200,300,400,500]){
+    const before=game.gold;
+    const events=[];
+    command(game,0,{op:'jumpWave',wave:10});
+    step(game);
+    game.enemies[0].hp=0;
+    step(game,undefined,events);
+    ticks(game,10);
+    assert.equal(game.gold,before+killGold(10)+gold);
+    assert.deepEqual(events.filter(e=>e.type==='waveComplete'),[{type:'waveComplete',wave:10,gold}]);
+    assert.equal(game.completed.at(-1).completionGold,gold);
+    if(gold===500)break;
+    const price=waveGoldUpgradeCost(game);
+    const balance=game.gold;
+    upgrade(bank);
+    assert.equal(game.gold,balance-price);
+    assert.throws(()=>upgrade(second),/already in progress/);
+    assert.equal(waveCompletionGold(game),gold);
+    ticks(game,upgradeTicks);
+    assert.equal(waveCompletionGold(game),gold+100);
+  }
+  assert.throws(()=>upgrade(bank),/500 gold/);
+  assert.equal(resalePercent(game),50);
 });
 
 test('campaign pauses after each cleared boss and retries from the last checkpoint',()=>{
@@ -1532,6 +1562,7 @@ test('a wave report is saved immediately and survives leaving and rejoining',asy
   const saved=JSON.parse(readFileSync(file,'utf8')).reports;
   assert.equal(saved[0].rows[0].kills,18);
   assert.equal(saved[0].livesLost,0);
+  assert.equal(saved[0].completionGold,100);
   await socket.emitWithAck('order',{op:'leave'});
   await joinWorld();
   const report=await socket.emitWithAck('order',{op:'report',world:id});

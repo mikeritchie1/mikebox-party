@@ -15,6 +15,9 @@ export const builderSpeed=game=>[builderStats.speed,.78,1.08][builderSpeedLevel(
 export const resaleLevel=game=>game.resaleLevel??0;
 export const resaleCost=game=>[400,650,950,1350,1850][resaleLevel(game)];
 export const resalePercent=game=>50+10*resaleLevel(game);
+export const waveGoldLevel=game=>game.waveGoldLevel??0;
+export const waveGoldUpgradeCost=game=>[400,650,950,1350][waveGoldLevel(game)];
+export const waveCompletionGold=game=>100*(1+waveGoldLevel(game));
 export const auraRangeLevel=game=>game.auraRangeLevel??0;
 export const auraRangeCost=game=>[250,550,1100][auraRangeLevel(game)];
 export const auraRange=game=>plans.aura.auraRadius+[0,1.25,2.75,4.5][auraRangeLevel(game)];
@@ -70,7 +73,7 @@ export const plans={
   forge:{name:'Forge',cost:400,info:'+15% damage per level. Levels 2 and 3 add 5% crit chance each.'},
   works:{name:'Town Hall',cost:450,info:'One per world. Accepts wood and gold, and researches Blink and capacity upgrades.'},
   research:{name:'Research Center',cost:600,info:'Unlocks advanced towers. Upgrade to unlock more designs and research aura range here.'},
-  bank:{name:'Bank',cost:180,info:'Upgrade the gold refund you receive when selling buildings.'},
+  bank:{name:'Bank',cost:180,info:'Upgrade wave completion gold and the refund for selling buildings.'},
   academy:{name:'Academy',cost:150,info:'Train builders and workers.'},
   lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'}
 };
@@ -115,12 +118,6 @@ const towerUpgradeMultipliers=[0,2.1,3.35,7.1];
 const structureUpgradeMultipliers=[0,1.25,1.9,2.6];
 export const upgradeCost=b=>structureUpgradePrices[b.type]?.[b.level]??
   10*Math.round(plans[b.type].cost*(isTower(b.type)?towerUpgradeMultipliers:structureUpgradeMultipliers)[b.level]/10);
-export const constructionWave=type=>({research:5,forge:8,works:8})[type]??0;
-export function upgradeWave(building){
-  if(building.type==='research')return [0,15,30,45][building.level]??0;
-  if(['works','forge'].includes(building.type))return [0,15,30][building.level]??0;
-  return 0;
-}
 export const researchRequirements={glaive:1,sniper:2,aura:2,poison:2,flame:3,beam:3,roots:4,corrosion:4};
 export function researchTier(game,slot){
   return game.buildings.reduce((tier,b)=>b.type==='research'&&b.ready&&b.botSlot===slot?Math.max(tier,b.level):tier,0);
