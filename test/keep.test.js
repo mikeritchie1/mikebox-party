@@ -1,4 +1,4 @@
-import {styles,seatBots} from '../games/keep-bots.js';
+import {styles,seatBots,mazeSites} from '../games/keep-bots.js';
 import {killGold,waveHealth} from '../public/keep/rules.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import {resaleCost,resalePercent,upgradeTicks,waveCount} from '../public/keep/ru
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
 import {blinkCooldownTicks,buildTicks} from '../public/keep/rules.js';
-import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
+import {center,footprint,buildable,overlaps,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
   const game=newGame();
@@ -1349,7 +1349,7 @@ test('the shared Siegefall lobby enrolls players, enforces lane capacity and lau
   assert.match((await returning.emitWithAck('order',{op:'join',id,player:'Guest'})).error,/lobby/);
   const resumedRoom=await guest.emitWithAck('create-room',{game:'siegefall',name:'Guest'});
   assert.ok(resumedRoom.code);
-  for(let style=0;style<7;style++)assert.ok((await guest.emitWithAck('add-bot',{style})).ok);
+  for(let i=0;i<7;i++)assert.ok((await guest.emitWithAck('add-bot',{})).ok);
   assert.match((await guest.emitWithAck('add-bot',{})).error,/already has/);
   assert.ok((await guest.emitWithAck('siege-select-world',{id})).ok);
   await guest.emitWithAck('set-ready',{ready:true});
@@ -1359,7 +1359,9 @@ test('the shared Siegefall lobby enrolls players, enforces lane capacity and lau
   const [resumed]=await restored;
   assert.equal(resumed.game.speed,2);
   assert.deepEqual(resumed.game.spawnSlots,[0,1,2,3,4,5,6,7]);
-  assert.equal(resumed.game.builders.filter(b=>b.bot).length,7);
+  const bots=resumed.game.builders.filter(b=>b.bot);
+  assert.equal(bots.length,7);
+  assert.deepEqual(bots.map(b=>styles[b.style].rank).sort((a,b)=>a-b),[1,2,3,4,5,6,7]);
   assert.deepEqual((await returning.emitWithAck('order',{op:'report',world:id})).reports,[]);
 });
 
@@ -1418,6 +1420,26 @@ test('Siegefall pairs eight builders by approach and restores their frozen world
   const [restored]=await resumed;
   assert.deepEqual(restored.game,snapshot.game);
   assert.equal(restored.self,1);
+});
+
+test('the crossed maze keeps a route and lengthens it compared with straight rows',()=>{
+  for(const slot of [0,1,2,3]){
+    function travel(layout){
+      const walls=[];
+      for(const point of mazeSites(slot,layout)){
+        if(!buildable({...point,type:'bolt'})||walls.some(wall=>overlaps(point,wall)))continue;
+        walls.push(point);
+        if(walls.length===9)break;
+      }
+      const field=routes(walls);
+      const [x,y]=gates[slot];
+      const enemy={x,y};
+      assert.ok(field.hasRoute(enemy));
+      for(let ticks=1;ticks<250;ticks++)if(field.move(enemy,1))return ticks;
+      assert.fail('Enemy failed to reach the castle');
+    }
+    assert.ok(travel('cross')>travel('rows'));
+  }
 });
 
 test('all strategies spend independently and completed waves report by spawn branch',()=>{
@@ -1501,7 +1523,7 @@ test('a wave report is saved immediately and survives leaving and rejoining',asy
 test('canceling and selling bot purchases refunds the branch budget',()=>{
   const g=prepare();
   seatBots(g,[{bot:true,style:6,name:'Architect',slot:1}]);
-  ticks(g,60);
+  ticks(g,90);
   const bot=g.builders.at(-1),b=g.buildings[0];
   const pos={x:b.x,y:b.y};
   command(g,bot.id,{op:'upgrade',...pos});

@@ -880,7 +880,7 @@ function passBadge(playerId) {
 function lobbySeat(player, slot) {
   if (player) {
     const canRemove = host() && player.id !== state.hostId;
-    return `<div class="seat ${canRemove ? 'has-kick' : ''}" data-slot="${slot}" data-player-id="${esc(player.id)}">${avatar(player, slot)}<strong>${esc(player.name)}</strong>
+    return `<div class="seat ${canRemove ? 'has-kick' : ''}" data-slot="${slot}" data-player-id="${esc(player.id)}">${avatar(player, slot)}<strong>${esc(player.name)}${player.strategyRank?` <small class="siege-bot-rank">Rank ${player.strategyRank}</small>`:''}</strong>
       ${player.ready ? `<span class="seat-ready is-ready" data-badge-player="${esc(player.id)}" aria-label="Ready">${icon('check',17)}</span>` : ''}
       ${canRemove ? `<button class="icon-button" data-action="remove" data-id="${player.id}" aria-label="Remove ${esc(player.name)}">${icon('close',16)}</button>` : ''}</div>`;
   }
@@ -1877,10 +1877,7 @@ function siegeLobbyOptions(){
       <select id="siege-world"><option value="" ${current?'':'selected'} disabled>Choose a world</option>${worlds.map(world=>
         `<option value="${esc(world.id)}" ${world.id===current?.id?'selected':''} ${world.playing?'disabled':''}>${esc(world.name)} · ${world.wave?'Wave '+world.wave:'New world'}</option>`).join('')}</select>
       <button class="button" data-action="siege-create">Create world</button>`:current?`<strong>${esc(current.name)}</strong>`:'<span>Waiting for the host to choose a world.</span>'}</div>
-    ${host()&&state.players.length<8?`<div class="siege-world-select">
-      <label for="siege-style">Strategy</label><select id="siege-style">
-      ${state.siegeStyles.map((name,i)=>state.players.some(p=>p.bot&&p.name===name)?'':`<option value="${i}">${esc(name)}</option>`).join('')}</select>
-      <button class="button" data-action="siege-bot">+ Add bot</button></div>`:''}
+    ${host()&&state.players.length<8?`<button class="button" data-action="siege-bot">+ Add bot</button>`:''}
     <p class="siege-spawn-hint">Enemies spawn only from occupied branches.</p>
     <div class="siege-lane-map" aria-label="Pick a branch on the Siegefall map">
       <canvas class="siege-preview" aria-label="Map preview"></canvas>
@@ -2337,7 +2334,7 @@ document.addEventListener('click', async event => {
     if (action === 'follow-player') {const result=await request('follow-player',{id:button.dataset.id});modal.close();busy=false;await joinListed(result.code,result.spectator);return;}
     if (action === 'send-invite') {await request('invite-player',{id:button.dataset.id});modal.close();toast('Invitation sent.');}
     if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;if(invite.worldId&&['siegefall','wildkeep'].includes(invite.gameId)){enterSiegeWorld(invite.worldId);return;}await joinListed(invite.code,false);return;}
-    if(action==='siege-bot')await request('add-bot',{style:Number(document.getElementById('siege-style').value)});
+    if(action==='siege-bot')await request('add-bot',{});
     if(action==='siege-worlds')await manageSiegeWorlds();
     if(action==='siege-lane')await request('siege-lane',{lane:Number(button.dataset.lane),branch:Number(button.dataset.branch)});
     if(action==='siege-confirm-delete')openModal(`<h2 id="modal-title">Delete ${esc(button.dataset.name)}?</h2><p>This permanently removes the saved world.</p><button class="button confirm-leave" data-action="siege-delete" data-id="${esc(button.dataset.id)}">Delete world</button>`);

@@ -24,9 +24,8 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await page.getByLabel('World',{exact:true}).selectOption({label:'Browser Keep · New world'});
     await expect(page.locator('.siege-preview')).toBeVisible();
     await expect.poll(()=>page.locator('.siege-preview').evaluate(canvas=>canvas.width)).toBe(211);
-    await page.getByLabel('Strategy').selectOption({label:'Architect'});
     await page.getByRole('button',{name:'+ Add bot'}).click();
-    await expect(page.getByRole('button',{name:'Remove Architect'})).toBeVisible();
+    await expect(page.locator('.siege-bot-rank')).toHaveText(/Rank [1-7]/);
     const north=page.getByRole('button',{name:/North lane, branch B/});
     await north.click();
     await expect(north).toHaveAttribute('aria-pressed','true');

@@ -218,3 +218,5 @@ body.in-game .game-page.ll-game {
   body.in-lobby .siege-lobby .room-invite .room-code{font-size:1rem}
   body.in-lobby .siege-lobby .lobby-controls{flex-wrap:wrap}
 }
+
+.siege-bot-rank{display:block;font-size:.65rem;opacity:.75}

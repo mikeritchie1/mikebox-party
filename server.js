@@ -113,7 +113,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   }
   app.get('/api/rooms', (_req, res) => res.json(publicRooms()));
 
-  const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ready: !!p.ready, connected: p.bot || !!p.socketId });
+  const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ...(siegeStyles[p.style]?{strategyRank:siegeStyles[p.style].rank}:{}), ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
     const game=room.game&&engine(room).gameView(room.game,playerId);
@@ -132,7 +132,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       ...view(room, socket.data.ownerId || socket.data.playerId),
       selfId: socket.data.playerId || null,
       ...(room.gameId==='siegefall'?{siegeWorlds:siegeWorlds.list(socket.handshake.auth.wildkeepMember),
-        siegeStyles:siegeStyles.map(s=>s.name),siegeSites:siegeWorlds.preview(room.options.worldId)}:{}),
+        siegeSites:siegeWorlds.preview(room.options.worldId)}:{}),
       voicePeers: members(room).filter(p => p.socketId && p.socketId !== socket.id)
         .map(p => ({ connectionId: p.socketId, memberId: p.id })),
     };
@@ -751,9 +751,10 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if (room.players.length >= capacity(room)) throw new Error(`Your room already has ${capacity(room)} players.`);
       const slot = openSlot(room, data.slot);
       if(room.gameId==='siegefall'){
-        const free=i=>!room.players.some(p=>p.bot&&p.style===i);
-        const style=data.style??siegeStyles.findIndex((_,i)=>free(i));
-        if(!Number.isInteger(style)||!siegeStyles[style]||!free(style))throw new Error('Choose an available bot style.');
+        const used=new Set(room.players.filter(p=>p.bot).map(p=>p.style));
+        const available=siegeStyles.map((_,index)=>index).filter(index=>!used.has(index));
+        if(!available.length)throw new Error('All seven strategies are seated.');
+        const style=available[randomInt(available.length)];
         placePlayer(room,{...newSeat(siegeStyles[style].name,true),style},slot);
         broadcast(room);
         return {};

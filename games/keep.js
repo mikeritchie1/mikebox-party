@@ -608,7 +608,7 @@ function spawn(g,stream){
   const tier=Math.floor((wave-1)/10);
   const hp=waveHealth(wave);
   // Give fast packs that bypass the maze and the final boss more time in range.
-  const pace=({4:.88,74:.9,85:.94,94:.88,100:.8})[wave]??1;
+  const pace=({4:.88,14:.9,24:.94,29:.91,74:.9,85:.94,94:.88,100:.8})[wave]??1;
   const count=Math.min(slots.length,stream.remaining);
   let spawned=0;
   stream.gate=(stream.gate??0)%slots.length;

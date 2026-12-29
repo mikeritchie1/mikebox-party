@@ -1,18 +1,18 @@
 # Siegefall balance testing
 
-In the lobby choose a strategy and press **Add bot**. Each bot takes the first free branch. Remove a bot using its seat. Bots buy towers during preparation and battle, so allow about 30 seconds for a full opening build. The player starts each ten-wave set.
+In the lobby press **Add bot**. Each bot takes the first free branch and is randomly assigned one of the unused ranks. A full roster has each rank exactly once. Remove a bot using its seat. Bots buy towers during preparation and battle, so allow about 30 seconds for a full opening build. The player starts each ten-wave set.
 
 Bots get their own 500 gold and 20 tower slots. Each branch pays its kill rewards to its bot or the human team. Towers and saved bot budgets stay with their branch when changing the roster. Bots that use advanced towers build and upgrade their own Research Centers. Human players share their highest completed Research Center. Use a new world for a clean comparison. Research Centers, Forges, Town Halls and their structural upgrades become available at campaign milestones.
 
-| Strategy | Approach |
-| --- | --- |
-| Rookie | Loose clusters and early cannons |
-| Rows | Straight lines and Ballista upgrades |
-| Sharpshooter | Long sight lines and early sniper upgrades |
-| Barrage | Alternating walls with glaives and fire |
-| Venom | Poison, slowing and long-range support |
-| Lockdown | Roots and slows to extend beam damage |
-| Architect | Switchbacks with beams, ricochets and corrosion |
+| Rank | Strategy | Approach |
+| --- | --- | --- |
+| 1 | Rookie | Scattered placement and basic towers |
+| 2 | Rows | Straight lines and basic upgrades |
+| 3 | Sharpshooter | Offset rows with long-range coverage |
+| 4 | Venom | Staggered lines with poison and sniper support |
+| 5 | Barrage | Switchbacks with fire and ricochets |
+| 6 | Lockdown | Diagonal builds with beam and sniper coverage |
+| 7 | Architect | Crossed diagonals and alternating openings with combined damage |
 
 ## Reviewing a game
 
@@ -34,6 +34,6 @@ node scripts/siege-balance.js siege-all.json all 42
 node scripts/siege-review.js siege-all.json
 ```
 
-The first command runs seven solo campaigns on West A. The second runs all seven strategies on each branch, using the seed plus branch index for critical hits. Replace `all` with 0 through 7 for a single branch. Each run uses the server's combat ticks with 30 seconds of preparation per checkpoint and no rendering or AI calls. The output file is overwritten each run.
+The first command runs seven solo campaigns on West A. The second runs all seven strategies on each branch, using the seed plus branch index for critical hits. Replace `all` with 0 through 7 for a single branch. Append a rank after the seed to rerun just that strategy. Each run uses the server's combat ticks with 30 seconds of preparation per checkpoint and no rendering or AI calls. The output file is overwritten each run.
 
-Compare the same branches and seeds before and after tuning. The simulator flags waves where at least 70% of tested runs leak. Inspect specific runs for close calls and compare with shared games. A leak across several builds suggests an area to investigate. It does not prove a wave is impossible.
+Compare the same branches and seeds before and after tuning. Keep the opening demanding, aim for beginner builds to fall off before the end, and use the middle and upper ranks to check how far stronger defenses can go. The simulation summary shows the median wave reached and campaign wins for each rank. The simulator flags waves where at least 70% of tested runs leak. Inspect specific runs for close calls and compare with shared games. A leak across several builds suggests an area to investigate. It does not prove a wave is impossible.

@@ -1,16 +1,18 @@
+import {routes} from './keep-routes.js';
+import {activeSpawnSlots,gates,key} from '../public/keep/rules.js';
 import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
   plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements,constructionWave,upgradeWave} from '../public/keep/rules.js';
 
-// Width before upgrading, then preferred tower order for upgrades.
+// Array positions are saved with worlds. Rank is independent of the saved style ID.
 export const styles=[
-  ['Rookie',8,'bolt cannon bolt frost','cannon bolt frost'],
-  ['Rows',6,'bolt cannon glaive frost','bolt cannon glaive frost'],
-  ['Sharpshooter',3,'sniper bolt sniper frost','sniper bolt frost'],
-  ['Barrage',5,'glaive cannon frost flame','glaive flame cannon frost'],
-  ['Venom',4,'poison frost bolt sniper','poison sniper bolt frost'],
-  ['Lockdown',5,'beam roots frost bolt sniper','beam sniper bolt frost roots'],
-  ['Architect',4,'bolt frost glaive beam sniper corrosion','beam glaive bolt frost sniper corrosion']
-].map(([name,width,order,priority])=>({name,width,order:order.split(' '),priority:priority.split(' ')}));
+  {name:'Rookie',rank:1,layout:'scattered',opening:['bolt','bolt','frost'],mix:['bolt','frost'],research:0},
+  {name:'Rows',rank:2,layout:'rows',opening:['bolt','cannon','bolt'],mix:['bolt','cannon','frost'],research:0},
+  {name:'Sharpshooter',rank:3,layout:'offset',opening:['cannon','bolt','bolt'],mix:['sniper','bolt','cannon','frost'],research:2},
+  {name:'Barrage',rank:5,layout:'switchback',opening:['cannon','bolt','bolt'],mix:['flame','glaive','cannon','frost','sniper'],research:3},
+  {name:'Venom',rank:4,layout:'staggered',opening:['bolt','cannon','bolt'],mix:['poison','sniper','frost','cannon'],research:2},
+  {name:'Lockdown',rank:6,layout:'diagonal',opening:['cannon','bolt','bolt'],mix:['beam','sniper','frost','cannon','glaive'],research:3},
+  {name:'Architect',rank:7,layout:'cross',opening:['bolt','cannon','bolt'],mix:['beam','glaive','flame','sniper','corrosion','cannon','frost'],research:4}
+];
 
 export function seatBots(g,players){
   const previous=g.builders.filter(b=>b.bot);
@@ -37,25 +39,57 @@ export function seatBots(g,players){
   }
 }
 
-// Rotate 2x2 foundations into the local coordinates of each approach.
-// Branch partners use separate stretches of the shared ten-tile road.
-function sites(slot,style,outer){
-  const points=[];
-  for(let row=0;row<5;row++)for(let col=0;col<4;col++){
-    const sign=slot%2?1:-1;
-    const zig=style===3?[1,3,4].includes(row):style===4?row%3===0:style===5?row%2===0:row%2;
-    const index=row*4+col;
-    const offset=style===6?[3,6,2,7][Math.floor(index/5)]:style===5?[5,2,7,4][Math.floor(index/5)]:style===0?[0,7,3,5][col]:
-      style===1?[3,6,1,8][Math.floor(index/5)]:
-      style===2?col*2+1:zig?8-col*2:col*2;
-    const along=(outer?31:16)+([1,5,6].includes(style)?3*(index%5):3*row);
-    const a=sign*along-(sign<0?1:0),b=offset-4-Number([0,3].includes(slot%4));
-    points.push(slot%4<2?{x:cx+a,y:cy+b}:{x:cx+b,y:cy+a});
+// Each pair is depth along the lane and offset across it. The crossed diagonals
+// leave the center open, and the later shoulders send creeps through it again.
+const layouts={
+  scattered:[[0,0],[12,8],[3,7],[9,2],[6,5]],
+  rows:[[0,3],[3,3],[6,3],[9,3],[12,3]],
+  offset:[[0,2],[3,2],[6,5],[9,5],[12,2]],
+  staggered:[[0,1],[3,4],[6,7],[9,4],[12,1],[3,0],[9,8]],
+  switchback:[[3,4],[6,1],[0,7],[6,3],[6,5],[0,3],[0,5],[12,4],[12,6],[12,8]],
+  diagonal:[[6,4],[9,6],[3,2],[12,8],[0,0],[12,6],[3,0],[9,8],[0,2],[6,2],[6,0],[6,6]],
+  cross:[[6,4],[3,4],[9,4],[3,2],[9,6],[3,6],[9,2],[3,0],[9,8],[0,0],[0,8],[12,0],[12,8],[6,0],[6,8]]
+};
+
+export function mazeSites(slot,layout,outer=false){
+  const points=[...layouts[layout]];
+  for(let offset=0;offset<=8;offset+=2){
+    for(let depth=0;depth<=12;depth+=3)points.push([depth,offset]);
   }
-  return points;
+  if(layout==='cross'||layout==='diagonal')for(const depth of [15,18,21,24]){
+    for(const offset of [2,6,4,0,8])points.push([depth,offset]);
+  }
+  return points.map(([depth,offset])=>{
+    const sign=slot%2?1:-1;
+    const along=sign*((outer?31:16)+depth)-(sign<0?1:0);
+    const across=offset-4-Number([0,3].includes(slot%4));
+    return slot%4<2?{x:cx+along,y:cy+across}:{x:cx+across,y:cy+along};
+  });
 }
 
-const starters=['bolt','cannon','bolt','cannon','frost','bolt'];
+const routeChecks=new WeakMap();
+function openMazeSite(g,site,type){
+  const slots=activeSpawnSlots(g);
+  const walls=g.buildings.filter(b=>isTower(b.type));
+  const signature=slots.join(',')+':'+walls.map(b=>key(b.x,b.y)).join(',');
+  let entry=routeChecks.get(g);
+  if(entry?.signature!==signature){
+    entry={signature,sites:new Map()};
+    routeChecks.set(g,entry);
+  }
+  const id=key(site.x,site.y);
+  if(!entry.sites.has(id)){
+    const field=routes([...walls,{...site,type}]);
+    const isReachable=(path,slot)=>{
+      const [x,y]=gates[slot];
+      return path.hasRoute({x,y});
+    };
+    const blocked=slots.filter(slot=>!isReachable(field,slot));
+    if(blocked.length)entry.current??=routes(walls);
+    entry.sites.set(id,blocked.every(slot=>!isReachable(entry.current,slot)));
+  }
+  return entry.sites.get(id);
+}
 
 function supportSite(g,bot,type){
   const origin=builderStart(bot.spawnSlot);
@@ -68,50 +102,71 @@ function supportSite(g,bot,type){
   }
 }
 
-export function playBot(g,bot,command){
-  const {style,spawnSlot:slot}=bot;
-  const profile=styles[style];
-  const owned=g.buildings.filter(b=>b.botSlot===slot);
-  const towers=owned.filter(b=>isTower(b.type));
-  const researchCenter=owned.find(b=>b.type==='research');
-  const forge=owned.find(b=>b.type==='forge');
-  const tier=researchTier(g,slot);
+const staple=['cannon','bolt','frost','cannon','bolt'];
+
+function selectInvestment(g,bot,profile,owned,towers,sites){
+  const {rank,opening,mix,research:goal}=profile;
+  const affordable=cost=>g.infiniteGold||bot.gold>=cost;
+  const build=type=>({op:'build',type});
+  const level=b=>({op:'upgrade',x:b.x,y:b.y});
+  if(towers.length<opening.length)return build(opening[towers.length]);
+
+  const tier=researchTier(g,bot.spawnSlot);
+  const unlocked=type=>(researchRequirements[type]??0)<=tier;
+  const advanced=mix.find(type=>researchRequirements[type]===tier&&!towers.some(b=>b.type===type));
+  const nextType=source=>source[towers.length%source.length];
+  const canBuild=sites.length>0;
+  const expandable=towers.length<startingTowerLimit&&canBuild;
   const upgrades=towers.filter(b=>b.ready&&!b.upgrade&&b.level<maxLevel(b.type));
-  const priority=type=>profile.priority.includes(type)?profile.priority.indexOf(type):profile.priority.length;
-  upgrades.sort((a,b)=>b.level-a.level||priority(a.type)-priority(b.type));
-  const desiredTier=Math.max(0,...profile.order.map(type=>researchRequirements[type]??0));
-  const plannedTier=Math.min(desiredTier,1+Math.floor(g.wave/15));
-  const nextTowerIndex=Math.max(0,towers.length-starters.length);
-  const desiredType=profile.order[nextTowerIndex%profile.order.length];
-  const newUnlock=profile.order.find(type=>researchRequirements[type]===tier&&!towers.some(b=>b.type===type));
-  const buildType=type=>({op:'build',type});
-  const upgrade=b=>({op:'upgrade',x:b.x,y:b.y});
-  let action;
-  if(towers.length<starters.length){
-    const type=starters[towers.length];
-    const affordableUpgrade=upgrades.find(b=>b.level===1&&upgradeCost(b)<=bot.gold);
-    action=bot.gold<plans[type].cost&&affordableUpgrade?upgrade(affordableUpgrade):buildType(type);
-  }else if(upgrades.length&&towers.filter(b=>b.level>=3||b.level===2&&b.upgrade).length<2){
-    action=upgrade(upgrades[0]);
-  }else if(upgrades.length&&g.wave>=8&&g.wave<25&&towers.filter(b=>b.level>=2||b.upgrade).length<4){
-    action=upgrade(upgrades.find(b=>b.level===1)??upgrades[0]);
-  }else if(g.wave>=20&&towers.length<Math.min(12,6+Math.floor((g.wave-10)/10))){
-    action=buildType(starters[towers.length%starters.length]);
-  }else if(newUnlock&&g.wave>=8&&towers.length<startingTowerLimit){
-    action=buildType(newUnlock);
-  }else if(tier<plannedTier&&(!researchCenter?g.wave>=Math.max(8,constructionWave('research')):researchCenter.ready&&!researchCenter.upgrade&&g.wave>=upgradeWave(researchCenter))){
-    action=researchCenter?upgrade(researchCenter):buildType('research');
-  }else if(g.wave>=12&&!forge){
-    action=buildType('forge');
-  }else if(forge?.ready&&!forge.upgrade&&forge.level<maxLevel('forge')&&g.wave>=upgradeWave(forge)&&
-    towers.length>=Math.min(12,6+Math.floor(g.wave/10))){
-    action=upgrade(forge);
-  }else if(upgrades.length&&(towers.length>=profile.width||towers.length>=startingTowerLimit)){
-    action=upgrade(upgrades[0]);
-  }else if(towers.length<startingTowerLimit){
-    const available=(researchRequirements[desiredType]??0)<=tier;
-    action=buildType(available?desiredType:starters[towers.length%starters.length]);
+  const focus=upgrades.sort((a,b)=>priority(b,rank)-priority(a,rank))[0];
+  const earlyDepth=rank===1?8:rank===2?6:4;
+  const reinforcement=rank===6&&g.wave>=24?2:0;
+  const baseline=Math.min(12,earlyDepth+Math.floor(g.wave/12)+reinforcement);
+  if(rank===1&&expandable&&towers.length<baseline)return build(nextType(mix));
+  if(focus&&towers.length>=3&&towers.filter(b=>b.level>=2||b.upgrade).length<(rank>=4?2:1))return level(focus);
+  if(expandable&&towers.length<baseline){
+    const type=nextType(staple);
+    if(!affordable(plans[type].cost)&&focus&&affordable(upgradeCost(focus)))return level(focus);
+    return build(type);
   }
+
+  const forges=owned.filter(b=>b.type==='forge');
+  if(rank>=3&&g.wave>=10&&!forges.length)return build('forge');
+  const coreTiers=rank===7?(g.wave<30?3:4):rank===6?3:0;
+  if(focus&&towers.filter(b=>b.level===3).length<coreTiers&&g.wave>=10)return level(focus);
+  if(rank===7&&g.wave>=28&&towers.length>=8&&forges.length<2)return build('forge');
+  const forge=forges.find(b=>b.ready&&!b.upgrade&&b.level<maxLevel('forge'));
+  if(forge?.ready&&!forge.upgrade&&forge.level<maxLevel('forge')&&g.wave>=upgradeWave(forge)){
+    if(!expandable||affordable(upgradeCost(forge)))return level(forge);
+  }
+  if(rank===7&&expandable&&g.wave>=45&&towers.length<14){
+    return build(towers.length%2===0&&unlocked('glaive')?'glaive':'cannon');
+  }
+  if(advanced&&expandable&&g.wave>=12)return build(advanced);
+
+  const lab=owned.find(b=>b.type==='research');
+  const researchWave=rank===7?18:rank===6?16:rank===3?18:22;
+  if(tier<goal&&g.wave>=researchWave){
+    if(!lab&&g.wave>=constructionWave('research'))return build('research');
+    if(lab?.ready&&!lab.upgrade&&g.wave>=upgradeWave(lab))return level(lab);
+  }
+  if(focus&&(!expandable||rank>=3||towers.length>=baseline+2))return level(focus);
+  if(expandable)return build(nextType(mix.filter(unlocked)));
+}
+
+function priority(tower,rank){
+  if(rank===1)return -tower.level;
+  const weight={beam:8,glaive:6,flame:5,cannon:4,sniper:4,bolt:3,poison:2,frost:1};
+  return (weight[tower.type]??0)+(rank>=4?tower.level:0);
+}
+
+export function playBot(g,bot,command){
+  const profile=styles[bot.style];
+  const owned=g.buildings.filter(b=>b.botSlot===bot.spawnSlot);
+  const towers=owned.filter(b=>isTower(b.type));
+  const sites=mazeSites(bot.spawnSlot,profile.layout,bot.outer).filter(site=>buildable({...site,type:'bolt'},g)&&
+    !g.buildings.some(b=>overlaps(b,site)));
+  const action=selectInvestment(g,bot,profile,owned,towers,sites);
   const target=action?.op==='upgrade'?owned.find(b=>b.x===action.x&&b.y===action.y):null;
   const cost=target?upgradeCost(target):plans[action?.type]?.cost;
   bot.nextCost=cost;
@@ -120,10 +175,17 @@ export function playBot(g,bot,command){
   if(action.op==='build'){
     if(bot.job!=null)return;
     const type=action.type;
-    const spot=isTower(type)?sites(slot,style,bot.outer).find(p=>buildable({...p,type},g)&&
-      !g.buildings.some(b=>overlaps(b,p))&&!g.enemies.some(e=>!e.flying&&withinFoundation(p,e))):
+    const spot=isTower(type)?sites.find(p=>!g.enemies.some(e=>!e.flying&&withinFoundation(p,e))&&
+      (profile.rank<3||openMazeSite(g,p,type))):
       supportSite(g,bot,type);
-    if(!spot)return;
+    if(!spot){
+      const fallback=towers.filter(b=>b.ready&&!b.upgrade&&b.level<maxLevel(b.type)&&
+        (g.infiniteGold||bot.gold>=upgradeCost(b))).sort((a,b)=>priority(b,profile.rank)-priority(a,profile.rank))[0];
+      if(!fallback)return;
+      command(g,bot.id,{op:'upgrade',x:fallback.x,y:fallback.y});
+      bot.waiting=false;
+      return;
+    }
     Object.assign(action,spot);
   }
   command(g,bot.id,action);

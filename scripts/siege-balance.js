@@ -23,16 +23,22 @@ function run(style,seed,slot=0){
 const all=process.argv[3]==='all';
 const slot=all?0:Number(process.argv[3]??0),seed=Number(process.argv[4]??42);
 if(!Number.isInteger(slot)||slot<0||slot>7||!Number.isInteger(seed))throw Error('Expected a branch from 0 to 7 and an integer seed.');
-const runs=Array.from({length:all?8:1},(_,i)=>styles.map((_,style)=>run(style,seed+i,slot+i))).flat();
+const requestedRank=process.argv[5]===undefined?null:Number(process.argv[5]);
+const selectedStyles=styles.map((profile,index)=>({profile,index})).filter(({profile})=>requestedRank==null||profile.rank===requestedRank);
+if(!selectedStyles.length)throw Error('Expected a rank from 1 to 7.');
+const runs=Array.from({length:all?8:1},(_,i)=>selectedStyles.map(({index})=>run(index,seed+i,slot+i))).flat();
 const results=runs.map(run=>{
   const leaks=run.waves.filter(w=>w.rows[0].leaks).sort((a,b)=>a.wave-b.wave);
   return {slot:run.slot,style:run.style,result:run.phase,waves:run.waves.length,firstLeak:leaks[0]?.wave??'-',
     leaks:leaks.reduce((n,w)=>n+w.rows[0].leaks,0)};
 });
-const summary=styles.map(({name})=>{
+const summary=selectedStyles.map(({profile})=>profile).sort((a,b)=>a.rank-b.rank).map(({name,rank})=>{
   const group=results.filter(r=>r.style===name);
   const first=group.map(r=>r.firstLeak).filter(Number.isInteger);
-  return {style:name,games:group.length,wins:group.filter(r=>r.result==='won').length,
+  const sortedWaves=group.map(r=>r.waves).sort((a,b)=>a-b);
+  const mid=Math.floor(sortedWaves.length/2);
+  const medianWave=sortedWaves.length%2?sortedWaves[mid]:(sortedWaves[mid-1]+sortedWaves[mid])/2;
+  return {rank,style:name,games:group.length,wins:group.filter(r=>r.result==='won').length,medianWave,
     firstLeak:first.length?Math.min(...first):'-',leaks:group.reduce((n,r)=>n+r.leaks,0)};
 });
 console.table(summary);
