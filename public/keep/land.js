@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {footprint,width,height,cx,cy,terrain,elevation,gates} from './rules.js';
+import {footprint,width,height,cx,cy,terrain,elevation,gates,naturalResource} from './rules.js';
 import {terrainMaterial} from './surfaces.js';
 import {group,box,gem,drum,cone,tile,chunk,branch,crown,surfaceOf,fadedMaterial} from './models.js';
 
@@ -57,9 +57,9 @@ function parapet(parent,dx,dy,end){
   gem(rail,0xffef93,0,1.1,-.06,.081,.124);
 }
 
-// Batch scenery by primitive. Each tree is tied to its tile so building there clears it.
+// Batch scenery by primitive and retain the per-tile transforms for falling trees.
 export function landscape(scene){
-  const chunks=new Map(),foliage=new Map(),trees=new Map();
+  const chunks=new Map(),foliage=new Map(),trees=new Map(),deposits=new Map();
   let seed=991;
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
   const pick=palette=>palette[Math.floor(random()*palette.length)];
@@ -101,8 +101,16 @@ export function landscape(scene){
           chunk(root,pick(grass),dx*.47+dy*offset,.37,dy*.47+dx*offset,size,.05+random()*.09,size);
         }
       }
-      const forest=Math.sin(x*.51)+Math.cos(y*.49)+Math.sin((x+y)*.22);
-      if(!banks.length&&(border||random()<(forest>.7 ? .42 : .048))){
+      const resource=naturalResource(x,y);
+      if(resource==='gold'){
+        for(let i=0;i<7;i++){
+          const a=i*2.4;
+          const ore=chunk(plants,0x706454,.38*Math.cos(a),.19,.34*Math.sin(a),.37,.3,.33);
+          ore.rotation.y=a;
+          chunk(plants,i%2?0xfab820:0xffdd69,ore.position.x,.35,ore.position.z,.19,.13,.17).rotation.y=a;
+        }
+        deposits.set(tileKey,new T.Box3(new T.Vector3(x-.67,.44,y-.62),new T.Vector3(x+.67,1,y+.62)));
+      }else if(resource==='wood'||!banks.length&&border){
         tree(plants,random);
         const s=plants.scale.x;
         trees.set(tileKey,new T.Box3(
@@ -190,8 +198,10 @@ export function landscape(scene){
   });
   let cleared=new Set();
   const faded=new Map();
+  const falling=new Map();
   const hidden=new T.Matrix4().makeScale(0,0,0);
   const transform=new T.Matrix4();
+  const pivot=new T.Matrix4(),rotation=new T.Matrix4(),origin=new T.Matrix4();
   const tint=new T.Color();
   function toggle(tile,hide){
     for(const {batch,index} of foliage.get(tile)||[]){
@@ -219,13 +229,64 @@ export function landscape(scene){
     });
   }
   return {
+    clearFalling(){
+      for(const tile of falling.keys())if(!faded.has(tile))toggle(tile,false);
+      falling.clear();
+    },
     sync(game){
       const occupied=new Set(game.buildings.flatMap(footprint).map(p=>sceneryKey(p.x,p.y)));
+      for(const [id,wood] of Object.entries(game.trees??{})){
+        if(wood!==0)continue;
+        const x=Number(id)%width,y=Math.floor(Number(id)/width);
+        occupied.add(sceneryKey(x,y));
+      }
+      for(const tile of falling.keys())occupied.delete(tile);
       for(const tile of occupied)if(!cleared.has(tile)&&!faded.has(tile))toggle(tile,true);
       for(const tile of cleared)if(!occupied.has(tile)&&!faded.has(tile))toggle(tile,false);
       cleared=occupied;
       const open=game.waves.some(stream=>stream.remaining>0);
       portals.forEach(ring=>ring.material.emissive.setHex(open?0xff3311:0x160916));
+    },
+    resourceTarget(ray,point){
+      let closest,minimum=Infinity;
+      const hit=new T.Vector3();
+      for(let y=point.y-2;y<=point.y+5;y++)for(let x=point.x-1;x<=point.x+1;x++){
+        const tile=sceneryKey(x,y);
+        if(cleared.has(tile)||falling.has(tile)||!naturalResource(x,y))continue;
+        const bounds=trees.get(tile)??deposits.get(tile);
+        if(!bounds||!ray.intersectBox(bounds,hit))continue;
+        const length=ray.origin.distanceToSquared(hit);
+        if(length<minimum){
+          minimum=length;
+          closest={x,y};
+        }
+      }
+      return closest;
+    },
+    fall(x,y){
+      const tile=sceneryKey(x,y);
+      if(trees.has(tile))falling.set(tile,{x,y,start:performance.now()});
+    },
+    animate(now){
+      for(const [tile,{x,y,start}] of falling){
+        const fraction=Math.min(1,(now-start)/650);
+        const angle=fraction*fraction*Math.PI*.49;
+        pivot.makeTranslation(x,.43,y);
+        rotation.makeRotationZ(angle);
+        origin.makeTranslation(-x,-.43,-y);
+        pivot.multiply(rotation).multiply(origin);
+        if(fraction===1){
+          falling.delete(tile);
+          cleared.add(tile);
+          toggle(tile,true);
+          continue;
+        }
+        for(const {batch,index} of foliage.get(tile)??[]){
+          transform.fromArray(batch.transforms,index*16).premultiply(pivot);
+          batch.mesh.setMatrixAt(index,transform);
+          batch.mesh.instanceMatrix.needsUpdate=true;
+        }
+      }
     },
     fadeTrees(rays){
       const next=new Set();
@@ -234,7 +295,7 @@ export function landscape(scene){
         for(let py=y-1;py<=y+4;py++){
           for(let px=x-1;px<=x+1;px++){
             const tile=sceneryKey(px,py),bounds=trees.get(tile);
-            if(bounds&&!cleared.has(tile)&&ray.intersectsBox(bounds))next.add(tile);
+            if(bounds&&!cleared.has(tile)&&!falling.has(tile)&&ray.intersectsBox(bounds))next.add(tile);
           }
         }
       }

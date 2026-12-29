@@ -1,10 +1,11 @@
 import {cue,inWorld} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
+import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
+import {resourceAt,townHallPlaced,blinkCost,unitCapacity,unitCapacityCost,trainedCount,trainingCost,trainingTicks} from './rules.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -211,7 +212,8 @@ function buildButton(){
   $('build-actions').classList.toggle('placing',Boolean(spot));
   if(!spot)return;
   const game=world.game;
-  button.disabled=selection.finishing||!buildable({...spot,type})||game.buildings.some(b=>overlaps(b,spot))||
+  button.disabled=selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
+    type==='works'&&townHallPlaced(game)||
     game.gold<goldPrice(game,plans[type].cost)||(isTower(type)&&(
       usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
 }
@@ -223,7 +225,7 @@ function placePlan(spot,keepPlacing=false){
   if(plan.finishing)return;
   plan.finishing=!keepPlacing;
   buildButton();
-  order('build',{type:plan.type,...spot},()=>{
+  order('build',{type:plan.type,unit:plan.buildUnit,...spot},()=>{
     if(!keepPlacing&&selection===plan)clear();
   },()=>{
     if(!keepPlacing)plan.finishing=false;
@@ -274,7 +276,11 @@ for(const type of ['pointerup','pointercancel']){
 for(const [name,control] of buildTabs){
   control.onclick=()=>{
     tab=name;
-    clear();
+    if(selection.buildUnit!=null){
+      selection={worker:selection.buildUnit,buildUnit:selection.buildUnit};
+      tools();
+      details();
+    }else clear();
   };
 }
 
@@ -304,7 +310,12 @@ function tools(){
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
   if(b)selection.structure=b;
-  const castle=Boolean(selection.castle),inspecting=Boolean(b)||castle;
+  const worker=g.workers?.find(unit=>unit.id===selection.worker);
+  const ownWorker=worker?.owner===world.self?worker:null;
+  const selectedBuilder=g.builders.find(unit=>unit.id===selection.builder);
+  const ownBuilder=selectedBuilder?.id===world.self?selectedBuilder:null;
+  const unitPanel=(worker||selectedBuilder)&&selection.buildUnit==null;
+  const castle=Boolean(selection.castle),inspecting=Boolean(b||unitPanel)||castle;
   const used=usedTowerSlots(g),capacity=towerLimit(g),atCapacity=used>=capacity;
   $('tower-count').textContent='Towers '+used+'/'+capacity;
   $('tower-count').classList.toggle('limit-reached',atCapacity);
@@ -321,12 +332,17 @@ function tools(){
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
+    selection.builder,selection.worker,selection.buildUnit,selection.blink,g.blinkUnlocked,townHallPlaced(g),
+    b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,...Object.values(trainingCost).map(affordable)],
     pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
     b?.type==='works'&&[capacity,speedLevel,affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
+      unitCapacity(g),affordable(unitCapacityCost(g)),affordable(blinkCost(g)),
       sharedUpgrade(g,'capacity')?.id,sharedUpgrade(g,'builderSpeed')?.id]]);
   function showProgress(){
+    const training=bar.querySelector('progress.training-progress');
+    if(training)training.value=trainingTicks-(b.training[0].endsAt-g.tick);
     const cooldown=bar.querySelector('progress.ability-cooldown');
     if(cooldown){
       const remaining=Math.max(0,b.cooldown??0);
@@ -428,6 +444,27 @@ function tools(){
     describe(pending?'Castle vitality upgrade in progress.':description);
     return;
   }
+  if(unitPanel){
+    toolTitle(ownBuilder?'Your builder':(worker??selectedBuilder).name);
+    if(ownBuilder&&g.blinkUnlocked){
+      const blink=button('',()=>{
+        selection.blink=!selection.blink;
+        tools();
+      });
+      blink.className='plan';
+      blink.setAttribute('aria-pressed',Boolean(selection.blink));
+      blink.classList.toggle('active',Boolean(selection.blink));
+      blink.append(portrait('blink'),'Blink');
+    }
+    if(ownWorker?.role==='builder')button('Build',()=>{
+      selection.buildUnit=ownWorker.id;
+      tools();
+    });
+    button('Close',clear);
+    describe(selection.blink?'Select a destination on the map.':
+      ownWorker||ownBuilder?'Right-click to move or gather · On touch, tap a destination.':'');
+    return;
+  }
   if(b){
     const pos={x:b.x,y:b.y};
     const level=b.aura?b.level-1:b.level;
@@ -463,6 +500,30 @@ function tools(){
             'Increases all builders’ movement speed to '+(builderSpeed({...g,builderSpeedLevel:next})*ticksPerSecond).toFixed(1)+' tiles per second.',
             ()=>order('research',{...pos,tech:'builderSpeed'}));
         }
+        if(blinkCost(g)!=null)upgradeCard('blink','blink','Research Blink',blinkCost(g),
+          'Unlocks instant teleportation for each player’s builder.',()=>order('research',{...pos,tech:'blink'}));
+        if(unitCapacityCost(g)!=null)upgradeCard('unitCapacity','upgrade-units','Unit capacity '+(unitCapacity(g)+5),
+          unitCapacityCost(g),'Adds five trained unit slots.',()=>order('research',{...pos,tech:'unitCapacity'}));
+      }else if(b.type==='academy'){
+        toolTitle('Units '+trainedCount(g)+' / '+unitCapacity(g));
+        for(const [role,price] of Object.entries(trainingCost)){
+          const title=role==='builder'?'Train Builder':'Train Worker';
+          const train=button('',()=>order('train',{...pos,role}));
+          train.className='plan';
+          train.append(portrait('builder'),title);
+          const cost=document.createElement('small');
+          cost.textContent=costLabel(g,price);
+          train.append(cost);
+          train.disabled=!affordable(price)||trainedCount(g)>=unitCapacity(g)||!['prepare','battle'].includes(g.phase);
+        }
+        if(b.training?.length){
+          toolTitle('Training '+b.training[0].role+' · '+b.training.length+' queued');
+          const progress=document.createElement('progress');
+          progress.className='training-progress';
+          progress.max=trainingTicks;
+          progress.setAttribute('aria-label','Training progress');
+          bar.append(progress);
+        }
       }else if(research&&researchPrice!=null){
         const next=auraRange({auraRangeLevel:researchLevel+1});
         upgradeCard('auraRange','upgrade-aura-range','Aura range · Lv '+(researchLevel+1),researchPrice,
@@ -495,10 +556,11 @@ function tools(){
         }
       }
       const refund=sellRefund(g,b);
-      const canSell=!pending&&['prepare','battle'].includes(g.phase);
+      const canSell=b.type!=='works'&&!pending&&['prepare','battle'].includes(g.phase);
       const sell=button('',()=>{if(canSell)order('sell',pos);});
       sell.className='refund-card';
-      sell.title='Sell for '+refund+' gold ('+resale+'% of gold invested).'+(pending?' Cancel the upgrade first.':'');
+      sell.title=b.type==='works'?'The Town Hall cannot be sold.':
+        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(pending?' Cancel the upgrade first.':'');
       sell.setAttribute('aria-label',sell.title);
       sell.setAttribute('aria-disabled',!canSell);
       sell.append(portrait('upgrade-sale'));
@@ -512,12 +574,13 @@ function tools(){
   for(const [type,plan] of Object.entries(plans)){
     if(isTower(type)!==(tab==='Towers'))continue;
     const item=button('',()=>{
-      selection=selection.type===type?{}:{type};
+      selection={worker:selection.worker,buildUnit:selection.buildUnit,type:selection.type===type?undefined:type};
       if(selection.type)cue(buildingCue(type));
       tools();
       details();
     });
     item.classList.add('plan');
+    item.disabled=type==='works'&&townHallPlaced(g);
     item.classList.toggle('active',selection.type===type);
     const icon=portrait(type);
     const price=document.createElement('small');
@@ -530,9 +593,9 @@ function tools(){
   $('tip').textContent=selection.type&&isTower(selection.type)&&atCapacity?'Tower limit reached. Upgrade capacity at the Town Hall.':
     selection.type?plans[selection.type].info+' · 2×2 on '+
     (isTower(selection.type)?'dirt paths':'raised grass')+' · Shift-click to keep placing':
-    'Select Builder, then tap to move · WASD or drag to pan · Space for castle';
+    'Right-click to move · Left-drag or WASD to pan · Space for castle';
 }
-const buildingCue=type=>type==='bank'||type==='research'?'select':'select-'+type;
+const buildingCue=type=>['bank','research','lumber','academy'].includes(type)?'select':'select-'+type;
 function portrait(type){
   const img=document.createElement('img');
   img.className='portrait';
@@ -544,7 +607,7 @@ function details(){
   const game=world.game;
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
-  const builder=game.builders.find(unit=>unit.id===selection.builder);
+  const builder=game.builders.find(unit=>unit.id===selection.builder)??game.workers?.find(unit=>unit.id===selection.worker);
   const kind=tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
   const name=selection.castle?'Castle':tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   const panel=$('stats');
@@ -582,7 +645,10 @@ function details(){
       ['Armor reduction',Math.round(corrosionReduction(tower.level)*100)+'%']];
   }else if(tower?.type==='works'){
     rows=[['Tower capacity',towerLimit(game)],['Builder speed level',builderSpeedLevel(game)],
-      ['Builder speed',(builderSpeed(game)*ticksPerSecond).toFixed(1)+'/s']];
+      ['Builder speed',(builderSpeed(game)*ticksPerSecond).toFixed(1)+'/s'],
+      ['Unit capacity',unitCapacity(game)],['Blink',game.blinkUnlocked?'Unlocked':'Available to research']];
+  }else if(tower?.type==='academy'){
+    rows=[['Trained and queued',trainedCount(game)+' / '+unitCapacity(game)],['Training queue',tower.training?.length??0]];
   }else if(tower?.type==='bank'){
     rows=[['Refund level',resaleLevel(game)+' / 5'],['Sale refund',resalePercent(game)+'%']];
   }else if(tower?.type==='research'){
@@ -598,6 +664,7 @@ function details(){
     if(enemy?.flying||enemy?.immune)rows.push(['Traits',[enemy.flying&&'Flying',enemy.immune&&'Immune'].filter(Boolean).join(', ')]);
     const status=[enemy?.poison&&'Poisoned',(enemy?.rootedUntil??0)>game.tick&&'Entangled',enemy?.corroded&&'Corroded'].filter(Boolean);
     if(status.length)rows.push(['Effects',status.join(', ')]);
+    if(builder?.cargo)rows.push(['Carrying',builder.cargo.amount+' '+builder.cargo.kind]);
   }
   const icon=tower&&isTower(kind)?towerPortrait(tower):kind;
   const signature=JSON.stringify([kind,name,rows,icon]);
@@ -671,6 +738,7 @@ socket.on('world',message=>{
   $('name').textContent=world.name;
   $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[world.self%approachNames.length];
   $('coins').textContent=g.infiniteGold?'● ∞':'● '+g.gold;
+  $('wood').textContent=(g.wood??0)+' wood';
   $('lives').textContent='♥ '+g.lives+'/'+maxCastleLives(g);
   $('god-mode').setAttribute('aria-pressed',g.godMode===true);
   $('infinite-gold').setAttribute('aria-pressed',g.infiniteGold===true);
@@ -722,6 +790,11 @@ function pinch(){
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
 }
 canvas.onpointerdown=e=>{
+  if(e.button===2){
+    if(world&&$('lobby').hidden)unitOrder(e);
+    return;
+  }
+  if(e.button!==0)return;
   if(e.pointerType==='touch')hover=null;
   canvas.setPointerCapture(e.pointerId);
   if(!pointers.size){
@@ -764,20 +837,29 @@ window.addEventListener('resize',()=>{
   hover=null;
 });
 canvas.onpointerleave=()=>hover=null;
+function unitOrder(event){
+  const selected=world.game.workers?.find(worker=>worker.id===selection.worker&&worker.owner===world.self);
+  const unit=selected?.id;
+  const point=cell(event);
+  const resource=(selected||selection.builder===world.self)&&
+    (pickResource(event)??(resourceAt(world.game,point.x,point.y)?point:null));
+  if(selection.type||selection.blink)clear();
+  cue('select');
+  if(resource&&!world.game.buildings.some(b=>covers(b,resource.x,resource.y)))order('gather',{...resource,unit});
+  else order('move',{...cell(event,false),unit});
+}
 canvas.onpointerup=e=>{
+  if(e.button!==0)return;
   const wasPreview=draggingPreview===e.pointerId;
   if(wasPreview)draggingPreview=null;
   const click=pointers.delete(e.pointerId)&&!gestured;
   if(!world||!click||!$('lobby').hidden)return;
   const point=cell(e);
-  if(e.button===2&&selection.type){
+  if(selection.blink){
+    selection.blink=false;
+    tools();
     cue('select');
-    return clear();
-  }
-  if(e.button!==0&&e.button!==2)return;
-  if(e.button===2||selection.builder===world.self){
-    cue('select');
-    return order('move',cell(e,false));
+    return order('blink',cell(e,false));
   }
   if(selection.type){
     cue('select');
@@ -789,6 +871,8 @@ canvas.onpointerup=e=>{
     return placePlan(point,e.shiftKey);
   }
   const target=pickTarget(e,world.game);
+  if(e.pointerType==='touch'&&(selection.builder===world.self||selection.worker!=null)&&
+    (!target||pickResource(e)))return unitOrder(e);
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
   selection=target||(structure?{structure}:{castle:terrain(point.x,point.y)==='keep'});
   const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);

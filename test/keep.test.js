@@ -10,6 +10,7 @@ import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
+import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
 import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
@@ -40,6 +41,82 @@ test('World speed cycles and advances identical full ticks at each speed',()=>{
 function ticks(game,n){
   for(let i=0;i<n;i++)step(game);
 }
+
+test('the Academy queues owned units within the shared cap and the Town Hall unlocks Blink',()=>{
+  const game=prepare();
+  game.gold=6000;
+  const hall={type:'works',x:cx+15,y:cy+11,ready:true,level:1};
+  const academy={type:'academy',x:cx+18,y:cy+11,ready:true,level:1};
+  game.buildings.push(hall,academy);
+  const train={op:'train',x:academy.x,y:academy.y,role:'worker'};
+  for(let i=0;i<5;i++)command(game,0,train);
+  assert.throws(()=>command(game,0,train),/Unit capacity/);
+  ticks(game,trainingTicks);
+  const [worker]=game.workers;
+  assert.equal(worker.owner,0);
+  assert.equal(worker.role,'worker');
+  assert.equal(trainedCount(game),5);
+  game.builders.push({id:1,x:cx,y:cy});
+  assert.throws(()=>command(game,1,{op:'move',unit:worker.id,x:cx,y:cy}),/Choose an idle/);
+  command(game,0,{op:'move',unit:worker.id,x:cx,y:cy});
+  assert.deepEqual(worker.to,{x:cx,y:cy});
+  assert.throws(()=>command(game,0,{op:'build',type:'works',x:cx+20,y:cy+11}),/Only one Town Hall/);
+  const blink={op:'blink',x:cx-12,y:cy-12};
+  assert.throws(()=>command(game,0,blink),/Research Blink/);
+  command(game,0,{op:'research',tech:'blink',x:hall.x,y:hall.y});
+  ticks(game,upgradeTicks);
+  command(game,0,blink);
+  assert.equal(game.builders[0].x,blink.x);
+  assert.equal(game.builders[0].y,blink.y);
+  for(const cap of [10,15,20]){
+    const gold=game.gold,price=unitCapacityCost(game);
+    command(game,0,{op:'research',tech:'unitCapacity',x:hall.x,y:hall.y});
+    ticks(game,upgradeTicks);
+    assert.equal(unitCapacity(game),cap);
+    assert.equal(game.gold,gold-price);
+  }
+});
+
+test('workers carry one resource, deliver to the nearest matching building and clear trees for construction',()=>{
+  const game=prepare();
+  let tree,plot;
+  for(let x=cx+13;x<cx+30&&!tree;x++)for(let y=cy+13;y<cy+30&&!tree;y++){
+    const candidate={type:'lumber',x,y};
+    if(!buildable(candidate))continue;
+    const resources=footprint(candidate).filter(p=>naturalResource(p.x,p.y));
+    if(resources.length===1&&naturalResource(resources[0].x,resources[0].y)==='wood'){
+      plot=candidate;
+      tree=resources[0];
+    }
+  }
+  assert.ok(tree);
+  const gold={x:cx+12,y:cy+12};
+  assert.equal(resourceAt(game,gold.x,gold.y),'gold');
+  const hall={type:'works',x:cx-15,y:cy-15,ready:true,level:1};
+  const mill={type:'lumber',x:tree.x+2,y:tree.y+2,ready:true,level:1};
+  const mine={type:'mine',x:gold.x-2,y:gold.y,ready:true,level:1};
+  game.buildings.push(hall,mill,mine);
+  const worker={id:91,owner:0,role:'worker',x:tree.x,y:tree.y+.78};
+  game.workers.push(worker);
+  game.trees={[key(tree.x,tree.y)]:7};
+  assert.equal(buildable(plot,game),false);
+  command(game,0,{op:'gather',unit:worker.id,...tree});
+  step(game);
+  assert.deepEqual(worker.cargo,{kind:'wood',amount:1});
+  assert.equal(game.wood,0);
+  const events=[];
+  for(let i=0;i<120;i++)step(game,[],events);
+  assert.deepEqual(events.filter(e=>e.type==='delivery').map(e=>[e.kind,e.amount,e.x,e.y]),
+    [['wood',5,mill.x+.5,mill.y+.5],['wood',2,mill.x+.5,mill.y+.5]]);
+  assert.equal(events.filter(e=>e.type==='treeFall').length,1);
+  assert.equal(game.wood,7);
+  assert.equal(buildable(plot,game),true);
+  const previousGold=game.gold;
+  command(game,0,{op:'gather',unit:worker.id,...gold});
+  for(let i=0;i<100;i++)step(game,[],events);
+  assert.ok(game.gold>=previousGold+5);
+  assert.ok(events.some(e=>e.type==='delivery'&&e.kind==='gold'&&e.x===mine.x+.5&&e.y===mine.y+.5));
+});
 
 test('a sealed lane triggers one-hit breaches and castle contact emits a life event',()=>{
   const game=prepare();
@@ -674,7 +751,7 @@ test('a saved upgrade can be canceled for its exact payment and only once',()=>{
 test('Bank research increases the shared resale refund through level five',()=>{
   const game=prepare(),events=[];
   game.gold=10000;
-  const bank={type:'bank',x:cx+12,y:cy+11};
+  const bank={type:'bank',x:cx+13,y:cy+11};
   const second={...bank,x:bank.x+2};
   const centerSite={type:'research',x:bank.x+4,y:bank.y};
   for(const site of [bank,second,centerSite])command(game,0,{op:'build',...site});

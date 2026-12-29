@@ -1209,6 +1209,41 @@ export function building(type,level=1,aura){
     box(root,0xdce5b8,.265,.252,.626,.226,.022,.144).rotation.y=-.19;
     beam(root,trim,[.179,.263,.565],[.156,.263,.69],.018);
     beam(root,trim,[.374,.263,.558],[.350,.263,.692],.018);
+  }else if(type==='academy'){
+    box(root,slate,0,.07,0,1.14,.14,1.08);
+    box(root,stone,0,.45,0,.97,.67,.9);
+    arch(root,.208,.28,.475);
+    part(root,roof,0x635092,0,.78,0,.625,.53,.585,shingles);
+    for(const side of [-1,1]){
+      drum(root,stone,side*.449,.44,.44,.088,.69);
+      drum(root,brass,side*.449,.78,.44,.119,.064);
+      box(root,0x5445a1,side*.335,.526,.47,.164,.269,.033);
+      jewel(root,gold,side*.335,.54,.50,.044,.094,.025);
+      ring(root,brass,side*.371,.856,.399,.074);
+    }
+    jewel(root,0xb194ff,0,1.36,0,.081,.19);
+  }else if(type==='lumber'){
+    box(root,slate,0,.066,0,1.14,.132,1.08);
+    box(root,walnut,-.14,.389,0,.79,.59,.87);
+    part(root,roof,0x49754a,-.14,.682,0,.59,.444,.588,shingles);
+    for(const z of [-.422,.425]){
+      box(root,oak,-.481,.391,z,.108,.596,.107);
+      box(root,oak,.205,.391,z,.109,.596,.107);
+      beam(root,wood,[-.49,.17,z],[.194,.62,z],.035);
+    }
+    const wheel=group(root,.367,.384,.16);
+    drum(wheel,slate,0,0,0,.254,.053).rotation.x=Math.PI/2;
+    ring(wheel,brass,0,0,.034,.216);
+    for(let i=0;i<12;i++){
+      const tooth=group(wheel);
+      tooth.rotation.z=i*Math.PI/6;
+      box(tooth,trim,0,.252,0,.073,.061,.051).rotation.z=.38;
+    }
+    gem(wheel,brass,0,0,.048,.075,.075,.035);
+    for(const [x,y] of [[.19,.19],[.39,.19],[.29,.34]]){
+      drum(root,wood,x,y,.445,.098,.28).rotation.x=Math.PI/2;
+      drum(root,trim,x,y,.594,.081,.019).rotation.x=Math.PI/2;
+    }
   }else if(type==='bank'){
     box(root,slate,0,.06,0,1.08,.12,1.07);
     box(root,stone,0,.44,0,.94,.77,.86);
@@ -1743,10 +1778,25 @@ export function character(kind,color,flying,boss,level=1){
       gem(arm,metal,-.141,-.151,.094,.051,.084,.084);
     }
     if(s===1&&builder){
-      beam(arm,oak,[.032,-.425,.017],[.032,.057,.354],.033);
-      box(arm,iron,.032,.047,.356,.352,.158,.149).rotation.x=.57;
-      for(const i of [-1,1])box(arm,brass,.032+i*.105,.047,.356,.034,.17,.16).rotation.x=.57;
-      box(arm,scaleMail,.223,.047,.356,.084,.185,.184).rotation.x=.57;
+      const hammer=group(arm);
+      root.userData.hammer=hammer;
+      beam(hammer,oak,[.032,-.425,.017],[.032,.057,.354],.033);
+      box(hammer,iron,.032,.047,.356,.352,.158,.149).rotation.x=.57;
+      for(const i of [-1,1])box(hammer,brass,.032+i*.105,.047,.356,.034,.17,.16).rotation.x=.57;
+      box(hammer,scaleMail,.223,.047,.356,.084,.185,.184).rotation.x=.57;
+      const axe=group(arm);
+      root.userData.axe=axe;
+      beam(axe,oak,[.032,-.449,.011],[.032,.141,.416],.03);
+      part(axe,glaiveEdge,slate,.021,.125,.395,.44,.51,.86).rotation.x=.59;
+      beam(axe,brass,[.033,.089,.381],[.033,.145,.416],.047);
+      axe.visible=false;
+      const pick=group(arm);
+      root.userData.pick=pick;
+      beam(pick,oak,[.032,-.437,.011],[.032,.123,.403],.031);
+      for(const side of [-1,1]){
+        part(pick,horn,slate,.032,.118,.4,.065,.278,.065).rotation.z=side*1.36;
+      }
+      pick.visible=false;
     }
   }
   return root;

@@ -18,6 +18,15 @@ export const auraRangeLevel=game=>game.auraRangeLevel??0;
 export const auraRangeCost=game=>[250,550,1100][auraRangeLevel(game)];
 export const auraRange=game=>plans.aura.auraRadius+[0,1.25,2.75,4.5][auraRangeLevel(game)];
 export const goldPrice=(game,price)=>game.infiniteGold?0:price;
+export const cargoCapacity=5;
+export const treeYield=15;
+export const unitCapacity=game=>5+5*(game.unitCapacityLevel??0);
+export const unitCapacityCost=game=>[500,1000,1800][game.unitCapacityLevel??0];
+export const blinkCost=game=>game.blinkUnlocked?undefined:350;
+export const trainingCost={builder:80,worker:50};
+export const trainingTicks=40;
+export const trainedCount=game=>(game.workers?.length??0)+game.buildings.reduce((sum,b)=>sum+(b.training?.length??0),0);
+export const townHallPlaced=game=>game.townHallPlaced||game.buildings.some(b=>b.type==='works');
 export const approachNames=['West','East','North','South'];
 export const maxBuilders=8;
 const approaches=[
@@ -54,11 +63,13 @@ export const plans={
     info:'Periodically roots a ground enemy in place. Upgrades root more often and for longer.'},
   corrosion:{name:'Corrosion tower',cost:125,auraRadius:5.8,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
-  mine:{name:'Gold mine',cost:100,info:'+1 gold per level for each enemy defeated'},
+  mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'},
-  works:{name:'Town Hall',cost:120,info:'Upgrade tower capacity and builder movement speed.'},
+  works:{name:'Town Hall',cost:120,info:'One per world. Accepts wood and gold, and researches Blink and capacity upgrades.'},
   research:{name:'Research Center',cost:110,info:'Permanently increase the radius of damage, speed, and precision auras.'},
-  bank:{name:'Bank',cost:180,info:'Upgrade the gold refund you receive when selling buildings.'}
+  bank:{name:'Bank',cost:180,info:'Upgrade the gold refund you receive when selling buildings.'},
+  academy:{name:'Academy',cost:150,info:'Train builders and workers.'},
+  lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'}
 };
 export const auraTypes={
   damage:{name:'Damage aura',stat:'damage',bonuses:[.20,.30,.45],color:0x54baff},
@@ -88,7 +99,8 @@ export const center=({x,y})=>({x:x+.5,y:y+.5});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
 export const usedTowerSlots=game=>game.buildings.filter(b=>isTower(b.type)).length;
-export const buildable=b=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>foundationTile(b.type,p.x,p.y));
+export const buildable=(b,game)=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>
+  foundationTile(b.type,p.x,p.y)&&(!game||!resourceAt(game,p.x,p.y)));
 export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
   point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
@@ -206,6 +218,19 @@ export function terrain(x,y){
 }
 export const elevation=(x,y)=>terrain(Math.round(x),Math.round(y))==='grass' ? .43 : 0;
 const isMapTile=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<width&&y<height;
+export function naturalResource(x,y){
+  if(!isMapTile(x,y)||terrain(x,y)!=='grass'||[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>terrain(x+dx,y+dy)!=='grass'))return;
+  const sx=Math.abs(x-cx),sy=Math.abs(y-cy);
+  if((sx===12&&sy===12)||(sx%24===10&&sy%24===10))return 'gold';
+  const forest=Math.sin(x*.51)+Math.cos(y*.49)+Math.sin((x+y)*.22);
+  const roll=(Math.imul(x+433,92837111)^Math.imul(y+613,689287499))>>>0;
+  if(roll%100<(forest>.7?38:7))return 'wood';
+}
+export function resourceAt(game,x,y){
+  const kind=naturalResource(x,y);
+  if(kind==='wood'&&game.trees?.[key(x,y)]===0)return;
+  return kind;
+}
 export function foundationTile(type,x,y){
   return isMapTile(x,y)&&terrain(x,y)===(isTower(type)?'road':'grass');
 }

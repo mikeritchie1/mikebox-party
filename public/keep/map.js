@@ -2,7 +2,7 @@ import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
-import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle} from './rules.js';
+import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced} from './rules.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -214,17 +214,19 @@ function animateBlood(now){
   }
 }
 export function playBattleEffect(event){
+  if(event.type==='treeFall')return updateLand?.fall(event.x,event.y);
+  if(event.type==='delivery')return addFloatingText(event);
   if(event.type==='damage'||event.type==='sale')return addFloatingText(event);
   if(event.type==='death'){
     addFloatingText(event);
     return addBlood(event);
   }
-  if(event.type!=='collapse'&&event.type!=='lifeLost'&&event.type!=='escape')return;
+  if(event.type!=='collapse'&&event.type!=='lifeLost'&&event.type!=='escape'&&event.type!=='blink')return;
   const collapse=event.type==='collapse';
   const root=group(scene,event.x,event.flying?flightHeight:elevation(event.x,event.y),event.y);
   if(collapse)root.position.y=Math.max(...footprint({x:event.x-.5,y:event.y-.5}).map(p=>elevation(p.x,p.y)));
   const cloud=new T.MeshStandardMaterial({color:collapse?0x956d55:0xbfb0ff,transparent:true,depthWrite:false});
-  const flash=glow(root,collapse?0xff7519:0x9698ff,1,collapse?1.25:.8);
+  const flash=glow(root,event.type==='blink'?0x29fff0:collapse?0xff7519:0x9698ff,1,collapse?1.25:.8);
   const puffs=Array.from({length:collapse?12:6},(_,i)=>{
     const mesh=new T.Mesh(smokeShape,cloud);
     root.add(mesh);
@@ -256,6 +258,7 @@ function disposeEffect(effect){
   effect.bolts.material.dispose();
 }
 export function clearBattleEffects(){
+  updateLand?.clearFalling();
   for(const effect of effects)disposeEffect(effect);
   effects.length=0;
   for(const burst of bloodBursts)disposeBlood(burst);
@@ -356,6 +359,7 @@ export function pickTarget(event,game){
   for(const b of game.buildings)models.set(objects.get(structureId(b)),{structure:b});
   for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
   for(const builder of game.builders)models.set(objects.get('builder'+builder.id),{builder:builder.id});
+  for(const worker of game.workers??[])models.set(objects.get('worker'+worker.id),{worker:worker.id});
   const hits=raycaster.intersectObjects([...models.keys()].filter(model=>model?.visible));
   let fadedTarget;
   for(const hit of hits){
@@ -381,6 +385,11 @@ export function pickTarget(event,game){
     closest={enemy:enemy.id};
   }
   return closest;
+}
+export function pickResource(event){
+  if(!updateLand)return;
+  pointRay(event);
+  return updateLand.resourceTarget(raycaster.ray,cell(event));
 }
 function lighting(){
   scene.add(sun,sky,sun.target);
@@ -475,7 +484,7 @@ const popupHeight={bolt:2.48,cannon:2.93,frost:3.82,glaive:3.39,sniper:4.21,root
 function addFloatingText(event){
   const {x,y}=event;
   const damage=event.type==='damage';
-  const text=damage?String(event.amount):'+'+event.gold;
+  const text=damage?String(event.amount):event.type==='delivery'?'+'+event.amount+' '+event.kind:'+'+event.gold;
   const h=damage?
     baseHeight({x:x-.5,y:y-.5})+(popupHeight[event.tower]??2.6):
     (event.flying?flightHeight:elevation(x,y))+.92;
@@ -493,7 +502,7 @@ function addFloatingText(event){
   const lane=nearby%6;
   const offset=lane%3===0?0:lane%3===1?-15:15;
   const lift=Math.floor(lane/3)*13;
-  const color=damage?(event.critical?'#ff575b':'#fff'):'#ffd369';
+  const color=damage?(event.critical?'#ff575b':'#fff'):event.kind==='wood'?'#9bf177':'#ffd369';
   floatingText.push({x,y,h,text,color,start,offset,lift,critical:event.critical,tower:event.tower});
   if(floatingText.length>128)floatingText.shift();
 }
@@ -546,7 +555,7 @@ function drawOverview(game){
     mini.fillStyle=open?'#ff663b':'#18191b';
     mini.fillRect(x-2,y-2,5,5);
   });
-  for(const [items,color] of [[game.buildings,'#faf0cd'],[game.enemies,'#ff312d'],[game.builders,'#58e8ff']]){
+  for(const [items,color] of [[game.buildings,'#faf0cd'],[game.enemies,'#ff312d'],[game.builders,'#58e8ff'],[game.workers??[],'#90ed79']]){
     mini.fillStyle=color;
     for(const item of items)mini.fillRect(item.x-1,item.y-1,2.4,2.4);
   }
@@ -780,11 +789,12 @@ export function draw(world,selection,pointer,previous,fraction){
       circle(x,y,baseHeight(focus),auraRadius,'#'+color);
     }
     if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),'#6be7c7');
-    const free=buildable(focus)&&!game.buildings.some(b=>overlaps(b,focus))&&
+    const free=buildable(focus,game)&&(focus.type!=='works'||!townHallPlaced(game))&&
+      !game.buildings.some(b=>overlaps(b,focus))&&
       !(isTower(type)&&(usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(focus,e))));
     if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
     else plotOutline(focus,'#ff5c54','#ff403d44');
-    if(selection.type&&(free||selection.spot&&buildable(focus))){
+    if(selection.type&&(free||selection.spot&&buildable(focus,game))){
       const preview=object('preview'+type,()=>building(type));
       positionStructure(preview,focus);
     }
@@ -801,7 +811,7 @@ export function draw(world,selection,pointer,previous,fraction){
       structures.push(frame);
       frame.position.set(pos.x,base,pos.y);
       smoke(frame,progress);
-      const owner=game.builders.find(unit=>unit.queue?.includes(siteKey));
+      const owner=[...game.builders,...game.workers??[]].find(unit=>unit.queue?.includes(siteKey));
       const index=owner?.queue.indexOf(siteKey)??-1;
       const status=b.startedAt!=null?Math.floor(progress*100)+'%':index>=0?'Queued '+(index+2):'';
       if(status)label(status,pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
@@ -893,12 +903,12 @@ export function draw(world,selection,pointer,previous,fraction){
     if(!isTower(b.type)&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
     if(b.upgrade)upgradeBar(b.upgrade,tick,pos.x,pos.y,base+Math.max(2.65,popupHeight[b.type]??0));
   }
-  for(const collection of ['builders','enemies','shots']){
-    for(const item of game[collection]){
+  for(const collection of ['builders','workers','enemies','shots']){
+    for(const item of game[collection]??[]){
       if(!nearby(item))continue;
-      const old=previous?.[collection].find(p=>p.id===item.id);
+      const old=previous?.[collection]?.find(p=>p.id===item.id);
       const rooted=collection==='enemies'&&(item.rootedUntil??0)>game.tick;
-      const {x,y}=rooted?item:movingPosition(item,old,fraction);
+      const {x,y}=rooted||item.blinkSequence!==old?.blinkSequence?item:movingPosition(item,old,fraction);
       if(collection==='shots'){
         const model=object('shot'+item.id,()=>projectile(item.type));
         const target=game.enemies.find(e=>e.id===item.target);
@@ -916,11 +926,12 @@ export function draw(world,selection,pointer,previous,fraction){
         if(model.userData.blade)model.userData.blade.rotation.y=time*25;
         continue;
       }
-      const builder=collection==='builders';
-      if(builder&&!online.includes(item.id)&&item.job==null)continue;
+      const worker=collection==='workers';
+      const builder=collection==='builders'||worker;
+      if(builder&&!worker&&!online.includes(item.id)&&item.job==null&&!item.gather)continue;
       const kind=builder?'builder':item.kind;
-      const model=object(kind+item.id,()=>{
-        const unit=character(kind,palette[item.id],item.flying,item.boss);
+      const model=object((worker?'worker':kind)+item.id,()=>{
+        const unit=character(kind,item.role==='worker'?0x528145:palette[worker?item.owner:item.id],item.flying,item.boss);
         unit.scale.setScalar(item.boss?1.12:builder ? .82 : item.flying ? .85 : .72);
         return item.flying?unit:groundShadow(unit,1.05);
       });
@@ -942,9 +953,36 @@ export function draw(world,selection,pointer,previous,fraction){
           model.rotation.y=item.y>Math.floor(item.job/width)?Math.PI:0;
           model.userData.arms[1].rotation.x=-1.14+.74*Math.sin(time*10);
         }
-        if(item.id===selection.builder)circle(x,y,h,.53,'#ffec98');
-        label(item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
-        if(item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
+        if(item.gather&&!item.to){
+          model.rotation.y=Math.atan2(item.gather.x-x,item.gather.y-y);
+          model.userData.arms[1].rotation.x=-.91+.87*Math.sin(time*9);
+        }
+        const {hammer,axe,pick}=model.userData;
+        hammer.visible=!item.gather;
+        axe.visible=item.gather?.kind==='wood';
+        pick.visible=item.gather?.kind==='gold';
+        if(item.cargo){
+          const cargo=object(collection+'-cargo-'+item.id+'-'+item.cargo.kind,()=>{
+            const load=group();
+            if(item.cargo.kind==='wood'){
+              for(const [x,y] of [[-.12,0],[.12,0],[0,.16]]){
+                drum(load,0x845028,x,y,0,.09,.48).rotation.x=Math.PI/2;
+                drum(load,0xe8bb73,x,y,.247,.083,.019).rotation.x=Math.PI/2;
+              }
+            }else{
+              gem(load,0xa17437,0,.04,0,.258,.247,.207);
+              for(const x of [-.12,.04,.14])gem(load,0xffd45d,x,.16,.083,.087,.075,.085);
+            }
+            return load;
+          });
+          cargo.rotation.y=model.rotation.y;
+          cargo.position.set(x-.27*Math.sin(model.rotation.y),h+.56,y-.27*Math.cos(model.rotation.y));
+          cargo.scale.setScalar(.68+.064*item.cargo.amount);
+        }
+        const selected=item.id===(worker?selection.worker:selection.builder);
+        if(selected)circle(x,y,h,.53,'#ffec98');
+        label(!worker&&item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
+        if(selected&&item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
       }else{
         if(item.poison){
           const clouds=object('poisoned'+item.id,()=>particles(poisonMaterial,5));
@@ -977,6 +1015,7 @@ export function draw(world,selection,pointer,previous,fraction){
     }
   }
   updateLand.fadeTrees(builderRays);
+  updateLand.animate(frameTime);
   fadeBlockers(builderRays,structures);
   drawFloatingText(frameTime);
   for(const [id,model] of objects){

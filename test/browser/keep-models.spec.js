@@ -6,6 +6,64 @@ import {createPartyServer} from '../../server.js';
 import {newGame} from '../../games/keep.js';
 import {cx,cy,elevation} from '../../public/keep/rules.js';
 
+test('right drag orders the builder while left drag pans, and Blink targets a map point',async({page})=>{
+  await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
+    window.orders=[];
+    window.io=(name)=>{
+      const handlers={};
+      if(name==='/wildkeep')window.pushWorld=world=>handlers.world(world);
+      return {connected:true,on:(event,handler)=>handlers[event]=handler,
+        emit:(event,data,done)=>{ if(event==='order')window.orders.push(data); done?.({}); }};
+    };
+  `}));
+  await page.goto('/keep/');
+  const game=newGame();
+  Object.assign(game,{phase:'prepare',blinkUnlocked:true});
+  game.builders.push({id:0,x:cx-8,y:cy,name:'Builder'});
+  await page.evaluate(async game=>{
+    window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  },game);
+  const canvas=await page.locator('#map').boundingBox();
+  const point={x:canvas.x+canvas.width/2+120,y:canvas.y+canvas.height/2};
+  const worldPoint=()=>page.evaluate(async({x,y})=>{
+    const {cell}=await import('/keep/map.js');
+    return cell({clientX:x,clientY:y},false);
+  },point);
+  const before=await worldPoint();
+  await page.mouse.move(point.x,point.y);
+  await page.mouse.down({button:'right'});
+  await page.mouse.move(point.x+90,point.y+40,{steps:5});
+  await page.mouse.up({button:'right'});
+  expect(await worldPoint()).toEqual(before);
+  expect(await page.evaluate(()=>window.orders)).toEqual([{op:'move',world:'test',...before}]);
+  await page.mouse.move(point.x,point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x+90,point.y+40,{steps:5});
+  await page.mouse.up();
+  const after=await worldPoint();
+  expect(after).not.toEqual(before);
+  await page.locator('#builder').click();
+  await page.getByRole('button',{name:'Blink',exact:true}).click();
+  await page.mouse.click(point.x,point.y);
+  expect(await page.evaluate(()=>window.orders.at(-1))).toEqual({op:'blink',world:'test',...after});
+  game.workers.push({id:17,owner:0,role:'worker',name:'Worker',x:cx-9,y:cy-2});
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
+  const locator=await page.evaluate(async game=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const {pickTarget}=await import('/keep/map.js');
+    const box=document.querySelector('#map').getBoundingClientRect();
+    for(let y=box.top+12;y<box.bottom;y+=12)for(let x=box.left+12;x<box.right;x+=12){
+      if(pickTarget({clientX:x,clientY:y},game)?.worker===17)return {x,y};
+    }
+  },game);
+  expect(locator).toBeTruthy();
+  await page.mouse.click(locator.x,locator.y);
+  await expect(page.locator('#stats')).toContainText('Worker');
+  await page.mouse.click(point.x,point.y,{button:'right'});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',unit:17});
+});
+
 test('Siegefall selection shows ability cooldowns and currently received auras',async({page})=>{
   const directory=mkdtempSync(join(tmpdir(),'siegefall-abilities-'));
   const id='dcba'.repeat(4),member='b'.repeat(64);

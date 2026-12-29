@@ -1,5 +1,7 @@
 import {routes} from './keep-routes.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
+import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
+  trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
 import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,flameHalfAngle,
   poisonInterval,poisonStats,rootDuration,towerReload} from '../public/keep/rules.js';
 import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
@@ -10,7 +12,7 @@ const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
 export function newGame(){
   return {mapVersion,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,
     godMode:false,infiniteGold:false,towerLimit:startingTowerLimit,builderSpeedLevel:1,
-    wave:0,checkpoint:0,tick:0,nextId:1,builders:[],buildings:[],enemies:[],shots:[]};
+    wave:0,checkpoint:0,tick:0,nextId:1,wood:0,builders:[],workers:[],buildings:[],enemies:[],shots:[]};
 }
 
 function nearest(p,valid){
@@ -168,6 +170,12 @@ function finishUpgrade(game,target,events,sounds){
     case 'builderSpeed':
       game.builderSpeedLevel=builderSpeedLevel(game)+1;
       break;
+    case 'blink':
+      game.blinkUnlocked=true;
+      break;
+    case 'unitCapacity':
+      game.unitCapacityLevel=(game.unitCapacityLevel??0)+1;
+      break;
     case 'resale':
       game.resaleLevel=resaleLevel(game)+1;
       break;
@@ -205,6 +213,8 @@ function place(g,builder,{type,x,y}){
   requireMove(buildable({type,x,y}),tower?
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
     'Buildings need a 2 by 2 area entirely on raised grass.');
+  requireMove(type!=='works'||!townHallPlaced(g),'Only one Town Hall can be built in this world.');
+  requireMove(buildable({type,x,y},g),'Clear the trees and leave gold deposits open.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
   requireMove(!tower||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Upgrade capacity at the Town Hall.');
   const site={x,y,type,level:1,ready:false,cooldown:0};
@@ -214,6 +224,8 @@ function place(g,builder,{type,x,y}){
     }
   }
   site.paid=purchase(g,plans[type].cost);
+  if(type==='works')g.townHallPlaced=true;
+  delete builder.gather;
   if(tower)routeCache.delete(g);
   g.buildings.push(site);
   if(builder.job!=null)(builder.queue??=[]).push(key(x,y));
@@ -224,11 +236,13 @@ function place(g,builder,{type,x,y}){
 }
 
 function removeBuilding(g,building){
+  if(building.type==='works')g.townHallPlaced=true;
+  for(const trainee of building.training??[])g.gold+=trainee.paid;
   if(building.upgrade)cancelUpgrade(g,building);
   const id=key(building.x,building.y);
   g.buildings.splice(g.buildings.indexOf(building),1);
   routeCache.delete(g);
-  for(const builder of g.builders){
+  for(const builder of [...g.builders,...g.workers??[]]){
     if(builder.queue)builder.queue=builder.queue.filter(queued=>queued!==id);
     if(builder.job!==id)continue;
     delete builder.job;
@@ -238,6 +252,68 @@ function removeBuilding(g,building){
       builder.to=workPoint(g.buildings.find(b=>key(b.x,b.y)===builder.job));
     }
   }
+}
+
+function acceptsResource(building,kind){
+  return building.ready&&(building.type==='works'||building.type===(kind==='wood'?'lumber':'mine'));
+}
+
+function academySpawn(game,academy){
+  const point=workPoint(academy);
+  const direction=Math.sign(point.y-academy.y);
+  const units=[...game.builders,...game.workers??[]];
+  for(const spread of [0,.75,1.5,2.25,3]){
+    for(const dx of [0,-.75,.75,-1.5,1.5]){
+      const candidate={x:point.x+dx,y:point.y+direction*spread};
+      if(candidate.x>=0&&candidate.x<width&&candidate.y>=0&&candidate.y<height&&
+        !units.some(unit=>distance(unit,candidate)<.68)&&
+        !game.buildings.some(b=>withinFoundation(b,candidate,0)))return candidate;
+    }
+  }
+  return point;
+}
+
+function gatherResources(game,unit,events){
+  const job=unit.gather;
+  const sourceOpen=resourceAt(game,job.x,job.y)===job.kind&&!game.buildings.some(b=>covers(b,job.x,job.y));
+  const cargo=unit.cargo;
+  if(cargo&&(cargo.amount>=cargoCapacity||cargo.kind!==job.kind||!sourceOpen)){
+    let destination,shortest=Infinity;
+    for(const site of game.buildings){
+      if(!acceptsResource(site,cargo.kind))continue;
+      const length=distance(unit,workPoint(site));
+      if(length<shortest){
+        shortest=length;
+        destination=site;
+      }
+    }
+    if(!destination)return;
+    unit.to=workPoint(destination);
+    if(!advance(unit,builderSpeed(game)))return;
+    delete unit.to;
+    game[cargo.kind]=(game[cargo.kind]??0)+cargo.amount;
+    events?.push({type:'delivery',...center(destination),kind:cargo.kind,amount:cargo.amount});
+    delete unit.cargo;
+    if(!sourceOpen)delete unit.gather;
+    return;
+  }
+  if(!sourceOpen){
+    delete unit.to;
+    delete unit.gather;
+    return;
+  }
+  unit.to={x:job.x,y:job.y+(job.y+.78<height?.78:-.78)};
+  if(!advance(unit,builderSpeed(game)))return;
+  delete unit.to;
+  if(game.tick<(job.nextAt??0))return;
+  job.nextAt=game.tick+8;
+  if(job.kind==='wood'){
+    const trees=game.trees??={};
+    const tile=key(job.x,job.y);
+    trees[tile]=(trees[tile]??treeYield)-1;
+    if(trees[tile]===0)events?.push({type:'treeFall',x:job.x,y:job.y});
+  }
+  (unit.cargo??={kind:job.kind,amount:0}).amount++;
 }
 
 export function command(g,id,action,events){
@@ -284,6 +360,7 @@ export function command(g,id,action,events){
     return;
   }
   requireMove(['prepare','battle'].includes(g.phase),'Start the game first.');
+  const unit=action.unit==null?builder:g.workers?.find(worker=>worker.id===action.unit&&worker.owner===id);
   switch(action.op){
     case 'speed':
       g.speed=g.speed%3+1;
@@ -295,12 +372,39 @@ export function command(g,id,action,events){
       beginWave(g);
       break;
     case 'move':
-      requireMove(builder.job==null,'Finish construction first.');
+    case 'blink':
+      requireMove(unit&&unit.job==null,'Choose an idle builder or worker.');
       requireMove(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<width&&y>=0&&y<height,'Choose a point on the map.');
-      builder.to={x,y};
+      if(action.op==='blink'){
+        requireMove(unit===builder&&g.blinkUnlocked,'Research Blink at the Town Hall first.');
+        events?.push({type:'blink',x:unit.x,y:unit.y},{type:'blink',x,y});
+        Object.assign(unit,{x,y,blinkSequence:(unit.blinkSequence??0)+1});
+        delete unit.to;
+      }else unit.to={x,y};
+      delete unit.gather;
       break;
+    case 'gather': {
+      requireMove(unit&&unit.job==null,'Choose an idle builder or worker.');
+      const kind=resourceAt(g,x,y);
+      requireMove(kind&&!g.buildings.some(b=>covers(b,x,y)),'Choose a tree or gold deposit.');
+      requireMove(g.buildings.some(b=>acceptsResource(b,kind)),'Build a drop-off for this resource first.');
+      unit.gather={x,y,kind};
+      delete unit.to;
+      break;
+    }
+    case 'train': {
+      const academy=g.buildings.find(b=>b.x===x&&b.y===y);
+      requireMove(academy?.type==='academy'&&academy.ready,'Choose a completed Academy.');
+      requireMove(Object.hasOwn(trainingCost,action.role),'Choose a builder or worker.');
+      requireMove(trainedCount(g)<unitCapacity(g),'Unit capacity reached. Upgrade it at the Town Hall.');
+      const paid=purchase(g,trainingCost[action.role]);
+      const queue=academy.training??=[];
+      queue.push({owner:id,role:action.role,paid,endsAt:(queue.at(-1)?.endsAt??g.tick)+trainingTicks});
+      break;
+    }
     case 'build':
-      place(g,builder,action);
+      requireMove(unit&&(unit===builder||unit.role==='builder'),'Choose a builder to construct this.');
+      place(g,unit,action);
       break;
     case 'upgradeCastle': {
       startUpgrade(g,g,'life',castleLifeCost(g));
@@ -311,7 +415,8 @@ export function command(g,id,action,events){
       const tech=action.tech;
       const aura=tech==='auraRange';
       requireMove(b?.type===(aura?'research':'works')&&b.ready,aura?'Choose a completed Research Center.':'Choose a completed Town Hall.');
-      const price=aura?auraRangeCost(g):tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):undefined;
+      const price=aura?auraRangeCost(g):tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):
+        tech==='blink'?blinkCost(g):tech==='unitCapacity'?unitCapacityCost(g):undefined;
       requireMove(price!=null,'This research is already complete.');
       requireMove(!sharedUpgrade(g,tech),'This upgrade is already in progress.');
       startUpgrade(g,b,tech,price);
@@ -331,6 +436,7 @@ export function command(g,id,action,events){
       const b=g.buildings.find(item=>item.x===x&&item.y===y);
       requireMove(b?.ready,'Choose a completed structure.');
       if(action.op==='sell'){
+        requireMove(b.type!=='works','The Town Hall cannot be sold.');
         requireMove(!b.upgrade,'Cancel the current upgrade before selling.');
         const gold=sellRefund(g,b);
         g.gold+=gold;
@@ -561,11 +667,25 @@ export function step(g,sounds,events){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
   finishUpgrade(g,g,events,sounds);
-  for(const b of g.buildings)finishUpgrade(g,b,events,sounds);
+  for(const b of g.buildings){
+    finishUpgrade(g,b,events,sounds);
+    const trainee=b.training?.[0];
+    if(trainee&&trainee.endsAt<=g.tick){
+      b.training.shift();
+      const point=academySpawn(g,b);
+      (g.workers??=[]).push({...point,id:g.nextId++,owner:trainee.owner,role:trainee.role,
+        name:trainee.role==='builder'?'Builder':'Worker'});
+      events?.push({type:'trained'});
+    }
+  }
   const auras=activeAuras(g.buildings);
   const auraRadius=auraRange(g);
   for(const tower of g.buildings)if(tower.cooldown>0)tower.cooldown-=fireRate(towerAuras(tower,auras,auraRadius));
-  for(const builder of g.builders){
+  for(const builder of [...g.builders,...g.workers??[]]){
+    if(builder.gather){
+      gatherResources(g,builder,events);
+      continue;
+    }
     if(builder.to){
       if(!advance(builder,builderSpeed(g)))continue;
       delete builder.to;
