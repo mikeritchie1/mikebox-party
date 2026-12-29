@@ -470,7 +470,8 @@ function upgradeBar(project,tick,x,y,h){
 }
 const towerScale=1.62;
 const baseHeight=site=>Math.max(...footprint(site).map(p=>elevation(p.x,p.y)));
-const popupHeight={bolt:2.23,cannon:2.35,frost:3.72,glaive:2.91,sniper:2.94};
+const popupHeight={bolt:2.48,cannon:2.93,frost:3.82,glaive:3.39,sniper:4.21,roots:3.72,poison:3.15,
+  aura:3.96,corrosion:3.19,flame:3.12,beam:2.85};
 function addFloatingText(event){
   const {x,y}=event;
   const damage=event.type==='damage';
@@ -608,15 +609,15 @@ const effectMaterial=(color,opacity)=>new T.MeshBasicMaterial({
 });
 const flameMaterials=[effectMaterial(0xff3f11,.29),effectMaterial(0xff6917,.42),effectMaterial(0xffb640,.48)];
 for(const material of flameMaterials)material.blending=T.NormalBlending;
-const beamMaterials=[effectMaterial(0x43d5ff,.37),effectMaterial(0xb2faff,.85)];
+const beamMaterials=[0x43d5ff,0x558dff,0xc66aff].map(color=>[effectMaterial(color,.49),effectMaterial(0xe1fcff,.85)]);
 const poisonMaterial=effectMaterial(0x90e748,.35);
 const particlePose=new T.Object3D();
 const beamGeometry=new T.CylinderGeometry(1,1,1,8);
 const corrosionGeometry=new T.RingGeometry(.975,1,56);
 const corrosionMaterial=effectMaterial(0x49e7bf,.48);
-function beamEffect(){
+function beamEffect(level){
   const root=group();
-  for(const material of beamMaterials){
+  for(const material of beamMaterials[level-1]){
     const beam=new T.Mesh(beamGeometry,material);
     beam.rotation.z=Math.PI/2;
     root.add(beam);
@@ -634,24 +635,23 @@ function particles(material,count){
   mesh.frustumCulled=false;
   return mesh;
 }
-function drawTowerAttack(tower,game,previous,fraction,time){
+function drawTowerAttack(tower,head,game,previous,fraction,time){
   if((tower.type!=='beam'&&tower.type!=='flame')||tower.targetId==null)return;
   const target=game.enemies.find(enemy=>enemy.id===tower.targetId);
   if(!target)return;
-  const origin=center(tower),h=baseHeight(tower)+1.39;
-  const heading=tower.angle??0;
-  const x=origin.x+.65*Math.cos(heading),y=origin.y+.65*Math.sin(heading);
+  const from=head.localToWorld(new T.Vector3(head.userData.muzzleX,0,0));
   if(tower.type==='flame'){
-    const reach=range(tower)-.65;
+    const reach=range(tower)-head.userData.muzzleX*towerScale;
     const fire=object('flame'+key(tower.x,tower.y),flameEffect);
-    fire.position.set(x,h,y);
-    fire.rotation.y=-heading;
+    fire.position.copy(from);
+    fire.rotation.y=head.rotation.y;
     fire.children.forEach((batch,color)=>{
       for(let particle=0;particle<batch.count;particle++){
         const i=3*particle+color;
         const travel=(time*2.8+i*.618034)%1;
         const spread=Math.tan(flameHalfAngle)*travel*reach;
-        const z=Math.sin(i*19.7+travel)*spread*.86;
+        const jet=tower.level===2?(i%2?1:-1)*.227*towerScale*(1-travel):0;
+        const z=jet+Math.sin(i*19.7+travel)*spread*.86;
         const size=(.06+spread*.24)*(.8+.26*Math.sin(i*7));
         particlePose.position.set(reach*travel,(target.flying?1.42:-.81)*travel+Math.cos(i*8.4)*size,z);
         particlePose.scale.set(size*2.6,size,size);
@@ -662,10 +662,9 @@ function drawTowerAttack(tower,game,previous,fraction,time){
     });
   }else{
     const end=movingPosition(target,previous?.enemies.find(e=>e.id===target.id),fraction);
-    const from=new T.Vector3(x,h,y);
     const to=new T.Vector3(end.x,(target.flying?flightHeight:0)+(target.boss ? .85 : .55),end.y);
     const delta=to.clone().sub(from);
-    const beam=object('beam'+key(tower.x,tower.y),beamEffect);
+    const beam=object('beam'+structureId(tower),()=>beamEffect(tower.level));
     beam.position.copy(from).lerp(to,.5);
     beam.quaternion.setFromUnitVectors(beamAxis,delta.clone().normalize());
     const width=.028+.012*beamMultiplier(game.tick-tower.lockedAt);
@@ -810,6 +809,11 @@ export function draw(world,selection,pointer,previous,fraction){
     }
     const model=object(structureId(b),()=>{
       const structure=groundShadow(building(b.type,b.level,b.aura),1.64);
+      if(b.type==='roots')glow(structure.userData.seed,[0xbaff2d,0xffaa24,0xff3625][b.level-1],1.16,.08);
+      if(b.type==='beam')glow(structure.userData.head,[0x36eaff,0x458cff,0xbb50ff][b.level-1],1.08,0).position.x=.58;
+      if(b.type==='corrosion')glow(structure,0x26ffb2,1.2,1.04);
+      if(b.type==='poison')glow(structure.userData.head,0xb7ed19,.88,.31).position.x=-.225;
+      if(b.type==='flame')glow(structure.userData.head,0xff7319,.72,0).position.x=b.level===3?.94:.743;
       if(b.type==='frost')glow(structure,[0x40dfff,0x63ffd7,0xa484ff][b.level-1],1.5,1.4);
       if(b.type==='forge')glow(structure,0xff8124,.91,.28).position.z=.57;
       if(b.type==='cannon')structure.userData.flash=glow(structure.userData.gun,0xffb526,1,.09);
@@ -830,7 +834,6 @@ export function draw(world,selection,pointer,previous,fraction){
       field.position.set(pos.x,base+.036,pos.y);
       field.scale.setScalar(corrosionRadius(b));
     }
-    if(b.ready&&game.phase==='battle')drawTowerAttack(b,game,previous,fraction,time);
     for(const type of Object.keys(auraTypes)){
       if(!towerEffects[type])continue;
       const marker=object(type+'Aura'+siteKey,()=>auraMarker(type));
@@ -838,10 +841,25 @@ export function draw(world,selection,pointer,previous,fraction){
       if(type==='speed')marker.rotation.y=time*2.7;
       else marker.scale.setScalar(1+.025*Math.sin(time*3));
     }
-    const {head,gun,orbit,runes,operator}=model.userData;
+    const {head,gun,orbit,runes,operator,seed,foam,satellites}=model.userData;
+    if(seed){
+      seed.rotation.y=time;
+      seed.scale.setScalar(1+.055*Math.sin(time*3)+.24*Math.max(0,1-(tick-(b.firedAt??-10))/4));
+    }
+    if(foam){
+      for(const [i,bubble] of foam.children.entries()){
+        const rise=(time*1.37+i*.383)%1;
+        bubble.position.y=rise*rise*.34;
+        bubble.scale.setScalar((.046+i%3*.029)*Math.sin(Math.PI*rise));
+      }
+    }
+    if(satellites){
+      satellites.rotation.y=time*1.68;
+      for(const pivot of satellites.children)pivot.children[0].rotation.y=time*5;
+    }
     if(orbit){
-      orbit.rotation.y=time*(b.aura==='speed'?2.7:.75);
-      orbit.position.y=1.23+.07*Math.sin(time*2.6);
+      orbit.rotation.y=b.aura==='precision'?.21*Math.sin(time):time*(b.aura==='speed'?2.7:.75);
+      orbit.position.y=orbit.userData.height+.07*Math.sin(time*2.6);
     }
     if(runes){
       runes.rotation.y=-time*(b.aura==='speed'?3.1:1.1);
@@ -850,9 +868,10 @@ export function draw(world,selection,pointer,previous,fraction){
     }
     if(head){
       const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
-      const angle=b.angle??-.55;
+      const angle=b.angle??.61;
       const turn=(old?.angle??angle)-angle;
       head.rotation.y=b.type==='frost'?time:-angle-Math.atan2(Math.sin(turn),Math.cos(turn))*(1-fraction);
+      if(b.ready&&game.phase==='battle')drawTowerAttack(b,head,game,previous,fraction,time);
       if(gun){
         const elapsed=b.cooldown>0&&b.firedAt!=null?Math.max(0,tick-b.firedAt):plans[b.type].reload;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
@@ -871,7 +890,7 @@ export function draw(world,selection,pointer,previous,fraction){
         }
       }
     }
-    if(!plans[b.type].range&&b.type!=='aura'&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
+    if(!isTower(b.type)&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
     if(b.upgrade)upgradeBar(b.upgrade,tick,pos.x,pos.y,base+Math.max(2.65,popupHeight[b.type]??0));
   }
   for(const collection of ['builders','enemies','shots']){

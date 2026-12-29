@@ -278,6 +278,11 @@ for(const [name,control] of buildTabs){
   };
 }
 
+function towerPortrait(tower,level=tower.level){
+  if(tower.aura)return 'upgrade-aura-'+tower.aura+(level>2?'-'+(level-1):'');
+  return level>1?'upgrade-'+tower.type+'-'+level:tower.type;
+}
+
 const towerAbilities={
   cannon:{name:'Splash damage',description:'Damages enemies near the impact.',cooldown:true},
   frost:{name:'Slow',cooldown:true},
@@ -431,9 +436,9 @@ function tools(){
     if(b.ready){
       const ability=towerAbilities[b.type];
       if(ability){
-        abilityCard(bar,ability.icon??b.type,ability.name,ability.description??plans[b.type].info,ability.cooldown);
+        abilityCard(bar,ability.icon??towerPortrait(b),ability.name,ability.description??plans[b.type].info,ability.cooldown);
       }else if(b.aura){
-        abilityCard(bar,'upgrade-aura-'+b.aura,auraTypes[b.aura].name,
+        abilityCard(bar,towerPortrait(b),auraTypes[b.aura].name,
           'Grants nearby towers '+auraDescription(b.aura,b.level)+'.');
       }
       if(auras.length){
@@ -472,7 +477,7 @@ function tools(){
               'Nearby towers gain '+auraDescription(aura,2)+'.',()=>order('upgrade',{...pos,aura}),aura);
           }
         }else if(b.aura){
-          upgradeCard('level','upgrade-aura-'+b.aura,'Level '+b.level,upgradeCost(b),
+          upgradeCard('level',towerPortrait(b,b.level+1),'Level '+b.level,upgradeCost(b),
             'Nearby towers gain '+auraDescription(b.aura,b.level+1)+'.',()=>order('upgrade',pos));
         }else{
           const next=b.level+1;
@@ -594,7 +599,8 @@ function details(){
     const status=[enemy?.poison&&'Poisoned',(enemy?.rootedUntil??0)>game.tick&&'Entangled',enemy?.corroded&&'Corroded'].filter(Boolean);
     if(status.length)rows.push(['Effects',status.join(', ')]);
   }
-  const signature=JSON.stringify([kind,name,rows]);
+  const icon=tower&&isTower(kind)?towerPortrait(tower):kind;
+  const signature=JSON.stringify([kind,name,rows,icon]);
   if(panel.dataset.content===signature)return;
   panel.dataset.content=signature;
   const list=document.createElement('dl');
@@ -608,7 +614,7 @@ function details(){
   }
   const title=document.createElement('div');
   title.className='stats-title';
-  if(!selection.castle)title.append(portrait(tower?.aura?'upgrade-aura-'+tower.aura:kind));
+  if(!selection.castle)title.append(portrait(icon));
   title.append(heading);
   panel.replaceChildren(title,list);
 }

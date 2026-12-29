@@ -37,11 +37,16 @@ test('Siegefall selection shows ability cooldowns and currently received auras',
     for(const [index,name] of ['Damage aura','Speed aura','Precision aura'].entries()){
       await select(auras[index]);
       await expect(palette.getByRole('button',{name,exact:true})).toBeVisible();
+      const icon='upgrade-aura-'+auras[index].aura;
+      await expect(page.locator('#stats img')).toHaveAttribute('src','portraits/'+icon+'.webp');
+      await expect(palette.locator('.upgrade-card img')).toHaveAttribute('src','portraits/'+icon+'-2.webp');
       await expect(palette.getByRole('group',{name:'Auras received'})).toHaveCount(0);
     }
     await select(tower);
     const ability=palette.getByRole('button',{name:'Entanglement',exact:true});
     await expect(ability).toBeVisible();
+    await expect(page.locator('#stats img')).toHaveAttribute('src','portraits/upgrade-roots-2.webp');
+    await expect(palette.locator('.upgrade-card img')).toHaveAttribute('src','portraits/upgrade-roots-3.webp');
     await expect.poll(()=>ability.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
     const received=palette.getByRole('group',{name:'Auras received'});
     await expect(received.getByRole('button')).toHaveText(['Damage aura','Speed aura','Precision aura']);

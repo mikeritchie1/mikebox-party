@@ -123,10 +123,10 @@ export function group(parent,x=0,y=0,z=0){
   parent?.add(node);
   return node;
 }
-function part(parent,geometry,color,x,y,z,w,h,d){
+function part(parent,geometry,color,x,y,z,w,h,d,surface){
   const cloth=geometry===wingSkin||geometry===mantle||geometry===flag;
-  const map=geometry===roof||[0xbd3e21,0xe45828,0x237369,0x2a8877].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
-    [wood,leather,oak,walnut].includes(color)?(w>h&&geometry!==bow?plank:timber):geometry===rock||geometry===leafCluster?masonry:patina;
+  const map=surface??(geometry===roof||[0xbd3e21,0xe45828,0x237369,0x2a8877].includes(color)?shingles:color===stone||color===0x615750?(geometry===pillar?towerStone:masonry):
+    [wood,leather,oak,walnut].includes(color)?(w>h&&geometry!==bow?plank:timber):geometry===rock||geometry===leafCluster?masonry:patina);
   const id=map.id+'-'+color+'-'+cloth;
   if(!materials.has(id)){
     const metal=[gold,iron,slate,brass].includes(color);
@@ -319,7 +319,23 @@ function ballista(head,gun,level){
   box(head,iron,0,.02,0,1.14,.105,.135);
   part(head,bow,limbs,0,0,0,1,1,1);
   part(head,bow,walnut,-.033,-.045,0,.96,.6,.97);
-  if(level===3)part(head,bow,slate,.055,.092,0,.91,.45,.94);
+  if(level>=2){
+    part(head,bow,level===2?0xb5ccdf:gold,-.187,.107,0,1,.94,.86);
+    for(const side of [-1,1]){
+      beam(head,iron,[-.248,.18,side*.636],[-.07,.073,side*.74],.054);
+      jewel(head,level===2?0x30d795:0x38e5ff,-.244,.203,side*.636,.065,.104);
+    }
+  }
+  if(level===3){
+    part(head,bow,gold,.198,.106,0,1,.95,1.09);
+    for(const side of [-1,1]){
+      for(let i=0;i<3;i++){
+        const wing=group(head,.2-i*.12,.177,side*(.61+i*.069));
+        wing.rotation.z=.88;
+        part(wing,feather,gold,0,0,0,.067,.32-i*.043,.083);
+      }
+    }
+  }
   for(const side of [-1,1]){
     box(head,oak,-.015,.036,side*.095,1.15,.15,.094);
     box(head,walnut,-.08,-.038,side*.145,.71,.102,.043);
@@ -410,7 +426,7 @@ function turret(root,type,level){
   drum(root,brass,0,.771,0,.198,.047);
   batchDetails(root);
   const head=group(root,0,.89,0);
-  head.rotation.y=.55;
+  head.rotation.y=-.61;
   root.userData.head=head;
   if(type==='frost'){
     const crystalColor=[0x41baff,0x40e1cc,0xaa8eff][level-1];
@@ -425,12 +441,18 @@ function turret(root,type,level){
       prong.rotation.y=i*Math.PI/2;
       jewel(prong,crystalColor,0,.1,.29,.115,.34).rotation.x=.33;
       gem(prong,gold,0,.02,.31,.091);
-      if(level>=2)jewel(prong,glowColor,0,.47,.42,.071,.17+level*.035).rotation.x=.29;
+      if(level===2&&i%2===1)jewel(prong,crystalColor,0,.59,.357,.161,.512).rotation.x=.34;
     }
     if(level===3){
+      for(let i=0;i<12;i++){
+        const shard=group(head);
+        shard.rotation.y=i*Math.PI/6;
+        jewel(shard,i%2?crystalColor:glowColor,0,.487,.409,.122,i%2?.49:.34).rotation.x=.93;
+      }
       ring(head,gold,0,.77,0,.47).rotation.x=.77;
       jewel(head,glowColor,0,1.22,0,.071,.16);
     }
+    batchDetails(head);
     return;
   }
   const gun=group(head);
@@ -445,28 +467,32 @@ function turret(root,type,level){
       if(level===3)box(head,brass,-.087,.144,sign*.34,.375,.177,.104);
     }
     gun.rotation.z=.21;
-    gem(gun,iron,-.19,.08,0,.19);
-    part(gun,barrel,slate,.205,.08,0,.213,.94,.213).rotation.z=-Math.PI/2;
-    ring(gun,gold,.19,.08,0,.193).rotation.y=Math.PI/2;
-    gem(gun,gold,-.18,.3,0,.052);
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5;
-      gem(gun,brass,-.12,.08+.188*Math.cos(a),.188*Math.sin(a),.021);
-    }
-    ring(gun,brass,.675,.08,0,.196).rotation.y=Math.PI/2;
-    for(const x of [-.12,.41,.59])drum(gun,brass,x,.08,0,x===.41 ? .198 : .218,.042).rotation.z=Math.PI/2;
-    drum(gun,0x0a101d,.42,.08,0,.125,.03).rotation.z=Math.PI/2;
-    gun.userData.muzzleX=.68+(level-1)*.11;
-    if(level>=2){
-      const x=gun.userData.muzzleX;
-      drum(gun,metal,x-.09,.08,0,.229,.26).rotation.z=Math.PI/2;
-      ring(gun,brass,x+.045,.08,0,.205).rotation.y=Math.PI/2;
-      drum(gun,0x0a101d,x+.042,.08,0,.142,.02).rotation.z=Math.PI/2;
-      if(level===3){
-        for(let i=0;i<6;i++){
-          const a=i*Math.PI/3;
-          gem(gun,gold,x-.13,.08+.219*Math.cos(a),.219*Math.sin(a),.036);
+    if(level===1){
+      gem(gun,iron,-.19,.08,0,.19);
+      part(gun,barrel,slate,.205,.08,0,.213,.94,.213).rotation.z=-Math.PI/2;
+      ring(gun,gold,.19,.08,0,.193).rotation.y=Math.PI/2;
+      gem(gun,gold,-.18,.3,0,.052);
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5;
+        gem(gun,brass,-.12,.08+.188*Math.cos(a),.188*Math.sin(a),.021);
+      }
+      ring(gun,brass,.675,.08,0,.196).rotation.y=Math.PI/2;
+      for(const x of [-.12,.41,.59])drum(gun,brass,x,.08,0,x===.41 ? .198 : .218,.042).rotation.z=Math.PI/2;
+      drum(gun,0x0a101d,.42,.08,0,.125,.03).rotation.z=Math.PI/2;
+      gun.userData.muzzleX=.68;
+    }else{
+      const bronze=level===2?0xb46b29:0x802b21;
+      const length=level===2?1.037:1.17;
+      gun.userData.muzzleX=.24+length/2;
+      for(let i=0;i<level;i++){
+        const tube=group(gun,.24,i===2?.425:.073,i===2?0:i===0?-.205:.205);
+        part(tube,barrel,bronze,0,0,0,.197,length,.197).rotation.z=-Math.PI/2;
+        gem(tube,iron,-length*.426,0,0,.162);
+        for(const x of [-.36,.14,.41]){
+          drum(tube,level===3?gold:slate,x*length,0,0,.2,.071).rotation.z=Math.PI/2;
         }
+        ring(tube,gold,length/2,0,0,.179).rotation.y=Math.PI/2;
+        drum(tube,0x0a101d,length*.42,0,0,.111,.024).rotation.z=Math.PI/2;
       }
     }
   }else{
@@ -565,13 +591,53 @@ export function glaiveBlade(parent){
   batchDetails(blade);
   return blade;
 }
+function lookout(head,level,cloth){
+  const metal=level===3?gold:brass;
+  for(const side of [-1,1]){
+    const z=side*.395;
+    beam(head,oak,[-.34,0,z],[.29,.27,z],.046);
+    beam(head,walnut,[-.39,.26,z],[.31,.26,z],.058);
+    for(const x of [-.36,.289]){
+      drum(head,oak,x,.133,z,.066,.303);
+      drum(head,metal,x,.279,z,.079,.079);
+      gem(head,gold,x,.31,z,.047);
+    }
+    if(level===1)continue;
+    drum(head,walnut,-.386,.651,z,.071,1.32);
+    beam(head,oak,[-.383,.84,z],[-.042,1.263,z],.046);
+    for(const height of [.44,1.16,1.29])drum(head,metal,-.386,height,z,.093,.081);
+    const roofSide=group(head,-.383,1.57,0);
+    roofSide.rotation.x=side*.54;
+    for(let row=0;row<4;row++){
+      part(roofSide,cube,cloth,0,.025-row*.014,side*(.094+row*.155),.579,.068,.223,shingles);
+    }
+    box(roofSide,metal,.294,.012,side*.329,.051,.083,.718);
+    box(roofSide,metal,0,-.026,side*.659,.66,.091,.066);
+    if(level===3){
+      part(head,mantle,cloth,-.399,.801,z,.306,.68,.51).rotation.y=Math.PI/2;
+      jewel(head,gold,-.364,.836,z,.042,.18,.107);
+      part(head,horn,gold,-.157,1.202,side*.54,.079,.298,.086).rotation.x=side*.49;
+      const pennant=group(head,.091,.026,side*.48);
+      pennant.rotation.y=side<0?Math.PI:0;
+      box(pennant,cloth,0,0,0,.309,.456,.039);
+      jewel(pennant,gold,0,-.129,0,.17,.238,.029);
+      jewel(pennant,cloth,0,-.105,.024,.15,.218,.022);
+      jewel(pennant,gold,0,.019,.052,.052,.106,.031);
+    }
+  }
+  if(level>=2){
+    beam(head,metal,[-.702,1.602,0],[-.032,1.602,0],.054);
+    jewel(head,level===3?0x38e5ff:gold,-.042,1.54,0,.072,.129);
+  }
+}
+
 function mannedTower(root,type,level){
   const sniper=type==='sniper';
-  const cloth=(sniper?[0x697442,0x43492d,0x273a33]:[0x187d75,0x15568a,0x2d3761])[level-1];
+  const cloth=(sniper?[0x697442,0x1b7441,0x214fab]:[0x128f89,0x195ad9,0x792bc1])[level-1];
   const accent=level===3?gold:brass;
   drum(root,slate,0,.07,0,.56,.14);
   drum(root,stone,0,.20,0,.49,.19);
-  drum(root,sniper?walnut:stone,0,.43,0,.414,.53);
+  drum(root,sniper?wood:stone,0,.43,0,.414,.53);
   drum(root,iron,0,.30,0,.471,.055);
   ring(root,accent,0,.142,0,.51).rotation.x=Math.PI/2;
   for(let i=0;i<8;i++){
@@ -603,37 +669,33 @@ function mannedTower(root,type,level){
     box(root,i%2?oak:walnut,0,.79,z,2*Math.sqrt(.237-z*z),.039,.122);
   }
   ring(root,accent,0,.793,0,.527).rotation.x=Math.PI/2;
-  if(sniper){
-    for(const side of [-1,1]){
-      const z=side*.43;
-      beam(root,oak,[-.38,.78,z],[-.42,1.27,z],.044);
-      beam(root,walnut,[-.37,1.07,z],[.22,.91,z],.036);
-      gem(root,accent,-.42,1.23,z,.059);
-    }
-    if(level>=2)box(root,cloth,-.413,1.12,0,.053,.375,.63);
-    if(level===3){
-      box(root,slate,-.42,1.32,0,.087,.064,.72);
-      for(const z of [-.29,.29])gem(root,gold,-.425,1.38,z,.054);
-    }
-  }else{
-    for(const side of [-1,1]){
-      const z=side*.44;
-      drum(root,iron,-.2,.846,z,.077,.15);
-      jewel(root,accent,-.2,.95,z,.045,.081);
-    }
-    if(level>=2){
-      const rail=ring(root,accent,-.39,.924,0,.22);
-      rail.rotation.y=Math.PI/2;
-      if(level===3)jewel(root,0x38e5ff,-.39,.929,0,.072,.131);
+  for(let i=0;i<4;i++){
+    const bay=group(root);
+    bay.rotation.y=i*Math.PI/2;
+    if(sniper){
+      for(const side of [-1,1]){
+        beam(bay,oak,[side*.273,.21,.382],[-side*.273,.671,.382],.046);
+        drum(bay,walnut,side*.332,.426,.332,.083,.707);
+        drum(bay,accent,side*.332,.717,.332,.096,.089);
+      }
+    }else{
+      box(bay,cloth,0,.528,.476,.301,.379,.062);
+      jewel(bay,accent,0,.451,.492,.167,.237,.022);
+      jewel(bay,cloth,0,.454,.509,.137,.189,.022);
+      jewel(bay,level===3?0xff9dfb:gold,0,.479,.529,.061,.094,.017);
     }
   }
   batchDetails(root);
 
   const head=group(root,0,.8,0);
-  head.rotation.y=.55;
+  head.rotation.y=-.61;
   root.userData.head=head;
+  if(sniper){
+    lookout(head,level,cloth);
+    batchDetails(head);
+  }
   const operator=character(type,cloth,false,false,level);
-  operator.position.x=-.132;
+  operator.position.x=-.078;
   operator.rotation.y=Math.PI/2;
   operator.scale.setScalar(.76+level*.035);
   const {body,arms,legs}=operator.userData;
@@ -654,7 +716,8 @@ function mannedTower(root,type,level){
     box(gun,iron,.273,.403,.015,.4,.11,.105);
     const muzzleX=.85+level*.08;
     gun.userData.muzzleX=muzzleX;
-    drum(gun,slate,.54+level*.04,.417,.015,.047+level*.008,.58+level*.08).rotation.z=Math.PI/2;
+    const rifle=[slate,0xb3cedd,gold][level-1];
+    drum(gun,rifle,.54+level*.04,.417,.015,.051+level*.012,.58+level*.08).rotation.z=Math.PI/2;
     drum(gun,level===3?gold:brass,muzzleX,.417,.015,.077,.135).rotation.z=Math.PI/2;
     drum(gun,iron,.369,.55,.015,.06,.29+level*.04).rotation.z=Math.PI/2;
     gem(gun,0x38e5ff,.535+level*.02,.55,.015,.049,.05,.05);
@@ -671,33 +734,51 @@ function mannedTower(root,type,level){
       for(let i=0;i<4;i++)box(gun,slate,.34+i*.055,.393,.074,.029,.063,.023);
     }
     if(level===3){
-      drum(gun,iron,muzzleX-.15,.417,.015,.073,.20).rotation.z=Math.PI/2;
-      ring(gun,gold,muzzleX+.062,.417,.015,.078).rotation.y=Math.PI/2;
+      drum(gun,iron,muzzleX-.083,.417,.015,.116,.252).rotation.z=Math.PI/2;
+      ring(gun,gold,muzzleX+.062,.417,.015,.113).rotation.y=Math.PI/2;
+      for(const side of [-1,1]){
+        beam(gun,gold,[.302,.427,side*.112],[.895,.427,side*.112],.039);
+        jewel(gun,0x38e5ff,.523,.429,side*.143,.079,.075,.032);
+      }
     }
     batchDetails(gun);
   }else{
     const blade=glaiveBlade(gun);
     blade.position.set(.29,.411,.2);
     blade.scale.setScalar(.67+level*.12);
-    blade.rotation.set(.83,-.25,.25);
+    blade.rotation.set(.71,-.25,.12);
+    if(level>=2){
+      const satellites=group(root,0,1.451,0);
+      root.userData.satellites=satellites;
+      for(let i=0;i<level;i++){
+        const pivot=group(satellites);
+        pivot.rotation.y=i*2*Math.PI/level;
+        const blade=glaiveBlade(pivot);
+        blade.position.set(.657,0,0);
+        blade.scale.setScalar(.386);
+        blade.rotation.z=.51;
+      }
+    }
   }
 }
 function auraTower(root,aura,level){
   const color=auraTypes[aura]?.color??0xb399ee;
   const light=aura==='damage'?0x38e5ff:aura==='speed'?0xffdc7a:aura==='precision'?0xffa8fa:0xe9bdff;
+  const tier=level-1;
+  const metal=[brass,brass,0xbddbed,gold][tier];
   drum(root,slate,0,.09,0,.64,.18);
   drum(root,stone,0,.20,0,.55,.11);
   drum(root,0x494264,0,.34,0,.50,.22);
   drum(root,brass,0,.458,0,.53,.045);
   ring(root,gold,0,.193,0,.581).rotation.x=Math.PI/2;
-  drum(root,stone,0,.665,0,.273,.43);
+  drum(root,tier===3?iron:stone,0,.665,0,.273,.43);
   drum(root,iron,0,.845,0,.329,.105);
   ring(root,brass,0,.891,0,.326).rotation.x=Math.PI/2;
   jewel(root,light,0,.92,0,.146,.21);
   for(let i=0;i<9;i++){
     const panel=group(root);
     panel.rotation.y=i*Math.PI*2/9;
-    box(panel,iron,0,.335,.493,.238,.139,.045);
+    box(panel,tier===3?color:iron,0,.335,.493,.238,.139,.045);
     jewel(panel,color,0,.341,.527,.041,.061,.022);
     for(const side of [-1,1])gem(panel,brass,side*.086,.344,.527,.018);
   }
@@ -708,38 +789,69 @@ function auraTower(root,aura,level){
     beam(column,brass,[0,.43,.504],[0,.74,.463],.027);
     gem(column,gold,0,.737,.466,.056);
     jewel(column,color,0,.77,.487,.082,.179,.069);
-    if(aura==='damage'){
+    if(aura&&aura!=='precision'&&tier===1){
+      part(column,horn,gold,0,.69,.426,.116,.536,.122).rotation.x=-.32;
+    }else if(aura==='damage'&&tier>=2){
       jewel(column,color,0,.927,.418,.158,.438,.14).rotation.x=.36;
       jewel(column,light,0,1.10,.381,.074,.24,.081).rotation.x=.36;
       ring(column,brass,0,.87,.442,.132).rotation.x=Math.PI/2;
-    }else if(aura==='speed'){
+    }else if(aura==='speed'&&tier>=2){
       part(column,horn,gold,0,.737,.49,.108,.467,.13).rotation.set(-.41,Math.PI/2,-.41);
       part(column,horn,light,0,.818,.463,.064,.29,.084).rotation.set(-.48,Math.PI/2,-.44);
-    }else if(aura==='precision'){
-      ring(column,color,0,.98,.44,.162);
-      ring(column,brass,0,.98,.465,.119);
-      jewel(column,light,0,.98,.495,.099,.18,.086);
-    }else{
+    }else if(!aura){
       part(column,horn,0x695982,0,.706,.46,.102,.365,.113).rotation.y=-Math.PI/2;
       gem(column,brass,0,.947,.311,.051);
     }
   }
-  for(let tier=2;tier<level;tier++){
-    const radius=.53-(tier-2)*.09;
-    ring(root,color,0,.58+(tier-2)*.21,0,radius).rotation.x=Math.PI/2;
-    for(let i=0;i<3;i++){
-      const a=i*Math.PI*2/3;
-      jewel(root,light,Math.cos(a)*radius,.57+(tier-2)*.21,Math.sin(a)*radius,.12,.24,.12);
+  if(tier>=2){
+    ring(root,metal,0,.58,0,.535).rotation.x=Math.PI/2;
+    for(const side of [-1,1]){
+      if(aura==='speed'){
+        for(let wing=0;wing<tier-1;wing++){
+          for(let i=0;i<5;i++){
+            const quill=group(root,side*.294,1.06+.231*wing,.085);
+            quill.rotation.z=-side*(.51+i*.263);
+            part(quill,feather,i%2?gold:0xffdc7a,0,.045,0,.094,.724-.056*i,.112);
+          }
+        }
+      }else if(aura==='precision'){
+        part(root,horn,metal,side*.428,.64,0,.128,.956,.159).rotation.set(0,side>0?Math.PI:0,side*.28);
+        jewel(root,color,side*.548,.943,.137,.079,.166,.078);
+      }else{
+        jewel(root,color,side*.459,1.14,0,.155,.57,.148).rotation.z=-side*.32;
+        ring(root,metal,side*.47,1.113,0,.162).rotation.x=Math.PI/2;
+      }
+    }
+  }
+  if(tier===3){
+    for(let i=0;i<8;i++){
+      const crown=group(root);
+      crown.rotation.y=i*Math.PI/4;
+      part(crown,horn,gold,0,.44,.464,.131,.481,.117).rotation.x=.47;
+      jewel(crown,color,0,.58,.622,.091,.162,.052);
+      if(aura==='damage')jewel(crown,light,0,1.18,.58,.099,.421).rotation.x=.54;
     }
   }
   batchDetails(root);
-  const orbit=group(root,0,1.23,0);
+  const orbit=group(root,0,1.23+Math.max(0,tier-1)*.141,0);
+  orbit.userData.height=orbit.position.y;
+  orbit.scale.setScalar(tier===3?1.37:tier===2?1.17:1);
   root.userData.orbit=orbit;
-  if(aura==='damage')jewel(orbit,color,0,0,0,.275,.346);
-  else if(aura==='precision')jewel(orbit,color,0,0,0,.185,.37,.185);
-  else gem(orbit,color,0,0,0,.235,.265,.235);
-  ring(orbit,brass,0,0,0,.36).rotation.x=1.07;
-  ring(orbit,light,0,0,0,.39).rotation.set(aura==='speed'?1.49:-.99,.35,0);
+  if(aura==='precision'){
+    jewel(orbit,color,0,0,0,.203,.305,.203);
+    ring(orbit,gold,0,0,0,.405).rotation.x=-.51;
+    const sight=group(orbit);
+    sight.rotation.x=-.51;
+    for(let i=0;i<4;i++){
+      const mark=group(sight);
+      mark.rotation.z=i*Math.PI/2;
+      jewel(mark,gold,0,.393,0,tier===3?.093:.054,tier===3?.238:.133,.051);
+    }
+  }else{
+    gem(orbit,color,0,0,0,.26,.265,.26);
+    ring(orbit,metal,0,0,0,.36).rotation.x=1.07;
+    ring(orbit,light,0,0,0,.39).rotation.set(aura==='speed'?1.49:-.99,.35,0);
+  }
   for(let i=0;i<6;i++){
     const a=i*Math.PI/3;
     gem(orbit,gold,Math.cos(a)*.356,0,Math.sin(a)*.356,.035);
@@ -754,67 +866,284 @@ function auraTower(root,aura,level){
   batchDetails(runes);
 }
 
-function effectTower(root,type,level){
-  const color={poison:0x88e846,flame:0xff8124,beam:0x38e5ff,roots:0xc19257,corrosion:0x46d3b4}[type];
-  drum(root,slate,0,.075,0,.64,.15);
-  drum(root,stone,0,.19,0,.56,.14);
-  drum(root,iron,0,.43,0,.33,.44);
-  ring(root,color,0,.62,0,.35).rotation.x=Math.PI/2;
-  for(let i=0;i<level+2;i++){
-    const a=i*Math.PI*2/(level+2);
-    box(root,brass,Math.cos(a)*.44,.29,Math.sin(a)*.44,.15,.28,.15).rotation.y=-a;
-    gem(root,color,Math.cos(a)*.44,.44,Math.sin(a)*.44,.063);
+// Curved castings and living branches share geometry across all placements.
+function casting(points,radius){
+  const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  return new T.TubeGeometry(path,16,radius,8);
+}
+const siphon=casting([[.31,.36,0],[.56,.39,0],[.61,.68,0],[.51,.78,0],[.38,.75,0]],.058);
+const feed=casting([[-.26,.22,0],[-.46,.19,.04],[-.49,-.09,.1],[-.26,-.18,.12],[.14,-.1,.04],[.24,.01,0]],.038);
+const vine=casting([[.62,.09,0],[.31,.25,.1],[.18,.58,.13],[.38,.93,0],[.42,1.19,-.14],[.28,1.41,-.2]],.101);
+const rootWood=turned([[0,0],[.49,.05],[.34,.32],[.26,.51],[.21,.69],[.3,.83],[0,.89]],12);
+const kettle=turned([[0,.21],[.32,.21],[.48,.39],[.5,.57],[.42,.78],[.51,.83],[.51,.9],[.42,.9],[.4,.76],[0,.74]]);
+const flask=turned([[0,0],[.59,.04],[.94,.2],[1,.38],[.87,.59],[.37,.76],[.35,.96],[0,.96]]);
+const boiler=turned([[0,0],[.84,0],[1,.17],[1,.74],[.9,.87],[.65,.96],[0,1]]);
+const dragonJaw=sculpt([[0,0,0,0],[.05,.16,.15,0],[.19,.235,.205,.024],
+  [.31,.2,.184,.018],[.43,.145,.109,-.02],[.55,.184,.127,-.02],[.59,.144,.102,-.02],[.59,0,0,0]]);
+const finShape=new T.Shape();
+finShape.moveTo(0,0);
+finShape.quadraticCurveTo(.18,.31,.64,.44);
+finShape.quadraticCurveTo(.39,.23,.55,-.04);
+finShape.quadraticCurveTo(.35,.1,.31,-.18);
+finShape.quadraticCurveTo(.2,-.04,0,-.22);
+finShape.closePath();
+const dragonFin=new T.ExtrudeGeometry(finShape,{depth:.03,bevelThickness:.009,bevelSize:.01,bevelSegments:1,curveSegments:6});
+
+function decoratedPlinth(root,level,color){
+  const casing=[walnut,slate,iron][level-1];
+  const edge=[brass,0xb6d5e9,gold][level-1];
+  drum(root,slate,0,.068,0,.61,.136);
+  drum(root,stone,0,.176,0,.54,.117);
+  drum(root,casing,0,.39,0,.44,.4);
+  for(const h of [.23,.55]){
+    drum(root,iron,0,h,0,.505,.074);
+    ring(root,edge,0,h+.019,0,.505).rotation.x=Math.PI/2;
+  }
+  for(let i=0;i<10;i++){
+    const panel=group(root);
+    panel.rotation.y=i*Math.PI/5;
+    box(panel,color,0,.387,.44,.241,.26,.033);
+    box(panel,edge,.141,.39,.439,.043,.386,.067).rotation.x=-.18;
+    jewel(panel,edge,0,.39,.471,.069,.106,.031);
+    gem(panel,edge,0,.175,.539,.024);
+    if(level>=2&&i%2===0){
+      box(panel,casing,0,.18,.542,.21,.266,.136).rotation.x=-.32;
+      jewel(panel,color,0,.2,.616,.068,.106,.039);
+      if(level===3)part(panel,horn,gold,0,.26,.546,.086,.327,.098).rotation.x=.52;
+    }
+  }
+}
+
+function leafSpray(parent,color,x,y,z,size){
+  const spray=group(parent,x,y,z);
+  spray.scale.setScalar(size);
+  for(let i=0;i<5;i++){
+    const stem=group(spray);
+    stem.rotation.y=(i-2)*.74;
+    part(stem,feather,color,0,0,0,.102,.298-i%2*.061,.052).rotation.z=-1.21-i%2*.62;
+  }
+}
+
+function elderTree(root,level){
+  const leaf=[0x589a2b,0xed8c17,0xb81630][level-1];
+  const light=[0xbbff44,0xffdc7a,0xff5128][level-1];
+  const bark=[walnut,wood,0x452233][level-1];
+  drum(root,slate,0,.067,0,.59,.134);
+  part(root,rootWood,bark,0,.06,0,1,1,1);
+  drum(root,level===3?0x8d1b29:level===2?blue:0x255d34,0,.32,0,.416,.393);
+  for(const height of [.149,.493])drum(root,brass,0,height,0,.449,.055);
+  for(let i=0;i<6;i++){
+    const limb=group(root);
+    limb.rotation.y=i*Math.PI/3;
+    part(limb,vine,bark,0,0,0,1,1,1);
+    part(limb,vine,oak,0,.017,0,.93,.99,.68);
+    jewel(limb,gold,.411,.306,-.117,.048,.115,.069).rotation.y=.31;
+    leafSpray(limb,leaf,.431,.174,.095,.71);
+    part(limb,horn,level===3?gold:oak,.36,.94,-.012,.095,.42,.083).rotation.z=-.62;
+    leafSpray(limb,leaf,.417,1.16,.021,1);
+    leafSpray(limb,i%2?leaf:light,.378,1.24,-.115,.76);
+    if(level>=2){
+      part(limb,horn,level===3?gold:oak,.35,1.22,-.12,.081,.49,.081).rotation.z=-.39;
+      leafSpray(limb,leaf,.521,1.426,-.124,1.08);
+    }
+    if(level===3)part(limb,horn,gold,.568,1.375,-.13,.092,.492,.106).rotation.z=-.09;
+  }
+  for(const side of [-1,1]){
+    gem(root,iron,side*.111,.619,.228,.115,.075,.072);
+    gem(root,light,side*.109,.611,.286,.078,.041,.041).rotation.z=side*.35;
   }
   batchDetails(root);
-  const head=group(root,0,.81,0);
-  const gun=group(head);
-  if(type==='poison'){
-    for(let i=0;i<level;i++){
-      const z=(i-(level-1)/2)*.23;
-      drum(gun,color,-.2,.14,z,.099,.32);
-      drum(gun,brass,-.2,.31,z,.085,.06);
-      box(gun,iron,.21,.03,z,.64,.098,.12);
-      box(gun,color,.42,.04,z,.17,.054,.08);
-    }
-  }else if(type==='flame'){
-    for(const z of [-.23,.23]){
-      drum(gun,0x962e21,-.22,.06,z,.116,.37);
-      ring(gun,brass,-.22,.15,z,.12).rotation.x=Math.PI/2;
-    }
-    drum(gun,iron,.17,0,0,.13,.58).rotation.z=Math.PI/2;
-    drum(gun,brass,.45,0,0,.153,.12).rotation.z=Math.PI/2;
-    gem(gun,color,.52,0,0,.088);
-  }else if(type==='beam'){
-    drum(gun,slate,.04,0,0,.17,.37).rotation.z=Math.PI/2;
-    gem(gun,color,.38,0,0,.15);
-    for(let i=0;i<level;i++){
-      const x=.23+i*.105;
-      ring(gun,i%2?color:brass,x,0,0,.18-i*.023).rotation.y=Math.PI/2;
-      for(const z of [-.19,.19])beam(gun,brass,[-.15,-.07,z],[x,-.035,z*.64],.038);
-    }
-  }else if(type==='roots'){
-    for(let i=0;i<level+2;i++){
-      const rootlet=group(gun);
-      rootlet.rotation.y=i*2*Math.PI/(level+2);
-      beam(rootlet,wood,[.42,-.22,0],[.24,.19,0],.09);
-      beam(rootlet,oak,[.24,.19,0],[.07,.32,0],.072);
-      crown(rootlet,0x49793e,.22,.20,0,.17,.12,.19);
-    }
-    jewel(gun,color,0,.19,0,.19,.38,.19);
-  }else{
-    drum(gun,iron,0,-.09,0,.42,.14);
-    drum(gun,color,0,.10,0,.3,.27);
-    ring(gun,brass,0,.23,0,.35).rotation.x=Math.PI/2;
-    for(let i=0;i<level;i++){
-      const a=i*Math.PI*2/level;
-      const pipe=group(gun);
-      pipe.rotation.y=a;
-      drum(pipe,brass,.25,.24,.14,.073,.24);
-      jewel(pipe,color,.25,.42,.14,.061,.21,.061);
+  const seed=group(root,0,1.29+.13*level,0);
+  root.userData.seed=seed;
+  jewel(seed,light,0,0,0,.188+.035*level,.29+.043*level);
+  ring(seed,gold,0,0,0,.266+.036*level).rotation.x=1.1;
+}
+
+function acidVat(root,level){
+  const acid=[0x28efc8,0x4cffe3,0x8eff9e][level-1];
+  const rim=[brass,0xb6d5e9,gold][level-1];
+  drum(root,slate,0,.084,0,.604,.168);
+  drum(root,stone,0,.185,0,.527,.099);
+  part(root,kettle,[0x965733,slate,iron][level-1],0,0,0,1,1,1);
+  for(const [y,r] of [[.25,.393],[.475,.5],[.81,.48],[.893,.496]]){
+    ring(root,rim,0,y,0,r).rotation.x=Math.PI/2;
+  }
+  for(let i=0;i<8;i++){
+    const pipe=group(root);
+    pipe.rotation.y=(i+1)*Math.PI/4;
+    if(i%2===0){
+      part(pipe,siphon,brass,0,0,0,1,1,1);
+      for(const y of [.47,.59])drum(pipe,iron,.611,y,0,.079,.046);
+      drum(pipe,acid,.611,.53,0,.061,.082);
+      drum(pipe,brass,.536,.233,0,.084,.29);
+      drum(pipe,iron,.536,.227,0,.099,.067);
+    }else{
+      gem(pipe,rim,.49,.56,0,.038);
+      if(i!==5||level===1){
+        box(pipe,iron,.475,.523,0,.07,.373,.216);
+        jewel(pipe,rim,.519,.526,0,.053,.162,.105);
+        jewel(pipe,acid,.554,.526,0,.038,.106,.069);
+      }
+      if(level===3)part(pipe,horn,gold,.47,.81,0,.086,.41,.08).rotation.z=-.48;
     }
   }
-  batchDetails(gun);
-  if(['poison','flame','beam'].includes(type))root.userData.head=head;
+  if(level>=2){
+    for(const x of level===2?[-.32,.32]:[-.34,0,.34]){
+      const top=x===0?1.61:level===3?1.39:1.23;
+      const stack=group(root,x,0,-.35);
+      stack.rotation.z=-x*.39;
+      drum(stack,iron,0,(top+.37)/2,0,.103,top-.37);
+      for(const y of [.74,top-.17,top])drum(stack,rim,0,y,0,.129,.068);
+      drum(stack,acid,0,top+.036,0,.091,.018);
+      jewel(stack,acid,0,top+.123,0,.048,.105);
+    }
+    const skull=group(root,0,.658,.473);
+    skull.scale.setScalar(level===3?1.18:.92);
+    const bone=level===3?gold:trim;
+    gem(skull,bone,0,0,0,.245,.235,.145);
+    for(const side of [-1,1]){
+      gem(skull,iron,side*.093,.01,.122,.075,.075,.041);
+      gem(skull,acid,side*.094,.007,.156,.032);
+      box(skull,bone,side*.059,-.181,.069,.091,.136,.076);
+      if(level===3)part(skull,horn,gold,side*.173,.115,0,.069,.308,.079).rotation.z=-side*.41;
+    }
+    jewel(skull,iron,0,-.081,.145,.027,.055,.023);
+  }
+  gem(root,acid,0,.862,0,.439,.043,.439);
+  batchDetails(root);
+  const foam=group(root,0,.89,0);
+  root.userData.foam=foam;
+  for(let i=0;i<12;i++){
+    const radius=.09+(i%4)*.062;
+    gem(foam,i%3?acid:0xd3ffbd,radius*Math.cos(i*2.4),0,radius*Math.sin(i*2.4),.045+i%3*.026);
+  }
+}
+
+function venomBattery(head,level){
+  const acid=0xb4fe2c;
+  for(let i=0;i<level;i++){
+    const z=(i-(level-1)/2)*(level===2?.407:.358);
+    const bottle=group(head,-.239,-.08,z);
+    const size=level===1?.276:level===2?.212:.186;
+    const height=i===1&&level===3?.91:.69;
+    part(bottle,flask,acid,0,0,0,size,height,size);
+    drum(bottle,walnut,0,height,0,size*.32,.113);
+    for(const [y,r] of [[.16,.94],[.84,.43],[.954,.42]]){
+      drum(bottle,brass,0,height*y,0,size*r,.059);
+    }
+    gem(bottle,0xf4ffab,.071,height*.54,size*.808,.033,.074,.033);
+    ring(bottle,brass,0,height*.276,0,size*.986).rotation.x=Math.PI/2;
+    const pipe=group(head,0,0,z);
+    part(pipe,feed,brass,0,.08,0,1,1,1);
+    const end=.72+.067*level;
+    beam(pipe,iron,[.01,.032,0],[end,.032,0],.08);
+    beam(pipe,acid,[.1,.089,0],[end-.074,.089,0],.035);
+    for(const x of [.11,.29,end-.16,end]){
+      drum(pipe,brass,x,.032,0,.103,.072).rotation.z=Math.PI/2;
+    }
+    drum(pipe,iron,end+.037,.032,0,.067,.012).rotation.z=Math.PI/2;
+    if(level===3){
+      part(pipe,horn,gold,end-.155,.101,0,.073,.252,.071).rotation.z=-1.15;
+      jewel(pipe,acid,end-.11,.154,0,.04,.064);
+    }
+  }
+}
+
+function dragonFurnace(head,level){
+  head.userData.muzzleX=[.69,.61,.87][level-1];
+  for(const side of [-1,1]){
+    const tank=group(head,-.28,-.27,side*.265);
+    part(tank,boiler,0xb82917,0,0,0,.178,.693,.178);
+    for(const y of [.102,.456,.605])drum(tank,brass,0,y,0,y>.5?.15:.188,.058);
+    drum(tank,iron,0,.72,0,.074,.094);
+    part(tank,feed,brass,.32,.255,0,1,1,1);
+    if(level===3){
+      const wing=group(head,-.134,.336,side*.259);
+      wing.rotation.set(side*1.04,-side*1.81,0,'YXZ');
+      part(wing,dragonFin,0xb31919,0,0,0,1,1,1);
+      beam(wing,gold,[0,0,0],[.61,.44,.014],.036);
+      beam(wing,brass,[.17,.12,0],[.31,-.17,0],.027);
+    }
+  }
+  for(const z of level===2?[-.227,.227]:[0]){
+    const dragon=group(head,.023,0,z);
+    dragon.scale.setScalar([1.1,.96,1.39][level-1]);
+    const metal=level===3?gold:brass;
+    part(dragon,dragonJaw,metal,0,0,0,1,1,1).rotation.set(Math.PI/2,0,-Math.PI/2);
+    gem(dragon,iron,.274,-.08,0,.31,.124,.191);
+    beam(dragon,iron,[.427,0,0],[.603,0,0],.126);
+    ring(dragon,metal,.601,0,0,.139).rotation.y=Math.PI/2;
+    gem(dragon,0xff8124,.609,0,0,.06,.094,.094);
+    for(const side of [-1,1]){
+      const fin=group(dragon,.136,.102,side*.126);
+      fin.rotation.x=side*.42;
+      part(fin,horn,iron,0,0,0,.088,.342,.088).rotation.z=.96;
+      gem(dragon,iron,.302,.134,side*.157,.111,.075,.079);
+      gem(dragon,0xff8124,.326,.168,side*.194,.076,.048,.049);
+      beam(dragon,metal,[.158,.226,side*.171],[.399,.167,side*.136],.038);
+      gem(dragon,iron,.512,.109,side*.073,.042,.03,.032);
+      for(let i=0;i<3;i++)cone(dragon,trim,.32+.078*i,-.063,side*.139,.035,.11).rotation.z=Math.PI;
+    }
+    for(let i=0;i<3;i++)jewel(dragon,0xca3016,.04+i*.084,.218,0,.062,.18-.032*i).rotation.z=.49;
+    part(dragon,feather,0xff8124,.611,0,0,.085,.222,.081).rotation.z=-Math.PI/2;
+    part(dragon,feather,0xffdc7a,.655,.029,0,.063,.144,.061).rotation.z=-1.26;
+  }
+}
+
+function prismLance(head,level){
+  head.userData.muzzleX=.81;
+  const light=[0x38e5ff,0x558dff,0xc66aff][level-1];
+  const edge=[brass,0xc3eaff,gold][level-1];
+  gem(head,iron,-.19,0,0,.329,.292,.292);
+  for(const x of [-.31,-.166]){
+    ring(head,edge,x,0,0,.294).rotation.y=Math.PI/2;
+  }
+  jewel(head,light,-.229,.277,0,.094,.116,.078);
+  jewel(head,light,.239,0,0,.205,.62,.205).rotation.z=-Math.PI/2;
+  jewel(head,0xd5faff,.408,0,0,.107,.477,.107).rotation.z=-Math.PI/2;
+  for(let i=0;i<level;i++){
+    const x=.079+i*.224;
+    const r=.393-i*.044;
+    ring(head,edge,x,0,0,r).rotation.y=Math.PI/2;
+    ring(head,light,x+.044,0,0,r*.91).rotation.y=Math.PI/2;
+    for(let j=0;j<6;j++){
+      const pivot=group(head,x,0,0);
+      pivot.rotation.x=j*Math.PI/3;
+      jewel(pivot,edge,0,r,0,.046,.092,.047);
+    }
+  }
+  for(const side of [-1,1]){
+    beam(head,edge,[-.23,-.08,side*.24],[.09,0,side*.391],.051);
+    gem(head,light,-.19,0,side*.307,.143,.143,.053);
+    ring(head,edge,-.19,0,side*.345,.151);
+    if(level>=2){
+      for(let j=0;j<level-1;j++){
+        const fin=group(head,-.235,.04+j*.14,side*.233);
+        fin.rotation.set(side*.33,-side*(2.19+j*.38),0);
+        jewel(fin,light,.245,0,0,.102,.415,.136).rotation.z=-1.21;
+        beam(fin,edge,[-.08,-.067,0],[.49,.122,0],.038);
+      }
+    }
+  }
+}
+
+function effectTower(root,type,level){
+  if(type==='roots')return elderTree(root,level);
+  if(type==='corrosion')return acidVat(root,level);
+  const paint={poison:[0x68298c,0x9127ba,0x3c1264],flame:[0xa82319,0xdf4017,0x7c1528],beam:[blue,0x1944aa,0x603cac]};
+  decoratedPlinth(root,level,paint[type][level-1]);
+  drum(root,slate,0,.656,0,.323,.159);
+  drum(root,brass,0,.739,0,.355,.045);
+  batchDetails(root);
+  const head=group(root,0,1.023,0);
+  root.userData.head=head;
+  head.rotation.y=-.6;
+  drum(head,iron,0,-.202,0,.318,.163);
+  ring(head,brass,0,-.157,0,.318).rotation.x=Math.PI/2;
+  if(type==='poison')venomBattery(head,level);
+  if(type==='beam')prismLance(head,level);
+  if(type==='flame')dragonFurnace(head,level);
+  batchDetails(head);
 }
 
 export function building(type,level=1,aura){
@@ -1322,7 +1651,28 @@ export function character(kind,color,flying,boss,level=1){
     }
   }else if(operator){
     const sniper=kind==='sniper';
-    part(body,helm,coat,0,.959,-.056,.281,.316,.258);
+    part(body,helm,coat,0,.935,-.039,.307,.37,.31);
+    if(sniper){
+      part(body,beard,wood,0,.568,.149,.89,.94,.89);
+      gem(body,coat,0,1.006,.164,.312,.054,.221);
+      for(const side of [-1,1]){
+        const lens=group(body,side*.118,1.184,.189);
+        lens.rotation.x=-.59;
+        drum(lens,brass,0,0,0,.108,.083).rotation.x=Math.PI/2;
+        gem(lens,iron,0,0,.046,.089,.089,.034);
+        gem(lens,0x4dccef,0,0,.074,.068,.068,.025);
+      }
+    }else{
+      part(body,helm,coat,0,1.015,-.038,.286,.31,.295);
+      ring(body,gold,0,1.109,-.029,.268).rotation.x=1.4;
+      part(body,horn,coat,0,1.167,-.09,.197,.425,.188).rotation.x=-.98;
+      for(let i=-1;i<=1;i++){
+        const tail=group(body,.126*i,.738,-.145);
+        tail.rotation.set(.77,i*.39,i*.24);
+        part(tail,mantle,coat,0,-.372,0,.266,.887,.71);
+        part(tail,feather,gold,0,-.687,.021,.056,.219,.046).rotation.x=Math.PI;
+      }
+    }
     drum(body,sniper?leather:metal,0,.988,0,.278,.039);
     for(const side of [-1,1]){
       beam(body,leather,[side*.248,.97,.059],[side*.121,.79,.207],.025);
@@ -1339,7 +1689,13 @@ export function character(kind,color,flying,boss,level=1){
         jewel(body,sniper?trim:0x38e5ff,side*.097,.56,.181,.045,.085,.031);
         part(body,feather,level===3?gold:trim,side*.159,1.115,-.112,.036,.186,.03).rotation.x=-.57;
       }
-      if(level===3)box(body,gold,side*.158,.66,.167,.12,.072,.08).rotation.z=-side*.37;
+      if(level===3){
+        box(body,gold,side*.158,.66,.167,.12,.072,.08).rotation.z=-side*.37;
+        for(let i=0;i<3;i++){
+          part(body,feather,gold,side*.218,1+i*.055,.033,.102,.415-i*.065,.059)
+            .rotation.set(-1.32+i*.235,0,-side*.68);
+        }
+      }
     }
     if(sniper)box(body,leather,0,.552,-.232,.31,.31,.138);
     else jewel(body,level===3?gold:brass,0,.968,.273,.048,.112,.032);
