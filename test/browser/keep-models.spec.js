@@ -6,6 +6,41 @@ import {createPartyServer} from '../../server.js';
 import {newGame} from '../../games/keep.js';
 import {cx,cy,elevation} from '../../public/keep/rules.js';
 
+test('Siegefall uses Mikebox room discovery and launches from a ready lobby with a lane preview',async({page})=>{
+  const directory=mkdtempSync(join(tmpdir(),'siegefall-room-browser-'));
+  const server=createPartyServer({worldDirectory:directory});
+  await new Promise(resolve=>server.http.listen(0,'127.0.0.1',resolve));
+  try{
+    await page.goto('http://127.0.0.1:'+server.http.address().port+'/');
+    await page.getByRole('button',{name:'Siegefall',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Host game'})).toBeVisible();
+    await page.getByRole('button',{name:'Create world'}).click();
+    await page.getByLabel('World name').fill('Browser Keep');
+    await page.locator('#siege-create-form').getByRole('button',{name:'Create world'}).click();
+    await expect(page.locator('#siege-create-form')).toBeHidden();
+    await page.getByRole('button',{name:'Host game'}).click();
+    const start=page.getByRole('button',{name:'Start game'});
+    await expect(start).toBeDisabled();
+    await page.getByLabel('World',{exact:true}).selectOption({label:'Browser Keep · New world'});
+    await expect(page.locator('.siege-preview')).toBeVisible();
+    await expect.poll(()=>page.locator('.siege-preview').evaluate(canvas=>canvas.width)).toBe(211);
+    const north=page.getByRole('button',{name:/North lane/});
+    await north.click();
+    await expect(north).toHaveAttribute('aria-pressed','true');
+    await expect(north.locator('.avatar')).toHaveCount(1);
+    await page.getByRole('button',{name:'Ready',exact:true}).click();
+    await expect(start).toBeEnabled();
+    await start.click();
+    await expect(page).toHaveURL(/\/siegefall\/\?world=/);
+    await expect(page.locator('#team')).toContainText('North');
+    await expect(page.locator('#name')).toHaveText('Browser Keep');
+  }finally{
+    await page.goto('about:blank');
+    await server.close();
+    rmSync(directory,{recursive:true,force:true});
+  }
+});
+
 test('right drag orders the builder while left drag pans, and Blink targets a map point',async({page})=>{
   await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
     window.orders=[];

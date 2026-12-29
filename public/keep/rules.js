@@ -53,14 +53,14 @@ export const plans={
   sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
   aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
-  poison:{name:'Poison tower',cost:105,range:5.2,power:3,reload:15,damageType:'Magic',penetration:8,
+  poison:{name:'Poison tower',cost:105,range:5.2,power:3,reload:12,damageType:'Magic',penetration:8,
     info:'Low-impact darts apply a stronger poison that deals damage over time.'},
   flame:{name:'Flamethrower tower',cost:115,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
     info:'Scorches all enemies in a continuous cone of fire.'},
   beam:{name:'Beam tower',cost:145,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
     info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
-  roots:{name:'Entanglement tower',cost:115,range:5.4,power:0,reload:15,damageType:'Magic',penetration:0,
-    info:'Periodically roots a ground enemy in place. Upgrades root more often and for longer.'},
+  roots:{name:'Entanglement tower',cost:115,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
+    info:'Roots one ground enemy per level. Each boss can be rooted once.'},
   corrosion:{name:'Corrosion tower',cost:125,auraRadius:5.8,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
   mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
@@ -86,7 +86,7 @@ export const poisonInterval=5;
 export const flameHalfAngle=Math.PI/7;
 export const beamMultiplier=ticks=>1+Math.min(8,Math.floor(ticks/8));
 export const rootDuration=level=>[10,15,20][level-1];
-export const towerReload=tower=>tower.type==='roots'?plans.roots.reload-3*(tower.level-1):plans[tower.type].reload;
+export const towerReload=tower=>plans[tower.type].reload;
 export const corrosionReduction=level=>[.35,.55,.75][level-1];
 export const corrosionRadius=tower=>plans.corrosion.auraRadius+(tower.level-1)*.4;
 export const glaiveBounceRadius=3;
@@ -168,8 +168,7 @@ export function waveRules(wave){
   const immune=unit?unit.style==='Immune'||final:wave%10===5;
   const style=unit?.style==='Immune'?'Standard':unit?.style??['Standard','Standard','Swarm','Tank','Haste'][wave%5];
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  const baseline=wave<=30?9+Math.ceil(wave*.82):34+Math.floor((wave-30)*.36);
-  const perGate=boss?1:baseline+({Swarm:4,Tank:-2}[style]??0);
+  const perGate=boss?1:({Swarm:5,Tank:2,Haste:3}[style]??4);
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,perGate,
     count:final?1:perGate*gates.length,spawnInterval:Math.max(8,10-Math.floor((wave-1)/8))};
 }

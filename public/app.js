@@ -1,6 +1,11 @@
 const gameCatalog=JSON.parse(document.querySelector('#game-catalog').textContent);
 const gameDefinition=id=>gameCatalog.find(g=>g.id===(id||'durak'));
-const socket = io({ reconnectionDelay: 500, reconnectionDelayMax: 2000 });
+let siegeMember=localStorage.getItem('wildkeep-key');
+if(!/^[a-f0-9]{64}$/.test(siegeMember??'')){
+  siegeMember=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+  localStorage.setItem('wildkeep-key',siegeMember);
+}
+const socket = io({ reconnectionDelay: 500, reconnectionDelayMax: 2000,auth:{wildkeepMember:siegeMember} });
 const app = document.querySelector('#app');
 const modal = document.querySelector('#modal');
 const gameStage = document.createElement('div'); gameStage.className = 'game-stage';
@@ -277,7 +282,7 @@ function openInvitePlayers(){
 function showInvitation(){
   if(!pendingInvitation)return;
   const invite=pendingInvitation;
-  const game=gameDefinition(invite.gameId),title=['siegefall','wildkeep'].includes(invite.gameId)?invite.worldName:game?.title||'Game',cover=game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
+  const game=gameDefinition(invite.gameId),title=invite.worldName||game?.title||'Game',cover=game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
   openModal(`<div class="online-dialog"><h2 id="modal-title">Game invitation</h2><div class="invitation-route">${onlinePerson(invite)}<span class="invitation-arrow" aria-hidden="true">&#8594;</span><div class="online-person"><img class="invitation-game-image" src="${cover}" alt=""><strong>${esc(title)}</strong></div></div>${state?'<p>Joining will leave your current room.</p>':''}<div class="dialog-actions"><button class="button outline" data-action="decline-invitation">Cancel</button><button class="button dark" data-action="accept-invitation">Join game</button></div></div>`);
 }
 function renderInvitation(){
@@ -608,7 +613,10 @@ socket.on('connect', async () => {
   try {
     await request('presence-profile',{name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage});
     if (watchCode) await request('watch-room', { code: watchCode, name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage });
-    else if (session) await request('join-room', { ...session, name: savedName });
+    else if (session) {
+      const response=await request('join-room', { ...session, name: savedName });
+      if(response.worldId)enterSiegeWorld(response.worldId);
+    }
   } catch (error) { clearSession(); home(); toast(error.message); }
 });
 socket.on('disconnect', () => connection(false));
@@ -719,6 +727,7 @@ function celebrateFinish(before, after, gameId) {
 }
 let pendingDurakResult;
 function receiveRoomState(data) {
+  if(data.gameId==='siegefall'&&data.status==='playing'&&data.selfId)return enterSiegeWorld(data.options.worldId);
   const previousStatus=state?.code===data.code?state?.status:null;
   const priorOpening=state?.code===data.code?state?.opening?.phase:null;
   const geometry=captureCardLayout();
@@ -781,6 +790,20 @@ async function createLobby() {
     history.replaceState(null,'',`/?room=${response.code}`);
   } catch(error) { toast(error.message); } finally {busy=false;}
 }
+function enterSiegeWorld(id){
+  sessionStorage.removeItem('mikebox-session');
+  location.assign('/siegefall/?world='+encodeURIComponent(id));
+}
+function createSiegeWorld(){
+  openModal('<h2 id="modal-title">Create world</h2><form id="siege-create-form"><label for="siege-world-name">World name</label><input id="siege-world-name" name="worldName" maxlength="32" required><p class="form-error" role="alert"></p><button class="button dark" type="submit">Create world</button></form>');
+}
+async function manageSiegeWorlds(){
+  const {worlds}=await request('siege-worlds');
+  openModal(`<h2 id="modal-title">Your worlds</h2><div class="siege-world-list">${worlds.length?worlds.map(world=>
+    `<div><strong>${esc(world.name)}</strong><span>${world.wave?'Wave '+world.wave:'New world'}</span>${world.owner?
+      `<button class="button" data-action="siege-confirm-delete" data-id="${esc(world.id)}" data-name="${esc(world.name)}" ${world.playing?'disabled':''}>Delete</button>`:''}</div>`).join(''):
+      '<p>Create a world or join one through a lobby.</p>'}</div>`);
+}
 function renderHome() {
   document.body.classList.remove('drawing-theme','pandemic-theme','pandemic-playing','shithead-theme','shithead-playing','love-letter-theme','corridor-theme','colander-theme');
   // Room-list updates must not replace the library and interrupt its entrance.
@@ -819,7 +842,7 @@ function renderHome() {
   const pages=Math.max(1,Math.ceil(rooms.length/7));roomPage=Math.max(0,Math.min(roomPage,pages-1));
   const pageRooms=rooms.slice(roomPage*7,roomPage*7+7);
   const pager=pages>1?`<div class="room-pagination"><button data-action="rooms-previous" aria-label="Previous rooms" ${roomPage===0?'disabled':''}>${icon('arrow',17)}</button><span>${roomPage+1}/${pages}</span><button data-action="rooms-next" aria-label="Next rooms" ${roomPage===pages-1?'disabled':''}>${icon('arrow',17)}</button></div>`:'';
-  app.innerHTML = `<div class="game-picker-top"><button class="back-games-button" data-action="game-library" aria-label="Back to games">${icon('arrow')}<span>Back</span></button><h1 class="game-script">${gameDefinition(selectedGame).title}</h1>${pager}</div><section class="simple-home room-browser"><button class="host-tile" data-action="host">${icon('plus',36)}<span>Host game</span></button>${pageRooms.map(r=>`<button class="room-tile ${selectedGame}-room ${r.code===lastRoom?.code?'last-room':''}" data-action="join-listed" data-code="${r.code}" data-spectator="${r.status==='playing'||r.players>=r.maxPlayers}" aria-label="Join ${esc(r.host)} room ${r.code}"><span class="room-tile-top"><span class="room-tile-code">${r.code}</span><span class="room-status">${r.status==='playing'?'In game':'In lobby'}</span></span><span class="room-host">Host: <strong>${esc(r.host)}</strong>${r.code===lastRoom?.code?'<span class="last-room-label">Last joined</span>':''}</span><span class="room-players">${(r.roster||[]).map((p,i)=>`<span class="room-player"><span class="avatar avatar-${i%8} room-player-avatar">${avatarContent(p.bot?'robot':p.avatar,p.avatarImage)}</span><span class="room-player-name">${esc(p.name)}</span></span>`).join('')}</span><span class="room-tile-footer"><span>${r.players}/${r.maxPlayers} players</span><span class="room-join-label">Join game ${icon('arrow',16)}</span></span></button>`).join('')}</section>`;
+  app.innerHTML = `<div class="game-picker-top"><button class="back-games-button" data-action="game-library" aria-label="Back to games">${icon('arrow')}<span>Back</span></button><h1 class="game-script">${gameDefinition(selectedGame).title}</h1>${pager}</div><section class="simple-home room-browser"><button class="host-tile" data-action="host">${icon('plus',36)}<span>Host game</span></button>${selectedGame==='siegefall'?'<div class="siege-world-tools"><button class="button" data-action="siege-create">Create world</button><button class="button" data-action="siege-worlds">Your worlds</button></div>':''}${pageRooms.map(r=>`<button class="room-tile ${selectedGame}-room ${r.code===lastRoom?.code?'last-room':''}" data-action="join-listed" data-code="${r.code}" data-spectator="${r.status==='playing'||r.players>=r.maxPlayers}" aria-label="Join ${esc(r.host)} room ${r.code}"><span class="room-tile-top"><span class="room-tile-code">${r.code}</span><span class="room-status">${r.status==='playing'?'In game':'In lobby'}</span></span><span class="room-host">Host: <strong>${esc(r.host)}</strong>${r.code===lastRoom?.code?'<span class="last-room-label">Last joined</span>':''}</span><span class="room-players">${(r.roster||[]).map((p,i)=>`<span class="room-player"><span class="avatar avatar-${i%8} room-player-avatar">${avatarContent(p.bot?'robot':p.avatar,p.avatarImage)}</span><span class="room-player-name">${esc(p.name)}</span></span>`).join('')}</span><span class="room-tile-footer"><span>${r.players}/${r.maxPlayers} players</span><span class="room-join-label">Join game ${icon('arrow',16)}</span></span></button>`).join('')}</section>`;
   if(entering)animateDashboardTiles();
 }
 function openJoin(code = '', error = '') {
@@ -830,6 +853,7 @@ async function joinListed(code, spectator) {
   busy = true;
   try {
     const response=await request('join-room',{code,name:savedName,avatar:savedAvatar,avatarImage:savedAvatarImage,spectator});
+    if(response.worldId)return enterSiegeWorld(response.worldId);
     watchCode=null;session={code:response.code,token:response.token,spectator:response.spectator};persistProfile();
     sessionStorage.setItem('mikebox-session',JSON.stringify(session));history.replaceState(null,'',`/?room=${response.code}`);
   } catch(error) { openJoin(code,error.message); } finally {busy=false;}
@@ -867,27 +891,31 @@ function lobbySeat(player, slot) {
   </div>`;
 }
 function renderLobby() {
+  const siegefall=state.gameId==='siegefall';
   const controls=document.createElement('div');controls.className='game-header-controls lobby-header-controls';
-  controls.innerHTML=roomHeaderPrefix();
+  controls.innerHTML=siegefall?`<span class="header-room" title="Room code">${state.code}</span>`:roomHeaderPrefix();
   const profile=document.querySelector('.dashboard-profile');
+  if(siegefall)profile.querySelector('.header-join-room')?.remove();
   controls.append(...profile.querySelectorAll('.header-join-room,.voice-controls,.customization-control'));
   controls.insertAdjacentHTML('beforeend',leaveGameButton());
   siteHeader.insertBefore(controls,profile);
   const url=joinUrl(); const me=state.players.find(p=>p.id===state.selfId);
   const playersBySlot = new Map(state.players.map((player, index) => [player.slot ?? index, player]));
-  app.innerHTML=`<section class="simple-lobby">
+  app.innerHTML=`<section class="simple-lobby${siegefall?' siege-lobby':''}">
     <div class="lobby-toolbar"><div class="lobby-title"><h1 class="game-script">${gameDefinition(state.gameId).title}</h1><p class="lobby-player-range">${state.minimumPlayers}&ndash;${state.maxPlayers} players${state.gameId==='calendar'?' &middot; Two teams':''}</p></div><div class="room-invite"><div class="visibility-options"><label><input id="option-public" type="checkbox" ${state.isPublic?'checked':''} ${!host()?'disabled':''}>Public</label><label><input id="option-private" type="checkbox" ${!state.isPublic?'checked':''} ${!host()?'disabled':''}>Private</label></div><button class="room-code" data-action="code">${state.code}</button><button class="icon-button" data-action="share" aria-label="Copy invite">${icon('copy')}</button><img src="/api/qr?url=${encodeURIComponent(url)}" alt="Join room" width="76" height="76"></div></div>
     <div class="game-options">${gameScreen(state.gameId).lobbyOptions()}</div>
     <div class="lobby-controls">
       <button class="button lobby-leave" data-action="leave">Leave</button>
       <button class="button lobby-help" data-action="rules">How to play</button>
-      <button class="button role-button ${state.spectating?'is-spectating':'is-playing'}" data-action="toggle-role" aria-pressed="${!state.spectating}" ${!state.selfMemberId?'disabled':''}>${state.spectating?'Spectating':'Playing'}</button>
+      ${state.gameId==='siegefall'?'':`<button class="button role-button ${state.spectating?'is-spectating':'is-playing'}" data-action="toggle-role" aria-pressed="${!state.spectating}" ${!state.selfMemberId?'disabled':''}>${state.spectating?'Spectating':'Playing'}</button>`}
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
-      ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>Play game</button>`:''}
+      ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>${state.gameId==='siegefall'?'Start game':'Play game'}</button>`:''}
       <button class="button add-player" data-action="invite-players">+ Add player</button>
     </div>
-    <div class="seats">${Array.from({length:state.maxPlayers}, (_, slot) => lobbySeat(playersBySlot.get(slot), slot)).join('')}</div>
+    <div class="seats">${(siegefall?state.players.map(player=>lobbySeat(player,player.slot)):
+      Array.from({length:state.maxPlayers}, (_, slot) => lobbySeat(playersBySlot.get(slot),slot))).join('')}</div>
     </section>`;
+  if(siegefall)drawSiegePreview(app.querySelector('.siege-preview'));
 }
 let serverClockOffset=0;
 let cardFlights=[], shitheadBurnPresentation=null;
@@ -1842,7 +1870,51 @@ const cardTurnChoices=[null,15,30,45,60],shitheadTurnChoices=[null,'default',15,
 const cardTurnLabel=value=>value===null?'No time limit':value==='default'?'Default':value===60?'1 minute':`${value} seconds`;
 const turnChoicesForGame=()=>state.gameId==='calendar'?[15,30,45,60]:state.gameId==='shithead'?shitheadTurnChoices:cardTurnChoices;
 function cardTurnOptions(){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));return `<div class="starting-hand drawing-turn-options"><span>Time per turn</span><button data-action="card-time-minus" aria-label="Previous turn duration" ${!host()||index===0?'disabled':''}>&#8249;</button><output aria-label="Turn duration">${cardTurnLabel(choices[index])}</output><button data-action="card-time-plus" aria-label="Next turn duration" ${!host()||index===choices.length-1?'disabled':''}>&#8250;</button></div>`;}
+function siegeLobbyOptions(){
+  const worlds=state.siegeWorlds??[],current=worlds.find(world=>world.id===state.options.worldId);
+  return `<div class="siege-lobby-options">
+    <div class="siege-world-select">${host()?`<label for="siege-world">World</label>
+      <select id="siege-world"><option value="" ${current?'':'selected'} disabled>Choose a world</option>${worlds.map(world=>
+        `<option value="${esc(world.id)}" ${world.id===current?.id?'selected':''} ${world.playing?'disabled':''}>${esc(world.name)} · ${world.wave?'Wave '+world.wave:'New world'}</option>`).join('')}</select>
+      <button class="button" data-action="siege-create">Create world</button>`:current?`<strong>${esc(current.name)}</strong>`:'<span>Waiting for the host to choose a world.</span>'}</div>
+    <div class="siege-lane-map" aria-label="Pick a lane on the Siegefall map">
+      <canvas class="siege-preview" aria-label="Map preview"></canvas>
+      ${['West','East','North','South'].map((lane,index)=>{
+        const players=state.players.filter(player=>player.slot%4===index);
+        const selected=players.some(player=>player.id===state.selfId);
+        return `<button class="siege-lane siege-lane-${lane.toLowerCase()}" data-action="siege-lane" data-lane="${index}"
+          aria-label="${lane} lane, ${players.length} of 2 players" aria-pressed="${selected}" ${players.length===2&&!selected?'disabled':''}>
+          <strong>${lane}</strong><span class="siege-lane-avatars">${players.map(player=>`<span class="avatar avatar-${player.slot}" title="${esc(player.name)}">${avatarContent(player.avatar,player.avatarImage)}</span>`).join('')}
+          ${'<span class="siege-open-lane-seat" aria-hidden="true"></span>'.repeat(2-players.length)}</span></button>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+let siegeTerrain;
+async function drawSiegePreview(canvas){
+  const sites=state.siegeSites;
+  const base=await (siegeTerrain??=import('/keep/rules.js').then(({width,height,terrain})=>{
+    const map=document.createElement('canvas');
+    map.width=width;
+    map.height=height;
+    const brush=map.getContext('2d');
+    const colors={grass:'#365943',road:'#cfa96d',stone:'#a5aaa3',keep:'#f0d58c',gate:'#c67164'};
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      brush.fillStyle=colors[terrain(x,y)];
+      brush.fillRect(x,y,1,1);
+    }
+    return map;
+  }));
+  if(!canvas?.isConnected)return;
+  canvas.width=base.width;
+  canvas.height=base.height;
+  const brush=canvas.getContext('2d');
+  brush.drawImage(base,0,0);
+  brush.fillStyle='#ffeb9a';
+  for(const site of sites??[])brush.fillRect(site.x-.5,site.y-.5,2,2);
+}
 const gameScreens={
+  siegefall:{lobbyOptions:siegeLobbyOptions,rules:()=>openModal('<h2 id="modal-title">How to play Siegefall</h2><p>Pick a lane, ready up, and defend the castle against 100 waves. Build on the dirt paths and gather resources from the high ground.</p>')},
   calendar:{lobbyOptions:()=>`<div class="starting-hand"><span>Number of rounds</span><button data-action="colander-rounds" data-delta="-1" aria-label="Decrease rounds" ${!host()||state.options.rounds===1?'disabled':''}>-</button><output aria-label="Number of rounds">${state.options.rounds}</output><button data-action="colander-rounds" data-delta="1" aria-label="Increase rounds" ${!host()||state.options.rounds===3?'disabled':''}>+</button></div>${cardTurnOptions()}`,render:()=>renderColanderGame(),rules:()=>openModal(window.ColanderGame.help()),unmount:()=>window.ColanderGame.unmount()},
   corridor:{lobbyOptions:()=>cardTurnOptions()+window.CorridorGame.lobbyOptions(state,host()),render:()=>renderCorridorGame(),rules:()=>openModal(window.CorridorGame.help())},
   'card-table':{
@@ -2221,7 +2293,6 @@ document.addEventListener('click', async event => {
     return;
   }
   if (action === 'join') return openJoin();
-  if (action === 'select-game' && button.dataset.game==='siegefall') return location.assign('/siegefall/');
   if (action === 'select-game') { history.replaceState(null,'',`/?game=${button.dataset.game}`); switchDashboard(button.dataset.game); return; }
   if (action === 'game-library') { userChoseLibrary=true; history.replaceState(null,'','/'); switchDashboard(null); return; }
   if(action==='games-previous'||action==='games-next'){
@@ -2233,6 +2304,7 @@ document.addEventListener('click', async event => {
   if(action==='rooms-previous'||action==='rooms-next'){roomPage+=action==='rooms-next'?1:-1;dashboardViewKey=null;renderHome();return;}
   if (action === 'join-listed') return joinListed(button.dataset.code,button.dataset.spectator==='true');
   if (action === 'host') return createLobby();
+  if(action==='siege-create')return createSiegeWorld();
   if (action === 'home') { if (state) return toast('Use “Leave room” to leave your current game.'); return home(); }
   if (action === 'share') return copy(joinUrl(), 'Invite link copied. Send it to your people.');
   if (action === 'code') return copy(state.code, 'Room code copied.');
@@ -2243,7 +2315,11 @@ document.addEventListener('click', async event => {
   try {
     if (action === 'follow-player') {const result=await request('follow-player',{id:button.dataset.id});modal.close();busy=false;await joinListed(result.code,result.spectator);return;}
     if (action === 'send-invite') {await request('invite-player',{id:button.dataset.id});modal.close();toast('Invitation sent.');}
-    if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;if(['siegefall','wildkeep'].includes(invite.gameId)){location.assign('/siegefall/?world='+encodeURIComponent(invite.worldId));return;}await joinListed(invite.code,false);return;}
+    if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;if(invite.worldId&&['siegefall','wildkeep'].includes(invite.gameId)){enterSiegeWorld(invite.worldId);return;}await joinListed(invite.code,false);return;}
+    if(action==='siege-worlds')await manageSiegeWorlds();
+    if(action==='siege-lane')await request('siege-lane',{lane:Number(button.dataset.lane)});
+    if(action==='siege-confirm-delete')openModal(`<h2 id="modal-title">Delete ${esc(button.dataset.name)}?</h2><p>This permanently removes the saved world.</p><button class="button confirm-leave" data-action="siege-delete" data-id="${esc(button.dataset.id)}">Delete world</button>`);
+    if(action==='siege-delete'){await request('siege-delete-world',{id:button.dataset.id});await manageSiegeWorlds();}
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}
     if (action === 'restart-from-menu') {
       try{await request('restart-game');}catch(error){
@@ -2324,6 +2400,11 @@ document.addEventListener('click', event => {
   openRoomPlayer(seat.dataset.playerId);
 });
 document.addEventListener('change', async event => {
+  if(event.target.id==='siege-world'){
+    try{await request('siege-select-world',{id:event.target.value});}
+    catch(error){toast(error.message);render();}
+    return;
+  }
   if(['pandemic-shared-hands','pandemic-private-hands'].includes(event.target.id)){
     await request('set-options',{...state.options,openHands:event.target.id==='pandemic-shared-hands'}).catch(error=>{toast(error.message);render();});
     return;
@@ -2347,7 +2428,7 @@ document.addEventListener('input', event => {
   if (event.target.id === 'join-code') event.target.value = event.target.value.replace(/[^A-Za-z]/g, '').toUpperCase();
 });
 document.addEventListener('submit', async event => {
-  if (!['host-form', 'join-form', 'profile-form'].includes(event.target.id)) return;
+  if (!['host-form', 'join-form', 'profile-form','siege-create-form'].includes(event.target.id)) return;
   event.preventDefault();
   if (busy) return;
   busy = true;
@@ -2355,6 +2436,13 @@ document.addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     const form = new FormData(event.target);
+    if(event.target.id==='siege-create-form'){
+      const {id}=await request('siege-create-world',{name:form.get('worldName'),player:savedName||'Player'});
+      if(state?.gameId==='siegefall'&&host())await request('siege-select-world',{id});
+      modal.close();
+      toast('World created.');
+      return;
+    }
     const enteredName = form.get('name').trim();
     if (event.target.id === 'profile-form') { await saveProfile(enteredName,savedAvatar); modal.close(); return; }
     savedName = enteredName;
@@ -2362,6 +2450,7 @@ document.addEventListener('submit', async event => {
     const listing=availableRooms.find(r=>r.code===String(form.get('code')).trim().toUpperCase());
     const spectator=!!listing&&(listing.status==='playing'||listing.players>=listing.maxPlayers);
     const response = await request(event.target.id === 'host-form' ? 'create-room' : 'join-room', { name: savedName || 'Player', avatar: savedAvatar, avatarImage: savedAvatarImage, code: form.get('code'), spectator });
+    if(response.worldId)return enterSiegeWorld(response.worldId);
     persistProfile();
     session = { code: response.code, token: response.token, spectator: response.spectator };
     sessionStorage.setItem('mikebox-session', JSON.stringify(session));

@@ -517,7 +517,7 @@ test('entanglement holds a ground unit in place and corrosion applies only withi
   game.enemies=[flying,target];
   step(game);
   const position={x:target.x,y:target.y};
-  assert.equal(tower.cooldown,9);
+  assert.equal(tower.cooldown,45);
   assert.equal(target.rootedAt,game.tick);
   assert.equal(target.rootedUntil,game.tick+rootDuration(tower.level)+1);
   assert.equal(flying.rootedUntil,undefined);
@@ -531,6 +531,31 @@ test('entanglement holds a ground unit in place and corrosion applies only withi
   game.buildings=[];
   step(game);
   assert.equal(enemyStats(target).armor,80);
+});
+
+test('Entanglement scales its target count, and a boss can only be rooted once across towers',()=>{
+  for(const level of [1,2,3]){
+    const {game,tower,enemy}=combatTower('roots',level);
+    const boss=enemy(100,2,0,{boss:true});
+    game.enemies=[boss,...[101,102,103].map(id=>enemy(id,2,0))];
+    step(game);
+    assert.equal(game.enemies.filter(e=>e.rootedAt===game.tick).length,level);
+    assert.equal(tower.cooldown,45);
+    const firstRoot=boss.rootedAt;
+    ticks(game,45);
+    game.buildings.push({...tower,cooldown:0});
+    game.enemies=game.enemies.filter(e=>e===boss);
+    ticks(game,50);
+    assert.equal(boss.rootedAt,firstRoot);
+  }
+});
+
+test('wave sizes stay within 40, with fewer enemies on tank and boss waves',()=>{
+  const waves=Array.from({length:waveCount},(_,i)=>waveRules(i+1));
+  assert.ok(waves.every(wave=>wave.count<=40));
+  assert.ok(waves.filter(wave=>wave.style==='Swarm'&&!wave.boss).every(wave=>wave.count===40));
+  assert.ok(waves.filter(wave=>wave.style==='Tank'&&!wave.boss).every(wave=>wave.count===16));
+  assert.equal(waves.at(-1).count,1);
 });
 
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{
@@ -1048,6 +1073,71 @@ test('expanding a saved valley keeps construction and moving units aligned',()=>
   assert.deepEqual(g.enemies[0].to,{x:cx-13,y:cy});
   ticks(g,45);
   assert.ok(g.buildings[0].ready);
+});
+
+test('the shared Siegefall lobby enrolls players, enforces lane capacity and launches the selected save',{timeout:8000},async t=>{
+  const worldDirectory=mkdtempSync(join(tmpdir(),'siegefall-lobby-'));
+  const server=createPartyServer({worldDirectory});
+  server.http.listen(0,'127.0.0.1');
+  await once(server.http,'listening');
+  const url='http://127.0.0.1:'+server.http.address().port;
+  const sockets=[];
+  t.after(async()=>{
+    sockets.forEach(socket=>socket.close());
+    await server.close();
+    rmSync(worldDirectory,{recursive:true,force:true});
+  });
+  function connect(letter,battlefield=false){
+    const key=letter.repeat(64);
+    const socket=io(url+(battlefield?'/wildkeep':''),{reconnection:false,ackTimeout:2000,
+      auth:battlefield?{member:key}:{wildkeepMember:key}});
+    sockets.push(socket);
+    return socket;
+  }
+  const host=connect('a'),guest=connect('b'),third=connect('c');
+  const {id}=await host.emitWithAck('siege-create-world',{name:'Timber Watch',player:'Host'});
+  assert.ok(id);
+  assert.match((await guest.emitWithAck('siege-create-world',{name:'  TIMBER WATCH ',player:'Guest'})).error,/same|already exists/);
+  const spare=await host.emitWithAck('siege-create-world',{name:'Spare',player:'Host'});
+  assert.match((await guest.emitWithAck('siege-delete-world',{id:spare.id})).error,/owner/);
+  assert.ok((await host.emitWithAck('siege-delete-world',{id:spare.id})).ok);
+  assert.ok((await guest.emitWithAck('siege-create-world',{name:'Spare',player:'Guest'})).id);
+  const {code}=await host.emitWithAck('create-room',{game:'siegefall',name:'Host'});
+  assert.ok(code);
+  assert.ok((await host.emitWithAck('siege-select-world',{id})).ok);
+  await guest.emitWithAck('join-room',{code,name:'Guest'});
+  await third.emitWithAck('join-room',{code,name:'Third'});
+  assert.equal((await guest.emitWithAck('siege-worlds',{})).worlds.some(world=>world.id===id),true);
+  assert.ok((await host.emitWithAck('siege-lane',{lane:3})).ok);
+  assert.ok((await guest.emitWithAck('siege-lane',{lane:3})).ok);
+  assert.match((await third.emitWithAck('siege-lane',{lane:3})).error,/two players/);
+  assert.match((await host.emitWithAck('start-game',{})).error,/ready/);
+  const field=connect('a',true);
+  assert.match((await field.emitWithAck('order',{op:'join',id,player:'Host'})).error,/lobby/);
+  for(const socket of [host,guest,third])await socket.emitWithAck('set-ready',{ready:true});
+  assert.ok((await host.emitWithAck('start-game',{})).ok);
+  const snapshot=once(field,'world');
+  assert.equal((await field.emitWithAck('order',{op:'join',id,player:'Host'})).id,id);
+  const [launched]=await snapshot;
+  assert.equal(launched.game.phase,'prepare');
+  assert.equal((await fetch(url+'/api/rooms').then(response=>response.json())).find(room=>room.code===code).status,'playing');
+  for(const [index,slot] of [[0,3],[1,7]]){
+    const {x,y,lane}=launched.game.builders[index];
+    assert.equal(lane,3);
+    assert.deepEqual({x,y},builderStart(slot));
+  }
+  await field.emitWithAck('order',{op:'speed',world:id});
+  await field.emitWithAck('order',{op:'leave'});
+  const returning=connect('b',true);
+  assert.match((await returning.emitWithAck('order',{op:'join',id,player:'Guest'})).error,/lobby/);
+  const resumedRoom=await guest.emitWithAck('create-room',{game:'siegefall',name:'Guest'});
+  assert.ok(resumedRoom.code);
+  assert.ok((await guest.emitWithAck('siege-select-world',{id})).ok);
+  await guest.emitWithAck('set-ready',{ready:true});
+  assert.ok((await guest.emitWithAck('start-game',{})).ok);
+  const restored=once(returning,'world');
+  assert.equal((await returning.emitWithAck('order',{op:'join',id,player:'Guest'})).id,id);
+  assert.equal((await restored)[0].game.speed,2);
 });
 
 test('Siegefall pairs eight builders by approach and restores their frozen world after a restart',async t=>{

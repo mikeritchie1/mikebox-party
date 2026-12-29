@@ -132,6 +132,7 @@ $('join').onsubmit=e=>{
   enter(match[1]);
 };
 $('exit').onclick=()=>order('leave',{},()=>{
+  if(world?.managed||location.pathname.startsWith('/siegefall'))return location.assign('/?game=siegefall');
   world=previous=resume=null;
   $('battle-log').replaceChildren();
   clearBattleEffects();
@@ -548,7 +549,7 @@ function tools(){
             mine:'Adds one more gold per enemy defeated.',
             forge:'Adds 15% tower damage and 5 percentage points of critical hit chance.',
             poison:'Increases poison damage and extends the effect to '+poisonStats(next).duration/ticksPerSecond+' seconds.',
-            roots:'Roots last '+rootDuration(next)/ticksPerSecond+' seconds and can trigger every '+towerReload({...b,level:next})/ticksPerSecond+' seconds.',
+            roots:'Roots up to '+next+' ground enemies for '+rootDuration(next)/ticksPerSecond+' seconds per cast.',
             corrosion:'Reduces enemy armor by '+Math.round(corrosionReduction(next)*100)+'% within '+corrosionRadius({...b,level:next}).toFixed(1)+' tiles.'
           };
           upgradeCard('level','upgrade-'+b.type+'-'+next,'Level '+next,upgradeCost(b),
@@ -627,7 +628,8 @@ function details(){
       ['Poison duration',poisonStats(tower.level).duration/ticksPerSecond+'s']);
     if(tower.type==='beam')rows.push(['Beam damage',(tower.targetId==null?1:beamMultiplier(game.tick-(tower.lockedAt??game.tick)))+'×']);
     if(tower.type==='roots')rows=[['Level',tower.level],['Range',s.range.toFixed(1)],
-      ['Entanglement',rootDuration(tower.level)/ticksPerSecond+'s'],['Time between casts',(1/s.attacksPerSecond).toFixed(2)+'s']];
+      ['Targets per cast',tower.level],['Entanglement',rootDuration(tower.level)/ticksPerSecond+'s'],
+      ['Time between casts',(1/s.attacksPerSecond).toFixed(2)+'s']];
     if(tower.type==='glaive')rows.push(['Bounces',glaiveBounces(tower)]);
     if(tower.type==='frost'){
       const radius=frostSlowRadius(tower.level);
@@ -725,6 +727,7 @@ socket.on('world',message=>{
   previous=world?.id===message.id?world.game:null;
   if(!previous)clearBattleEffects();
   world=message;
+  $('invite').hidden=message.managed===true;
   for(const event of message.events??[])battleUpdate(event);
   inWorld(true);
   for(const sound of message.sounds||[]){
@@ -736,7 +739,8 @@ socket.on('world',message=>{
   $('home').hidden=true;
   $('game').hidden=false;
   $('name').textContent=world.name;
-  $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[world.self%approachNames.length];
+  const lane=g.builders.find(unit=>unit.id===world.self)?.lane??world.self%approachNames.length;
+  $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[lane];
   $('coins').textContent=g.infiniteGold?'● ∞':'● '+g.gold;
   $('wood').textContent=(g.wood??0)+' wood';
   $('lives').textContent='♥ '+g.lives+'/'+maxCastleLives(g);

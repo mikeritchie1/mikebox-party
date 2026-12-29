@@ -181,3 +181,38 @@ body :is(.player-roster .opponent-identity,.pandemic-player-info,.ct-seats li) {
 body.in-game .game-page.ll-game {
   --ll-identity-h:calc(var(--roster-avatar-size) + var(--roster-name-size)*1.2 + 4px);
 }
+.siege-world-tools,.siege-world-select{
+  display:flex;align-items:center;justify-content:center;gap:.65rem;flex-wrap:wrap;
+}
+.siege-world-select label{font-weight:700}
+.siege-world-select select{max-width:100%;padding:.55rem .75rem;border:1px solid #afa382;border-radius:.45rem;background:#fffaf0;color:#25251f;font:inherit}
+.siege-lobby-options{display:grid;justify-items:center;gap:.8rem;width:100%}
+.siege-lane-map{
+  position:relative;width:min(100%,29rem);aspect-ratio:1.22;border:1px solid #8d956b;border-radius:.85rem;
+  overflow:hidden;background:#365943;box-shadow:0 .3rem 1.25rem #25332433;
+}
+.siege-preview{display:block;width:100%;height:100%;image-rendering:pixelated}
+.siege-lane{
+  position:absolute;display:grid;justify-items:center;gap:.2rem;min-width:4.5rem;padding:.35rem .45rem;
+  background:#1d2b23ee;color:#fff6dc;border:1px solid #f5da95;border-radius:.5rem;box-shadow:0 .18rem .48rem #142416aa;
+}
+.siege-lane[aria-pressed=true]{background:#f9e0a0;color:#262619;box-shadow:0 0 0 2px #74582f}
+.siege-lane:disabled{opacity:.84}
+.siege-lane-west{left:3%;top:50%;transform:translateY(-50%)}
+.siege-lane-east{right:3%;top:50%;transform:translateY(-50%)}
+.siege-lane-north{top:3%;left:50%;transform:translateX(-50%)}
+.siege-lane-south{bottom:3%;left:50%;transform:translateX(-50%)}
+.siege-lane-avatars{display:flex;align-items:center;gap:.25rem}
+.siege-lane-avatars .avatar,.siege-open-lane-seat{width:1.65rem;height:1.65rem;min-width:1.65rem;border-radius:50%;margin:0}
+.siege-open-lane-seat{border:1px dashed currentColor;opacity:.7}
+.siege-world-list{display:grid;gap:.5rem}
+.siege-world-list>div{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.siege-world-list>div strong{flex:1}
+@media(max-width:600px){
+  body.in-lobby:has(.siege-lobby) .site-header>.brand{display:none}
+  body.in-lobby .siege-lobby .lobby-toolbar{min-height:0;flex-wrap:wrap;gap:.4rem .85rem}
+  body.in-lobby .siege-lobby .lobby-toolbar h1{font-size:clamp(1.45rem,7vw,2.1rem)}
+  body.in-lobby .siege-lobby .room-invite img{width:44px;height:44px}
+  body.in-lobby .siege-lobby .room-invite .room-code{font-size:1rem}
+  body.in-lobby .siege-lobby .lobby-controls{flex-wrap:wrap}
+}

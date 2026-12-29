@@ -10,7 +10,7 @@ const mapVersion=6;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
 
 export function newGame(){
-  return {mapVersion,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,
+  return {mapVersion,waveCap:true,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,
     godMode:false,infiniteGold:false,towerLimit:startingTowerLimit,builderSpeedLevel:1,
     wave:0,checkpoint:0,tick:0,nextId:1,wood:0,builders:[],workers:[],buildings:[],enemies:[],shots:[]};
 }
@@ -33,6 +33,23 @@ function nearest(p,valid){
   return best;
 }
 
+function capSavedWaves(game){
+  if(game.waveCap)return;
+  for(const stream of game.waves??[]){
+    if(stream.wave<1||stream.wave>waveCount)continue;
+    const rules=waveRules(stream.wave);
+    if(rules.boss)continue;
+    const wave=stream.wave;
+    const baseline=wave<=30?9+Math.ceil(wave*.82):34+Math.floor((wave-30)*.36);
+    const oldCount=(baseline+({Swarm:4,Tank:-2}[rules.style]??0))*gates.length;
+    const spawned=Math.max(0,oldCount-stream.remaining);
+    stream.remaining=Math.max(0,Math.min(stream.remaining,rules.count-spawned));
+    if(!stream.remaining&&game.phase==='battle'&&wave===game.wave&&game.nextWaveTick==null)scheduleWave(game);
+  }
+  if(game.lineup&&game.wave>=1&&game.wave<=waveCount)game.lineup=waveRules(game.wave);
+  game.waveCap=true;
+}
+
 export function expandMap(game){
   game.speed??=1;
   game.maxLives??=castleLives;
@@ -49,7 +66,7 @@ export function expandMap(game){
     game.nextWaveTick=game.tick+Math.max(0,Math.ceil((game.nextWaveAt-game.tick)/game.speed));
     delete game.nextWaveAt;
   }
-  if(game.mapVersion>=mapVersion)return;
+  if(game.mapVersion>=mapVersion)return capSavedWaves(game);
   const oldCoordinates=(game.mapVersion??0)<5;
   if(oldCoordinates){
     const oldWidth=game.mapVersion>=3?139:game.mapVersion===2?111:39;
@@ -131,6 +148,7 @@ export function expandMap(game){
     scheduleWave(game);
   }
   game.mapVersion=mapVersion;
+  capSavedWaves(game);
 }
 
 function requireMove(condition,message){
@@ -187,9 +205,6 @@ function finishUpgrade(game,target,events,sounds){
       if(project.aura){
         target.aura=project.aura;
         sounds?.push({name:project.aura==='precision'?'precision':'select-aura',...center(target),lift:.9});
-      }
-      if(target.type==='roots'&&target.cooldown>0){
-        target.cooldown*=towerReload({...target,level:target.level+1})/towerReload(target);
       }
       target.level++;
       break;
@@ -552,7 +567,8 @@ function fight(g,sounds,events,auras,auraRadius){
     const stats=towerStats(tower,g.buildings,towerAuras(tower,auras,auraRadius));
     const origin=center(tower);
     const eligible=e=>e.hp>0&&distance(e,origin)<=stats.range&&
-      (tower.type!=='roots'||(!e.immune&&!e.flying&&(e.rootedUntil??0)<=g.tick));
+      (tower.type!=='roots'||(!e.immune&&!e.flying&&(e.rootedUntil??0)<=g.tick&&
+        (!e.boss||e.rootedAt==null&&(e.rootedUntil??0)===0)));
     const beam=tower.type==='beam',flame=tower.type==='flame';
     const locked=beam&&g.enemies.find(e=>e.id===tower.targetId&&eligible(e));
     const target=locked||(tower.type==='poison'&&g.enemies.find(e=>!e.poison&&eligible(e)))||g.enemies.find(eligible);
@@ -567,9 +583,12 @@ function fight(g,sounds,events,auras,auraRadius){
     tower.cooldown=towerReload(tower)+Math.min(0,tower.cooldown??0);
     tower.firedAt=g.tick;
     if(tower.type==='roots'){
-      target.rootedAt=g.tick;
-      target.rootedUntil=g.tick+rootDuration(tower.level)+1;
-      sounds?.push({name:'roots',x:target.x,y:target.y});
+      const targets=g.enemies.filter(eligible).slice(0,tower.level);
+      for(const enemy of targets){
+        enemy.rootedAt=g.tick;
+        enemy.rootedUntil=g.tick+rootDuration(tower.level)+1;
+        sounds?.push({name:'roots',x:enemy.x,y:enemy.y});
+      }
       continue;
     }
     const critical=stats.critChance>0&&Math.random()*100<stats.critChance;

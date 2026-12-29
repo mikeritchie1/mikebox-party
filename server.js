@@ -44,8 +44,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     },
   });
   const rooms = new Map();
-  attachWorlds(io,worldDirectory);
-  app.get('/',(req,res,next)=>['siegefall','wildkeep'].includes(req.query.game)?res.redirect('/siegefall/'):next());
+  const siegeWorlds=attachWorlds(io,worldDirectory,()=>publishRooms());
+  app.get('/',(req,res,next)=>req.query.game==='wildkeep'?res.redirect('/?game=siegefall'):next());
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -91,11 +91,14 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     res.type('html').send(html);
   });
   const staticOptions={cacheControl:false,etag:false,lastModified:false};
+  app.get('/siegefall/',(req,res,next)=>req.query.world||req.query.invite?next():res.redirect('/?game=siegefall'));
   app.use('/siegefall',express.static(resolve(publicDirectory,'keep'),staticOptions));
   app.use(express.static(publicDirectory,staticOptions));
 
   function publicRooms() {
-    return [...rooms.values()].filter(room => room.isPublic !== false && [...io.sockets.sockets.values()].some(s => s.data.code === room.code)).map(room => ({
+    return [...rooms.values()].filter(room => room.isPublic !== false &&
+      (room.gameId==='siegefall'&&room.status==='playing'?siegeWorlds.isPlaying(room.options.worldId,room.code):
+        [...io.sockets.sockets.values()].some(s => s.data.code === room.code))).map(room => ({
       code: room.code, game: room.gameId || 'durak', host: [...room.players, ...room.spectators].find(p => p.id === room.hostId)?.name || 'Durak',
       players: room.players.length, maxPlayers: capacity(room), status: room.status,
       roster: room.players.map(p => ({ id: p.id, name: p.name, avatar: p.bot ? 'robot' : p.avatar, avatarImage: p.bot ? null : p.avatarImage || null, bot: p.bot })),
@@ -127,6 +130,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     return {
       ...view(room, socket.data.ownerId || socket.data.playerId),
       selfId: socket.data.playerId || null,
+      ...(room.gameId==='siegefall'?{siegeWorlds:siegeWorlds.list(socket.handshake.auth.wildkeepMember),
+        siegeSites:siegeWorlds.preview(room.options.worldId)}:{}),
       voicePeers: members(room).filter(p => p.socketId && p.socketId !== socket.id)
         .map(p => ({ connectionId: p.socketId, memberId: p.id })),
     };
@@ -411,7 +416,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if (explicit) {
         room.spectators = room.spectators.filter(p => p.id !== member.id);
         if (room.status === 'lobby') room.players = room.players.filter(p => p.id !== member.id);
-        else if (room.players.includes(member)) { member.bot = true; member.token = null; member.avatar = 'robot'; member.avatarImage = null; member.name += ' (bot)'; }
+        else if (room.players.includes(member)&&room.gameId!=='siegefall') { member.bot = true; member.token = null; member.avatar = 'robot'; member.avatarImage = null; member.name += ' (bot)'; }
         chooseHost(room);
       } else if (member.id === room.hostId) {
         const timer = setTimeout(() => { chooseHost(room); broadcast(room); }, 15000); timer.unref();
@@ -507,6 +512,47 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if (host && player.id !== room.hostId) throw new Error('Only the host can do that.');
       return { room, player };
     }
+    function siegeMember(){
+      const member=socket.handshake.auth.wildkeepMember;
+      if(typeof member!=='string'||!/^[a-f0-9]{64}$/.test(member))throw new Error('Reload Mikebox to connect your world profile.');
+      return member;
+    }
+    on('siege-create-world',data=>{
+      const id=siegeWorlds.create(data.name,siegeMember(),name(data.player));
+      return {id};
+    });
+    on('siege-worlds',()=>({worlds:siegeWorlds.list(siegeMember())}));
+    on('siege-delete-world',data=>{
+      if([...rooms.values()].some(room=>room.gameId==='siegefall'&&room.status==='lobby'&&
+        room.options.worldId===data.id&&room.players.some(player=>player.socketId))){
+        throw new Error('Choose a different world or close its lobby before deleting it.');
+      }
+      siegeWorlds.remove(data.id,siegeMember());
+      return {};
+    });
+    on('siege-select-world',data=>{
+      const {room}=current(true);
+      if(room.gameId!=='siegefall'||room.status!=='lobby')throw new Error('Choose a world in the Siegefall lobby.');
+      siegeWorlds.enroll(data.id,room.players,{hostMember:siegeMember()});
+      room.options.worldId=data.id;
+      room.players.forEach(player=>{player.ready=false;});
+      broadcast(room);
+      return {};
+    });
+    on('siege-lane',data=>{
+      const {room,player}=current();
+      const lane=data.lane;
+      if(room.gameId!=='siegefall'||room.status!=='lobby'||!Number.isInteger(lane)||lane<0||lane>=4){
+        throw new Error('Choose a lane in the Siegefall lobby.');
+      }
+      if(player.slot%4===lane)return {};
+      const slot=[lane,lane+4].find(position=>!room.players.some(other=>other.slot===position));
+      if(slot===undefined)throw new Error('That lane already has two players.');
+      placePlayer(room,player,slot);
+      player.ready=false;
+      broadcast(room);
+      return {};
+    });
     function drawingParticipant(room,player) {
       if(room.gameId==='drawing'&&room.status==='playing'&&!room.players.includes(player))throw new Error('Spectators can only watch the game.');
     }
@@ -547,6 +593,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     on('set-options', data => {
       const { room } = current(true);
       if (room.status !== 'lobby') throw new Error('Change options in the lobby.');
+      if(room.gameId==='siegefall')throw new Error('Use the world selector in the lobby.');
       const options=engine(room).validateOptions(data);
       if(room.gameId==='shithead'&&options.decks!==room.options.decks)options.startingHand=null;
       room.options = options;
@@ -596,6 +643,10 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if (rooms.size >= 300) throw new Error('The server is full. Try again later.');
       const player = newSeat(data.name, false, data.avatar, data.avatarImage);
       const definition=getGame(data.game || 'durak');
+      if(definition.id==='siegefall'){
+        if(data.spectator)throw new Error('Siegefall rooms are for players.');
+        player.member=siegeMember();
+      }
       if (!data.spectator) player.slot = 0;
       const room = { gameId:definition.id, code: roomCode(), hostId: player.id, players: data.spectator ? [] : [player], spectators: data.spectator ? [player] : [], options: { ...definition.defaults }, status: 'lobby', game: null, touched: Date.now() };
       rooms.set(room.code, room); bind(socket, room, player, !!data.spectator); broadcast(room);
@@ -606,6 +657,28 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       const room = rooms.get(data.code.trim().toUpperCase());
       if (!room) throw new Error('Room not found. Double-check the code.');
       let player = typeof data.token === 'string' && members(room).find(p => p.token === data.token && !p.bot);
+      if(room.gameId==='siegefall'){
+        const member=siegeMember();
+        player=room.players.find(p=>p.member===member);
+        if(room.status==='playing'){
+          if(!siegeWorlds.isPlaying(room.options.worldId,room.code))throw new Error('Host a new lobby to resume that world.');
+          if(!siegeWorlds.list(member).some(world=>world.id===room.options.worldId)){
+            throw new Error('This game has started. Join its next lobby.');
+          }
+          return {worldId:room.options.worldId};
+        }
+        if(!player){
+          player=newSeat(availableName(room,data.name),false,data.avatar,data.avatarImage);
+          player.member=member;
+          const slot=openSlot(room);
+          if(room.options.worldId)siegeWorlds.enroll(room.options.worldId,[{...player,slot}]);
+          placePlayer(room,player,slot);
+        }
+        bind(socket,room,player);
+        chooseHost(room);
+        broadcast(room);
+        return {code:room.code,token:player.token,spectator:false};
+      }
       let spectator = player ? room.spectators.includes(player) : !!data.spectator || room.status === 'playing';
       if (!player) {
         if (!spectator && room.status !== 'lobby') throw new Error('This game has started. Join the next round from its lobby.');
@@ -624,6 +697,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     });
     function changeLobbySeat(room, player, spectator, requestedSlot) {
       if (room.status !== 'lobby') throw new Error('Change seats in the lobby.');
+      if(room.gameId==='siegefall')throw new Error('Choose a lane on the Siegefall map.');
       const wasSpectating = room.spectators.includes(player);
       if (spectator) {
         if (!wasSpectating) {
@@ -658,6 +732,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     on('watch-room', data => {
       const room = rooms.get(String(data.code || '').trim().toUpperCase());
       if (!room) throw new Error('Room not found.');
+      if(room.gameId==='siegefall')throw new Error('Join Siegefall from its room browser.');
       if (socket.data.code) leave(socket, true);
       const player = newSeat(data.name || 'Spectator', false, data.avatar, data.avatarImage);
       room.spectators.push(player);
@@ -668,6 +743,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     on('add-bot', data => {
       const { room } = current(true);
       if (room.status !== 'lobby') throw new Error('Add bots in the lobby.');
+      if(room.gameId==='siegefall')throw new Error('Invite a player to join Siegefall.');
       if (room.players.length >= capacity(room)) throw new Error(`Your room already has ${capacity(room)} players.`);
       const slot = openSlot(room, data.slot);
       const names = ['Chip', 'Pixel', 'Ziggy', 'Nova', 'Biscuit', 'Orbit', 'Mochi'];
@@ -712,6 +788,12 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if (room.status !== 'lobby') throw new Error('The game is already running.');
       if (room.players.some(p => !p.ready)) throw new Error('All players must be ready before starting.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or remove them first.');
+      if(room.gameId==='siegefall'){
+        siegeWorlds.enroll(room.options.worldId,room.players,{hostMember:siegeMember(),roomCode:room.code});
+        room.status='playing';
+        broadcast(room);
+        return {};
+      }
       room.game = engine(room).createGame(room.players, undefined, room.options);
       room.status = 'playing';
       startOpening(room);

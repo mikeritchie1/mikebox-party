@@ -1,15 +1,17 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newGame, command, advanceFrame, expandMap } from './keep.js';
 import { builderStart, maxBuilders } from '../public/keep/rules.js';
 
-export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves'){
-  const active=new Map(),catalog=new Map();
+export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves',onActivity=()=>{}){
+  const active=new Map(),catalog=new Map(),launching=new Map(),reconnects=new Map();
   const path=id=>join(directory,id+'.json');
+  const nameKey=name=>name.normalize('NFKC').trim().toLowerCase();
   function index(world){
     const {id,name,members,game}=world;
-    catalog.set(id,{id,name,members,wave:game.wave,phase:game.phase});
+    const sites=game.buildings.map(({x,y,type})=>({x,y,type}));
+    catalog.set(id,{id,name,members,owner:world.owner??members[0],wave:game.wave,sites});
   }
   if(existsSync(directory)){
     for(const file of readdirSync(directory)){
@@ -19,14 +21,23 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
     }
   }
 
+  function writeWorld(world){
+    const file=path(world.id);
+    mkdirSync(directory,{recursive:true});
+    writeFileSync(file+'.tmp',JSON.stringify(world));
+    renameSync(file+'.tmp',file);
+    index(world);
+  }
+  function newWorld(name,member,managed){
+    name=String(name??'').trim().slice(0,32);
+    if(!name)throw new Error('Name your world.');
+    if([...catalog.values()].some(world=>nameKey(world.name)===nameKey(name)))throw new Error('A world with that name already exists.');
+    return {id:randomBytes(8).toString('hex'),name,owner:member,members:[],game:newGame(),managed};
+  }
   function save(session){
     const {world}=session;
-    const file=path(world.id);
     try{
-      mkdirSync(directory,{recursive:true});
-      writeFileSync(file+'.tmp',JSON.stringify(world));
-      renameSync(file+'.tmp',file);
-      index(world);
+      writeWorld(world);
       session.dirty=false;
       clearTimeout(session.retry);
       session.retry=null;
@@ -44,12 +55,20 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
   function publish(session,sounds=[],events=[]){
     const online=[...new Set(session.clients.values())];
     for(const [client,self] of session.clients){
-      client.emit('world',{sounds,events,game:session.world.game,name:session.world.name,id:session.world.id,online,self});
+      client.emit('world',{sounds,events,game:session.world.game,name:session.world.name,id:session.world.id,
+        managed:session.world.managed===true,online,self});
     }
   }
-  function leave(socket){
+  function leave(socket,disconnected=false){
     const session=socket.data.session;
     if(!session)return;
+    const member=session.world.members[session.clients.get(socket)];
+    if(disconnected&&session.world.managed){
+      const key=session.world.id+member;
+      const expires=Date.now()+45000;
+      reconnects.set(key,expires);
+      setTimeout(()=>{if(reconnects.get(key)===expires)reconnects.delete(key);},45000).unref();
+    }
     socket.data.session=null;
     session.clients.delete(socket);
     save(session);
@@ -57,6 +76,49 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
     clearInterval(session.timer);
     session.timer=null;
     if(!session.dirty)active.delete(session.world.id);
+    launching.delete(session.world.id);
+    onActivity();
+  }
+  const isPlaying=(id,roomCode)=>{
+    const session=active.get(id),launch=launching.get(id);
+    return Boolean(session&&(!roomCode||session.world.lobbyCode===roomCode)||
+      launch&&launch.expires>Date.now()&&(!roomCode||launch.roomCode===roomCode));
+  };
+  function enroll(id,players,{hostMember,roomCode}={}){
+    const entry=catalog.get(id);
+    if(!entry||hostMember&&!entry.members.includes(hostMember))throw new Error('Choose one of your worlds.');
+    if(isPlaying(id))throw new Error('That world already has a game in progress.');
+    const world=JSON.parse(readFileSync(path(id),'utf8'));
+    expandMap(world.game);
+    const newcomers=players.filter(player=>!world.members.includes(player.member));
+    if(world.members.length+newcomers.length>maxBuilders)throw new Error('That world can have at most eight members.');
+    for(const player of newcomers){
+      const id=world.members.push(player.member)-1;
+      world.game.builders.push({id,name:player.name,...builderStart(player.slot),pendingSpawn:true});
+    }
+    if(roomCode){
+      for(const player of players){
+        const builder=world.game.builders.find(b=>b.id===world.members.indexOf(player.member));
+        builder.lane=player.slot%4;
+        if(builder.pendingSpawn||world.game.phase==='lobby')Object.assign(builder,builderStart(player.slot));
+        delete builder.pendingSpawn;
+      }
+      world.managed=true;
+      world.lobbyCode=roomCode;
+      if(world.game.phase==='lobby')command(world.game,world.members.indexOf(hostMember),{op:'start'});
+    }
+    writeWorld(world);
+    if(roomCode){
+      const launch={roomCode,expires:Date.now()+45000};
+      launching.set(id,launch);
+      const timer=setTimeout(()=>{
+        if(launching.get(id)===launch){
+          launching.delete(id);
+          onActivity();
+        }
+      },45000);
+      timer.unref();
+    }
   }
   const channel=io.of('/wildkeep');
   channel.use((socket,next)=>{
@@ -65,7 +127,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
   });
   channel.on('connection',socket=>{
     const member=String(socket.handshake.auth.member);
-    socket.on('disconnect',()=>leave(socket));
+    socket.on('disconnect',()=>leave(socket,true));
     socket.on('order',(data,reply)=>{
       if(typeof reply!=='function')return;
       try{
@@ -89,11 +151,14 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           if(!player)throw new Error('Enter your player name.');
           let world;
           if(data.op==='create'){
-            if(!name)throw new Error('Name your world.');
-            world={id:randomBytes(8).toString('hex'),name,members:[],game:newGame()};
+            world=newWorld(name,member,false);
           }else{
             if(!catalog.has(data.id))throw new Error('Check your invitation code.');
             world=active.get(data.id)?.world||JSON.parse(readFileSync(path(data.id),'utf8'));
+            const canReconnect=(reconnects.get(world.id+member)??0)>Date.now();
+            if(world.managed&&(!world.members.includes(member)||world.game.phase==='lobby'||!isPlaying(world.id)&&!canReconnect)){
+              throw new Error('Join a Siegefall lobby to enter this world.');
+            }
             expandMap(world.game);
           }
           let id=world.members.indexOf(member);
@@ -105,10 +170,13 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           if(socket.data.session?.world!==world)leave(socket);
           const session=active.get(world.id)||{world,clients:new Map()};
           active.set(world.id,session);
+          launching.delete(world.id);
           socket.data.session=session;
           session.clients.set(socket,id);
+          reconnects.delete(world.id+member);
           save(session);
           publish(session);
+          onActivity();
           if(!session.timer)session.timer=setInterval(()=>{
             const game=world.game;
             if(['lobby','lost','won'].includes(game.phase))return;
@@ -149,4 +217,23 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
       }
     });
   });
+  return {
+    isPlaying,enroll,preview:id=>catalog.get(id)?.sites??[],
+    list:member=>[...catalog.values()].filter(world=>world.members.includes(member)).map(world=>({
+      id:world.id,name:world.name,wave:world.wave,owner:world.owner===member,playing:isPlaying(world.id)
+    })),
+    create(name,member,player){
+      const world=newWorld(name,member,true);
+      world.members.push(member);
+      world.game.builders.push({id:0,name:player,...builderStart(0),pendingSpawn:true});
+      writeWorld(world);
+      return world.id;
+    },
+    remove(id,member){
+      if(catalog.get(id)?.owner!==member)throw new Error('Only the world owner can delete it.');
+      if(isPlaying(id))throw new Error('Close the running game before deleting this world.');
+      unlinkSync(path(id));
+      catalog.delete(id);
+    }
+  };
 }
