@@ -46,7 +46,7 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     expect((await download).suggestedFilename()).toMatch(/^siegefall-.*\.json$/);
     await page.locator('#report form button').click();
     await page.locator('#wave').click();
-    await expect(page.getByRole('button',{name:/Wave 1 · 18 foes/})).toBeVisible();
+    await expect(page.getByRole('button',{name:/Wave 1 · 36 foes/})).toBeVisible();
   }finally{
     await page.goto('about:blank');
     await server.close();
@@ -149,6 +149,24 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   await expect(page.locator('#stats')).toBeHidden();
   await page.mouse.click(point.x,point.y,{button:'right'});
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',world:'test',unit:undefined});
+
+  game.gold=100;
+  game.buildings.push({x:cx+4,y:cy,type:'bolt',level:1,ready:false,workDone:10});
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
+  const ballista=page.getByRole('button',{name:/Ballista/});
+  await expect(ballista).toHaveClass(/unaffordable/);
+  await expect(ballista).toHaveAttribute('aria-disabled','true');
+  const plot=await page.evaluate(async game=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const {pickTarget}=await import('/keep/map.js');
+    const stage=document.querySelector('#map').getBoundingClientRect();
+    for(let y=stage.top+5;y<stage.bottom;y+=8)for(let x=stage.left+5;x<stage.right;x+=8){
+      if(pickTarget({clientX:x,clientY:y},game)?.structure?.workDone===10)return {x,y};
+    }
+  },game);
+  expect(plot).toBeTruthy();
+  await page.mouse.click(plot.x,plot.y,{button:'right'});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toEqual({op:'resumeBuild',world:'test',x:cx+4,y:cy});
   const site={type:'poison',level:1,x:Math.round(after.x),y:Math.round(after.y),ready:false,startedAt:50};
   game.buildings.push(site);
   const constructing=page.waitForResponse(response=>response.url().endsWith('/audio/constructing.mp3')&&response.ok());

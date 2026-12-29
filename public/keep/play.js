@@ -1,4 +1,4 @@
-import {researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave} from './rules.js';
+import {researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,activeSpawnSlots} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
@@ -184,14 +184,14 @@ $('wave').onclick=()=>{
     const cards=document.createElement('div');
     cards.className='wave-cards';
     for(let wave=first;wave<=last;wave++){
-      const rules=waveRules(wave);
+      const rules=waveRules(wave,activeSpawnSlots(world.game).length);
       const button=document.createElement('button');
       const icon=portrait(rules.kind);
       icon.loading='lazy';
       const label=document.createElement('span');
       label.textContent='Wave '+wave+' · '+rules.count+(rules.count===1?' foe':' foes');
       const traits=document.createElement('small');
-      traits.textContent=rules.tags.join(' / ');
+      traits.textContent=[rules.perGate!=null&&rules.perGate+' per spawn point',...rules.tags].filter(Boolean).join(' / ');
       label.append(traits);
       button.append(icon,label);
       button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
@@ -364,7 +364,7 @@ function tools(){
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
     selection.builder,selection.worker,selection.blink,tier,g.wave,g.blinkUnlocked,townHallPlaced(g),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
-    pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
+    inspecting?null:Object.values(plans).map(plan=>affordable(plan.cost)),pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
     b?.type==='works'&&[capacity,speedLevel,affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
@@ -374,7 +374,7 @@ function tools(){
     const blink=bar.querySelector('.blink-control');
     if(blink){
       const remaining=blinkRemaining(ownBuilder,g);
-      blink.disabled=remaining>0||ownBuilder.job!=null||!['prepare','battle'].includes(g.phase);
+      blink.disabled=remaining>0||!['prepare','battle'].includes(g.phase);
       const progress=blink.nextElementSibling;
       progress.hidden=!remaining;
       progress.value=blinkCooldownTicks-remaining;
@@ -444,12 +444,14 @@ function tools(){
     if(upgrading)description='Upgrading '+name+'. Cancel to get back '+pending.paid+' gold.';
     else if(shared)description='This upgrade is already in progress.';
     else if(g.wave<requiredWave)description='Available at wave '+requiredWave+'. '+description;
+    else if(!affordable(price))description='Not enough gold. '+description;
     const card=button('',()=>{
       describe(description);
       if(enabled)action();
     });
     card.className='upgrade-card';
     card.classList.toggle('is-upgrading',upgrading);
+    card.classList.toggle('unaffordable',!upgrading&&!affordable(price));
     card.title=description;
     card.setAttribute('aria-disabled',!enabled);
     card.onmouseenter=card.onfocus=()=>describe(description);
@@ -619,7 +621,7 @@ function tools(){
     }
     closeControls(pos,b.ready&&(b.type==='works'||research||bank||maxLevel(b.type)>1));
     describe(pending?'Upgrade in progress.':bank&&bankPrice==null?'Sale refund maxed out at 100%.':
-      b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Builder on the way');
+      b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Right-click this plot to build.');
     return;
   }
   for(const [type,plan] of Object.entries(plans)){
@@ -628,8 +630,10 @@ function tools(){
     if(tier<(researchRequirements[type]??0))requirement=towerRequirement(type);
     else if(g.wave<constructionWave(type))requirement=plan.name+' becomes available at wave '+constructionWave(type)+'.';
     const locked=Boolean(requirement);
+    const shortOfGold=!affordable(plan.cost);
+    const unavailableDescription=requirement||(shortOfGold?'Not enough gold. '+plan.info:'');
     const item=button('',()=>{
-      if(locked)return describe(requirement);
+      if(unavailableDescription)return describe(unavailableDescription);
       selection=selection.type===type?{}:{type};
       if(selection.type)cue(buildingCue(type));
       tools();
@@ -637,10 +641,11 @@ function tools(){
     });
     item.classList.add('plan');
     item.classList.toggle('locked-plan',locked);
-    if(locked){
+    item.classList.toggle('unaffordable',shortOfGold);
+    if(unavailableDescription){
       item.setAttribute('aria-disabled','true');
-      item.setAttribute('aria-label',plan.name+'. '+requirement);
-      item.onmouseenter=item.onfocus=()=>describe(requirement);
+      if(locked)item.setAttribute('aria-label',plan.name+'. '+requirement);
+      item.onmouseenter=item.onfocus=()=>describe(unavailableDescription);
     }
     item.disabled=type==='works'&&townHallPlaced(g);
     item.classList.toggle('active',selection.type===type);
@@ -649,7 +654,7 @@ function tools(){
     price.textContent=g.infiniteGold?'Free':'● '+plan.cost;
     item.append(icon,plan.name,price);
     if(locked)price.textContent='Locked';
-    item.title=locked?requirement:plan.info;
+    item.title=unavailableDescription||plan.info;
   }
   bar.dataset.palette=tab;
   bar.scrollLeft=paletteScroll[tab];
@@ -819,7 +824,7 @@ socket.on('world',message=>{
   $('god-mode').setAttribute('aria-pressed',g.godMode===true);
   $('infinite-gold').setAttribute('aria-pressed',g.infiniteGold===true);
   const nextWave=g.phase==='prepare';
-  const wave=nextWave?waveRules(g.wave+1):g.lineup;
+  const wave=nextWave?waveRules(g.wave+1,activeSpawnSlots(g).length):g.lineup;
   const active=g.waves.map(s=>s.wave);
   $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave to test';
   const traits=wave&&(active.length>1?wave.tags[0]+' · '+active.length+' active':wave.tags.join(' / '));
@@ -917,11 +922,14 @@ function unitOrder(event){
   const selected=world.game.workers?.find(worker=>worker.id===selection.worker&&worker.owner===world.self);
   const unit=selected?.id;
   const point=cell(event);
+  const target=!selected&&pickTarget(event,world.game)?.structure;
+  const plot=!selected&&(target&&!target.ready?target:world.game.buildings.find(b=>!b.ready&&covers(b,point.x,point.y)));
   const resource=(selected||selection.builder===world.self)&&
     (pickResource(event)??(resourceAt(world.game,point.x,point.y)?point:null));
   if(selection.type||selection.blink)clear();
   cue('select');
-  if(resource&&!world.game.buildings.some(b=>covers(b,resource.x,resource.y)))order('gather',{...resource,unit});
+  if(plot)order('resumeBuild',{x:plot.x,y:plot.y});
+  else if(resource&&!world.game.buildings.some(b=>covers(b,resource.x,resource.y)))order('gather',{...resource,unit});
   else order('move',{...cell(event,false),unit});
 }
 canvas.onpointerup=e=>{

@@ -160,3 +160,5 @@ button{touch-action:manipulation}
 
 #tools .locked-plan img{filter:grayscale(1);opacity:.55}
 #tools .locked-plan small{color:#e7c98b}
+
+#tools .unaffordable{opacity:.48}

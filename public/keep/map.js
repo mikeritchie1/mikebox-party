@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
+import {withinFoundation,buildTicks,constructionTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced} from './rules.js';
@@ -356,7 +356,10 @@ export function pickTarget(event,game){
   if(!screenWidth||!screenHeight)return;
   pointRay(event);
   const models=new Map([[keep,{castle:true}]]);
-  for(const b of game.buildings)models.set(objects.get(structureId(b)),{structure:b});
+  for(const b of game.buildings){
+    models.set(objects.get(structureId(b)),{structure:b});
+    if(!b.ready)models.set(objects.get('site'+key(b.x,b.y)),{structure:b});
+  }
   for(const enemy of game.enemies)models.set(objects.get(enemy.kind+enemy.id),{enemy:enemy.id});
   for(const builder of game.builders)models.set(objects.get('builder'+builder.id),{builder:builder.id});
   for(const worker of game.workers??[])models.set(objects.get('worker'+worker.id),{worker:worker.id});
@@ -806,16 +809,13 @@ export function draw(world,selection,pointer,previous,fraction){
     const pos=center(b);
     const base=baseHeight(b);
     object('plot'+siteKey,foundation).position.set(pos.x,base,pos.y);
-    const progress=b.ready?1:b.startedAt==null?0:T.MathUtils.clamp((tick-b.startedAt)/buildTicks,0,1);
+    const progress=b.ready?1:constructionTicks(b,tick)/buildTicks;
     if(!b.ready){
       const frame=object('site'+siteKey,scaffolding);
       structures.push(frame);
       frame.position.set(pos.x,base,pos.y);
       smoke(frame,progress);
-      const owner=[...game.builders,...game.workers??[]].find(unit=>unit.queue?.includes(siteKey));
-      const index=owner?.queue.indexOf(siteKey)??-1;
-      const status=b.startedAt!=null?Math.floor(progress*100)+'%':index>=0?'Queued '+(index+2):'';
-      if(status)label(status,pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
+      if(progress||b.startedAt!=null)label(Math.floor(progress*100)+'%',pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
       if(!progress)continue;
     }
     const model=object(structureId(b),()=>{

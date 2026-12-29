@@ -63,7 +63,7 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
   assert.throws(()=>command(game,0,{op:'build',unit:worker.id,type:'bolt',x:cx+6,y:cy+2}),/starting builder/);
   assert.equal(trainedCount(game),5);
   game.builders.push({id:1,x:cx,y:cy});
-  assert.throws(()=>command(game,1,{op:'move',unit:worker.id,x:cx,y:cy}),/Choose an idle/);
+  assert.throws(()=>command(game,1,{op:'move',unit:worker.id,x:cx,y:cy}),/Choose a builder or worker/);
   command(game,0,{op:'move',unit:worker.id,x:cx,y:cy});
   assert.deepEqual(worker.to,{x:cx,y:cy});
   assert.throws(()=>command(game,0,{op:'build',type:'works',x:cx+20,y:cy+11}),/Only one Town Hall/);
@@ -101,11 +101,11 @@ test('named construction and upgrade notifications are published once, and old b
   const events=[],sounds=[];
   for(let i=0;i<buildTicks+2;i++)step(game,sounds,events);
   assert.equal(game.workers[0].job,undefined);
-  assert.deepEqual(events,[{type:'buildComplete',name:'Poison tower'}]);
+  assert.deepEqual(events,[{type:'buildComplete',recipient:0,name:'Poison tower'}]);
   assert.equal(sounds.filter(sound=>sound.name==='build').length,1);
   command(game,0,{op:'upgrade',x:site.x,y:site.y});
   for(let i=0;i<upgradeTicks+2;i++)step(game,sounds,events);
-  assert.deepEqual(events.at(-1),{type:'upgradeComplete',name:'Poison tower · Level 2'});
+  assert.deepEqual(events.at(-1),{type:'upgradeComplete',recipient:0,name:'Poison tower · Level 2'});
   assert.equal(events.length,2);
 });
 
@@ -210,6 +210,34 @@ test('build orders reserve full sites and join the queue without Shift',()=>{
   ticks(g,34);
   assert.ok(g.buildings.every(b=>b.ready));
   assert.equal(g.builders[0].job,undefined);
+});
+
+test('moving pauses a plot, resuming finishes its saved progress and new orders append',()=>{
+  const game=prepare();
+  const [builder]=game.builders;
+  const a={x:cx+3,y:cy},b={x:cx+5,y:cy},c={x:cx+7,y:cy},d={x:cx+9,y:cy};
+  const build=site=>command(game,0,{op:'build',type:'bolt',...site});
+  for(const site of [a,b,c])build(site);
+  const first=game.buildings[0];
+  while(first.startedAt==null)step(game);
+  ticks(game,10);
+  command(game,0,{op:'move',x:cx-15,y:cy+3});
+  assert.equal(first.workDone,10);
+  assert.equal(first.startedAt,undefined);
+  assert.equal(builder.job,undefined);
+  ticks(game,5);
+  assert.equal(first.workDone,10);
+  command(game,0,{op:'resumeBuild',...a});
+  build(d);
+  assert.deepEqual(builder.queue,[b,c,d].map(site=>key(site.x,site.y)));
+  while(first.startedAt==null)step(game);
+  ticks(game,buildTicks-11);
+  assert.equal(first.ready,false);
+  step(game);
+  assert.equal(first.ready,true);
+  assert.equal(builder.job,key(b.x,b.y));
+  ticks(game,150);
+  assert.ok(game.buildings.every(site=>site.ready));
 });
 
 test('towers require dirt paths and support buildings require raised grass',()=>{
@@ -597,7 +625,7 @@ test('Entanglement scales its target count, and a boss can only be rooted once a
 });
 
 test('wave totals vary by type and every occupied gate follows the same fast cadence',()=>{
-  for(const [wave,count] of [[1,18],[2,30],[3,8],[5,20],[8,10],[10,1],[13,12],[100,1]]){
+  for(const [wave,count] of [[1,18],[2,30],[3,8],[5,20],[8,10],[10,1],[12,40],[13,12],[100,1]]){
     assert.equal(waveRules(wave).count,count);
     for(const slots of [[0],[0,5],[0,1,2,3,4,5,6,7]]){
       const game=prepare();
@@ -611,15 +639,17 @@ test('wave totals vary by type and every occupied gate follows the same fast cad
         const spawned=before-game.waves[0].remaining;
         if(spawned){spawnTicks.push(game.tick);sizes.push(spawned);}
       }
-      assert.equal(sizes.reduce((sum,size)=>sum+size,0),count);
-      assert.equal(spawnTicks.length,Math.ceil(count/slots.length));
+      const boss=waveRules(wave).boss;
+      assert.equal(sizes.reduce((sum,size)=>sum+size,0),boss?1:count*slots.length);
+      assert.equal(spawnTicks.length,boss?1:count);
       assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*3));
-      assert.ok(sizes.slice(0,-1).every(size=>size===slots.length));
+      const rows=Object.values(game.waves[0].results);
+      assert.ok(boss||rows.every(row=>row.spawned===count));
     }
   }
 });
 
-test('occupied branches share the wave quota, and resuming redirects the remaining spawns',()=>{
+test('each occupied branch receives its quota and newly active branches join the current wave',()=>{
   for(const slots of [[6],[0,5],[3,7]]){
     const game=prepare();
     configureWaveGates(game,slots);
@@ -642,7 +672,7 @@ test('occupied branches share the wave quota, and resuming redirects the remaini
   command(game,0,{op:'jumpWave',wave:2});
   step(game);
   configureWaveGates(game,[6]);
-  assert.equal(game.waves[0].remaining,waveRules(2).count-2);
+  assert.equal(game.waves[0].remaining,waveRules(2).count);
   while(game.waves[0].remaining){
     const nextId=game.nextId;
     step(game);
@@ -650,8 +680,8 @@ test('occupied branches share the wave quota, and resuming redirects the remaini
       assert.ok(Math.hypot(enemy.x-gates[6][0],enemy.y-gates[6][1])<.6);
     }
   }
-  assert.equal(Object.values(game.waves[0].results).reduce((sum,row)=>sum+row.spawned,0),waveRules(2,1).count);
-  assert.equal(game.lineup.count,waveRules(2,1).count);
+  assert.equal(Object.values(game.waves[0].results).reduce((sum,row)=>sum+row.spawned,0),waveRules(2).count+2);
+  assert.equal(game.lineup.count,waveRules(2).count+2);
 });
 
 test('an in-progress save keeps its old quota when returning with the same party size',()=>{
@@ -660,6 +690,7 @@ test('an in-progress save keeps its old quota when returning with the same party
   command(game,0,{op:'wave'});
   const stream=game.waves[0];
   delete stream.total;
+  delete stream.perGate;
   stream.remaining=3;
   game.lineup.count=4;
   configureWaveGates(game,[5]);
@@ -702,7 +733,6 @@ test('Siegefall builders complete upgrades, towers fire and projectiles kill ene
   const [x,y]=gates[0];
   const site={x:x+3,y:y-1};
   command(g,0,{op:'build',type:'bolt',...site});
-  assert.throws(()=>command(g,0,{op:'move',x:0,y:1}));
   ticks(g,240);
   command(g,0,{op:'upgrade',...site});
   ticks(g,upgradeTicks-1);
@@ -1385,9 +1415,9 @@ test('all strategies spend independently and completed waves report by spawn bra
   ticks(g,1000);
   const wave=g.completed.find(w=>w.wave===1);
   assert.equal(wave.rows.length,8);
-  assert.equal(wave.rows.reduce((sum,row)=>sum+row.spawned,0),18);
+  assert.equal(wave.rows.reduce((sum,row)=>sum+row.spawned,0),144);
   for(const row of wave.rows){
-    assert.ok(row.spawned===2||row.spawned===3);
+    assert.equal(row.spawned,18);
     assert.equal(row.kills+row.leaks,row.spawned);
     assert.equal(row.earned,row.kills*killGold(1));
     assert.equal(row.livesLost,row.leaks);
@@ -1459,4 +1489,49 @@ test('canceling and selling bot purchases refunds the branch budget',()=>{
   command(g,0,{op:'sell',...pos});
   assert.equal(bot.gold,before+plans.bolt.cost/2);
   assert.equal(g.gold,startingGold);
+});
+
+test('construction and upgrade notices only reach the player who placed the order',{timeout:10000},async t=>{
+  const worldDirectory=mkdtempSync(join(tmpdir(),'siege-private-events-'));
+  const id='1234567890abcdef',members=['a'.repeat(64),'b'.repeat(64)];
+  const game=prepare();
+  game.speed=3;
+  game.builders[0]={id:0,x:cx+4.5,y:cy+1.85};
+  game.builders.push({id:1,x:cx-5,y:cy});
+  writeFileSync(join(worldDirectory,id+'.json'),JSON.stringify({game,members,id,name:'Notices'}));
+  const server=createPartyServer({worldDirectory});
+  server.http.listen(0,'127.0.0.1');
+  await once(server.http,'listening');
+  const clients=members.map(member=>io('http://127.0.0.1:'+server.http.address().port+'/wildkeep',
+    {auth:{member},ackTimeout:2000,reconnection:false}));
+  t.after(async()=>{
+    clients.forEach(client=>client.close());
+    await server.close();
+    rmSync(worldDirectory,{recursive:true,force:true});
+  });
+  const record=clients.map(client=>{
+    const events=[];
+    client.on('world',frame=>events.push(...frame.events));
+    return events;
+  });
+  const [owner,guest]=clients;
+  const order=(client,op,site)=>client.emitWithAck('order',{op,world:id,...site});
+  const waitFor=(client,predicate)=>new Promise(resolve=>{
+    function onWorld(frame){
+      if(!predicate(frame))return;
+      client.off('world',onWorld);
+      resolve(frame);
+    }
+    client.on('world',onWorld);
+  });
+  await Promise.all(clients.map((client,i)=>order(client,'join',{id,player:'Builder '+i})));
+  const site={type:'bolt',x:cx+4,y:cy};
+  const built=clients.map(client=>waitFor(client,frame=>frame.game.buildings.some(b=>b.ready)));
+  assert.equal((await order(owner,'build',site)).error,undefined);
+  await Promise.all(built);
+  const upgraded=clients.map(client=>waitFor(client,frame=>frame.game.buildings.some(b=>b.level===2)));
+  assert.equal((await order(guest,'upgrade',site)).error,undefined);
+  await Promise.all(upgraded);
+  assert.deepEqual(record[0].map(e=>e.type),['buildComplete']);
+  assert.deepEqual(record[1].map(e=>e.type),['upgradeComplete']);
 });

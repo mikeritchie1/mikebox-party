@@ -53,11 +53,18 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
       },3000).unref();
     }
   }
+  const privateEvents=new Set(['buildComplete','upgradeComplete','trained']);
   function publish(session,sounds=[],events=[]){
     const online=[...new Set(session.clients.values()),...session.world.game.builders.filter(b=>b.bot).map(b=>b.id)];
     for(const [client,self] of session.clients){
-      client.emit('world',{sounds,events,game:session.world.game,name:session.world.name,id:session.world.id,
+      const visibleEvents=events.filter(event=>!privateEvents.has(event.type)||event.recipient===self);
+      client.emit('world',{sounds,events:visibleEvents,game:session.world.game,name:session.world.name,id:session.world.id,
         managed:session.world.managed===true,online,self});
+    }
+  }
+  function updateStandaloneGates(session){
+    if(!session.world.managed&&session.clients.size){
+      configureWaveGates(session.world.game,[...new Set(session.clients.values())].sort((a,b)=>a-b));
     }
   }
   function leave(socket,disconnected=false){
@@ -72,6 +79,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
     }
     socket.data.session=null;
     session.clients.delete(socket);
+    updateStandaloneGates(session);
     save(session);
     if(session.clients.size)return publish(session);
     clearInterval(session.timer);
@@ -178,6 +186,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           launching.delete(world.id);
           socket.data.session=session;
           session.clients.set(socket,id);
+          updateStandaloneGates(session);
           reconnects.delete(world.id+member);
           save(session);
           publish(session);

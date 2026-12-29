@@ -161,6 +161,7 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
   };
 }
 export const buildTicks=30;
+export const constructionTicks=(site,tick)=>Math.min(buildTicks,(site.workDone??0)+(site.startedAt==null?0:Math.max(0,tick-site.startedAt)));
 export const themes=['Pastures & wilds','Goblin clans','Ashlands',...campaignThemes];
 // Order defines progression. Each creature has its own rig or equipment profile.
 const roster=[
@@ -182,7 +183,7 @@ export const upgradeTicks=5*ticksPerSecond;
 export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/upgradeTicks));
 export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind===kind)?.upgrade;
 export const unitNames=Object.fromEntries(roster);
-export function waveRules(wave){
+export function waveRules(wave,gateCount=1){
   const [kind,name]=roster[wave-1];
   const unit=campaignEnemies[kind];
   const theme=themes[Math.floor((wave-1)/10)];
@@ -193,10 +194,11 @@ export function waveRules(wave){
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
   const group=Math.floor((wave-1)/5)%3;
   const counts={Swarm:[30,36,40],Tank:[8,10,12]};
-  const count=boss?1:counts[style]?.[group]??[18,20,16][(wave-1)%3];
+  const perGate=counts[style]?.[group]??[18,20,16][(wave-1)%3];
+  const count=boss?1:perGate*gateCount;
   const spawnInterval=3;
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
-    count,spawnInterval};
+    count,perGate:boss?null:perGate,spawnInterval};
 }
 // Local adjustments for fast packs that bypass most of the maze.
 const waveModifiers={19:.9,23:.85,24:.85,27:.85,69:.9,85:.9,94:.85,99:.92};
