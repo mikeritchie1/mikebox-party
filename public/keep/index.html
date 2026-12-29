@@ -31,7 +31,7 @@
     <button id="exit">‹ Worlds</button>
     <strong id="name"></strong>
     <b id="lives"></b><b id="coins"></b><b id="wood" title="Wood"></b>
-    <button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button>
+    <button id="wave" title="View waves" aria-haspopup="dialog"></button>
     <div id="wave-action"><button id="start" class="gold"></button><b id="countdown" hidden></b></div>
     <button id="speed" hidden>▶▶ 1×</button>
     <span id="team"></span>
@@ -74,9 +74,12 @@
   <div id="results"></div>
 </dialog>
 <dialog id="waves" class="panel" aria-labelledby="wave-title">
-  <form method="dialog"><button>Close</button></form>
-  <h2 id="wave-title">Test a wave</h2>
-  <p>Starts a run from the selected wave through the next boss.</p>
+  <div class="wave-heading">
+    <h2 id="wave-title">Waves</h2>
+    <form method="dialog"><button>Close</button></form>
+  </div>
+  <p id="wave-status" hidden></p>
+  <p id="wave-help"></p>
   <div id="wave-options"></div>
 </dialog>
 <dialog id="hud-options" class="panel" aria-labelledby="options-title">

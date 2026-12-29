@@ -88,6 +88,7 @@ const effects=[];
 const floatingText=[];
 const impacts=[];
 let orderTarget;
+let moveTarget;
 const impactColors={'bolt-hit':0xffd091,'cannon-hit':0xff7e3a,'frost-hit':0x8ffaff,'glaive-hit':0xffca64,'sniper-hit':0xffecab,
   'poison-hit':0x99f04b};
 const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_,i)=>{
@@ -268,9 +269,13 @@ export function clearBattleEffects(){
   impacts.length=0;
   floatingText.length=0;
   orderTarget=null;
+  moveTarget=null;
 }
 export function flashOrderTarget({x,y},size){
   orderTarget={x,y,size,start:performance.now()};
+}
+export function showMoveTarget({x,y}){
+  moveTarget={x,y,start:performance.now()};
 }
 function animateEffects(now){
   for(let i=effects.length-1;i>=0;i--){
@@ -590,6 +595,44 @@ function drawOrderTarget(now){
   plotOutline(orderTarget,'#b5ff62',orderTarget.size);
   hud.restore();
 }
+function drawMoveTarget(now){
+  if(!moveTarget)return;
+  const t=(now-moveTarget.start)/680;
+  if(t>=1){
+    moveTarget=null;
+    return;
+  }
+  const {x,y}=moveTarget;
+  const ground=builderHeight(x,y);
+  const size=T.MathUtils.clamp(scale*.27,8,17);
+  hud.save();
+  hud.fillStyle='#a6ff6b';
+  hud.strokeStyle='#203d19';
+  hud.lineWidth=1.5;
+  hud.lineJoin='round';
+  hud.globalAlpha=Math.min(1,(1-t)*8);
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+    const offset=1.15*(1-t);
+    const lift=.94*Math.sin(Math.PI*t);
+    const vx=-dx*1.15,vy=-dy*1.15*sin-.94*Math.PI*Math.cos(Math.PI*t)*cos;
+    hud.save();
+    hud.translate(sx(x+dx*offset),sy(y+dy*offset,ground+lift));
+    hud.rotate(Math.atan2(vy,vx));
+    hud.beginPath();
+    hud.moveTo(0,0);
+    hud.lineTo(-size*.52,-size*.42);
+    hud.lineTo(-size*.52,-size*.16);
+    hud.lineTo(-size,-size*.16);
+    hud.lineTo(-size,size*.16);
+    hud.lineTo(-size*.52,size*.16);
+    hud.lineTo(-size*.52,size*.42);
+    hud.closePath();
+    hud.fill();
+    hud.stroke();
+    hud.restore();
+  }
+  hud.restore();
+}
 function drawOverview(game){
   mini.drawImage(overview,0,0);
   const open=game.waves.some(stream=>stream.remaining>0);
@@ -852,6 +895,7 @@ export function draw(world,selection,pointer,previous,fraction){
     }
   }
   drawOrderTarget(frameTime);
+  drawMoveTarget(frameTime);
   for(const b of game.buildings){
     if(!nearby(b))continue;
     const siteKey=key(b.x,b.y);
@@ -1036,7 +1080,6 @@ export function draw(world,selection,pointer,previous,fraction){
         const selected=item.id===(worker?selection.worker:selection.builder);
         if(selected)circle(x,y,h,.53,'#ffec98');
         label(!worker&&item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
-        if(selected&&item.to)circle(item.to.x,item.to.y,elevation(item.to.x,item.to.y),.35,'#7feeff');
       }else{
         if(item.poison){
           const clouds=object('poisoned'+item.id,()=>particles(poisonMaterial,5));

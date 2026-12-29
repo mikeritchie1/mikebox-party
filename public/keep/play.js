@@ -1,7 +1,7 @@
 import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget} from './map.js';
+import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeProgress} from './rules.js';
 import {buildSpeed,buildSpeedCost,buildSpeedLevel} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
@@ -172,35 +172,63 @@ $('copy').onclick=async()=>{
 };
 $('close').onclick=()=>$('share').close();
 $('begin').onclick=()=>order(world.game.phase==='lost'?'retry':'start');
+const waveCards=new Map();
+let wavePanelState;
+function updateWavePanel(game){
+  const battling=game.phase==='battle';
+  const canTest=['prepare','won','lost'].includes(game.phase);
+  const active=new Map(battling?game.waves.map(stream=>[stream.wave,stream]):[]);
+  const gates=activeSpawnSlots(game).length;
+  const state=JSON.stringify([game.phase,gates,[...active.values()].map(({wave,total})=>[wave,total])]);
+  if(state===wavePanelState)return;
+  wavePanelState=state;
+  const status=$('wave-status');
+  status.hidden=!active.size;
+  status.textContent=[...active.keys()].map(wave=>'Wave '+wave+' · '+waveRules(wave).tags[0]).join(' / ');
+  $('wave-help').textContent=canTest?'Choose a wave to play through the next boss.':
+    battling?'Wave testing is available between battles.':'Start the game to test a wave.';
+  for(const [wave,{button,label,traits}] of waveCards){
+    const rules=waveRules(wave,gates);
+    const stream=active.get(wave);
+    const count=stream?.total??rules.count;
+    label.textContent='Wave '+wave+' · '+count+(count===1?' foe':' foes')+(stream?' · Active':'');
+    traits.textContent=[rules.perGate!=null&&rules.perGate+' per spawn point',...rules.tags].filter(Boolean).join(' / ');
+    button.toggleAttribute('data-active',Boolean(stream));
+    button.disabled=!canTest;
+  }
+}
 $('wave').onclick=()=>{
   const list=$('wave-options');
   list.replaceChildren();
-  const next=Math.min(waveCount,world.game.phase==='prepare'?world.game.wave+1:world.game.wave);
+  waveCards.clear();
+  wavePanelState=null;
+  const {game}=world;
+  const next=Math.min(waveCount,Math.max(1,game.phase==='prepare'?game.wave+1:game.wave));
   for(let first=1;first<=waveCount;first+=checkpointSize){
     const chapter=document.createElement('details');
     const summary=document.createElement('summary');
     const last=Math.min(waveCount,first+checkpointSize-1);
     summary.textContent=first+'–'+last+' · '+waveRules(first).theme;
-    chapter.open=next>=first&&next<=last;
+    chapter.open=next>=first&&next<=last||game.phase==='battle'&&game.waves.some(({wave})=>wave>=first&&wave<=last);
     const cards=document.createElement('div');
     cards.className='wave-cards';
     for(let wave=first;wave<=last;wave++){
-      const rules=waveRules(wave,activeSpawnSlots(world.game).length);
       const button=document.createElement('button');
-      const icon=portrait(rules.kind);
+      const icon=portrait(waveRules(wave).kind);
       icon.loading='lazy';
+      const text=document.createElement('span');
       const label=document.createElement('span');
-      label.textContent='Wave '+wave+' · '+rules.count+(rules.count===1?' foe':' foes');
       const traits=document.createElement('small');
-      traits.textContent=[rules.perGate!=null&&rules.perGate+' per spawn point',...rules.tags].filter(Boolean).join(' / ');
-      label.append(traits);
-      button.append(icon,label);
+      text.append(label,traits);
+      button.append(icon,text);
       button.onclick=()=>order('jumpWave',{wave},()=>{$('waves').close();clear();});
       cards.append(button);
+      waveCards.set(wave,{button,label,traits});
     }
     chapter.append(summary,cards);
     list.append(chapter);
   }
+  updateWavePanel(game);
   $('waves').showModal();
 };
 $('reports').onclick=()=>order('report',{},data=>{
@@ -849,11 +877,10 @@ socket.on('world',message=>{
   const nextWave=g.phase==='prepare';
   const wave=nextWave?waveRules(g.wave+1,activeSpawnSlots(g).length):g.lineup;
   const active=g.waves.map(s=>s.wave);
-  $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave to test';
+  $('wave').title=active.length?'Active waves · '+active.join(', '):'View waves';
   const traits=wave&&(active.length>1?wave.tags[0]+' · '+active.length+' active':wave.tags.join(' / '));
   $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(traits?' · '+traits:'');
-  $('wave').disabled=g.phase==='lobby'||g.phase==='battle';
-  if(g.phase==='battle'&&$('waves').open)$('waves').close();
+  if($('waves').open)updateWavePanel(g);
   if(g.phase==='won')$('wave').textContent='Victory · '+waveCount+' waves';
   $('countdown').hidden=g.phase!=='battle'||g.nextWaveTick==null;
   if(!$('countdown').hidden)$('countdown').textContent='Next in '+Math.ceil((g.nextWaveTick-g.tick)/ticksPerSecond)+'s';
@@ -959,7 +986,12 @@ function unitOrder(event){
     else order('resumeBuild',{x:target.x,y:target.y},flash(target,2));
   }else if(resource&&!game.buildings.some(b=>covers(b,resource.x,resource.y))){
     order('gather',{...resource,unit},selected?undefined:flash(resource,1));
-  }else order('move',{...cell(event,false),unit});
+  }else{
+    const ground=cell(event,false);
+    order('move',{...ground,unit},()=>{
+      if(world?.id===id)showMoveTarget(ground);
+    });
+  }
 }
 canvas.onpointerup=e=>{
   if(e.button!==0)return;

@@ -72,7 +72,8 @@ dialog::backdrop{background:#07132699}
 .training-progress,.blink-progress{width:64px;flex:none;accent-color:#bce66b}
 #countdown{color:#ffcf69;font-variant-numeric:tabular-nums}
 #field{position:relative;min-height:0;background:#254830}
-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#map{cursor:url("pointing-glove.png") 8 2, pointer}
 #lobby{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-height:96%;text-align:center}
 #roster{overflow-wrap:anywhere}
 #game footer{
@@ -143,10 +144,14 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
  #tools .plan{font-size:11px}
  #tools .plan .portrait{width:23px}
 }
+body.phone-device #game{--hud-top:34px}
+body.phone-device #hud-header{padding-block:2px}
+body.phone-device #hud-header button{height:25px}
 
 #overlay{position:absolute;inset:0;pointer-events:none}
 #map-controls{position:absolute;bottom:10px;left:10px;display:grid;justify-items:start;gap:6px}
 #mini{width:clamp(80px,17vmin,170px);height:auto;border:3px ridge #b89457;border-radius:3px;box-shadow:0 2px 8px #1d140e90;cursor:pointer}
+body:not(.phone-device) #mini{width:clamp(100px,21vmin,206px)}
 #online-builders{display:grid;gap:6px;max-height:32vh;overflow:auto;margin-bottom:12px}
 #online-builders button{text-align:left}
 #stats{position:absolute;z-index:2;right:12px;top:calc(var(--hud-top) + 8px);max-width:48vw;padding:10px 14px;background:linear-gradient(#3d3023f5,#211a13f5);border:2px ridge #b99555;border-radius:3px;color:#ffe7b9;pointer-events:none}
@@ -155,8 +160,11 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 .stats-title{display:flex;align-items:center;gap:8px}
 .stats-title .portrait{width:clamp(34px,7vmin,56px)}
 
-#waves{width:min(680px,94vw);max-height:90dvh;overflow:auto}
-#waves form{float:right}
+#waves{width:min(680px,94vw);max-height:90dvh;overflow:auto;padding-top:0}
+.wave-heading{
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:8px 0;background:#222e40
+}
 #wave-options{display:grid;gap:7px}
 #wave-options details{border:1px solid #6b5a42;border-radius:8px;background:#152235}
 #wave-options summary{padding:.55em .7em;color:#ffda91;cursor:pointer;font:700 1.05em Georgia}
@@ -164,6 +172,8 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #wave-options button{display:flex;align-items:center;gap:7px;min-height:53px;text-align:left;font-size:13px;padding:5px}
 #wave-options .portrait{width:38px;flex:none}
 #wave-options small{color:#ffda91;display:block}
+#wave-options button[data-active]{border-color:#b8d779;color:#e8f8c1;background:#35422b;opacity:1}
+#wave-status{color:#cbe697}
 #wave::after{content:' ▾';color:#ffdc89}
 #wave:disabled::after{content:none}
 #wave:disabled{opacity:1}
@@ -184,6 +194,7 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #build-actions button{padding:.55em .65em;white-space:nowrap}
 #build-actions:not(.placing){visibility:hidden}
 #builder{width:40px;aspect-ratio:1;padding:2px;border-radius:5px}
+body:not(.phone-device) #builder{width:48px}
 #builder .portrait{width:100%;height:100%;border-radius:2px}
 #builder[aria-pressed=true]{border-color:#7feeff;box-shadow:inset 0 0 0 1px #7feeff}
 #battle-log{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:grid;gap:4px;text-align:center;z-index:1;pointer-events:none;font-size:clamp(12px,2.5vmin,16px)}
@@ -195,6 +206,11 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
   body.phone-device .panel{width:min(430px,94dvh);max-height:96dvw}
   body.phone-device #lobby{max-height:96%}
   body.phone-device dialog{width:min(510px,calc(100dvh - 30px));max-width:none;max-height:calc(100dvw - 30px);transform:rotate(90deg)}
+  body.phone-device #waves{
+    inset:auto;top:50%;left:50%;margin:0;
+    width:min(680px,calc(100dvh - 24px));max-height:calc(100dvw - 24px);
+    transform:translate(-50%,-50%) rotate(90deg)
+  }
   body.phone-device #worlds,body.phone-device #online-builders{max-height:32dvw}
   body.phone-device #stats{max-width:48dvh}
   body.phone-device #tools,body.phone-device #hud-header{touch-action:none}

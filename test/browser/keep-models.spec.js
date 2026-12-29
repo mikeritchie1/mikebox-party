@@ -212,6 +212,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
       window.outlines=[];
       window.plotFills=[];
       window.perimeters=[];
+      window.moveArrows=[];
     });
     trace('beginPath',()=>{edges=[];tiles=0;});
     trace('moveTo',(x,y)=>edges.push([x,y]));
@@ -229,6 +230,10 @@ test('placement shades cells inside one perimeter and selection and orders use o
     });
     trace('fill',()=>{
       if(tiles&&/^rgba\((169, 255, 85|255, 64, 61),/.test(hud.fillStyle))window.plotFills.push(tiles);
+      if(hud.fillStyle==='#a6ff6b'){
+        const {e:x,f:y}=hud.getTransform();
+        window.moveArrows.push({x,y});
+      }
     });
     window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0]});
   },game);
@@ -243,7 +248,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   const frame=ms=>page.evaluate(async ms=>{
     window.frameTime+=ms;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    return {outlines:window.outlines,fills:window.plotFills,perimeters:window.perimeters};
+    return {outlines:window.outlines,fills:window.plotFills,perimeters:window.perimeters,arrows:window.moveArrows};
   },ms);
   const click=({x,y})=>page.mouse.click(x,y,{button:'right'});
   const tools=page.locator('#tools');
@@ -307,6 +312,23 @@ test('placement shades cells inside one perimeter and selection and orders use o
     expect(outline.fills).toEqual([]);
     expect(outline.outlines[0].width).toBeCloseTo(scale);
   }
+  await page.evaluate(async()=>{(await import('/keep/map.js')).resetView();});
+  await frame(0);
+  await click(screen(8,0));
+  const move=await page.evaluate(()=>window.orders.at(-1));
+  expect(move.op).toBe('move');
+  expect(move.x).toBeCloseTo(cx+8);
+  expect(move.y).toBeCloseTo(cy);
+  const initial=(await frame(0)).arrows;
+  const peak=(await frame(340)).arrows;
+  const landing=(await frame(300)).arrows;
+  for(const arrows of [initial,peak,landing])expect(arrows).toHaveLength(4);
+  const averageY=arrows=>arrows.reduce((sum,arrow)=>sum+arrow.y,0)/arrows.length;
+  expect(averageY(peak)).toBeLessThan(averageY(initial));
+  expect(averageY(landing)).toBeGreaterThan(averageY(peak));
+  const spread=arrows=>arrows[1].x-arrows[0].x;
+  expect(spread(landing)).toBeLessThan(spread(peak));
+  expect((await frame(41)).arrows).toEqual([]);
   await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0],
     events:[{type:'waveComplete',wave:1,gold:100}]}),game);
   await expect(page.locator('#battle-log')).toContainText('Wave 1 complete · +100 gold');
@@ -334,6 +356,10 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
         const rect=id=>document.querySelector(id).getBoundingClientRect().toJSON();
         return {
           boxes:['#hud-header','#field','footer','#build-tools','#build-caption'].map(rect),
+          headerHeight:header.offsetHeight,
+          minimapWidth:document.querySelector('#mini').offsetWidth,
+          builderWidth:document.querySelector('#builder').offsetWidth,
+          cursor:getComputedStyle(document.querySelector('#map')).cursor,
           wrap:getComputedStyle(header).flexWrap,
           buttonRows:[...header.children].filter(item=>item.getBoundingClientRect().width).map(item=>item.offsetTop+item.offsetHeight/2)
         };
@@ -341,16 +367,31 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       await push();
       const initial=await layout();
       expect(initial.wrap).toBe('nowrap');
+      expect(initial.headerHeight).toBe(phone?34:52);
+      expect(initial.minimapWidth).toBe(phone?80:164);
+      expect(initial.builderWidth).toBe(phone?40:48);
+      expect(initial.cursor).toContain('pointing-glove.png');
       expect(Math.max(...initial.buttonRows)-Math.min(...initial.buttonRows)).toBeLessThanOrEqual(1);
       await page.locator('#builder').click();
       await expect(page.locator('#builder')).toHaveAttribute('aria-pressed','true');
       expect((await layout()).boxes).toEqual(initial.boxes);
       game.phase='battle';
-      game.wave=1;
-      game.lineup={tags:['Sheep']};
+      game.wave=2;
+      game.lineup={tags:['Hen']};
+      game.waves=[{id:1,wave:1,total:18,remaining:0},{id:2,wave:2,total:30,remaining:0}];
       game.nextWaveTick=100;
       await push();
       expect((await layout()).boxes).toEqual(initial.boxes);
+      await page.locator('#wave').click();
+      const waves=page.getByRole('dialog',{name:'Waves',exact:true});
+      await expect(waves).toBeVisible();
+      await expect(page.locator('#wave-status')).toContainText('Wave 1 · Sheep / Wave 2 · Hen');
+      await expect(waves.getByRole('button',{name:/Wave 2 .*Active/})).toBeDisabled();
+      game.waves.shift();
+      await push();
+      await expect(waves).toBeVisible();
+      await expect(page.locator('#wave-status')).toHaveText('Wave 2 · Hen');
+      await waves.getByRole('button',{name:'Close'}).click();
       await page.getByRole('button',{name:'Options',exact:true}).click();
       await expect(page.getByRole('dialog',{name:'World options'})).toBeVisible();
       await expect(page.getByRole('button',{name:'God mode'})).toBeVisible();
