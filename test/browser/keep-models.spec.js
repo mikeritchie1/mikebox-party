@@ -37,6 +37,7 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(page.locator('#team')).toContainText('North B');
     await expect(page.locator('#name')).toHaveText('Browser Keep');
     const sniper=page.getByRole('button',{name:/Sniper tower.*Research Center at level 2/});
+    await expect(sniper).toHaveText('SniperLocked');
     await sniper.focus();
     await expect(page.locator('#tip')).toContainText('Requires a completed Research Center at level 2');
     await page.getByRole('button',{name:'Reports'}).click();

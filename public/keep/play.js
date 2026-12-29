@@ -673,7 +673,7 @@ function tools(){
     const icon=portrait(type);
     const price=document.createElement('small');
     price.textContent=g.infiniteGold?'Free':'● '+plan.cost;
-    item.append(icon,plan.name,price);
+    item.append(icon,plan.name.replace(/ tower$/i,''),price);
     if(locked)price.textContent='Locked';
     item.title=unavailableDescription||plan.info;
   }
