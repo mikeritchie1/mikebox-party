@@ -440,6 +440,8 @@ test('entanglement holds a ground unit in place and corrosion applies only withi
   game.enemies=[flying,target];
   step(game);
   const position={x:target.x,y:target.y};
+  assert.equal(tower.cooldown,9);
+  assert.equal(target.rootedAt,game.tick);
   assert.equal(target.rootedUntil,game.tick+rootDuration(tower.level)+1);
   assert.equal(flying.rootedUntil,undefined);
   ticks(game,rootDuration(tower.level));

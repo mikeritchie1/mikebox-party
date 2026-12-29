@@ -2,7 +2,7 @@ import {cue,inWorld} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
-import {auraDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
+import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
 
@@ -278,6 +278,18 @@ for(const [name,control] of buildTabs){
   };
 }
 
+const towerAbilities={
+  cannon:{name:'Splash damage',description:'Damages enemies near the impact.',cooldown:true},
+  frost:{name:'Slow',cooldown:true},
+  glaive:{name:'Ricochet',cooldown:true},
+  sniper:{name:'Triple-damage critical hits'},
+  poison:{name:'Poison',cooldown:true},
+  flame:{name:'Flame cone',cooldown:true},
+  beam:{name:'Escalating beam',cooldown:true},
+  roots:{name:'Entanglement',icon:'ability-entanglement',cooldown:true},
+  corrosion:{name:'Corrosion'}
+};
+
 function tools(){
   const g=world.game;
   $('builder').disabled=!['prepare','battle'].includes(g.phase);
@@ -302,13 +314,22 @@ function tools(){
   const affordable=price=>g.gold>=goldPrice(g,price);
   const resale=resalePercent(g);
   const bar=$('tools');
+  const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
     pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
-    b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
+    auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
     b?.type==='works'&&[capacity,speedLevel,affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
       sharedUpgrade(g,'capacity')?.id,sharedUpgrade(g,'builderSpeed')?.id]]);
   function showProgress(){
+    const cooldown=bar.querySelector('progress.ability-cooldown');
+    if(cooldown){
+      const remaining=Math.max(0,b.cooldown??0);
+      cooldown.hidden=remaining===0;
+      cooldown.value=Math.max(0,1-remaining/towerReload(b));
+      cooldown.parentElement.classList.toggle('is-casting',
+        b.type==='roots'&&g.phase==='battle'&&remaining>0&&g.tick-b.firedAt<g.speed);
+    }
     if(!pending)return;
     const card=bar.querySelector('.upgrade-card.is-upgrading');
     if(!card)return;
@@ -338,6 +359,23 @@ function tools(){
   }
   function describe(text){
     $('tip').textContent=text;
+  }
+  function abilityCard(container,icon,name,description,hasCooldown){
+    const card=document.createElement('div');
+    card.className='ability-card';
+    const info=document.createElement('button');
+    info.title=description;
+    info.onclick=info.onmouseenter=info.onfocus=()=>describe(description);
+    info.append(portrait(icon),name);
+    card.append(info);
+    if(hasCooldown){
+      card.classList.add('has-cooldown');
+      const cooldown=document.createElement('progress');
+      cooldown.className='ability-cooldown';
+      cooldown.setAttribute('aria-label',name+' cooldown');
+      card.append(cooldown);
+    }
+    container.append(card);
   }
   function upgradeCard(kind,icon,name,price,description,action,aura){
     const upgrading=pending?.kind===kind&&pending.aura===aura;
@@ -391,6 +429,26 @@ function tools(){
     toolTitle((auraTypes[b.aura]?.name??plans[b.type].name)+
       (maxLevel(b.type)===1||b.type==='aura'&&!b.aura?'':' · Lv '+level));
     if(b.ready){
+      const ability=towerAbilities[b.type];
+      if(ability){
+        abilityCard(bar,ability.icon??b.type,ability.name,ability.description??plans[b.type].info,ability.cooldown);
+      }else if(b.aura){
+        abilityCard(bar,'upgrade-aura-'+b.aura,auraTypes[b.aura].name,
+          'Grants nearby towers '+auraDescription(b.aura,b.level)+'.');
+      }
+      if(auras.length){
+        const received=document.createElement('div');
+        received.className='received-auras';
+        received.setAttribute('role','group');
+        received.setAttribute('aria-label','Auras received');
+        const label=document.createElement('small');
+        label.textContent='Auras received';
+        received.append(label);
+        for(const [aura,bonus] of auras){
+          abilityCard(received,'upgrade-aura-'+aura,auraTypes[aura].name,auraEffectDescription(aura,bonus));
+        }
+        bar.append(received);
+      }
       if(b.type==='works'){
         upgradeCard('capacity','upgrade-capacity','Tower capacity',towerLimitCost(g),'Adds 10 tower slots to your world.',
           ()=>order('research',{...pos,tech:'capacity'}));

@@ -6,6 +6,62 @@ import {createPartyServer} from '../../server.js';
 import {newGame} from '../../games/keep.js';
 import {cx,cy,elevation} from '../../public/keep/rules.js';
 
+test('Siegefall selection shows ability cooldowns and currently received auras',async({page})=>{
+  const directory=mkdtempSync(join(tmpdir(),'siegefall-abilities-'));
+  const id='dcba'.repeat(4),member='b'.repeat(64);
+  const game=newGame();
+  const tower={type:'roots',x:cx+5,y:cy+3,ready:true,level:2};
+  const auras=[
+    {aura:'damage',x:cx+8,y:cy+3},
+    {aura:'speed',x:cx+8,y:cy+6},
+    {aura:'precision',x:cx+5,y:cy+7}
+  ];
+  Object.assign(game,{phase:'prepare',gold:2000});
+  game.builders.push({id:0,x:cx-6,y:cy-2,name:'Builder'});
+  game.buildings=[tower,...auras.map(aura=>({...aura,type:'aura',ready:true,level:2}))];
+  game.enemies.push({id:100,kind:'sheep',x:cx+5,y:cy+1,hp:100,max:100,speed:0});
+  writeFileSync(join(directory,id+'.json'),JSON.stringify({id,name:'Ability test',members:[member],game}));
+  const server=createPartyServer({worldDirectory:directory});
+  await new Promise(resolve=>server.http.listen(0,'127.0.0.1',resolve));
+  try{
+    await page.setViewportSize({width:1180,height:780});
+    await page.addInitScript(member=>localStorage.setItem('wildkeep-key',member),member);
+    await page.goto('http://127.0.0.1:'+server.http.address().port+'/keep/?world='+id);
+    await expect(page.locator('#coins')).toContainText('2000');
+    const palette=page.locator('#tools');
+    const canvas=await page.locator('#map').boundingBox();
+    const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
+    const angle=Math.PI*.303;
+    const select=({x,y})=>page.mouse.click(canvas.x+canvas.width/2+(x-cx+.5)*scale,
+      canvas.y+canvas.height/2+((y-cy+.5)*Math.sin(angle)-(elevation(x,y)+.2)*Math.cos(angle))*scale);
+    for(const [index,name] of ['Damage aura','Speed aura','Precision aura'].entries()){
+      await select(auras[index]);
+      await expect(palette.getByRole('button',{name,exact:true})).toBeVisible();
+      await expect(palette.getByRole('group',{name:'Auras received'})).toHaveCount(0);
+    }
+    await select(tower);
+    const ability=palette.getByRole('button',{name:'Entanglement',exact:true});
+    await expect(ability).toBeVisible();
+    await expect.poll(()=>ability.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+    const received=palette.getByRole('group',{name:'Auras received'});
+    await expect(received.getByRole('button')).toHaveText(['Damage aura','Speed aura','Precision aura']);
+    await expect(received.getByRole('button',{name:'Speed aura'})).toHaveAttribute('title','+25% attack speed');
+    const cooldown=palette.getByRole('progressbar',{name:'Entanglement cooldown'});
+    await expect(cooldown).toBeHidden();
+    await page.locator('#start').click();
+    await expect(cooldown).toBeVisible();
+    await expect.poll(()=>cooldown.evaluate(bar=>bar.value)).toBeGreaterThan(0);
+    await select(auras[0]);
+    await palette.getByRole('button',{name:/Sell for/}).click();
+    await select(tower);
+    await expect(received.getByRole('button')).toHaveText(['Speed aura','Precision aura']);
+  }finally{
+    await page.goto('about:blank');
+    await server.close();
+    rmSync(directory,{recursive:true,force:true});
+  }
+});
+
 test('Siegefall tower tiers have distinct models and all rigs have finite transforms',async({page})=>{
   await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto('/keep/');

@@ -676,12 +676,14 @@ function drawTowerAttack(tower,game,previous,fraction,time){
 const beamAxis=new T.Vector3(1,0,0);
 function rootsEffect(){
   const root=group();
-  for(let i=0;i<6;i++){
+  for(let i=0;i<7;i++){
     const stem=group(root);
-    stem.rotation.y=i*Math.PI/3;
-    box(stem,0x874928,.39,.21,0,.14,.58,.13).rotation.z=-.56;
-    box(stem,0xb57740,.23,.55,0,.11,.33,.11).rotation.z=.62;
-    gem(stem,0x769f43,.30,.57,.06,.12,.055,.12);
+    stem.rotation.y=i*2*Math.PI/7;
+    stem.scale.y=i%2?.83:1;
+    box(stem,0x925322,.51,.24,0,.20,.69,.18).rotation.z=-.49;
+    box(stem,0xcf8a41,.39,.66,0,.16,.42,.15).rotation.z=.68;
+    gem(stem,0xa8de51,.29,.82,0,.16,.16,.14);
+    gem(stem,0x75ab36,.47,.61,.09,.19,.075,.16);
   }
   return root;
 }
@@ -802,8 +804,8 @@ export function draw(world,selection,pointer,previous,fraction){
       smoke(frame,progress);
       const owner=game.builders.find(unit=>unit.queue?.includes(siteKey));
       const index=owner?.queue.indexOf(siteKey)??-1;
-      const status=b.startedAt!=null?Math.floor(progress*100)+'%':index>=0?'Queued '+(index+2):'Site';
-      label(status,pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
+      const status=b.startedAt!=null?Math.floor(progress*100)+'%':index>=0?'Queued '+(index+2):'';
+      if(status)label(status,pos.x,pos.y,base+1.21+progress*1.74,'#ffdd8c');
       if(!progress)continue;
     }
     const model=object(structureId(b),()=>{
@@ -876,7 +878,8 @@ export function draw(world,selection,pointer,previous,fraction){
     for(const item of game[collection]){
       if(!nearby(item))continue;
       const old=previous?.[collection].find(p=>p.id===item.id);
-      const {x,y}=movingPosition(item,old,fraction);
+      const rooted=collection==='enemies'&&(item.rootedUntil??0)>game.tick;
+      const {x,y}=rooted?item:movingPosition(item,old,fraction);
       if(collection==='shots'){
         const model=object('shot'+item.id,()=>projectile(item.type));
         const target=game.enemies.find(e=>e.id===item.target);
@@ -905,7 +908,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const h=builder?builderHeight(x,y):item.flying?flightHeight+.1*Math.sin(time*6+item.id):0;
       model.position.set(x,h,y);
       const dx=item.x-(old?.x??x),dy=item.y-(old?.y??y);
-      const moving=(fraction<1||!!item.to)&&Math.hypot(dx,dy)>.001;
+      const moving=!rooted&&(fraction<1||!!item.to)&&Math.hypot(dx,dy)>.001;
       if(moving){
         const facing=Math.atan2(dx,dy);
         const delta=facing-model.rotation.y;
@@ -937,17 +940,19 @@ export function draw(world,selection,pointer,previous,fraction){
           }
           clouds.instanceMatrix.needsUpdate=true;
         }
-        if((item.rootedUntil??0)>game.tick){
+        if(rooted){
           const roots=object('rooted'+item.id,rootsEffect);
-          roots.position.set(x,h,y);
-          const entry=item.rootedUntil-(old?.rootedUntil??0)>1?Math.max(.26,fraction):1;
-          roots.scale.set(model.scale.x,model.scale.y*entry,model.scale.z);
+          roots.position.set(x,elevation(x,y),y);
+          const age=game.tick-(item.rootedAt??game.tick-3)+fraction*game.speed;
+          const growth=T.MathUtils.smoothstep(age,0,3);
+          const spread=1.6*Math.sqrt(growth);
+          roots.scale.set(model.scale.x*spread,model.scale.y*1.65*growth,model.scale.z*spread);
         }
         if(item.id===selection.enemy)circle(x,y,elevation(x,y),.6,'#ffec98');
         const top=sy(y,h+(model.userData.labelHeight??1.46)*model.scale.y);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
-        hud.fillStyle=item.slow>0?'#a8eaff':item.poison?'#91e64d':item.corroded?'#4ee6c0':'#fd5340';
+        hud.fillStyle=rooted?'#e5ff79':item.slow>0?'#a8eaff':item.poison?'#91e64d':item.corroded?'#4ee6c0':'#fd5340';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74*item.hp/item.max,4);
       }
     }

@@ -52,6 +52,18 @@ footer{border-top:2px solid #917348;border-bottom:none;display:grid;grid-templat
   transition:background-size .1s linear
 }
 .is-upgrading small{font-variant-numeric:tabular-nums}
+.ability-card{position:relative;flex:none}
+#tools .ability-card button{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;white-space:nowrap}
+#tools .ability-card.has-cooldown button{padding-bottom:9px}
+.ability-card .portrait{width:34px}
+.ability-cooldown{position:absolute;bottom:4px;left:5px;width:calc(100% - 10px);height:4px;
+  appearance:none;border:none;border-radius:4px;background:#102016;accent-color:#bce66b;overflow:hidden;pointer-events:none}
+.ability-cooldown::-webkit-progress-bar{background:#102016}
+.ability-cooldown::-webkit-progress-value{background:#bce66b}
+.ability-cooldown::-moz-progress-bar{background:#bce66b}
+#tools .ability-card.is-casting button{border-color:#dafa86;box-shadow:inset 0 0 9px #c5ff6080}
+.received-auras{display:flex;flex:none;gap:4px;align-items:center;padding-left:6px;border-left:1px solid #a88951}
+.received-auras small{white-space:nowrap;color:#e6d5ac}
 #tools .cancel-upgrade{min-width:40px;padding:5px 8px;background:#17151c;border-color:#b54c4c;color:#ff6963;font-size:20px;line-height:1.3}
 #build-caption{display:flex;align-items:center;gap:7px;min-width:0}
 #tower-count{flex:none;white-space:nowrap;color:#ffd36e}
@@ -67,7 +79,7 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
  header button,#tools button{padding:6px}
  #tools .plan{padding:2px 5px}
  .plan .portrait{width:30px}
- .upgrade-card .portrait,.refund-card .portrait{width:30px}
+ .upgrade-card .portrait,.refund-card .portrait,.ability-card .portrait{width:30px}
  #tip{font-size:10px}
  #game header strong{display:none}
  #tools{gap:3px}

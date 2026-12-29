@@ -180,6 +180,9 @@ function finishUpgrade(game,target,events,sounds){
         target.aura=project.aura;
         sounds?.push({name:project.aura==='precision'?'precision':'select-aura',...center(target),lift:.9});
       }
+      if(target.type==='roots'&&target.cooldown>0){
+        target.cooldown*=towerReload({...target,level:target.level+1})/towerReload(target);
+      }
       target.level++;
       break;
   }
@@ -458,6 +461,7 @@ function fight(g,sounds,events,auras,auraRadius){
     tower.cooldown=towerReload(tower)+Math.min(0,tower.cooldown??0);
     tower.firedAt=g.tick;
     if(tower.type==='roots'){
+      target.rootedAt=g.tick;
       target.rootedUntil=g.tick+rootDuration(tower.level)+1;
       sounds?.push({name:'roots',x:target.x,y:target.y});
       continue;

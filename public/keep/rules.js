@@ -50,7 +50,7 @@ export const plans={
     info:'Scorches all enemies in a continuous cone of fire.'},
   beam:{name:'Beam tower',cost:145,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
     info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
-  roots:{name:'Entanglement tower',cost:115,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
+  roots:{name:'Entanglement tower',cost:115,range:5.4,power:0,reload:15,damageType:'Magic',penetration:0,
     info:'Periodically roots a ground enemy in place. Upgrades root more often and for longer.'},
   corrosion:{name:'Corrosion tower',cost:125,auraRadius:5.8,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
@@ -66,15 +66,16 @@ export const auraTypes={
   precision:{name:'Precision aura',stat:'critical hit chance',bonuses:[10,17,25],color:0xf98cff}
 };
 export const auraBonus=(kind,level)=>auraTypes[kind].bonuses[level-2]??0;
-export const auraDescription=(kind,level)=>kind==='precision'?
-  '+'+auraBonus(kind,level)+' percentage points critical hit chance':
-  '+'+Math.round(auraBonus(kind,level)*100)+'% '+auraTypes[kind].stat;
+export const auraEffectDescription=(kind,bonus)=>kind==='precision'?
+  '+'+bonus+' percentage points critical hit chance':
+  '+'+Math.round(bonus*100)+'% '+auraTypes[kind].stat;
+export const auraDescription=(kind,level)=>auraEffectDescription(kind,auraBonus(kind,level));
 export const poisonStats=level=>({power:[7,13,21][level-1],duration:[30,35,40][level-1]});
 export const poisonInterval=5;
 export const flameHalfAngle=Math.PI/7;
 export const beamMultiplier=ticks=>1+Math.min(8,Math.floor(ticks/8));
 export const rootDuration=level=>[10,15,20][level-1];
-export const towerReload=tower=>tower.type==='roots'?[45,36,28][tower.level-1]:plans[tower.type].reload;
+export const towerReload=tower=>tower.type==='roots'?plans.roots.reload-3*(tower.level-1):plans[tower.type].reload;
 export const corrosionReduction=level=>[.35,.55,.75][level-1];
 export const corrosionRadius=tower=>plans.corrosion.auraRadius+(tower.level-1)*.4;
 export const glaiveBounceRadius=3;
