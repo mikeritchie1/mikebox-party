@@ -172,9 +172,12 @@ export function waveRules(wave,spawnCount=gates.length){
   const immune=unit?unit.style==='Immune'||final:wave%10===5;
   const style=unit?.style==='Immune'?'Standard':unit?.style??['Standard','Standard','Swarm','Tank','Haste'][wave%5];
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  const perGate=boss?1:({Swarm:5,Tank:2,Haste:3}[style]??4);
-  return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,perGate,
-    count:final?1:perGate*spawnCount,spawnInterval:Math.max(8,10-Math.floor((wave-1)/8))};
+  const [min,max]=style==='Swarm'?[30,40]:style==='Tank'?[4,8]:[16,20];
+  const count=final?1:boss?spawnCount:min+Math.round((max-min)*(spawnCount-1)/(gates.length-1));
+  const spacing=boss?1:Math.sqrt(Math.max(1,count/(spawnCount*4)));
+  const spawnInterval=Math.round(Math.max(8,10-Math.floor((wave-1)/8))*spacing);
+  return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
+    count,spawnInterval};
 }
 // Local adjustments for fast packs that bypass most of the maze.
 const waveModifiers={27:.85,69:.9,85:.9,94:.85};

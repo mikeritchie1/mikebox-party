@@ -37,6 +37,11 @@ function nearest(p,valid){
   return best;
 }
 
+function priorWaveCount(rules,gateCount){
+  if(rules.final)return 1;
+  return gateCount*(rules.boss?1:({Swarm:5,Tank:2,Haste:3}[rules.style]??4));
+}
+
 function capSavedWaves(game){
   if(game.waveCap)return;
   for(const stream of game.waves??[]){
@@ -47,7 +52,7 @@ function capSavedWaves(game){
     const baseline=wave<=30?9+Math.ceil(wave*.82):34+Math.floor((wave-30)*.36);
     const oldCount=(baseline+({Swarm:4,Tank:-2}[rules.style]??0))*gates.length;
     const spawned=Math.max(0,oldCount-stream.remaining);
-    stream.remaining=Math.max(0,Math.min(stream.remaining,rules.count-spawned));
+    stream.remaining=Math.max(0,Math.min(stream.remaining,priorWaveCount(rules,gates.length)-spawned));
     if(!stream.remaining&&game.phase==='battle'&&wave===game.wave&&game.nextWaveTick==null)scheduleWave(game);
   }
   if(game.lineup&&game.wave>=1&&game.wave<=waveCount)game.lineup=waveRules(game.wave);
@@ -514,22 +519,34 @@ export function configureWaveGates(game,slots){
   const previousCount=activeSpawnSlots(game).length;
   game.spawnSlots=slots;
   const spawnCount=activeSpawnSlots(game).length;
-  if(game.lineup&&game.wave>=1&&game.wave<=waveCount)game.lineup=waveRules(game.wave,spawnCount);
   for(const stream of game.waves){
-    const spawned=Math.max(0,waveRules(stream.wave,previousCount).count-stream.remaining);
-    stream.remaining=Math.max(0,Math.min(stream.remaining,waveRules(stream.wave,spawnCount).count-spawned));
+    if(previousCount===spawnCount)continue;
+    const rules=waveRules(stream.wave,spawnCount);
+    const previousTotal=stream.total??priorWaveCount(rules,previousCount);
+    const total=stream.total==null?priorWaveCount(rules,spawnCount):rules.count;
+    const spawned=Math.max(0,previousTotal-stream.remaining);
+    stream.remaining=Math.max(0,Math.min(stream.remaining,total-spawned));
+    if(stream.total!=null)stream.total=spawned+stream.remaining;
     if(!stream.remaining&&game.phase==='battle'&&stream.wave===game.wave&&game.wave%checkpointSize!==0&&
       game.nextWaveTick==null)scheduleWave(game);
+  }
+  if(game.lineup&&game.wave>=1&&game.wave<=waveCount){
+    const current=game.waves.find(stream=>stream.wave===game.wave);
+    const lineup=waveRules(game.wave,spawnCount);
+    if(current)lineup.count=current.total??priorWaveCount(lineup,spawnCount);
+    game.lineup=lineup;
   }
 }
 
 function beginWave(g,wave=g.wave+1){
   g.phase='battle';
   g.wave=wave;
-  g.lineup=waveRules(wave,activeSpawnSlots(g).length);
+  const slots=activeSpawnSlots(g);
+  g.lineup=waveRules(wave,slots.length);
   delete g.nextWaveTick;
-  const stream={id:g.nextId++,wave,remaining:g.lineup.count,spawnIn:0,gate:0};
-  for(const slot of activeSpawnSlots(g))branch(g,stream,slot);
+  const gate=g.lineup.boss?0:(wave-1)%slots.length;
+  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,spawnIn:0,gate};
+  for(const slot of slots)branch(g,stream,slot);
   g.waves.push(stream);
 }
 
@@ -539,12 +556,12 @@ function scheduleWave(g){
 
 function spawn(g,stream){
   const {wave}=stream;
-  const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
+  const slots=activeSpawnSlots(g);
+  const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave,slots.length);
   const tier=Math.floor((wave-1)/10);
   const hp=waveHealth(wave);
   // These late flyers skip switchbacks. Allow one more firing window.
   const pace=({74:.9,85:.94,94:.88})[wave]??1;
-  const slots=activeSpawnSlots(g);
   const count=Math.min(slots.length,stream.remaining);
   stream.gate=(stream.gate??0)%slots.length;
   for(let i=0;i<count;i++){
@@ -559,7 +576,7 @@ function spawn(g,stream){
     stream.gate=(stream.gate+1)%slots.length;
   }
   stream.remaining-=count;
-  stream.spawnIn=spawnInterval-1;
+  stream.spawnIn=stream.total==null?Math.max(8,10-Math.floor((wave-1)/8))-1:spawnInterval-1;
   if(!stream.remaining&&wave===g.wave&&wave%checkpointSize!==0)scheduleWave(g);
 }
 

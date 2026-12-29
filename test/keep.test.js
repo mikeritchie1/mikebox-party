@@ -580,15 +580,21 @@ test('Entanglement scales its target count, and a boss can only be rooted once a
   }
 });
 
-test('wave sizes stay within 40, with fewer enemies on tank and boss waves',()=>{
-  const waves=Array.from({length:waveCount},(_,i)=>waveRules(i+1));
-  assert.ok(waves.every(wave=>wave.count<=40));
-  assert.ok(waves.filter(wave=>wave.style==='Swarm'&&!wave.boss).every(wave=>wave.count===40));
-  assert.ok(waves.filter(wave=>wave.style==='Tank'&&!wave.boss).every(wave=>wave.count===16));
-  assert.equal(waves.at(-1).count,1);
+test('wave sizes stay within their type ranges at every lobby size',()=>{
+  for(let branches=1;branches<=8;branches++){
+    for(let wave=1;wave<=waveCount;wave++){
+      const {count,style,boss,final}=waveRules(wave,branches);
+      if(boss)assert.equal(count,final?1:branches);
+      else{
+        const [min,max]=style==='Swarm'?[30,40]:style==='Tank'?[4,8]:[16,20];
+        assert.ok(count>=min&&count<=max);
+        if(branches===1||branches===8)assert.equal(count,branches===1?min:max);
+      }
+    }
+  }
 });
 
-test('each occupied branch supplies its own wave quota, and resuming redirects the remaining spawns',()=>{
+test('occupied branches share the wave quota, and resuming redirects the remaining spawns',()=>{
   for(const slots of [[6],[0,5],[3,7]]){
     const game=prepare();
     configureWaveGates(game,slots);
@@ -601,16 +607,17 @@ test('each occupied branch supplies its own wave quota, and resuming redirects t
         endpoints.push(gates.findIndex(([x,y])=>Math.hypot(enemy.x-x,enemy.y-y)<.6));
       }
     }
-    assert.equal(game.lineup.count,slots.length*5);
+    assert.equal(endpoints.length,waveRules(2,slots.length).count);
     assert.deepEqual(new Set(endpoints),new Set(slots));
-    for(const slot of slots)assert.equal(endpoints.filter(endpoint=>endpoint===slot).length,5);
+    const counts=slots.map(slot=>endpoints.filter(endpoint=>endpoint===slot).length);
+    assert.ok(Math.max(...counts)-Math.min(...counts)<=1);
   }
   const game=prepare();
   configureWaveGates(game,[0,4]);
   command(game,0,{op:'jumpWave',wave:2});
   step(game);
   configureWaveGates(game,[6]);
-  assert.equal(game.waves[0].remaining,3);
+  assert.equal(game.waves[0].remaining,waveRules(2,1).count-2);
   while(game.waves[0].remaining){
     const nextId=game.nextId;
     step(game);
@@ -618,7 +625,21 @@ test('each occupied branch supplies its own wave quota, and resuming redirects t
       assert.ok(Math.hypot(enemy.x-gates[6][0],enemy.y-gates[6][1])<.6);
     }
   }
-  assert.equal(game.enemies.length,5);
+  assert.equal(Object.values(game.waves[0].results).reduce((sum,row)=>sum+row.spawned,0),waveRules(2,1).count);
+  assert.equal(game.lineup.count,waveRules(2,1).count);
+});
+
+test('an in-progress save keeps its old quota when returning with the same party size',()=>{
+  const game=prepare();
+  configureWaveGates(game,[0]);
+  command(game,0,{op:'wave'});
+  const stream=game.waves[0];
+  delete stream.total;
+  stream.remaining=3;
+  game.lineup.count=4;
+  configureWaveGates(game,[5]);
+  assert.equal(stream.remaining,3);
+  assert.equal(game.lineup.count,4);
 });
 
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{
@@ -675,12 +696,13 @@ test('each altar reserves a centered three by three patch entirely inside its la
 });
 
 test('successive enemies have room to clear the same gate in early and late waves',()=>{
-  for(const [wave,interval] of [[1,10],[93,8]]){
+  for(const wave of [1,97]){
+    const {spawnInterval}=waveRules(wave);
     const game=prepare();
     command(game,0,{op:'jumpWave',wave});
     step(game);
     assert.equal(game.enemies.length,gates.length);
-    ticks(game,interval-1);
+    ticks(game,spawnInterval-1);
     assert.equal(game.enemies.length,gates.length);
     step(game);
     assert.equal(game.enemies.length,gates.length*2);
@@ -1065,7 +1087,7 @@ test('a flying wave spawns flyers at all eight gates with ordinary castle damage
   assert.equal(game.enemies.length,8);
   assert.ok(game.enemies.every(enemy=>enemy.flying&&enemy.attackDamage===1));
   const field=routes([]);
-  assert.deepEqual(game.enemies.map(enemy=>enemy.to),gates.map(([x,y])=>field.waypoint({x,y})));
+  assert.deepEqual(game.enemies.map(enemy=>enemy.to),game.enemies.map(({slot})=>{const [x,y]=gates[slot];return field.waypoint({x,y});}));
 });
 
 test('flyers follow the low lane through bends and pass over a sealed line of towers',()=>{
@@ -1284,9 +1306,10 @@ test('all strategies spend independently and overlapping waves report by spawn b
   ticks(g,1000);
   const wave=g.completed.find(w=>w.wave===1);
   assert.equal(wave.rows.length,8);
+  assert.equal(wave.rows.reduce((sum,row)=>sum+row.spawned,0),20);
   for(const row of wave.rows){
-    assert.equal(row.spawned,4);
-    assert.equal(row.kills+row.leaks,4);
+    assert.ok(row.spawned===2||row.spawned===3);
+    assert.equal(row.kills+row.leaks,row.spawned);
     assert.equal(row.earned,row.kills*killGold(1));
     assert.equal(row.livesLost,row.leaks);
   }
@@ -1318,7 +1341,7 @@ test('a wave report is saved immediately and survives leaving and rejoining',asy
   const game=prepare();
   configureWaveGates(game,[0]);
   command(game,0,{op:'wave'});
-  ticks(game,40);
+  while(game.waves[0].remaining)step(game);
   for(const enemy of game.enemies)enemy.hp=0;
   writeFileSync(file,JSON.stringify({game,members:[member],id,name:'Reports'}));
   const server=createPartyServer({worldDirectory});
@@ -1336,7 +1359,7 @@ test('a wave report is saved immediately and survives leaving and rejoining',asy
   assert.ok(frame.events.some(e=>e.type==='waveComplete'));
   assert.equal(frame.game.completed,undefined);
   const saved=JSON.parse(readFileSync(file,'utf8')).reports;
-  assert.equal(saved[0].rows[0].kills,4);
+  assert.equal(saved[0].rows[0].kills,16);
   assert.equal(saved[0].livesLost,0);
   await socket.emitWithAck('order',{op:'leave'});
   await joinWorld();

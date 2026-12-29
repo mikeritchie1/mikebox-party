@@ -43,7 +43,7 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     expect((await download).suggestedFilename()).toMatch(/^siegefall-.*\.json$/);
     await page.locator('#report form button').click();
     await page.locator('#wave').click();
-    await expect(page.getByRole('button',{name:/Wave 1 · 8 foes/})).toBeVisible();
+    await expect(page.getByRole('button',{name:/Wave 1 · 17 foes/})).toBeVisible();
   }finally{
     await page.goto('about:blank');
     await server.close();
