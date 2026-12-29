@@ -1,13 +1,13 @@
 import {researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,activeSpawnSlots} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
-import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
+import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
 import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
-  trainedCount,trainingCost,trainingTicks} from './rules.js';
+  trainedCount,trainingCost,trainingTicks,workPoint} from './rules.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -919,18 +919,24 @@ window.addEventListener('resize',()=>{
 });
 canvas.onpointerleave=()=>hover=null;
 function unitOrder(event){
-  const selected=world.game.workers?.find(worker=>worker.id===selection.worker&&worker.owner===world.self);
+  const {id,game,self}=world;
+  const selected=game.workers?.find(worker=>worker.id===selection.worker&&worker.owner===self);
   const unit=selected?.id;
   const point=cell(event);
-  const target=!selected&&pickTarget(event,world.game)?.structure;
-  const plot=!selected&&(target&&!target.ready?target:world.game.buildings.find(b=>!b.ready&&covers(b,point.x,point.y)));
-  const resource=(selected||selection.builder===world.self)&&
-    (pickResource(event)??(resourceAt(world.game,point.x,point.y)?point:null));
+  const target=!selected&&(pickTarget(event,game)?.structure??game.buildings.find(b=>covers(b,point.x,point.y)));
+  const resource=!target&&(selected||selection.builder===self)&&
+    (pickResource(event)??(resourceAt(game,point.x,point.y)?point:null));
+  const flash=(tile,size)=>()=>{
+    if(world?.id===id)flashOrderTarget(tile,size);
+  };
   if(selection.type||selection.blink)clear();
   cue('select');
-  if(plot)order('resumeBuild',{x:plot.x,y:plot.y});
-  else if(resource&&!world.game.buildings.some(b=>covers(b,resource.x,resource.y)))order('gather',{...resource,unit});
-  else order('move',{...cell(event,false),unit});
+  if(target){
+    if(target.ready)order('move',workPoint(target),flash(target,2));
+    else order('resumeBuild',{x:target.x,y:target.y},flash(target,2));
+  }else if(resource&&!game.buildings.some(b=>covers(b,resource.x,resource.y))){
+    order('gather',{...resource,unit},selected?undefined:flash(resource,1));
+  }else order('move',{...cell(event,false),unit});
 }
 canvas.onpointerup=e=>{
   if(e.button!==0)return;

@@ -183,6 +183,98 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   expect(errors).toEqual([]);
 });
 
+test('placement colors each cell and builder targets pulse three times without a fill',async({page})=>{
+  await page.setViewportSize({width:1180,height:780});
+  await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
+    window.orders=[];
+    window.io=name=>({
+      connected:true,
+      on:(event,handler)=>{if(name==='/wildkeep'&&event==='world')window.pushWorld=handler;},
+      emit:(event,data,done)=>{if(event==='order')window.orders.push(data);done?.({});}
+    });
+  `}));
+  await page.goto('/keep/');
+  const game=newGame(),tower={x:cx+5,y:cy+3,type:'bolt',level:1,ready:true};
+  game.phase='prepare';
+  game.builders.push({id:0,x:cx-6,y:cy,name:'Builder'});
+  game.buildings.push(tower,{...tower,x:cx-6,ready:false});
+  await page.evaluate(game=>{
+    window.frameTime=performance.now();
+    performance.now=()=>window.frameTime;
+    const hud=document.querySelector('#overlay').getContext('2d');
+    const clear=hud.clearRect.bind(hud),stroke=hud.strokeRect.bind(hud),fill=hud.fillRect.bind(hud);
+    hud.clearRect=(...args)=>{
+      window.outlines=[];
+      window.plotFills=[];
+      clear(...args);
+    };
+    hud.strokeRect=(x,y,width,height)=>{
+      if(['#b5ff62','#ff5c54'].includes(hud.strokeStyle)){
+        window.outlines.push({width,color:hud.strokeStyle,alpha:hud.globalAlpha});
+      }
+      stroke(x,y,width,height);
+    };
+    hud.fillRect=(...args)=>{
+      if(/^rgba\((169, 255, 85|255, 64, 61),/.test(hud.fillStyle))window.plotFills.push(hud.fillStyle);
+      fill(...args);
+    };
+    window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0]});
+  },game);
+  const canvas=await page.locator('#map').boundingBox();
+  const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
+  const angle=Math.PI*.303;
+  const screen=(x,y)=>{
+    const lift=elevation(cx+x,cy+y);
+    return {x:canvas.x+canvas.width/2+x*scale,
+      y:canvas.y+canvas.height/2+(y*Math.sin(angle)-lift*Math.cos(angle))*scale};
+  };
+  const frame=ms=>page.evaluate(async ms=>{
+    window.frameTime+=ms;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return {outlines:window.outlines,fills:window.plotFills};
+  },ms);
+  const click=({x,y})=>page.mouse.click(x,y,{button:'right'});
+  await page.locator('#tools').getByRole('button',{name:/Ballista/}).click();
+  const preview=screen(4,3);
+  await page.mouse.move(preview.x,preview.y);
+  const placement=await frame(0);
+  expect(placement.outlines.map(({color})=>color)).toEqual(['#b5ff62','#ff5c54','#b5ff62','#ff5c54']);
+  expect(placement.fills).toHaveLength(4);
+
+  await click(screen(5,3));
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',x:tower.x+.5,y:tower.y+1.85});
+  for(let pulse=0;pulse<3;pulse++){
+    const visible=await frame(pulse===0?0:36);
+    expect(visible.fills).toEqual([]);
+    expect(visible.outlines).toHaveLength(1);
+    expect(visible.outlines[0]).toMatchObject({color:'#b5ff62',alpha:1});
+    expect(visible.outlines[0].width).toBeCloseTo(2*scale);
+    expect((await frame(135)).outlines[0].alpha).toBeCloseTo(.5);
+    expect((await frame(189)).outlines[0].alpha).toBe(0);
+  }
+  expect((await frame(36)).outlines).toEqual([]);
+
+  await click(screen(-6,3));
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'resumeBuild',x:cx-6,y:cy+3});
+  expect((await frame(0)).outlines[0].width).toBeCloseTo(2*scale);
+  await page.locator('#builder').click();
+  for(const [x,y] of [[-6,-13],[-12,-12]]){
+    const dx=x*scale,dy=y*Math.sin(angle)*scale;
+    await page.evaluate(async({dx,dy})=>{
+      const {pan,resetView}=await import('/keep/map.js');
+      resetView();
+      pan(-dx,-dy);
+    },{dx,dy});
+    await frame(0);
+    const point=screen(x,y);
+    await click({x:point.x-dx,y:point.y-dy});
+    expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'gather',x:cx+x,y:cy+y});
+    const outline=await frame(0);
+    expect(outline.fills).toEqual([]);
+    expect(outline.outlines[0].width).toBeCloseTo(scale);
+  }
+});
+
 test('Siegefall selection shows ability cooldowns and currently received auras',async({page})=>{
   const directory=mkdtempSync(join(tmpdir(),'siegefall-abilities-'));
   const id='dcba'.repeat(4),member='b'.repeat(64);
@@ -365,7 +457,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await expect.poll(async()=>Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
     await close.click();
     await expect(progress).toHaveCount(0);
-    await expect(coins).toContainText('1850');
+    await expect(coins).toContainText('1750');
     await selectSite(sites[3]);
     await cancel.click();
     await expect(coins).toContainText('2000');

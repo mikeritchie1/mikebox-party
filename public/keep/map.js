@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
+import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildableTile,isTower,covers,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced} from './rules.js';
@@ -87,6 +87,7 @@ const smokeShape=new T.IcosahedronGeometry(1,2);
 const effects=[];
 const floatingText=[];
 const impacts=[];
+let orderTarget;
 const impactColors={'bolt-hit':0xffd091,'cannon-hit':0xff7e3a,'frost-hit':0x8ffaff,'glaive-hit':0xffca64,'sniper-hit':0xffecab,
   'poison-hit':0x99f04b};
 const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_,i)=>{
@@ -266,6 +267,10 @@ export function clearBattleEffects(){
   for(const {root} of impacts)scene.remove(root);
   impacts.length=0;
   floatingText.length=0;
+  orderTarget=null;
+}
+export function flashOrderTarget({x,y},size){
+  orderTarget={x,y,size,start:performance.now()};
 }
 function animateEffects(now){
   for(let i=effects.length-1;i>=0;i--){
@@ -544,13 +549,28 @@ function tileOutline(x,y,color){
   hud.strokeStyle=color;
   hud.strokeRect(left,top,scale,scale*sin);
 }
-function plotOutline(site,color,fill){
-  const left=sx(site.x-.5),top=sy(site.y-.5,baseHeight(site));
-  hud.fillStyle=fill;
-  hud.fillRect(left,top,2*scale,2*scale*sin);
+function plotOutline(site,color,fill,size=2){
+  const lift=size===1?elevation(site.x,site.y):baseHeight(site);
+  const left=sx(site.x-.5),top=sy(site.y-.5,lift);
+  if(fill){
+    hud.fillStyle=fill;
+    hud.fillRect(left,top,size*scale,size*scale*sin);
+  }
   hud.lineWidth=2;
   hud.strokeStyle=color;
-  hud.strokeRect(left,top,2*scale,2*scale*sin);
+  hud.strokeRect(left,top,size*scale,size*scale*sin);
+}
+function drawOrderTarget(now){
+  if(!orderTarget)return;
+  const pulse=(now-orderTarget.start)/360;
+  if(pulse>=3){
+    orderTarget=null;
+    return;
+  }
+  hud.save();
+  hud.globalAlpha=Math.max(0,1-(pulse%1)/.75);
+  plotOutline(orderTarget,'#b5ff62',null,orderTarget.size);
+  hud.restore();
 }
 function drawOverview(game){
   mini.drawImage(overview,0,0);
@@ -793,16 +813,25 @@ export function draw(world,selection,pointer,previous,fraction){
       circle(x,y,baseHeight(focus),auraRadius,'#'+color);
     }
     if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),'#6be7c7');
-    const free=buildable(focus,game)&&(focus.type!=='works'||!townHallPlaced(game))&&
-      !game.buildings.some(b=>overlaps(b,focus))&&
-      !(isTower(type)&&(usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(focus,e))));
-    if(selection.structure||free)plotOutline(focus,'#b5ff62','#a9ff5533');
-    else plotOutline(focus,'#ff5c54','#ff403d44');
-    if(selection.type&&(free||selection.spot&&buildable(focus,game))){
-      const preview=object('preview'+type,()=>building(type));
-      positionStructure(preview,focus);
+    if(selection.structure)plotOutline(focus,'#b5ff62','#a9ff5533');
+    else{
+      const tower=isTower(type);
+      const cells=footprint(focus).map(tile=>{
+        const ground=buildableTile(type,tile.x,tile.y,game);
+        const free=ground&&!game.buildings.some(b=>covers(b,tile.x,tile.y))&&
+          !(tower&&game.enemies.some(e=>!e.flying&&withinFoundation(tile,e,undefined,1)));
+        plotOutline(tile,free?'#b5ff62':'#ff5c54',free?'#a9ff5533':'#ff403d44',1);
+        return {ground,free};
+      });
+      const free=cells.every(tile=>tile.free)&&(type!=='works'||!townHallPlaced(game))&&
+        (!tower||usedTowerSlots(game)<towerLimit(game));
+      if(free||selection.spot&&cells.every(tile=>tile.ground)){
+        const preview=object('preview'+type,()=>building(type));
+        positionStructure(preview,focus);
+      }
     }
   }
+  drawOrderTarget(frameTime);
   for(const b of game.buildings){
     if(!nearby(b))continue;
     const siteKey=key(b.x,b.y);

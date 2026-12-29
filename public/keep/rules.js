@@ -99,18 +99,22 @@ export const key=(x,y)=>y*width+x;
 // A building is addressed by its north-west tile. Combat uses its center.
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
+export const workPoint=({x,y})=>({x:x+.5,y:y+1.85<height?y+1.85:y-.85});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
 export const usedTowerSlots=game=>game.buildings.filter(b=>b.botSlot==null&&isTower(b.type)).length;
+export const buildableTile=(type,x,y,game)=>foundationTile(type,x,y)&&(!game||!resourceAt(game,x,y));
 export const buildable=(b,game)=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>
-  foundationTile(b.type,p.x,p.y)&&(!game||!resourceAt(game,p.x,p.y)));
-export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
-  point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
+  buildableTile(b.type,p.x,p.y,game));
+export const withinFoundation=(site,point,margin=.24,size=2)=>point.x>site.x-.5-margin&&point.x<site.x+size-.5+margin&&
+  point.y>site.y-.5-margin&&point.y<site.y+size-.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const structureUpgradePrices={research:[0,700,1100,1700],forge:[0,550,900],works:[0,750,1250]};
+const towerUpgradeMultipliers=[0,2.1,3.35,7.1];
+const structureUpgradeMultipliers=[0,1.25,1.9,2.6];
 export const upgradeCost=b=>structureUpgradePrices[b.type]?.[b.level]??
-  10*Math.round(plans[b.type].cost*[0,1.25,1.9,2.6][b.level]/10);
+  10*Math.round(plans[b.type].cost*(isTower(b.type)?towerUpgradeMultipliers:structureUpgradeMultipliers)[b.level]/10);
 export const constructionWave=type=>({research:5,forge:8,works:8})[type]??0;
 export function upgradeWave(building){
   if(building.type==='research')return [0,15,30,45][building.level]??0;
@@ -195,11 +199,11 @@ export function waveRules(wave,gateCount=1){
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
   const group=Math.floor((wave-1)/5)%3;
   const counts={Swarm:[30,36,40],Tank:[8,10,12]};
-  const perGate=counts[style]?.[group]??[18,20,16][(wave-1)%3];
-  const count=boss?1:perGate*gateCount;
+  const perGate=boss?1:(counts[style]?.[group]??[18,20,16][(wave-1)%3]);
+  const count=perGate*gateCount;
   const spawnInterval=6;
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
-    count,perGate:boss?null:perGate,spawnInterval};
+    count,perGate,spawnInterval};
 }
 // Local adjustments for fast packs that bypass most of the maze.
 const waveModifiers={19:.9,23:.85,24:.85,27:.85,69:.9,85:.9,94:.85,99:.92};

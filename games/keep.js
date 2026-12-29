@@ -2,7 +2,7 @@ import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
 import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
-import {activeSpawnSlots} from '../public/keep/rules.js';
+import {activeSpawnSlots,workPoint} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
@@ -126,7 +126,7 @@ export function expandMap(game){
     if(b.level>maxLevel(b.type)){
       while(b.level>maxLevel(b.type)){
         b.level--;
-        game.gold+=upgradeCost(b);
+        game.gold+=b.level===3&&isTower(b.type)?10*Math.round(plans[b.type].cost*2.6/10):upgradeCost(b);
       }
     }
     placed.push(b);
@@ -260,10 +260,6 @@ let airRoutes;
 function currentRoutes(game){
   if(!routeCache.has(game))routeCache.set(game,routes(game.buildings));
   return routeCache.get(game);
-}
-
-function workPoint(site){
-  return {x:site.x+.5,y:site.y+1.85<height?site.y+1.85:site.y-.85};
 }
 
 function place(g,builder,{type,x,y}){
@@ -562,7 +558,11 @@ export function command(g,id,action,events){
 export function configureWaveGates(game,slots){
   game.spawnSlots=slots;
   for(const stream of game.waves){
-    if(stream.remaining&&stream.perGate!=null)updateSpawnQuota(game,stream);
+    if(stream.perGate==null&&stream.results&&waveRules(stream.wave).boss){
+      stream.perGate=1;
+      updateSpawnQuota(game,stream);
+      if(stream.wave===game.wave&&game.lineup)game.lineup.perGate=1;
+    }else if(stream.remaining&&stream.perGate!=null)updateSpawnQuota(game,stream);
   }
 }
 

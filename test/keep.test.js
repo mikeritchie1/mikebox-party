@@ -270,8 +270,9 @@ test('diagonally touching corners seal a lane, a full one-tile opening works',()
   assert.ok(routes(walls).waypoint({x,y}));
 });
 
-test('a test run locks during battle and Satan is the sole wave 100 boss',()=>{
+test('a test run locks during battle and Satan spawns once per active gate on wave 100',()=>{
   const g=prepare();
+  configureWaveGates(g,[0]);
   const jump=wave=>command(g,0,{op:'jumpWave',wave});
   for(const n of [0,101,2.5,'4'])assert.throws(()=>jump(n));
   jump(30);
@@ -333,6 +334,7 @@ test('chapter bosses grow stronger through the bounded late-game curve',()=>{
   let previousHealth=0;
   for(let wave=10;wave<=waveCount;wave+=10){
     const game=prepare();
+    configureWaveGates(game,[0]);
     command(game,0,{op:'jumpWave',wave});
     step(game);
     const boss=game.enemies[0];
@@ -494,7 +496,7 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
 
 test('specialized auras gain two tiers and Research Center expands their shared radius',()=>{
   const game=prepare();
-  game.gold=20000;
+  game.gold=35000;
   const research={type:'research',ready:true,level:1,x:cx+12,y:cy-7};
   const aura={type:'aura',ready:true,level:1,x:cx+4,y:cy};
   const other={...aura,x:aura.x+2,level:2,aura:'precision'};
@@ -639,12 +641,14 @@ test('wave totals vary by type and every occupied gate follows the same fast cad
         const spawned=before-game.waves[0].remaining;
         if(spawned){spawnTicks.push(game.tick);sizes.push(spawned);}
       }
-      const boss=waveRules(wave).boss;
-      assert.equal(sizes.reduce((sum,size)=>sum+size,0),boss?1:count*slots.length);
-      assert.equal(spawnTicks.length,boss?1:count);
+      assert.equal(game.lineup.perGate,count);
+      assert.equal(game.lineup.count,count*slots.length);
+      assert.deepEqual(sizes,Array(count).fill(slots.length));
+      assert.equal(spawnTicks.length,count);
       assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*6));
       const rows=Object.values(game.waves[0].results);
-      assert.ok(boss||rows.every(row=>row.spawned===count));
+      assert.deepEqual(rows.map(row=>row.slot),slots);
+      assert.ok(rows.every(row=>row.spawned===count));
     }
   }
 });
@@ -696,6 +700,20 @@ test('an in-progress save keeps its old quota when returning with the same party
   configureWaveGates(game,[5]);
   assert.equal(stream.remaining,3);
   assert.equal(game.lineup.count,4);
+});
+
+test('an old boss stream fills the remaining active gates without duplicating its first boss',()=>{
+  const game=prepare();
+  configureWaveGates(game,[0]);
+  command(game,0,{op:'jumpWave',wave:10});
+  step(game);
+  const stream=game.waves[0];
+  stream.perGate=game.lineup.perGate=null;
+  configureWaveGates(game,[0,5]);
+  while(stream.remaining)step(game);
+  assert.equal(stream.perGate,1);
+  assert.equal(game.lineup.count,2);
+  assert.deepEqual(game.enemies.map(enemy=>enemy.slot),[0,5]);
 });
 
 test('advanced tower construction requires a completed Research Center of the correct tier',()=>{
@@ -1128,7 +1146,7 @@ test('v5 worlds retain their progress and receive credit for legacy fourth tower
   assert.equal(game.phase,'prepare');
   assert.equal(game.checkpoint,10);
   assert.equal(tower.level,3);
-  assert.equal(game.gold,startingGold+upgradeCost(tower));
+  assert.equal(game.gold,startingGold+310);
   assert.throws(()=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y}),/fully upgraded/);
   command(game,0,{op:'wave'});
   assert.equal(game.wave,11);
@@ -1474,6 +1492,7 @@ test('all strategies spend independently and completed waves report by spawn bra
 });
 
 test('prices rise by tier and wave health stays rounded',()=>{
+  assert.deepEqual([1,2].map(level=>upgradeCost({type:'bolt',level})),[250,400]);
   for(const [type,plan] of Object.entries(plans)){
     assert.equal(plan.cost%10,0);
     if(!plan.range)continue;
@@ -1526,9 +1545,13 @@ test('canceling and selling bot purchases refunds the branch budget',()=>{
   ticks(g,90);
   const bot=g.builders.at(-1),b=g.buildings[0];
   const pos={x:b.x,y:b.y};
+  const paid=upgradeCost(b);
+  bot.gold=paid;
   command(g,bot.id,{op:'upgrade',...pos});
+  assert.equal(bot.gold,0);
   command(g,0,{op:'cancelUpgrade',id:b.upgrade.id,...pos});
   const before=bot.gold;
+  assert.equal(before,paid);
   command(g,0,{op:'sell',...pos});
   assert.equal(bot.gold,before+plans.bolt.cost/2);
   assert.equal(g.gold,startingGold);
