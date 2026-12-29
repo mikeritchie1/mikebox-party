@@ -5,7 +5,7 @@ import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
-import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
+import {activeSpawnSlots,resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
   trainedCount,trainingCost,trainingTicks} from './rules.js';
 
 const $=id=>document.getElementById(id);
@@ -183,7 +183,7 @@ $('wave').onclick=()=>{
     const cards=document.createElement('div');
     cards.className='wave-cards';
     for(let wave=first;wave<=last;wave++){
-      const rules=waveRules(wave);
+      const rules=waveRules(wave,activeSpawnSlots(world.game).length);
       const button=document.createElement('button');
       const icon=portrait(rules.kind);
       icon.loading='lazy';
@@ -201,6 +201,35 @@ $('wave').onclick=()=>{
   }
   $('waves').showModal();
 };
+$('reports').onclick=()=>order('report',{},data=>{
+  const results=$('results');
+  results.textContent=data.reports.length?'':'Complete a wave to see results here.';
+  for(const wave of data.reports.slice().reverse()){
+    const details=document.createElement('details');
+    details.open=!results.childElementCount;
+    const title=document.createElement('summary');
+    const lost=wave.livesLost;
+    title.textContent='Wave '+wave.wave+' · '+wave.hp+' HP · '+lost+' lives lost'+(wave.partial?' · Interrupted':'');
+    details.append(title);
+    for(const row of wave.rows){
+      const p=document.createElement('p');
+      const lane=row.slot==null?'Legacy':approachNames[row.slot%4]+(row.slot<4?' A':' B');
+      const damage=row.style==='Team'?'':Object.values(row.damage).reduce((sum,n)=>sum+n,0)+' bot damage \u00b7 ';
+      p.textContent=row.style+' ('+lane+') · '+row.kills+'/'+row.spawned+' kills · '+row.leaks+' leaks · '+row.livesLost+
+        ' lives lost · '+damage+'+'+row.earned+' gold · '+row.gold+' left · '+row.advice;
+      details.append(p);
+    }
+    results.append(details);
+  }
+  $('download-report').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    a.download='siegefall-'+data.id+'.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  $('report').showModal();
+});
 $('speed').onclick=()=>order('speed');
 $('start').onclick=()=>order('wave');
 $('god-mode').onclick=()=>order('godMode');
@@ -565,7 +594,7 @@ function tools(){
       const sell=button('',()=>{if(canSell)order('sell',pos);});
       sell.className='refund-card';
       sell.title=b.type==='works'?'The Town Hall cannot be sold.':
-        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(pending?' Cancel the upgrade first.':'');
+        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(b.botSlot!=null?' Bot funds return to the branch.':'')+(pending?' Cancel the upgrade first.':'');
       sell.setAttribute('aria-label',sell.title);
       sell.setAttribute('aria-disabled',!canSell);
       sell.append(portrait('upgrade-sale'));
@@ -751,15 +780,17 @@ socket.on('world',message=>{
   $('home').hidden=true;
   $('game').hidden=false;
   $('name').textContent=world.name;
-  const lane=g.builders.find(unit=>unit.id===world.self)?.lane??world.self%approachNames.length;
-  $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[lane];
+  const builder=g.builders.find(unit=>unit.id===world.self);
+  const lane=builder?.lane??world.self%approachNames.length;
+  const branch=builder?.spawnSlot==null?'':' '+(builder.spawnSlot<approachNames.length?'A':'B');
+  $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[lane]+branch;
   $('coins').textContent=g.infiniteGold?'● ∞':'● '+g.gold;
   $('wood').textContent=(g.wood??0)+' wood';
   $('lives').textContent='♥ '+g.lives+'/'+maxCastleLives(g);
   $('god-mode').setAttribute('aria-pressed',g.godMode===true);
   $('infinite-gold').setAttribute('aria-pressed',g.infiniteGold===true);
   const nextWave=g.phase==='prepare';
-  const wave=nextWave?waveRules(g.wave+1):g.lineup;
+  const wave=nextWave?waveRules(g.wave+1,activeSpawnSlots(g).length):g.lineup;
   const active=g.waves.map(s=>s.wave);
   $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave to test';
   const traits=wave&&(active.length>1?wave.tags[0]+' · '+active.length+' active':wave.tags.join(' / '));

@@ -1,0 +1,36 @@
+import {waveHealth,killGold,waveRules} from '../public/keep/rules.js';
+
+export function branch(g,stream,slot){
+  if(!stream)return;
+  const bot=g.builders.find(b=>b.bot&&b.spawnSlot===slot);
+  return (stream.results??={})[slot]??={
+    slot,style:bot?.name??'Team',damage:{},openingGold:bot?.gold??g.gold,spawned:0,kills:0,leaks:0,livesLost:0,remainingHP:0,earned:0
+  };
+}
+
+export function recordWave(g,stream,partial=false){
+  const {wave,id}=stream;
+  const rows=Object.values(stream.results??{});
+  for(const row of rows){
+    const bot=g.builders.find(b=>b.bot&&b.spawnSlot===row.slot&&b.name===row.style);
+    const towers=g.buildings.filter(b=>bot?b.botSlot===row.slot:b.botSlot==null);
+    row.gold=bot?.gold??g.gold;
+    row.nextCost=bot?.nextCost;
+    row.invested=towers.reduce((total,b)=>total+(b.paid??0)+(b.upgrade?.paid??0),0);
+    row.defense={};
+    for(const b of towers){
+      const key=b.type+(b.ready?b.level:'Pending');
+      row.defense[key]=(row.defense[key]??0)+1;
+    }
+    row.advice=!row.spawned?'No enemies':partial&&row.spawned>row.kills+row.leaks?'Interrupted':
+      !row.leaks?'Clear':bot&&!row.nextCost?'At capacity - review damage and coverage':
+      row.gold>=row.nextCost?'Check construction and coverage':
+      row.remainingHP>row.leaks*waveHealth(wave)*.4?'Large damage gap - compare HP and tower output':
+      'Near miss - compare upgrade prices and income';
+  }
+  const {kind,style,boss,flying,immune}=waveRules(wave);
+  const livesLost=rows.reduce((sum,r)=>sum+r.livesLost,0);
+  const leaks=rows.reduce((sum,r)=>sum+r.leaks,0);
+  (g.completed??=[]).push({wave,id,kind,style,boss,flying,immune,livesLost,leaks,hp:waveHealth(wave),reward:killGold(wave),
+    tick:g.tick,partial,godMode:g.godMode,infiniteGold:g.infiniteGold,rows});
+}

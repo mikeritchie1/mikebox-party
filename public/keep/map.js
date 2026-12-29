@@ -932,7 +932,7 @@ export function draw(world,selection,pointer,previous,fraction){
       if(builder&&!worker&&!online.includes(item.id)&&item.job==null&&!item.gather)continue;
       const kind=builder?'builder':item.kind;
       const model=object((worker?'worker':kind)+item.id,()=>{
-        const unit=character(kind,item.role==='worker'?0x528145:palette[worker?item.owner:item.id],item.flying,item.boss);
+        const unit=character(kind,item.role==='worker'?0x528145:palette[worker?item.owner:item.spawnSlot??item.id],item.flying,item.boss);
         unit.scale.setScalar(item.boss?1.12:builder ? .82 : item.flying ? .85 : .72);
         return item.flying?unit:groundShadow(unit,1.05);
       });

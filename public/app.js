@@ -1877,23 +1877,32 @@ function siegeLobbyOptions(){
       <select id="siege-world"><option value="" ${current?'':'selected'} disabled>Choose a world</option>${worlds.map(world=>
         `<option value="${esc(world.id)}" ${world.id===current?.id?'selected':''} ${world.playing?'disabled':''}>${esc(world.name)} · ${world.wave?'Wave '+world.wave:'New world'}</option>`).join('')}</select>
       <button class="button" data-action="siege-create">Create world</button>`:current?`<strong>${esc(current.name)}</strong>`:'<span>Waiting for the host to choose a world.</span>'}</div>
-    <div class="siege-lane-map" aria-label="Pick a lane on the Siegefall map">
+    ${host()&&state.players.length<8?`<div class="siege-world-select">
+      <label for="siege-style">Strategy</label><select id="siege-style">
+      ${state.siegeStyles.map((name,i)=>state.players.some(p=>p.bot&&p.name===name)?'':`<option value="${i}">${esc(name)}</option>`).join('')}</select>
+      <button class="button" data-action="siege-bot">+ Add bot</button></div>`:''}
+    <p class="siege-spawn-hint">Enemies spawn only from occupied branches.</p>
+    <div class="siege-lane-map" aria-label="Pick a branch on the Siegefall map">
       <canvas class="siege-preview" aria-label="Map preview"></canvas>
       ${['West','East','North','South'].map((lane,index)=>{
-        const players=state.players.filter(player=>player.slot%4===index);
-        const selected=players.some(player=>player.id===state.selfId);
-        return `<button class="siege-lane siege-lane-${lane.toLowerCase()}" data-action="siege-lane" data-lane="${index}"
-          aria-label="${lane} lane, ${players.length} of 2 players" aria-pressed="${selected}" ${players.length===2&&!selected?'disabled':''}>
-          <strong>${lane}</strong><span class="siege-lane-avatars">${players.map(player=>`<span class="avatar avatar-${player.slot}" title="${esc(player.name)}">${avatarContent(player.avatar,player.avatarImage)}</span>`).join('')}
-          ${'<span class="siege-open-lane-seat" aria-hidden="true"></span>'.repeat(2-players.length)}</span></button>`;
+        return `<div class="siege-lane siege-lane-${lane.toLowerCase()}" role="group" aria-label="${lane} lane">
+          <strong>${lane}</strong><div class="siege-branches">${['A','B'].map((label,branch)=>{
+            const player=state.players.find(p=>p.slot===index+branch*4);
+            const selected=player?.id===state.selfId;
+            return `<button class="siege-branch" data-action="siege-lane" data-lane="${index}" data-branch="${branch}"
+              aria-label="${lane} lane, branch ${label}${player?', '+esc(player.name):''}"
+              aria-pressed="${selected}" ${player&&!selected?'disabled':''}>
+              <span>${label}</span>${player?`<span class="avatar avatar-${player.slot}" title="${esc(player.name)}">${avatarContent(player.avatar,player.avatarImage)}</span>`:
+                '<span class="siege-open-lane-seat" aria-hidden="true"></span>'}</button>`;
+          }).join('')}</div></div>`;
       }).join('')}
     </div>
   </div>`;
 }
 let siegeTerrain;
 async function drawSiegePreview(canvas){
-  const sites=state.siegeSites;
-  const base=await (siegeTerrain??=import('/keep/rules.js').then(({width,height,terrain})=>{
+  const {siegeSites:sites,players}=state;
+  const {map:base,gates}=await (siegeTerrain??=import('/keep/rules.js').then(({width,height,terrain,gates})=>{
     const map=document.createElement('canvas');
     map.width=width;
     map.height=height;
@@ -1903,7 +1912,7 @@ async function drawSiegePreview(canvas){
       brush.fillStyle=colors[terrain(x,y)];
       brush.fillRect(x,y,1,1);
     }
-    return map;
+    return {map,gates};
   }));
   if(!canvas?.isConnected)return;
   canvas.width=base.width;
@@ -1912,6 +1921,18 @@ async function drawSiegePreview(canvas){
   brush.drawImage(base,0,0);
   brush.fillStyle='#ffeb9a';
   for(const site of sites??[])brush.fillRect(site.x-.5,site.y-.5,2,2);
+  brush.textAlign='center';
+  brush.textBaseline='middle';
+  brush.font='bold 6px system-ui';
+  gates.forEach(([x,y],slot)=>{
+    const active=players.some(player=>player.slot===slot);
+    const labelX=Math.min(canvas.width-6,Math.max(6,x));
+    const labelY=Math.min(canvas.height-6,Math.max(6,y));
+    brush.fillStyle=active?'#f9e0a0':'#283b33';
+    brush.fillRect(labelX-4,labelY-4,8,8);
+    brush.fillStyle=active?'#262619':'#dacdb4';
+    brush.fillText(slot<4?'A':'B',labelX,labelY);
+  });
 }
 const gameScreens={
   siegefall:{lobbyOptions:siegeLobbyOptions,rules:()=>openModal('<h2 id="modal-title">How to play Siegefall</h2><p>Pick a lane, ready up, and defend the castle against 100 waves. Build on the dirt paths and gather resources from the high ground.</p>')},
@@ -2316,8 +2337,9 @@ document.addEventListener('click', async event => {
     if (action === 'follow-player') {const result=await request('follow-player',{id:button.dataset.id});modal.close();busy=false;await joinListed(result.code,result.spectator);return;}
     if (action === 'send-invite') {await request('invite-player',{id:button.dataset.id});modal.close();toast('Invitation sent.');}
     if (action === 'accept-invitation') {const invite=pendingInvitation;if(!invite)return;pendingInvitation=null;renderInvitation();modal.close();busy=false;if(invite.worldId&&['siegefall','wildkeep'].includes(invite.gameId)){enterSiegeWorld(invite.worldId);return;}await joinListed(invite.code,false);return;}
+    if(action==='siege-bot')await request('add-bot',{style:Number(document.getElementById('siege-style').value)});
     if(action==='siege-worlds')await manageSiegeWorlds();
-    if(action==='siege-lane')await request('siege-lane',{lane:Number(button.dataset.lane)});
+    if(action==='siege-lane')await request('siege-lane',{lane:Number(button.dataset.lane),branch:Number(button.dataset.branch)});
     if(action==='siege-confirm-delete')openModal(`<h2 id="modal-title">Delete ${esc(button.dataset.name)}?</h2><p>This permanently removes the saved world.</p><button class="button confirm-leave" data-action="siege-delete" data-id="${esc(button.dataset.id)}">Delete world</button>`);
     if(action==='siege-delete'){await request('siege-delete-world',{id:button.dataset.id});await manageSiegeWorlds();}
     if (action === 'return-lobby') {await request('back-to-lobby');modal.close();}

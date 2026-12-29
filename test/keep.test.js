@@ -1,12 +1,14 @@
+import {styles,seatBots} from '../games/keep-bots.js';
+import {killGold,waveHealth} from '../public/keep/rules.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {io} from 'socket.io-client';
 import {createPartyServer} from '../server.js';
-import {newGame,command,advanceFrame,step,expandMap} from '../games/keep.js';
+import {newGame,command,advanceFrame,step,expandMap,configureWaveGates} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
@@ -180,7 +182,7 @@ test('build orders reserve full sites and join the queue without Shift',()=>{
   assert.throws(()=>build(cx+11,cy),/Stone/);
   build(cx+6,cy,false);
   command(g,0,{op:'build',type:'bolt',x:cx+8,y:cy});
-  assert.equal(g.gold,startingGold-3*55);
+  assert.equal(g.gold,startingGold-3*60);
   assert.deepEqual(g.builders[0].queue,[key(cx+6,cy),key(cx+8,cy)]);
   ticks(g,9);
   assert.equal(g.buildings[0].startedAt,g.tick);
@@ -586,6 +588,39 @@ test('wave sizes stay within 40, with fewer enemies on tank and boss waves',()=>
   assert.equal(waves.at(-1).count,1);
 });
 
+test('each occupied branch supplies its own wave quota, and resuming redirects the remaining spawns',()=>{
+  for(const slots of [[6],[0,5],[3,7]]){
+    const game=prepare();
+    configureWaveGates(game,slots);
+    command(game,0,{op:'jumpWave',wave:2});
+    const endpoints=[];
+    while(game.waves[0].remaining){
+      const nextId=game.nextId;
+      step(game);
+      for(const enemy of game.enemies.filter(e=>e.id>=nextId)){
+        endpoints.push(gates.findIndex(([x,y])=>Math.hypot(enemy.x-x,enemy.y-y)<.6));
+      }
+    }
+    assert.equal(game.lineup.count,slots.length*5);
+    assert.deepEqual(new Set(endpoints),new Set(slots));
+    for(const slot of slots)assert.equal(endpoints.filter(endpoint=>endpoint===slot).length,5);
+  }
+  const game=prepare();
+  configureWaveGates(game,[0,4]);
+  command(game,0,{op:'jumpWave',wave:2});
+  step(game);
+  configureWaveGates(game,[6]);
+  assert.equal(game.waves[0].remaining,3);
+  while(game.waves[0].remaining){
+    const nextId=game.nextId;
+    step(game);
+    for(const enemy of game.enemies.filter(e=>e.id>=nextId)){
+      assert.ok(Math.hypot(enemy.x-gates[6][0],enemy.y-gates[6][1])<.6);
+    }
+  }
+  assert.equal(game.enemies.length,5);
+});
+
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{
   const g=prepare();
   const [x,y]=gates[0];
@@ -604,7 +639,7 @@ test('Siegefall builders complete upgrades, towers fire and projectiles kill ene
   step(g);
   assert.ok(g.shots.length);
   ticks(g,25);
-  assert.ok(g.gold>startingGold-55-39);
+  assert.ok(g.gold>startingGold-60-70);
   assert.ok(Number.isFinite(g.buildings[0].angle));
 });
 
@@ -726,13 +761,13 @@ test('infinite gold makes purchases free and selling returns only paid gold',()=
   ticks(game,100);
   command(game,0,{op:'upgrade',...free});
   command(game,0,{op:'upgradeCastle'});
-  assert.equal(game.gold,startingGold-55);
+  assert.equal(game.gold,startingGold-60);
   command(game,0,{op:'infiniteGold'});
   ticks(game,upgradeTicks);
   command(game,0,{op:'sell',...free},events);
   command(game,0,{op:'sell',...ordinary},events);
-  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:27}]);
-  assert.equal(game.gold,startingGold-55+27);
+  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:30}]);
+  assert.equal(game.gold,startingGold-60+30);
 });
 
 test('the Town Hall raises the shared tower limit and builder speed',()=>{
@@ -774,7 +809,7 @@ test('the Town Hall raises the shared tower limit and builder speed',()=>{
   command(game,0,{op:'move',x:before.x-5,y:before.y});
   step(game);
   assert.ok(Math.abs(Math.hypot(builder.x-before.x,builder.y-before.y)-builderSpeed(game))<1e-8);
-  assert.equal(game.gold,startingGold-120-expansion-55-firstCost-secondCost);
+  assert.equal(game.gold,startingGold-120-expansion-60-firstCost-secondCost);
   assert.throws(()=>research('builderSpeed'),/already complete/);
 });
 
@@ -798,7 +833,7 @@ test('a saved upgrade can be canceled for its exact payment and only once',()=>{
   assert.throws(()=>command(game,0,cancel),/no longer in progress/);
   ticks(game,upgradeTicks);
   assert.equal(game.buildings[0].level,2);
-  assert.equal(game.buildings[0].paid,55+39);
+  assert.equal(game.buildings[0].paid,60+70);
 });
 
 test('Bank research increases the shared resale refund through level five',()=>{
@@ -1076,7 +1111,7 @@ test('Siegefall damage respects armor, magic resistance, penetration and status 
   step(game);
   const [enemy]=game.enemies;
   assert.ok(enemy.immune);
-  Object.assign(enemy,{armor:50,magicResistance:40});
+  Object.assign(enemy,{hp:100,max:100,armor:50,magicResistance:40});
   const shot={x:enemy.x,y:enemy.y,target:enemy.id,power:20,penetration:10};
   game.shots.push({...shot,type:'bolt',damageType:'Physical'},{...shot,type:'frost',damageType:'Magic'});
   step(game);
@@ -1136,8 +1171,9 @@ test('the shared Siegefall lobby enrolls players, enforces lane capacity and lau
   await guest.emitWithAck('join-room',{code,name:'Guest'});
   await third.emitWithAck('join-room',{code,name:'Third'});
   assert.equal((await guest.emitWithAck('siege-worlds',{})).worlds.some(world=>world.id===id),true);
-  assert.ok((await host.emitWithAck('siege-lane',{lane:3})).ok);
-  assert.ok((await guest.emitWithAck('siege-lane',{lane:3})).ok);
+  assert.ok((await host.emitWithAck('siege-lane',{lane:3,branch:1})).ok);
+  assert.match((await guest.emitWithAck('siege-lane',{lane:3,branch:1})).error,/already has a player/);
+  assert.ok((await guest.emitWithAck('siege-lane',{lane:3,branch:0})).ok);
   assert.match((await third.emitWithAck('siege-lane',{lane:3})).error,/two players/);
   assert.match((await host.emitWithAck('start-game',{})).error,/ready/);
   const field=connect('a',true);
@@ -1148,8 +1184,9 @@ test('the shared Siegefall lobby enrolls players, enforces lane capacity and lau
   assert.equal((await field.emitWithAck('order',{op:'join',id,player:'Host'})).id,id);
   const [launched]=await snapshot;
   assert.equal(launched.game.phase,'prepare');
+  assert.deepEqual(launched.game.spawnSlots,[2,3,7]);
   assert.equal((await fetch(url+'/api/rooms').then(response=>response.json())).find(room=>room.code===code).status,'playing');
-  for(const [index,slot] of [[0,3],[1,7]]){
+  for(const [index,slot] of [[0,7],[1,3]]){
     const {x,y,lane}=launched.game.builders[index];
     assert.equal(lane,3);
     assert.deepEqual({x,y},builderStart(slot));
@@ -1160,12 +1197,18 @@ test('the shared Siegefall lobby enrolls players, enforces lane capacity and lau
   assert.match((await returning.emitWithAck('order',{op:'join',id,player:'Guest'})).error,/lobby/);
   const resumedRoom=await guest.emitWithAck('create-room',{game:'siegefall',name:'Guest'});
   assert.ok(resumedRoom.code);
+  for(let style=0;style<7;style++)assert.ok((await guest.emitWithAck('add-bot',{style})).ok);
+  assert.match((await guest.emitWithAck('add-bot',{})).error,/already has/);
   assert.ok((await guest.emitWithAck('siege-select-world',{id})).ok);
   await guest.emitWithAck('set-ready',{ready:true});
   assert.ok((await guest.emitWithAck('start-game',{})).ok);
   const restored=once(returning,'world');
   assert.equal((await returning.emitWithAck('order',{op:'join',id,player:'Guest'})).id,id);
-  assert.equal((await restored)[0].game.speed,2);
+  const [resumed]=await restored;
+  assert.equal(resumed.game.speed,2);
+  assert.deepEqual(resumed.game.spawnSlots,[0,1,2,3,4,5,6,7]);
+  assert.equal(resumed.game.builders.filter(b=>b.bot).length,7);
+  assert.deepEqual((await returning.emitWithAck('order',{op:'report',world:id})).reports,[]);
 });
 
 test('Siegefall pairs eight builders by approach and restores their frozen world after a restart',async t=>{
@@ -1223,4 +1266,95 @@ test('Siegefall pairs eight builders by approach and restores their frozen world
   const [restored]=await resumed;
   assert.deepEqual(restored.game,snapshot.game);
   assert.equal(restored.self,1);
+});
+
+test('all strategies spend independently and overlapping waves report by spawn branch',()=>{
+  const g=prepare();
+  const players=styles.map(({name},style)=>({bot:true,slot:style+1,style,name}));
+  seatBots(g,players);
+  configureWaveGates(g,[0,1,2,3,4,5,6,7]);
+  ticks(g,350);
+  assert.equal(g.gold,startingGold);
+  assert.equal(usedTowerSlots(g),0);
+  for(const bot of g.builders.filter(b=>b.bot)){
+    assert.ok(bot.gold>=0&&bot.gold<startingGold);
+    assert.ok(g.buildings.some(b=>b.botSlot===bot.spawnSlot&&b.ready));
+  }
+  command(g,0,{op:'wave'});
+  ticks(g,1000);
+  const wave=g.completed.find(w=>w.wave===1);
+  assert.equal(wave.rows.length,8);
+  for(const row of wave.rows){
+    assert.equal(row.spawned,4);
+    assert.equal(row.kills+row.leaks,4);
+    assert.equal(row.earned,row.kills*killGold(1));
+    assert.equal(row.livesLost,row.leaks);
+  }
+  assert.ok(wave.rows.some(r=>Object.keys(r.damage).length));
+  assert.ok(g.wave>1);
+  const funds=g.builders.filter(b=>b.bot).map(b=>b.gold);
+  seatBots(g,[]);
+  seatBots(g,players);
+  assert.deepEqual(g.builders.filter(b=>b.bot).map(b=>b.gold),funds);
+});
+
+test('prices rise by tier and wave health stays rounded',()=>{
+  for(const [type,plan] of Object.entries(plans)){
+    assert.equal(plan.cost%10,0);
+    if(!plan.range)continue;
+    const tiers=[1,2].map(level=>upgradeCost({type,level}));
+    assert.ok(plan.cost<tiers[0]&&tiers[0]<tiers[1]);
+    assert.ok(tiers.every(price=>price%10===0));
+  }
+  for(let wave=1;wave<=waveCount;wave++){
+    assert.equal(waveHealth(wave)%10,0);
+    if(wave>1)assert.ok(killGold(wave)>=killGold(wave-1));
+  }
+});
+
+test('a wave report is saved immediately and survives leaving and rejoining',async t=>{
+  const worldDirectory=mkdtempSync(join(tmpdir(),'siege-report-'));
+  const member='a'.repeat(64),id='1234567890abcdef',file=join(worldDirectory,id+'.json');
+  const game=prepare();
+  configureWaveGates(game,[0]);
+  command(game,0,{op:'wave'});
+  ticks(game,40);
+  for(const enemy of game.enemies)enemy.hp=0;
+  writeFileSync(file,JSON.stringify({game,members:[member],id,name:'Reports'}));
+  const server=createPartyServer({worldDirectory});
+  server.http.listen(0,'127.0.0.1');
+  await once(server.http,'listening');
+  const socket=io('http://127.0.0.1:'+server.http.address().port+'/wildkeep',{auth:{member},ackTimeout:2000});
+  t.after(async()=>{
+    socket.close();
+    await server.close();
+    rmSync(worldDirectory,{recursive:true,force:true});
+  });
+  const joinWorld=()=>socket.emitWithAck('order',{op:'join',id,player:'Host'});
+  assert.equal((await joinWorld()).id,id);
+  const [frame]=await once(socket,'world');
+  assert.ok(frame.events.some(e=>e.type==='waveComplete'));
+  assert.equal(frame.game.completed,undefined);
+  const saved=JSON.parse(readFileSync(file,'utf8')).reports;
+  assert.equal(saved[0].rows[0].kills,4);
+  assert.equal(saved[0].livesLost,0);
+  await socket.emitWithAck('order',{op:'leave'});
+  await joinWorld();
+  const report=await socket.emitWithAck('order',{op:'report',world:id});
+  assert.deepEqual(report.reports,saved);
+  assert.equal(report.members,undefined);
+});
+
+test('canceling and selling bot purchases refunds the branch budget',()=>{
+  const g=prepare();
+  seatBots(g,[{bot:true,style:6,name:'Architect',slot:1}]);
+  ticks(g,60);
+  const bot=g.builders.at(-1),b=g.buildings[0];
+  const pos={x:b.x,y:b.y};
+  command(g,bot.id,{op:'upgrade',...pos});
+  command(g,0,{op:'cancelUpgrade',id:b.upgrade.id,...pos});
+  const before=bot.gold;
+  command(g,0,{op:'sell',...pos});
+  assert.equal(bot.gold,before+30);
+  assert.equal(g.gold,startingGold);
 });

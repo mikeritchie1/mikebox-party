@@ -40,28 +40,30 @@ const forkOffset=-24;
 export const gates=[32,-32].flatMap(branch=>approaches.map(approach=>
   approachPoint(approach,approachEnd(approach)-2,forkOffset+branch)
 ));
+const allSpawnSlots=gates.map((_,slot)=>slot);
+export const activeSpawnSlots=game=>game.spawnSlots?.length?game.spawnSlots:allSpawnSlots;
 export function builderStart(id){
   const [x,y]=approachPoint(approaches[id%approaches.length],7,id<approaches.length?-2:2);
   return {x,y};
 }
 export const plans={
-  bolt:{name:'Ballista',cost:55,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
-  cannon:{name:'Cannon',cost:90,range:4,power:26,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
-  frost:{name:'Frostspire',cost:75,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
-  glaive:{name:'Glaive tower',cost:95,range:4.3,power:13,reload:13,damageType:'Physical',penetration:10,critChance:10,
+  bolt:{name:'Ballista',cost:60,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
+  cannon:{name:'Cannon',cost:90,range:4,power:32,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
+  frost:{name:'Frostspire',cost:80,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
+  glaive:{name:'Glaive tower',cost:100,range:4.3,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
   sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
   aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
-  poison:{name:'Poison tower',cost:105,range:5.2,power:3,reload:12,damageType:'Magic',penetration:8,
+  poison:{name:'Poison tower',cost:110,range:5.2,power:3,reload:12,damageType:'Magic',penetration:8,
     info:'Low-impact darts apply a stronger poison that deals damage over time.'},
-  flame:{name:'Flamethrower tower',cost:115,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
+  flame:{name:'Flamethrower tower',cost:120,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
     info:'Scorches all enemies in a continuous cone of fire.'},
-  beam:{name:'Beam tower',cost:145,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
+  beam:{name:'Beam tower',cost:150,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
     info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
-  roots:{name:'Entanglement tower',cost:115,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
+  roots:{name:'Entanglement tower',cost:120,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
     info:'Roots one ground enemy per level. Each boss can be rooted once.'},
-  corrosion:{name:'Corrosion tower',cost:125,auraRadius:5.8,
+  corrosion:{name:'Corrosion tower',cost:130,auraRadius:5.8,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
   mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'},
@@ -81,7 +83,7 @@ export const auraEffectDescription=(kind,bonus)=>kind==='precision'?
   '+'+bonus+' percentage points critical hit chance':
   '+'+Math.round(bonus*100)+'% '+auraTypes[kind].stat;
 export const auraDescription=(kind,level)=>auraEffectDescription(kind,auraBonus(kind,level));
-export const poisonStats=level=>({power:[7,13,21][level-1],duration:[30,35,40][level-1]});
+export const poisonStats=level=>({power:[7,15,29][level-1],duration:[30,35,40][level-1]});
 export const poisonInterval=5;
 export const flameHalfAngle=Math.PI/7;
 export const beamMultiplier=ticks=>1+Math.min(8,Math.floor(ticks/8));
@@ -98,14 +100,14 @@ export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
-export const usedTowerSlots=game=>game.buildings.filter(b=>isTower(b.type)).length;
+export const usedTowerSlots=game=>game.buildings.filter(b=>b.botSlot==null&&isTower(b.type)).length;
 export const buildable=(b,game)=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>
   foundationTile(b.type,p.x,p.y)&&(!game||!resourceAt(game,p.x,p.y)));
 export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&&point.x<site.x+1.5+margin&&
   point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export const upgradeCost=b=>Math.ceil(plans[b.type].cost*.7*b.level);
+export const upgradeCost=b=>10*Math.round(plans[b.type].cost*[0,1.2,1.8,2.6][b.level]/10);
 export const maxLevel=type=>['aura','mine','forge'].includes(type)?4:isTower(type)?3:1;
 export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
@@ -129,12 +131,12 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
     forgeBonus+=.15*building.level;
     extraCrit+=5*Math.max(0,building.level-1);
   }
-  const damageBoost=forgeBonus*(1+.75*(tower.level-1))*(1+effects.damage);
+  const damageBoost=forgeBonus*[0,1,2.2,4.2][tower.level]*(1+effects.damage);
   return {
     damageType:plan.damageType, damage:Math.round(plan.power*damageBoost),
     poisonDamage:tower.type==='poison'?Math.round(poisonStats(tower.level).power*forgeBonus*(1+effects.damage)):undefined,
     range:range(tower), attacksPerSecond:ticksPerSecond*fireRate(effects)/towerReload(tower),
-    armorPenetration:physical?plan.penetration:0, magicPenetration:physical?0:plan.penetration,
+    armorPenetration:physical?plan.penetration+5*(tower.level-1):0, magicPenetration:physical?0:plan.penetration,
     critChance:Math.min(100,(tower.critChance??plan.critChance??0)+extraCrit+effects.precision),
     critMultiplier:tower.critMultiplier??plan.critMultiplier??1.5
   };
@@ -161,7 +163,7 @@ export const upgradeTicks=5*ticksPerSecond;
 export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/upgradeTicks));
 export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind===kind)?.upgrade;
 export const unitNames=Object.fromEntries(roster);
-export function waveRules(wave){
+export function waveRules(wave,spawnCount=gates.length){
   const [kind,name]=roster[wave-1];
   const unit=campaignEnemies[kind];
   const theme=themes[Math.floor((wave-1)/10)];
@@ -172,8 +174,17 @@ export function waveRules(wave){
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
   const perGate=boss?1:({Swarm:5,Tank:2,Haste:3}[style]??4);
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,perGate,
-    count:final?1:perGate*gates.length,spawnInterval:Math.max(8,10-Math.floor((wave-1)/8))};
+    count:final?1:perGate*spawnCount,spawnInterval:Math.max(8,10-Math.floor((wave-1)/8))};
 }
+// Local adjustments for fast packs that bypass most of the maze.
+const waveModifiers={27:.85,69:.9,85:.9,94:.85};
+export function waveHealth(wave){
+  const {style,boss,final,flying,immune}=waveRules(wave);
+  const base=10+wave*2+wave**2*.12;
+  const factor=final?4:boss?3.5:({Swarm:.75,Tank:1.9,Haste:1.05}[style]??1);
+  return 10*Math.round(base*(waveModifiers[wave]??1)*factor*(flying ? (style==='Haste' ? .64 : .8) : 1)*(immune ? .9 : 1)/10);
+}
+export const killGold=wave=>wave===1?5:10+5*Math.floor((wave-1)/10);
 export function enemyStats(enemy){
   return {
     attackDamage:enemy.attackDamage??1,

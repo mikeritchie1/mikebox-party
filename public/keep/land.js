@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {footprint,width,height,cx,cy,terrain,elevation,gates,naturalResource} from './rules.js';
+import {footprint,width,height,cx,cy,terrain,elevation,gates,naturalResource,activeSpawnSlots} from './rules.js';
 import {terrainMaterial} from './surfaces.js';
 import {group,box,gem,drum,cone,tile,chunk,branch,crown,surfaceOf,fadedMaterial} from './models.js';
 
@@ -245,7 +245,8 @@ export function landscape(scene){
       for(const tile of cleared)if(!occupied.has(tile)&&!faded.has(tile))toggle(tile,false);
       cleared=occupied;
       const open=game.waves.some(stream=>stream.remaining>0);
-      portals.forEach(ring=>ring.material.emissive.setHex(open?0xff3311:0x160916));
+      const slots=activeSpawnSlots(game);
+      portals.forEach((ring,index)=>ring.material.emissive.setHex(open&&slots.includes(index)?0xff3311:0x160916));
     },
     resourceTarget(ray,point){
       let closest,minimum=Infinity;

@@ -1,7 +1,8 @@
+import {seatBots} from './keep-bots.js';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { newGame, command, advanceFrame, expandMap } from './keep.js';
+import { newGame, command, advanceFrame, expandMap, configureWaveGates } from './keep.js';
 import { blinkRemaining, builderStart, maxBuilders } from '../public/keep/rules.js';
 
 export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves',onActivity=()=>{}){
@@ -53,7 +54,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
     }
   }
   function publish(session,sounds=[],events=[]){
-    const online=[...new Set(session.clients.values())];
+    const online=[...new Set(session.clients.values()),...session.world.game.builders.filter(b=>b.bot).map(b=>b.id)];
     for(const [client,self] of session.clients){
       client.emit('world',{sounds,events,game:session.world.game,name:session.world.name,id:session.world.id,
         managed:session.world.managed===true,online,self});
@@ -90,19 +91,23 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
     if(isPlaying(id))throw new Error('That world already has a game in progress.');
     const world=JSON.parse(readFileSync(path(id),'utf8'));
     expandMap(world.game);
-    const newcomers=players.filter(player=>!world.members.includes(player.member));
+    const humans=players.filter(p=>!p.bot);
+    const newcomers=humans.filter(player=>!world.members.includes(player.member));
     if(world.members.length+newcomers.length>maxBuilders)throw new Error('That world can have at most eight members.');
     for(const player of newcomers){
       const id=world.members.push(player.member)-1;
       world.game.builders.push({id,name:player.name,...builderStart(player.slot),pendingSpawn:true});
     }
     if(roomCode){
-      for(const player of players){
+      for(const player of humans){
         const builder=world.game.builders.find(b=>b.id===world.members.indexOf(player.member));
         builder.lane=player.slot%4;
+        builder.spawnSlot=player.slot;
         if(builder.pendingSpawn||world.game.phase==='lobby')Object.assign(builder,builderStart(player.slot));
         delete builder.pendingSpawn;
       }
+      seatBots(world.game,players);
+      configureWaveGates(world.game,players.map(player=>player.slot));
       world.managed=true;
       world.lobbyCode=roomCode;
       if(world.game.phase==='lobby')command(world.game,world.members.indexOf(hostMember),{op:'start'});
@@ -180,12 +185,17 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           if(!session.timer)session.timer=setInterval(()=>{
             const game=world.game;
             if(['lobby','lost','won'].includes(game.phase))return;
-            if(game.phase==='prepare'&&!game.upgrade&&!game.buildings.some(b=>b.upgrade||b.training?.length)&&
+            if(game.phase==='prepare'&&!game.builders.some(b=>b.bot&&!b.waiting)&&!game.upgrade&&!game.buildings.some(b=>b.upgrade||b.training?.length)&&
               ![...game.builders,...game.workers??[]].some(unit=>unit.to||unit.gather||unit.job!=null||blinkRemaining(unit,game)))return;
             const previousTick=game.tick;
             const events=[];
             const sounds=advanceFrame(game,events);
-            if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase)||
+            const completed=game.completed?.length;
+            if(completed){
+              (world.reports??=[]).push(...game.completed);
+              delete game.completed;
+            }
+            if(completed||Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase)||
               events.some(event=>['checkpoint','upgradeComplete','buildComplete','trained','treeFall','delivery'].includes(event.type)))save(session);
             publish(session,sounds,events);
           },100).unref();
@@ -193,6 +203,10 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
         }
         const session=socket.data.session;
         if(!session||session.world.id!==data.world)throw new Error('Rejoin the world.');
+        if(data.op==='report'){
+          const {id,name,reports=[]}=session.world;
+          return reply({id,name,reports});
+        }
         if(data.op==='invite'){
           const target=[...io.sockets.sockets.values()].find(peer=>
             peer.connected&&peer.presenceProfile&&peer.presenceId===data.id);

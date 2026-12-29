@@ -24,7 +24,10 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await page.getByLabel('World',{exact:true}).selectOption({label:'Browser Keep · New world'});
     await expect(page.locator('.siege-preview')).toBeVisible();
     await expect.poll(()=>page.locator('.siege-preview').evaluate(canvas=>canvas.width)).toBe(211);
-    const north=page.getByRole('button',{name:/North lane/});
+    await page.getByLabel('Strategy').selectOption({label:'Architect'});
+    await page.getByRole('button',{name:'+ Add bot'}).click();
+    await expect(page.getByRole('button',{name:'Remove Architect'})).toBeVisible();
+    const north=page.getByRole('button',{name:/North lane, branch B/});
     await north.click();
     await expect(north).toHaveAttribute('aria-pressed','true');
     await expect(north.locator('.avatar')).toHaveCount(1);
@@ -32,8 +35,15 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(start).toBeEnabled();
     await start.click();
     await expect(page).toHaveURL(/\/siegefall\/\?world=/);
-    await expect(page.locator('#team')).toContainText('North');
+    await expect(page.locator('#team')).toContainText('North B');
     await expect(page.locator('#name')).toHaveText('Browser Keep');
+    await page.getByRole('button',{name:'Reports'}).click();
+    const download=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download JSON'}).click();
+    expect((await download).suggestedFilename()).toMatch(/^siegefall-.*\.json$/);
+    await page.locator('#report form button').click();
+    await page.locator('#wave').click();
+    await expect(page.getByRole('button',{name:/Wave 1 · 8 foes/})).toBeVisible();
   }finally{
     await page.goto('about:blank');
     await server.close();
@@ -322,13 +332,13 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     const close=palette.getByRole('button',{name:'Close'});
     const progress=palette.getByRole('progressbar');
     await expect(cancel).toBeDisabled();
-    await expect(palette.getByRole('button',{name:/Sell for 27 gold \(50%/})).toBeVisible();
+    await expect(palette.getByRole('button',{name:/Sell for 30 gold \(50%/})).toBeVisible();
     await palette.getByRole('button',{name:/Level 2/}).click();
     await expect(progress).toBeVisible();
     await expect.poll(async()=>Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
     await close.click();
     await expect(progress).toHaveCount(0);
-    await expect(coins).toContainText('1961');
+    await expect(coins).toContainText('1930');
     await selectSite(sites[3]);
     await cancel.click();
     await expect(coins).toContainText('2000');

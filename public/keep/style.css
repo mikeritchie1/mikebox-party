@@ -151,3 +151,9 @@ body.phone-device #build-actions:not(.placing){display:flex;visibility:hidden}
 }
 
 button{touch-action:manipulation}
+
+#report{width:min(760px,94vw);max-height:90dvh;overflow:auto}
+#report form{float:right}
+#results details{margin:12px 0;text-align:left;background:#111d2d;padding:12px;border-radius:8px}
+#results summary{cursor:pointer;color:#f6d798}
+#results p{margin:9px 0;line-height:1.45}

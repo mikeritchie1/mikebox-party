@@ -1,4 +1,8 @@
+import {playBot} from './keep-bots.js';
+import {branch,recordWave} from './keep-report.js';
+import {range,waveHealth,killGold} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
+import {activeSpawnSlots} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
@@ -161,21 +165,31 @@ function requireMove(condition,message){
   if(!condition)throw new Error(message);
 }
 
-function purchase(game,price){
+function purchase(game,price,payer=game){
   const paid=goldPrice(game,price);
-  requireMove(game.gold>=paid,'Not enough gold.');
-  game.gold-=paid;
+  requireMove(payer.gold>=paid,'Not enough gold.');
+  payer.gold-=paid;
   return paid;
 }
 
-function startUpgrade(game,target,kind,price,aura){
+function startUpgrade(game,target,kind,price,aura,payer=game){
   requireMove(!target.upgrade,'An upgrade is already in progress here.');
-  const paid=purchase(game,price);
+  const paid=purchase(game,price,payer);
   target.upgrade={id:game.nextId++,kind,paid,endsAt:game.tick+upgradeTicks,aura};
+  if(payer.bot)target.upgrade.botSlot=payer.spawnSlot;
+}
+
+function refund(game,slot,amount){
+  if(slot==null)game.gold+=amount;
+  else{
+    const bot=game.builders.find(b=>b.bot&&b.spawnSlot===slot);
+    if(bot){bot.gold+=amount;bot.waiting=false;}
+    else game.botFunds[slot]=(game.botFunds[slot]??0)+amount;
+  }
 }
 
 function cancelUpgrade(game,target){
-  game.gold+=target.upgrade.paid;
+  refund(game,target.upgrade.botSlot,target.upgrade.paid);
   delete target.upgrade;
 }
 
@@ -207,6 +221,7 @@ function finishUpgrade(game,target,events,sounds){
       game.auraRangeLevel=auraRangeLevel(game)+1;
       break;
     case 'level':
+      if(project.botSlot!=null)target.botPaid+=project.paid;
       target.paid=(target.paid??plans[target.type].cost)+project.paid;
       if(project.aura){
         target.aura=project.aura;
@@ -243,14 +258,15 @@ function place(g,builder,{type,x,y}){
   requireMove(type!=='works'||!townHallPlaced(g),'Only one Town Hall can be built in this world.');
   requireMove(buildable({type,x,y},g),'Clear the trees and leave gold deposits open.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
-  requireMove(!tower||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Upgrade capacity at the Town Hall.');
+  requireMove(!tower||builder.bot||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Upgrade capacity at the Town Hall.');
   const site={x,y,type,level:1,ready:false,cooldown:0};
   if(tower){
     for(const enemy of g.enemies){
       requireMove(enemy.flying||(!withinFoundation(site,enemy)),'Leave a route for passing enemies.');
     }
   }
-  site.paid=purchase(g,plans[type].cost);
+  site.paid=purchase(g,plans[type].cost,builder.bot?builder:g);
+  if(builder.bot)Object.assign(site,{botSlot:builder.spawnSlot,botPaid:site.paid});
   if(type==='works')g.townHallPlaced=true;
   delete builder.gather;
   if(tower)routeCache.delete(g);
@@ -475,7 +491,9 @@ export function command(g,id,action,events){
         requireMove(b.type!=='works','The Town Hall cannot be sold.');
         requireMove(!b.upgrade,'Cancel the current upgrade before selling.');
         const gold=sellRefund(g,b);
-        g.gold+=gold;
+        const share=b.paid?Math.floor(gold*(b.botPaid??0)/b.paid):0;
+        if(share)refund(g,b.botSlot,share);
+        g.gold+=gold-share;
         events?.push({type:'sale',...center(b),gold});
         removeBuilding(g,b);
       }else{
@@ -484,7 +502,7 @@ export function command(g,id,action,events){
           requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage, speed, or precision aura.');
         }
         requireMove(!b.aura||action.aura==null||action.aura===b.aura,'This tower already has an aura specialization.');
-        startUpgrade(g,b,'level',upgradeCost(b),b.type==='aura'&&!b.aura?action.aura:undefined);
+        startUpgrade(g,b,'level',upgradeCost(b),b.type==='aura'&&!b.aura?action.aura:undefined,builder.bot?builder:g);
       }
       break;
     }
@@ -492,12 +510,27 @@ export function command(g,id,action,events){
   }
 }
 
+export function configureWaveGates(game,slots){
+  const previousCount=activeSpawnSlots(game).length;
+  game.spawnSlots=slots;
+  const spawnCount=activeSpawnSlots(game).length;
+  if(game.lineup&&game.wave>=1&&game.wave<=waveCount)game.lineup=waveRules(game.wave,spawnCount);
+  for(const stream of game.waves){
+    const spawned=Math.max(0,waveRules(stream.wave,previousCount).count-stream.remaining);
+    stream.remaining=Math.max(0,Math.min(stream.remaining,waveRules(stream.wave,spawnCount).count-spawned));
+    if(!stream.remaining&&game.phase==='battle'&&stream.wave===game.wave&&game.wave%checkpointSize!==0&&
+      game.nextWaveTick==null)scheduleWave(game);
+  }
+}
+
 function beginWave(g,wave=g.wave+1){
   g.phase='battle';
   g.wave=wave;
-  g.lineup=waveRules(wave);
+  g.lineup=waveRules(wave,activeSpawnSlots(g).length);
   delete g.nextWaveTick;
-  g.waves.push({id:g.nextId++,wave,remaining:g.lineup.count,spawnIn:0,gate:0});
+  const stream={id:g.nextId++,wave,remaining:g.lineup.count,spawnIn:0,gate:0};
+  for(const slot of activeSpawnSlots(g))branch(g,stream,slot);
+  g.waves.push(stream);
 }
 
 function scheduleWave(g){
@@ -508,21 +541,22 @@ function spawn(g,stream){
   const {wave}=stream;
   const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
   const tier=Math.floor((wave-1)/10);
-  const late=Math.max(0,wave-30),earlyWave=Math.min(wave,30);
-  const healthScale=(final?62:boss?17:({Swarm:.65,Tank:1.65,Haste:.86}[style]??1))*(1+Math.min(tier,5)*.16);
-  // Eight simultaneous lanes make the first few waves a much larger opening.
-  const openingScale=Math.min(1,.30+wave*.14);
-  const hp=Math.round((24+earlyWave*2)*1.106**(earlyWave-1)*1.021**late*healthScale*openingScale);
-  const count=Math.min(gates.length,stream.remaining);
-  stream.gate??=0;
+  const hp=waveHealth(wave);
+  // These late flyers skip switchbacks. Allow one more firing window.
+  const pace=({74:.9,85:.94,94:.88})[wave]??1;
+  const slots=activeSpawnSlots(g);
+  const count=Math.min(slots.length,stream.remaining);
+  stream.gate=(stream.gate??0)%slots.length;
   for(let i=0;i<count;i++){
-    const [x,y]=gates[stream.gate];
-    g.enemies.push({id:g.nextId++,waveId:stream.id,kind,x,y,to:{x,y},hp,max:hp,slow:0,
+    const slot=slots[stream.gate];
+    const [x,y]=gates[slot];
+    branch(g,stream,slot).spawned++;
+    g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,slow:0,
       boss,flying,immune,attackDamage:final?maxCastleLives(g):1,
-      speed:enemyStats({kind}).speed*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
+      speed:enemyStats({kind}).speed*pace*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
       armor:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
       magicResistance:Math.min(70,boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6)});
-    stream.gate=(stream.gate+1)%gates.length;
+    stream.gate=(stream.gate+1)%slots.length;
   }
   stream.remaining-=count;
   stream.spawnIn=spawnInterval-1;
@@ -540,7 +574,7 @@ function advance(unit,speed){
   return false;
 }
 
-function hit(enemy,shot,events,scale=1){
+function hit(g,enemy,shot,events,scale=1){
   const stats=enemyStats(enemy);
   const resistance=shot.damageType==='Magic'?stats.magicResistance:stats.armor;
   const reduction=Math.min(100,Math.max(0,resistance-(shot.penetration??0)))/100;
@@ -548,6 +582,11 @@ function hit(enemy,shot,events,scale=1){
   const amount=Math.min(enemy.hp,damage);
   enemy.hp-=damage;
   const source=shot.towerOrigin??shot.origin;
+  if(amount>0&&shot.botSlot!=null){
+    const stream=g.waves.find(s=>s.id===enemy.waveId);
+    const row=branch(g,stream,shot.botSlot);
+    if(row)row.damage[shot.type]=(row.damage[shot.type]??0)+amount;
+  }
   if(amount>0&&source){
     events?.push({type:'damage',x:source.x,y:source.y,tower:shot.type,amount,critical:shot.critical===true});
   }
@@ -577,7 +616,7 @@ function fight(g,sounds,events,auras,auraRadius){
     const poison=enemy.poison;
     if(!poison)continue;
     if(g.tick===poison.nextTick){
-      hit(enemy,poison,events);
+      hit(g,enemy,poison,events);
       poison.nextTick+=poisonInterval;
     }
     if(g.tick>=poison.endsAt)delete enemy.poison;
@@ -585,9 +624,9 @@ function fight(g,sounds,events,auras,auraRadius){
   for(const tower of g.buildings){
     const plan=plans[tower.type];
     if(!tower.ready||!plan.range)continue;
-    const stats=towerStats(tower,g.buildings,towerAuras(tower,auras,auraRadius));
+    const radius=range(tower);
     const origin=center(tower);
-    const eligible=e=>e.hp>0&&distance(e,origin)<=stats.range&&
+    const eligible=e=>e.hp>0&&distance(e,origin)<=radius&&
       (tower.type!=='roots'||(!e.immune&&!e.flying&&(e.rootedUntil??0)<=g.tick&&
         (!e.boss||e.rootedAt==null&&(e.rootedUntil??0)===0)));
     const beam=tower.type==='beam',flame=tower.type==='flame';
@@ -612,8 +651,9 @@ function fight(g,sounds,events,auras,auraRadius){
       }
       continue;
     }
-    const critical=stats.critChance>0&&Math.random()*100<stats.critChance;
-    const shot={origin,type:tower.type,target:target.id,critical,
+    const stats=towerStats(tower,g.buildings,towerAuras(tower,auras,auraRadius));
+    const critical=stats.critChance>0&&(g.random??Math.random)()*100<stats.critChance;
+    const shot={origin,botSlot:tower.botSlot,type:tower.type,target:target.id,critical,
       damageType:stats.damageType,penetration:stats.armorPenetration+stats.magicPenetration,
       power:Math.round(stats.damage*(critical?stats.critMultiplier:1))};
     if(beam||flame){
@@ -621,11 +661,11 @@ function fight(g,sounds,events,auras,auraRadius){
         sounds?.push({name:tower.type,...origin,lift:.9});
         tower.nextCue=g.tick+10;
       }
-      if(beam)hit(target,shot,events,beamMultiplier(g.tick-tower.lockedAt));
+      if(beam)hit(g,target,shot,events,beamMultiplier(g.tick-tower.lockedAt));
       else for(const enemy of g.enemies){
         if(!eligible(enemy))continue;
         const direction=Math.atan2(enemy.y-origin.y,enemy.x-origin.x)-tower.angle;
-        if(Math.cos(direction)>=Math.cos(flameHalfAngle))hit(enemy,shot,events);
+        if(Math.cos(direction)>=Math.cos(flameHalfAngle))hit(g,enemy,shot,events);
       }
       continue;
     }
@@ -653,11 +693,11 @@ function fight(g,sounds,events,auras,auraRadius){
     const impact={name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying};
     if(shot.slowRadius)impact.slowRadius=shot.slowRadius;
     sounds?.push(impact);
-    hit(target,shot,events);
+    hit(g,target,shot,events);
     if(shot.poison&&target.hp>0){
       const old=target.poison;
       if(!old||old.power<=shot.poison.power){
-        target.poison={origin:shot.origin,type:shot.type,damageType:shot.damageType,penetration:shot.penetration,
+        target.poison={botSlot:shot.botSlot,origin:shot.origin,type:shot.type,damageType:shot.damageType,penetration:shot.penetration,
           power:shot.poison.power,nextTick:old?.nextTick??g.tick+poisonInterval,endsAt:g.tick+shot.poison.duration};
       }
     }
@@ -666,7 +706,7 @@ function fight(g,sounds,events,auras,auraRadius){
       for(const enemy of affected)if(!enemy.immune)enemy.slow=Math.max(enemy.slow??0,22);
     }
     if(shot.type==='cannon'){
-      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(e,shot,events,.65);
+      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(g,e,shot,events,.65);
     }
     if(shot.bounces>0){
       const hits=[...shot.hits,target.id];
@@ -687,11 +727,17 @@ function fight(g,sounds,events,auras,auraRadius){
     return false;
   });
   g.shots.push(...ricochets);
-  const gold=5+g.buildings.reduce((bonus,b)=>bonus+(b.ready&&b.type==='mine'?b.level:0),0);
+  const bonus=g.buildings.reduce((bonus,b)=>bonus+(b.ready&&b.type==='mine'?b.level:0),0);
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
+    const stream=g.waves.find(s=>s.id===enemy.waveId);
+    const gold=killGold(stream?.wave||1)+bonus;
+    const row=branch(g,stream,enemy.slot);
+    if(row){row.kills++;row.earned+=gold;}
+    const bot=g.builders.find(b=>b.bot&&b.spawnSlot===enemy.slot);
+    if(bot)bot.gold+=gold;
+    else g.gold+=gold;
     events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss,gold});
-    g.gold+=gold;
     return false;
   });
 }
@@ -706,6 +752,7 @@ export function advanceFrame(game,events){
 export function step(g,sounds,events){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
+  if(g.tick%10===1)for(const bot of g.builders)if(bot.bot)playBot(g,bot,command);
   finishUpgrade(g,g,events,sounds);
   for(const b of g.buildings){
     finishUpgrade(g,b,events,sounds);
@@ -742,6 +789,7 @@ export function step(g,sounds,events){
       site.startedAt??=g.tick;
       if(g.tick-site.startedAt<buildTicks)continue;
       site.ready=true;
+      if(builder.bot)builder.waiting=false;
       delete site.startedAt;
       sounds?.push({name:'build',...center(site),lift:.75});
       events?.push({type:'buildComplete',name:plans[site.type].name});
@@ -779,18 +827,25 @@ export function step(g,sounds,events){
     }
     if(enemy.slow>0)enemy.slow--;
     if(arrived){
+      const before=g.lives;
       enemy.arrived=true;
       if(!g.godMode)g.lives=enemy.kind==='satan'?0:Math.max(0,g.lives-stats.attackDamage);
+      const row=branch(g,g.waves.find(s=>s.id===enemy.waveId),enemy.slot);
+      if(row){row.leaks++;row.livesLost+=before-g.lives;row.remainingHP+=enemy.hp;}
       events?.push({type:g.godMode?'escape':'lifeLost',x:enemy.x,y:enemy.y,flying:enemy.flying});
       if(!g.lives){g.phase='lost';break;}
     }
   }
   g.enemies=g.enemies.filter(e=>!e.arrived);
-  if(g.phase==='lost')return;
+  if(g.phase==='lost'){
+    for(const stream of g.waves)recordWave(g,stream,true);
+    return;
+  }
   fight(g,sounds,events,auras,auraRadius);
   const alive=new Set(g.enemies.map(enemy=>enemy.waveId));
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;
+    recordWave(g,stream);
     events?.push({type:'waveComplete',wave:stream.wave});
     return false;
   });

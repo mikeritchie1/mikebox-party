@@ -33,6 +33,7 @@
     <button id="invite">Invite</button>
     <span id="team"></span>
     <b id="lives"></b><button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button><b id="countdown" hidden></b><b id="coins"></b><b id="wood" title="Wood"></b>
+    <button id="reports">Reports</button>
     <button id="music"></button><button id="effects"></button>
     <button id="god-mode" aria-pressed="false" title="Prevent the castle from losing lives">God mode</button>
     <button id="infinite-gold" aria-pressed="false" title="Make construction and upgrades free">Infinite gold</button>
@@ -66,6 +67,13 @@
 </section>
 <output hidden></output>
 </div>
+<dialog id="report" class="panel">
+  <form method="dialog"><button>Close</button></form>
+  <h2>Wave reports</h2>
+  <p>Results follow each enemy?s starting branch. Allies can help on shared roads.</p>
+  <button id="download-report" class="gold">Download JSON</button>
+  <div id="results"></div>
+</dialog>
 <dialog id="waves" class="panel" aria-labelledby="wave-title">
   <form method="dialog"><button>Close</button></form>
   <h2 id="wave-title">Test a wave</h2>

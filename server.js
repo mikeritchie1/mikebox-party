@@ -1,3 +1,4 @@
+import {styles as siegeStyles} from './games/keep-bots.js';
 import express from 'express';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -131,7 +132,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       ...view(room, socket.data.ownerId || socket.data.playerId),
       selfId: socket.data.playerId || null,
       ...(room.gameId==='siegefall'?{siegeWorlds:siegeWorlds.list(socket.handshake.auth.wildkeepMember),
-        siegeSites:siegeWorlds.preview(room.options.worldId)}:{}),
+        siegeStyles:siegeStyles.map(s=>s.name),siegeSites:siegeWorlds.preview(room.options.worldId)}:{}),
       voicePeers: members(room).filter(p => p.socketId && p.socketId !== socket.id)
         .map(p => ({ connectionId: p.socketId, memberId: p.id })),
     };
@@ -535,19 +536,23 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if(room.gameId!=='siegefall'||room.status!=='lobby')throw new Error('Choose a world in the Siegefall lobby.');
       siegeWorlds.enroll(data.id,room.players,{hostMember:siegeMember()});
       room.options.worldId=data.id;
-      room.players.forEach(player=>{player.ready=false;});
+      room.players.forEach(player=>{player.ready=player.bot;});
       broadcast(room);
       return {};
     });
     on('siege-lane',data=>{
       const {room,player}=current();
-      const lane=data.lane;
+      const {lane,branch}=data;
       if(room.gameId!=='siegefall'||room.status!=='lobby'||!Number.isInteger(lane)||lane<0||lane>=4){
         throw new Error('Choose a lane in the Siegefall lobby.');
       }
-      if(player.slot%4===lane)return {};
-      const slot=[lane,lane+4].find(position=>!room.players.some(other=>other.slot===position));
+      if(branch!==undefined&&branch!==0&&branch!==1)throw new Error('Choose branch A or B.');
+      if(branch===undefined&&player.slot%4===lane)return {};
+      const occupied=position=>room.players.some(other=>other.id!==player.id&&other.slot===position);
+      const slot=branch===undefined?[lane,lane+4].find(position=>!occupied(position)):lane+branch*4;
       if(slot===undefined)throw new Error('That lane already has two players.');
+      if(occupied(slot))throw new Error('That branch already has a player.');
+      if(player.slot===slot)return {};
       placePlayer(room,player,slot);
       player.ready=false;
       broadcast(room);
@@ -743,9 +748,16 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     on('add-bot', data => {
       const { room } = current(true);
       if (room.status !== 'lobby') throw new Error('Add bots in the lobby.');
-      if(room.gameId==='siegefall')throw new Error('Invite a player to join Siegefall.');
       if (room.players.length >= capacity(room)) throw new Error(`Your room already has ${capacity(room)} players.`);
       const slot = openSlot(room, data.slot);
+      if(room.gameId==='siegefall'){
+        const free=i=>!room.players.some(p=>p.bot&&p.style===i);
+        const style=data.style??siegeStyles.findIndex((_,i)=>free(i));
+        if(!Number.isInteger(style)||!siegeStyles[style]||!free(style))throw new Error('Choose an available bot style.');
+        placePlayer(room,{...newSeat(siegeStyles[style].name,true),style},slot);
+        broadcast(room);
+        return {};
+      }
       const names = ['Chip', 'Pixel', 'Ziggy', 'Nova', 'Biscuit', 'Orbit', 'Mochi'];
       let botName = names.find(n => !room.players.some(p => nameKey(p.name) === nameKey(n)));
       let suffix = 1;
