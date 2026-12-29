@@ -555,8 +555,8 @@ function spawn(g,stream){
   const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
   const tier=Math.floor((wave-1)/10);
   const hp=waveHealth(wave);
-  // These late flyers skip switchbacks. Allow one more firing window.
-  const pace=({4:.88,74:.9,85:.94,94:.88})[wave]??1;
+  // Give fast packs that bypass the maze and the final boss more time in range.
+  const pace=({4:.88,74:.9,85:.94,94:.88,100:.8})[wave]??1;
   const count=stream.interval==null?Math.min(slots.length,stream.remaining):1;
   stream.gate=(stream.gate??0)%slots.length;
   for(let i=0;i<count;i++){
@@ -566,8 +566,8 @@ function spawn(g,stream){
     g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,slow:0,
       boss,flying,immune,attackDamage:final?maxCastleLives(g):1,
       speed:enemyStats({kind}).speed*pace*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
-      armor:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
-      magicResistance:Math.min(70,boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6)});
+      armor:final?60:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
+      magicResistance:final?52:Math.min(70,boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6)});
     stream.gate=(stream.gate+1)%slots.length;
   }
   stream.remaining-=count;
