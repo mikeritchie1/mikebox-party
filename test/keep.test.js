@@ -13,7 +13,7 @@ import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,waveGoldUpgradeCost,waveCompletionGold,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
-import {blinkCooldownTicks,buildTicks} from '../public/keep/rules.js';
+import {blinkCooldownTicks,buildTicks,constructionTicks,buildSpeed,buildSpeedCost,upgradeProgress,workPoint} from '../public/keep/rules.js';
 import {center,footprint,buildable,overlaps,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
@@ -188,16 +188,16 @@ test('four Ballistas fit the opening budget and regular tower limit',()=>{
   assert.throws(()=>command(g,0,{op:'build',type:'bolt',x:cx-4,y:cy}),/Not enough gold/);
 });
 
-test('build orders reserve full sites and join the queue without Shift',()=>{
+test('build orders reserve full sites and the builder visits the closest plot next',()=>{
   const g=prepare();
   const build=(x,y,queue=true)=>command(g,0,{op:'build',type:'bolt',x,y,queue});
   build(cx+4,cy);
   assert.throws(()=>build(cx+5,cy+1),/taken/);
   assert.throws(()=>build(cx+11,cy),/Stone/);
+  build(cx+8,cy);
   build(cx+6,cy,false);
-  command(g,0,{op:'build',type:'bolt',x:cx+8,y:cy});
   assert.equal(g.gold,startingGold-3*plans.bolt.cost);
-  assert.deepEqual(g.builders[0].queue,[key(cx+6,cy),key(cx+8,cy)]);
+  assert.equal(g.builders[0].job,key(cx+4,cy));
   ticks(g,9);
   assert.equal(g.buildings[0].startedAt,g.tick);
   ticks(g,29);
@@ -206,13 +206,13 @@ test('build orders reserve full sites and join the queue without Shift',()=>{
   step(g);
   assert.deepEqual(g.buildings.map(b=>b.ready),[true,false,false]);
   ticks(g,34);
-  assert.deepEqual(g.buildings.map(b=>b.ready),[true,true,false]);
+  assert.deepEqual(g.buildings.map(b=>b.ready),[true,false,true]);
   ticks(g,34);
   assert.ok(g.buildings.every(b=>b.ready));
   assert.equal(g.builders[0].job,undefined);
 });
 
-test('moving pauses a plot, resuming finishes its saved progress and new orders append',()=>{
+test('moving pauses a plot and resuming finishes its saved progress before finding the closest plot',()=>{
   const game=prepare();
   const [builder]=game.builders;
   const a={x:cx+3,y:cy},b={x:cx+5,y:cy},c={x:cx+7,y:cy},d={x:cx+9,y:cy};
@@ -229,7 +229,7 @@ test('moving pauses a plot, resuming finishes its saved progress and new orders 
   assert.equal(first.workDone,10);
   command(game,0,{op:'resumeBuild',...a});
   build(d);
-  assert.deepEqual(builder.queue,[b,c,d].map(site=>key(site.x,site.y)));
+  assert.equal(builder.job,key(a.x,a.y));
   while(first.startedAt==null)step(game);
   ticks(game,buildTicks-11);
   assert.equal(first.ready,false);
@@ -237,6 +237,24 @@ test('moving pauses a plot, resuming finishes its saved progress and new orders 
   assert.equal(first.ready,true);
   assert.equal(builder.job,key(b.x,b.y));
   ticks(game,150);
+  assert.ok(game.buildings.every(site=>site.ready));
+});
+
+test('a manual construction order overrides the current job and then finds unassigned team plots',()=>{
+  const game=prepare();
+  const [builder]=game.builders;
+  const a={x:cx+3,y:cy},b={x:cx+5,y:cy},c={x:cx+7,y:cy},d={x:cx+9,y:cy};
+  game.infiniteGold=true;
+  game.builders.push({id:1,x:cx-20,y:cy});
+  for(const [id,site] of [[0,a],[0,d],[1,c],[1,b]])command(game,id,{op:'build',type:'bolt',...site});
+  while(game.buildings[0].startedAt==null)step(game);
+  ticks(game,5);
+  command(game,0,{op:'resumeBuild',...d});
+  assert.equal(builder.job,key(d.x,d.y));
+  assert.equal(game.buildings[0].workDone,5);
+  while(!game.buildings[1].ready)step(game);
+  assert.equal(builder.job,key(b.x,b.y));
+  ticks(game,140);
   assert.ok(game.buildings.every(site=>site.ready));
 });
 
@@ -970,6 +988,40 @@ test('the Town Hall raises the shared tower limit and builder speed',()=>{
   command(game,0,{op:'upgrade',...hall});
   ticks(game,upgradeTicks);
   assert.equal(game.buildings[0].level,2);
+});
+
+test('Town Hall build speed preserves active progress and speeds up construction and upgrades',()=>{
+  const game=prepare();
+  game.gold=10000;
+  const hall={type:'works',x:cx+15,y:cy+11,level:1,ready:true};
+  const tower={type:'bolt',x:cx+4,y:cy,level:1,ready:true};
+  game.buildings.push(hall,tower);
+  const research=()=>command(game,0,{op:'research',...hall,tech:'buildSpeed'});
+  const firstPrice=buildSpeedCost(game);
+  research();
+  assert.equal(game.gold,10000-firstPrice);
+  ticks(game,upgradeTicks-10);
+  command(game,0,{op:'upgrade',...tower});
+  const plot={type:'bolt',x:cx+6,y:cy};
+  Object.assign(game.builders[0],workPoint(plot));
+  command(game,0,{op:'build',...plot});
+  const site=game.buildings.at(-1);
+  ticks(game,10);
+  assert.equal(buildSpeed(game),1.5);
+  assert.equal(constructionTicks(site,game.tick),9);
+  assert.ok(Math.abs(upgradeProgress(tower.upgrade,game.tick)-.2)<1e-8);
+  ticks(game,14);
+  assert.equal(site.ready,true);
+  assert.equal(tower.level,1);
+  ticks(game,14);
+  assert.equal(tower.level,2);
+  for(const rate of [2,3]){
+    const duration=Math.ceil(upgradeTicks/buildSpeed(game));
+    research();
+    ticks(game,duration);
+    assert.equal(buildSpeed(game),rate);
+  }
+  assert.throws(research,/already complete/);
 });
 
 test('a saved upgrade can be canceled for its exact payment and only once',()=>{

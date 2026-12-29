@@ -1,5 +1,5 @@
 import {routes} from './keep-routes.js';
-import {activeSpawnSlots,gates,key} from '../public/keep/rules.js';
+import {activeSpawnSlots,constructionTicks,gates,key,workPoint} from '../public/keep/rules.js';
 import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
   plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements} from '../public/keep/rules.js';
 
@@ -27,14 +27,17 @@ export function seatBots(g,players){
   }
   // Keep abandoned construction moving when the bot leaves a saved world.
   for(const old of previous)if(!g.builders.includes(old)&&old.job!=null){
+    const site=g.buildings.find(b=>!b.ready&&key(b.x,b.y)===old.job);
+    if(!site)continue;
+    if(site.startedAt!=null){
+      site.workDone=constructionTicks(site,g.tick);
+      delete site.startedAt;
+    }
     const host=g.builders.find(b=>!b.bot);
-    if(host)for(const job of [old.job,...old.queue??[]]){
-      if(host.job!=null)(host.queue??=[]).push(job);
-      else{
-        host.job=job;
-        host.to=old.to??{x:old.x,y:old.y};
-        delete host.gather;
-      }
+    if(host&&host.job==null){
+      host.job=old.job;
+      host.to=workPoint(site);
+      delete host.gather;
     }
   }
 }

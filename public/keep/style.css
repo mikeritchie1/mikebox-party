@@ -22,13 +22,51 @@ form,#worlds{display:flex;gap:7px;align-items:center}
 #worlds small{flex:none}
 #new{width:100%;margin:14px 0 6px}
 dialog::backdrop{background:#07132699}
-#game{width:100%;height:100%;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#122223;overflow:hidden}
-header,footer{display:flex;align-items:center;justify-content:center;gap:clamp(5px,1vw,20px);background:linear-gradient(#293447,#101b2a);padding:7px 12px;z-index:1;border-bottom:2px solid #917348}
+#game{
+  --hud-top:52px;--hud-bottom:90px;--hud-tools:58px;--hud-tabs:100px;--hud-actions:148px;
+  --hud-brass:#987343;--hud-ink:#ead9b0;--hud-muted:#baa782;
+  width:100%;height:100%;position:relative;display:grid;
+  grid-template-rows:var(--hud-top) minmax(0,1fr) var(--hud-bottom);
+  background:#241e17;overflow:hidden
+}
+#hud-header,#game footer{
+  z-index:1;color:var(--hud-ink);
+  background:
+    linear-gradient(90deg,#100c09a0,transparent 17%,transparent 83%,#100c09a0),
+    repeating-linear-gradient(0deg,#cdaa6718 0 1px,transparent 1px 9px,#110d0a65 9px 11px,transparent 11px 23px),
+    linear-gradient(#523c2b,#272018 50%,#35271b);
+  box-shadow:inset 0 1px #ead6a455,inset 0 -2px #130c08,0 2px 8px #110d09a0
+}
+#hud-header{
+  display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:4px 8px;
+  min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;
+  scrollbar-width:thin;scrollbar-color:var(--hud-brass) #251b13;
+  border-bottom:2px ridge var(--hud-brass);touch-action:pan-x
+}
+#hud-header>*{flex:none}
+#hud-header strong{
+  width:clamp(86px,10vw,142px);padding:0 6px;font:700 1.18em Georgia,serif;color:#ffe5ad;
+  overflow:hidden;text-overflow:ellipsis
+}
+#hud-header button,#game footer button,#builder,#hud-options button{
+  border:1px solid var(--hud-brass);border-radius:3px;
+  background:linear-gradient(#494236,#2b2821 51%,#211d17);
+  box-shadow:inset 0 1px #f0d6a640,inset 0 -1px #110e0a,0 1px 2px #100c08;
+  color:var(--hud-ink);text-shadow:0 1px #100d08
+}
+#hud-header button{height:32px;padding:0 7px}
+#hud-header button.gold,#game footer button.gold{
+  background:linear-gradient(#e3c385,#a47b3f);color:#29180e;text-shadow:0 1px #ffeabe90;border-color:#f0cd86
+}
+#wave-action{display:grid;width:105px;justify-items:center;align-items:center}
+#wave-action>*{grid-area:1/1}
+#wave-action #start{width:100%}
 #speed{color:#ffe497;min-width:4.9em;font-variant-numeric:tabular-nums}
-header{flex-wrap:wrap}
-header strong{font:700 1.3em Georgia;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-header>*:not(strong){flex:none}
-#lives{color:#ff887a;margin-left:auto}
+#hud-header :is(#invite,#speed)[hidden]{display:block!important;visibility:hidden}
+#lives{color:#ff9b84}
+#hud-header :is(#lives,#coins,#wood){min-width:5.4ch;text-align:center;font-variant-numeric:tabular-nums}
+#wave{width:clamp(100px,14vw,200px);overflow:hidden;text-overflow:ellipsis}
+#team{max-width:145px;overflow:hidden;text-overflow:ellipsis}
 #coins,#team,button small{color:#ffd36e}
 #wood{color:#9bf177}
 .training-progress,.blink-progress{width:64px;flex:none;accent-color:#bce66b}
@@ -37,8 +75,14 @@ header>*:not(strong){flex:none}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #lobby{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-height:96%;text-align:center}
 #roster{overflow-wrap:anywhere}
-footer{border-top:2px solid #917348;border-bottom:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:6px}
-#tools{display:flex;gap:6px;width:100%;align-items:center;justify-content:safe center;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#a88951 #172539;overscroll-behavior-x:contain;touch-action:pan-x}
+#game footer{
+  display:grid;grid-template-columns:var(--hud-tabs) minmax(0,1fr) var(--hud-actions);align-items:center;
+  gap:8px;padding:5px 8px;border-top:3px ridge var(--hud-brass)
+}
+#tools{
+  display:flex;gap:6px;width:100%;height:var(--hud-tools);align-items:center;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:thin;scrollbar-color:var(--hud-brass) #251b13;overscroll-behavior-x:contain;touch-action:pan-x
+}
 #tools button{flex:none}
 #tools .tool-target{flex:none;white-space:nowrap}
 #tools small{display:block}
@@ -50,7 +94,7 @@ footer{border-top:2px solid #917348;border-bottom:none;display:grid;grid-templat
 .upgrade-card[aria-disabled=true],.refund-card[aria-disabled=true]{opacity:.64}
 #tools .upgrade-card.is-upgrading{
   opacity:1;border-color:#e6bb69;cursor:default;
-  background:#253347 linear-gradient(#87642c,#5e451d) left center/var(--progress,0%) 100% no-repeat;
+  background:#2d271f linear-gradient(#947042,#5e451d) left center/var(--progress,0%) 100% no-repeat;
   transition:background-size .1s linear
 }
 .is-upgrading small{font-variant-numeric:tabular-nums}
@@ -67,45 +111,45 @@ footer{border-top:2px solid #917348;border-bottom:none;display:grid;grid-templat
 .received-auras{display:flex;flex:none;gap:4px;align-items:center;padding-left:6px;border-left:1px solid #a88951}
 .received-auras small{white-space:nowrap;color:#e6d5ac}
 #tools .cancel-upgrade{min-width:40px;padding:5px 8px;background:#17151c;border-color:#b54c4c;color:#ff6963;font-size:20px;line-height:1.3}
-#build-caption{display:flex;align-items:center;gap:7px;min-width:0}
+#build-caption{display:flex;align-items:center;gap:7px;min-width:0;height:15px}
 #tower-count{flex:none;white-space:nowrap;color:#ffd36e}
 #tower-count.limit-reached{color:#ff9981}
 #god-mode[aria-pressed=true],#infinite-gold[aria-pressed=true]{color:#fff4cc;border-color:#ffc85e;box-shadow:inset 0 0 0 1px #ffc85e}
 .portrait{display:block;aspect-ratio:1;object-fit:cover;border:1px solid #b08e54;border-radius:4px}
 .plan .portrait{grid-row:span 2;width:46px;margin-right:6px}
-#tip{width:100%;text-align:center;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tip{width:100%;color:var(--hud-muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:#111e2cf5;border:1px solid #efbb65;border-radius:10px;padding:12px 18px;pointer-events:none;z-index:3}
 @media(max-width:800px),(max-height:550px){
  body{font-size:12px}
- header,footer{padding:4px;gap:4px}
- header button,#tools button{padding:6px}
+ #game{--hud-top:43px;--hud-bottom:68px;--hud-tools:43px;--hud-tabs:72px;--hud-actions:100px}
+ #hud-header,#game footer{padding-inline:4px;gap:4px}
+ #hud-header button{height:29px;padding-inline:5px}
+ #tools button{padding:6px}
  #tools .plan{padding:2px 5px}
  .plan .portrait{width:30px}
  .upgrade-card .portrait,.refund-card .portrait,.ability-card .portrait{width:30px}
  #tip{font-size:10px}
- #game header strong{display:none}
  #tools{gap:3px}
  #lobby{padding:10px}
 }
 @container (max-width:720px){
- header button{padding:5px}
- #wave{max-width:138px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #lives{margin-left:0}
+ #hud-header strong{width:78px}
+ #wave{width:116px}
+ #wave-action{width:88px}
 }
 @container (max-width:520px){
- header{flex-wrap:wrap;justify-content:center}
  #team{display:none}
- #lives{margin-left:0}
+ #hud-header strong{display:none}
  #tools .plan{font-size:11px}
  #tools .plan .portrait{width:23px}
 }
 
 #overlay{position:absolute;inset:0;pointer-events:none}
 #map-controls{position:absolute;bottom:10px;left:10px;display:grid;justify-items:start;gap:6px}
-#mini{width:clamp(80px,17vmin,170px);height:auto;border:2px solid #d5b777;border-radius:7px;box-shadow:0 2px 8px #10201c80;cursor:pointer}
+#mini{width:clamp(80px,17vmin,170px);height:auto;border:3px ridge #b89457;border-radius:3px;box-shadow:0 2px 8px #1d140e90;cursor:pointer}
 #online-builders{display:grid;gap:6px;max-height:32vh;overflow:auto;margin-bottom:12px}
 #online-builders button{text-align:left}
-#stats{position:absolute;z-index:2;right:12px;top:12%;max-width:48vw;padding:10px 14px;background:#172539f5;border:1px solid #b99555;border-radius:9px;color:#ffe7b9;pointer-events:none}
+#stats{position:absolute;z-index:2;right:12px;top:calc(var(--hud-top) + 8px);max-width:48vw;padding:10px 14px;background:linear-gradient(#3d3023f5,#211a13f5);border:2px ridge #b99555;border-radius:3px;color:#ffe7b9;pointer-events:none}
 #stats dl{display:grid;grid-template-columns:auto auto;gap:3px 13px;margin:6px 0 0;font-size:.85em}
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .stats-title{display:flex;align-items:center;gap:8px}
@@ -124,15 +168,21 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
 #wave:disabled::after{content:none}
 #wave:disabled{opacity:1}
 #music,#effects{font-size:.85em;padding:.55em}
-header [aria-pressed=false]{opacity:.7}
+#hud-options{
+  padding:20px;background:linear-gradient(145deg,#453625,#211910);
+  border:3px ridge #ac8750;border-radius:5px;box-shadow:0 12px 40px #100b07b0
+}
+#hud-options form{float:right}
+#options-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+#options-controls [aria-pressed=false]{opacity:.78}
 
-#build-tabs{grid-column:1;display:grid;gap:3px}
+#build-tabs{grid-column:1;grid-row:1;display:grid;gap:3px;padding-right:4px;border-right:1px solid #98734380}
 #build-tabs button{padding:.3em .65em}
 #build-tabs [aria-pressed=true]{border-color:#ffe091;box-shadow:inset 0 0 0 1px #ffcf69}
-#build-tools{grid-column:2;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
-#build-actions{grid-column:3;display:flex;gap:4px}
-#build-actions:not(.placing){display:none}
-body.phone-device #build-actions:not(.placing){display:flex;visibility:hidden}
+#build-tools{grid-column:2;grid-row:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+#build-actions{grid-column:3;grid-row:1;display:flex;gap:3px;justify-content:end}
+#build-actions button{padding:.55em .65em;white-space:nowrap}
+#build-actions:not(.placing){visibility:hidden}
 #builder{width:40px;aspect-ratio:1;padding:2px;border-radius:5px}
 #builder .portrait{width:100%;height:100%;border-radius:2px}
 #builder[aria-pressed=true]{border-color:#7feeff;box-shadow:inset 0 0 0 1px #7feeff}
@@ -147,7 +197,7 @@ body.phone-device #build-actions:not(.placing){display:flex;visibility:hidden}
   body.phone-device dialog{width:min(510px,calc(100dvh - 30px));max-width:none;max-height:calc(100dvw - 30px);transform:rotate(90deg)}
   body.phone-device #worlds,body.phone-device #online-builders{max-height:32dvw}
   body.phone-device #stats{max-width:48dvh}
-  body.phone-device #tools{touch-action:none}
+  body.phone-device #tools,body.phone-device #hud-header{touch-action:none}
 }
 
 button{touch-action:manipulation}

@@ -3,6 +3,7 @@ import {branch,recordWave} from './keep-report.js';
 import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots,workPoint} from '../public/keep/rules.js';
+import {buildSpeed,buildSpeedCost,buildSpeedLevel,upgradeProgress} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
@@ -192,7 +193,8 @@ function purchase(game,price,payer=game){
 function startUpgrade(game,target,kind,price,builder,aura){
   requireMove(!target.upgrade,'An upgrade is already in progress here.');
   const paid=purchase(game,price,builder.bot?builder:game);
-  target.upgrade={id:game.nextId++,kind,paid,endsAt:game.tick+upgradeTicks,aura,owner:builder.id};
+  const duration=Math.ceil(upgradeTicks/buildSpeed(game));
+  target.upgrade={id:game.nextId++,kind,paid,duration,endsAt:game.tick+duration,aura,owner:builder.id};
   if(builder.bot)target.upgrade.botSlot=builder.spawnSlot;
 }
 
@@ -210,6 +212,25 @@ function cancelUpgrade(game,target){
   delete target.upgrade;
 }
 
+function increaseBuildSpeed(game){
+  game.buildSpeedLevel=buildSpeedLevel(game)+1;
+  const rate=buildSpeed(game);
+  const duration=Math.ceil(upgradeTicks/rate);
+  for(const target of [game,...game.buildings]){
+    if(target.startedAt!=null&&!target.ready){
+      target.workDone=constructionTicks(target,game.tick);
+      target.startedAt=game.tick;
+      target.buildRate=rate;
+    }
+    const project=target.upgrade;
+    if(project&&project.endsAt>game.tick){
+      const remaining=1-upgradeProgress(project,game.tick);
+      project.duration=duration;
+      project.endsAt=game.tick+remaining*duration;
+    }
+  }
+}
+
 function finishUpgrade(game,target,events,sounds){
   const project=target.upgrade;
   if(!project||project.endsAt>game.tick)return;
@@ -224,6 +245,9 @@ function finishUpgrade(game,target,events,sounds){
       break;
     case 'builderSpeed':
       game.builderSpeedLevel=builderSpeedLevel(game)+1;
+      break;
+    case 'buildSpeed':
+      increaseBuildSpeed(game);
       break;
     case 'blink':
       game.blinkUnlocked=true;
@@ -251,7 +275,7 @@ function finishUpgrade(game,target,events,sounds){
       break;
   }
   const name={
-    life:'Castle vitality',capacity:'Tower capacity',builderSpeed:'Builder speed',blink:'Blink',
+    life:'Castle vitality',capacity:'Tower capacity',builderSpeed:'Builder speed',buildSpeed:'Build speed',blink:'Blink',
     unitCapacity:'Unit capacity',resale:'Sale refund',waveGold:'Wave reward',auraRange:'Aura range'
   }[project.kind];
   const structure=auraTypes[target.aura]?.name??plans[target.type]?.name;
@@ -288,8 +312,7 @@ function place(g,builder,{type,x,y}){
   delete builder.gather;
   if(tower)routeCache.delete(g);
   g.buildings.push(site);
-  (builder.queue??=[]).push(key(x,y));
-  if(builder.job==null)nextConstruction(g,builder);
+  if(builder.job==null)beginConstruction(builder,site);
 }
 
 function beginConstruction(builder,site){
@@ -311,13 +334,18 @@ function pauseConstruction(game,builder){
 function nextConstruction(game,builder){
   delete builder.job;
   delete builder.to;
-  while(builder.queue?.length){
-    const id=builder.queue.shift();
-    const site=game.buildings.find(b=>!b.ready&&key(b.x,b.y)===id);
-    if(!site)continue;
-    beginConstruction(builder,site);
-    return;
+  delete builder.queue;
+  const assigned=new Set(game.builders.map(other=>other.job));
+  let closest,minimum=Infinity;
+  for(const site of game.buildings){
+    if(site.ready||assigned.has(key(site.x,site.y))||builder.bot&&site.botSlot!==builder.spawnSlot)continue;
+    const length=distance(builder,workPoint(site));
+    if(length<minimum){
+      closest=site;
+      minimum=length;
+    }
   }
+  if(closest)beginConstruction(builder,closest);
 }
 
 function removeBuilding(g,building){
@@ -514,7 +542,7 @@ export function command(g,id,action,events){
       const aura=tech==='auraRange';
       requireMove(b?.type===(aura?'research':'works')&&b.ready,aura?'Choose a completed Research Center.':'Choose a completed Town Hall.');
       const price=aura?auraRangeCost(g):tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):
-        tech==='blink'?blinkCost(g):tech==='unitCapacity'?unitCapacityCost(g):undefined;
+        tech==='blink'?blinkCost(g):tech==='unitCapacity'?unitCapacityCost(g):tech==='buildSpeed'?buildSpeedCost(g):undefined;
       requireMove(price!=null,'This research is already complete.');
       requireMove(!sharedUpgrade(g,tech),'This upgrade is already in progress.');
       startUpgrade(g,b,tech,price,builder);
@@ -857,16 +885,21 @@ export function step(g,sounds,events){
       delete builder.to;
       if(site){
         site.startedAt=g.tick;
+        site.buildRate=buildSpeed(g);
         continue;
       }
     }
     if(site){
-      site.startedAt??=g.tick;
+      if(site.startedAt==null){
+        site.startedAt=g.tick;
+        site.buildRate=buildSpeed(g);
+      }
       if(constructionTicks(site,g.tick)<buildTicks)continue;
       site.ready=true;
       if(builder.bot)builder.waiting=false;
       delete site.startedAt;
       delete site.workDone;
+      delete site.buildRate;
       sounds?.push({name:'build',...center(site),lift:.75});
       events?.push({type:'buildComplete',recipient:site.owner??builder.id,name:plans[site.type].name});
       nextConstruction(g,builder);

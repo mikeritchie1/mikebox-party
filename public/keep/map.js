@@ -825,7 +825,7 @@ export function draw(world,selection,pointer,previous,fraction){
   if(focus){
     const {type}=focus;
     const {x,y}=center(focus);
-    if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#eaffda');
+    if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#b5ff62');
     if(type==='aura'){
       const color=auraTypes[focus.aura]?.color.toString(16)??'c4aaf9';
       circle(x,y,baseHeight(focus),auraRadius,'#'+color);

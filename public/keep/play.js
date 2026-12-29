@@ -3,6 +3,7 @@ import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeProgress} from './rules.js';
+import {buildSpeed,buildSpeedCost,buildSpeedLevel} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
@@ -235,6 +236,7 @@ $('speed').onclick=()=>order('speed');
 $('start').onclick=()=>order('wave');
 $('god-mode').onclick=()=>order('godMode');
 $('infinite-gold').onclick=()=>order('infiniteGold');
+$('options').onclick=()=>$('hud-options').showModal();
 
 const costLabel=(game,price)=>game.infiniteGold?'Free':price+' gold';
 
@@ -284,26 +286,33 @@ $('builder').onclick=()=>{
 const buildTabs=[['Towers',$('tab-towers')],['Buildings',$('tab-buildings')]];
 const paletteScroll={Towers:0,Buildings:0};
 const palette=$('tools');
-let paletteSwipe;
-// Translate the finger into the palette's horizontal axis when the page is rotated.
-palette.addEventListener('pointerdown',event=>{
-  if(event.pointerType!=='touch'||!rotatedLayout()||palette.scrollWidth<=palette.clientWidth)return;
-  paletteSwipe={id:event.pointerId,x:mapPoint(event).x,scroll:palette.scrollLeft};
-});
-palette.addEventListener('pointermove',event=>{
-  if(paletteSwipe?.id!==event.pointerId)return;
-  const delta=mapPoint(event).x-paletteSwipe.x;
-  if(!paletteSwipe.dragging){
-    if(Math.abs(delta)<6)return;
-    paletteSwipe.dragging=true;
-    palette.setPointerCapture(event.pointerId);
-  }
-  palette.scrollLeft=paletteSwipe.scroll-delta;
-});
-for(const type of ['pointerup','pointercancel']){
-  palette.addEventListener(type,event=>{
-    if(paletteSwipe?.id===event.pointerId)paletteSwipe=null;
+let hudSwipe;
+// Translate touch movement into the HUD's horizontal axis on rotated phones.
+for(const bar of [palette,$('hud-header')]){
+  bar.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='touch'||!rotatedLayout()||bar.scrollWidth<=bar.clientWidth)return;
+    hudSwipe={id:event.pointerId,x:mapPoint(event).x,scroll:bar.scrollLeft};
   });
+  bar.addEventListener('pointermove',event=>{
+    if(hudSwipe?.id!==event.pointerId)return;
+    const delta=mapPoint(event).x-hudSwipe.x;
+    if(!hudSwipe.dragging){
+      if(Math.abs(delta)<6)return;
+      hudSwipe.dragging=true;
+      bar.setPointerCapture(event.pointerId);
+    }
+    bar.scrollLeft=hudSwipe.scroll-delta;
+  });
+  for(const type of ['pointerup','pointercancel']){
+    bar.addEventListener(type,event=>{
+      if(hudSwipe?.id===event.pointerId)hudSwipe=null;
+    });
+  }
+  bar.addEventListener('wheel',event=>{
+    if(!event.deltaY||event.deltaX||bar.scrollWidth<=bar.clientWidth)return;
+    bar.scrollLeft+=event.deltaY;
+    event.preventDefault();
+  },{passive:false});
 }
 for(const [name,control] of buildTabs){
   control.onclick=()=>{
@@ -368,7 +377,8 @@ function tools(){
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id,
       waveGoldTier,affordable(waveGoldPrice),sharedUpgrade(g,'waveGold')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
-    b?.type==='works'&&[capacity,speedLevel,affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
+    b?.type==='works'&&[capacity,speedLevel,buildSpeedLevel(g),affordable(buildSpeedCost(g)),
+      affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
       unitCapacity(g),affordable(unitCapacityCost(g)),affordable(blinkCost(g)),
       sharedUpgrade(g,'capacity')?.id,sharedUpgrade(g,'builderSpeed')?.id]]);
   function showProgress(){
@@ -439,7 +449,7 @@ function tools(){
   }
   function upgradeCard(kind,icon,name,price,description,action,aura){
     const upgrading=pending?.kind===kind&&pending.aura===aura;
-    const shared=['capacity','builderSpeed','resale','waveGold','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
+    const shared=['capacity','builderSpeed','buildSpeed','resale','waveGold','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
     const enabled=!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
     if(upgrading)description='Upgrading '+name+'. Cancel to get back '+pending.paid+' gold.';
     else if(shared)description='This upgrade is already in progress.';
@@ -546,6 +556,13 @@ function tools(){
           upgradeCard('builderSpeed','upgrade-builder-speed-'+next,'Builder speed '+next,builderSpeedCost(g),
             'Increases all builders’ movement speed to '+(builderSpeed({...g,builderSpeedLevel:next})*ticksPerSecond).toFixed(1)+' tiles per second.',
             ()=>order('research',{...pos,tech:'builderSpeed'}));
+        }
+        const buildTier=buildSpeedLevel(g)+1;
+        if(buildSpeedCost(g)!=null){
+          const rate=buildSpeed({buildSpeedLevel:buildTier});
+          upgradeCard('buildSpeed','upgrade-build-speed-'+buildTier,'Build speed '+buildTier,buildSpeedCost(g),
+            'Speeds up construction and upgrades across your world to '+rate+'× normal speed.',
+            ()=>order('research',{...pos,tech:'buildSpeed'}));
         }
         if(blinkCost(g)!=null)upgradeCard('blink','blink','Research Blink',blinkCost(g),
           'Unlocks instant teleportation for each player’s builder.',()=>order('research',{...pos,tech:'blink'}));
@@ -719,6 +736,7 @@ function details(){
   }else if(tower?.type==='works'){
     rows=[['Town Hall level',tower.level+' / 3'],['Tower capacity',towerLimit(game)],['Builder speed level',builderSpeedLevel(game)],
       ['Builder speed',(builderSpeed(game)*ticksPerSecond).toFixed(1)+'/s'],
+      ['Build speed',buildSpeed(game)+'× · '+buildSpeedLevel(game)+' / 3'],
       ['Unit capacity',unitCapacity(game)],['Blink',game.blinkUnlocked?'Unlocked':'Available to research']];
   }else if(tower?.type==='academy'){
     rows=[['Trained and queued',trainedCount(game)+' / '+unitCapacity(game)],['Training queue',tower.training?.length??0]];
@@ -918,7 +936,7 @@ canvas.onpointercancel=e=>pointers.delete(e.pointerId);
 canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
 window.addEventListener('resize',()=>{
   pointers.clear();
-  paletteSwipe=null;
+  hudSwipe=null;
   draggingPreview=null;
   hover=null;
 });

@@ -27,18 +27,17 @@
   </form>
 </main>
 <section id="game" hidden>
-  <header>
+  <header id="hud-header" aria-label="World controls">
     <button id="exit">‹ Worlds</button>
     <strong id="name"></strong>
-    <button id="invite">Invite</button>
-    <span id="team"></span>
-    <b id="lives"></b><button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button><b id="countdown" hidden></b><b id="coins"></b><b id="wood" title="Wood"></b>
-    <button id="reports">Reports</button>
-    <button id="music"></button><button id="effects"></button>
-    <button id="god-mode" aria-pressed="false" title="Prevent the castle from losing lives">God mode</button>
-    <button id="infinite-gold" aria-pressed="false" title="Make construction and upgrades free">Infinite gold</button>
+    <b id="lives"></b><b id="coins"></b><b id="wood" title="Wood"></b>
+    <button id="wave" title="Choose a wave to test" aria-haspopup="dialog"></button>
+    <div id="wave-action"><button id="start" class="gold"></button><b id="countdown" hidden></b></div>
     <button id="speed" hidden>▶▶ 1×</button>
-    <button id="start" class="gold"></button>
+    <span id="team"></span>
+    <button id="invite">Invite</button>
+    <button id="reports">Reports</button>
+    <button id="options" aria-haspopup="dialog">Options</button>
   </header>
   <div id="field">
     <canvas id="map" aria-label="Siegefall battlefield"></canvas>
@@ -79,6 +78,15 @@
   <h2 id="wave-title">Test a wave</h2>
   <p>Starts a run from the selected wave through the next boss.</p>
   <div id="wave-options"></div>
+</dialog>
+<dialog id="hud-options" class="panel" aria-labelledby="options-title">
+  <form method="dialog"><button>Close</button></form>
+  <h2 id="options-title">World options</h2>
+  <div id="options-controls">
+    <button id="music"></button><button id="effects"></button>
+    <button id="god-mode" aria-pressed="false" title="Prevent the castle from losing lives">God mode</button>
+    <button id="infinite-gold" aria-pressed="false" title="Make construction and upgrades free">Infinite gold</button>
+  </div>
 </dialog>
 <dialog id="share" class="panel">
   <h2>Invite a builder</h2>

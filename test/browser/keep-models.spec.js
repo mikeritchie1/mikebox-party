@@ -217,7 +217,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
     trace('lineTo',(x,y)=>edges.push([x,y]));
     trace('rect',()=>tiles++);
     trace('stroke',()=>{
-      if(['#b5ff62','#ff5c54'].includes(hud.strokeStyle)){
+      if(edges.length&&['#b5ff62','#ff5c54'].includes(hud.strokeStyle)){
         window.perimeters.push({color:hud.strokeStyle,edges});
       }
     });
@@ -309,6 +309,54 @@ test('placement shades cells inside one perimeter and selection and orders use o
   await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0],
     events:[{type:'waveComplete',wave:1,gold:100}]}),game);
   await expect(page.locator('#battle-log')).toContainText('Wave 1 complete · +100 gold');
+});
+
+test('desktop and rotated phone HUDs keep their dimensions when the game state changes',async({browser,baseURL})=>{
+  for(const [viewport,phone] of [[{width:1180,height:780},false],[{width:390,height:780},true]]){
+    const context=await browser.newContext({baseURL,viewport,hasTouch:phone,isMobile:phone});
+    try{
+      const page=await context.newPage();
+      await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
+        window.io=name=>({
+          connected:true,
+          on:(event,handler)=>{if(name==='/wildkeep'&&event==='world')window.pushWorld=handler;},
+          emit:(event,data,done)=>done?.({})
+        });
+      `}));
+      await page.goto('/keep/');
+      const game=newGame();
+      game.phase='prepare';
+      game.builders.push({id:0,x:cx-6,y:cy,name:'Builder'});
+      const push=()=>page.evaluate(game=>window.pushWorld({game,id:'test',name:'Siegefall HUD',self:0,online:[0]}),game);
+      const layout=()=>page.evaluate(()=>{
+        const header=document.querySelector('#hud-header');
+        const rect=id=>document.querySelector(id).getBoundingClientRect().toJSON();
+        return {
+          boxes:['#hud-header','#field','footer','#build-tools','#build-caption'].map(rect),
+          wrap:getComputedStyle(header).flexWrap,
+          buttonRows:[...header.children].filter(item=>item.getBoundingClientRect().width).map(item=>item.offsetTop+item.offsetHeight/2)
+        };
+      });
+      await push();
+      const initial=await layout();
+      expect(initial.wrap).toBe('nowrap');
+      expect(Math.max(...initial.buttonRows)-Math.min(...initial.buttonRows)).toBeLessThanOrEqual(1);
+      await page.locator('#builder').click();
+      await expect(page.locator('#builder')).toHaveAttribute('aria-pressed','true');
+      expect((await layout()).boxes).toEqual(initial.boxes);
+      game.phase='battle';
+      game.wave=1;
+      game.lineup={tags:['Sheep']};
+      game.nextWaveTick=100;
+      await push();
+      expect((await layout()).boxes).toEqual(initial.boxes);
+      await page.getByRole('button',{name:'Options',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'World options'})).toBeVisible();
+      await expect(page.getByRole('button',{name:'God mode'})).toBeVisible();
+    }finally{
+      await context.close();
+    }
+  }
 });
 
 test('Siegefall selection shows ability cooldowns and currently received auras',async({page})=>{
@@ -480,6 +528,14 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
       page.mouse.click(canvas.x+canvas.width/2+x*scale+dx,
         canvas.y+canvas.height/2+(y*Math.sin(angle)-lift*Math.cos(angle))*scale);
     const selectSite=async([,x,y])=>pick(x+.5,y+.5,elevation(cx+x,cy+y)+.2);
+    const footer=page.locator('#game footer');
+    const footerBefore=await footer.boundingBox();
+    await selectSite(sites[0]);
+    await expect(page.locator('#stats')).toContainText('Town Hall');
+    const buildSpeed=palette.getByRole('button',{name:/Build speed 1/});
+    await expect(buildSpeed).toHaveAttribute('aria-disabled','false');
+    await expect.poll(()=>buildSpeed.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+    expect(await footer.boundingBox()).toEqual(footerBefore);
     await pick(-6,4,1.46*.72,10);
     await expect(page.locator('#stats')).toContainText('Sheep');
     await selectSite(sites[3]);

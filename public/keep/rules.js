@@ -12,6 +12,9 @@ export const towerLimitCost=game=>140+90*((baseTowerLimit(game)-startingTowerLim
 export const builderSpeedLevel=game=>game.builderSpeedLevel??1;
 export const builderSpeedCost=game=>[130,210][builderSpeedLevel(game)-1];
 export const builderSpeed=game=>[builderStats.speed,.78,1.08][builderSpeedLevel(game)-1];
+export const buildSpeedLevel=game=>game.buildSpeedLevel??0;
+export const buildSpeedCost=game=>[650,1200,2000][buildSpeedLevel(game)];
+export const buildSpeed=game=>[1,1.5,2,3][buildSpeedLevel(game)];
 export const resaleLevel=game=>game.resaleLevel??0;
 export const resaleCost=game=>[400,650,950,1350,1850][resaleLevel(game)];
 export const resalePercent=game=>50+10*resaleLevel(game);
@@ -163,7 +166,8 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
   };
 }
 export const buildTicks=30;
-export const constructionTicks=(site,tick)=>Math.min(buildTicks,(site.workDone??0)+(site.startedAt==null?0:Math.max(0,tick-site.startedAt)));
+export const constructionTicks=(site,tick)=>Math.min(buildTicks,(site.workDone??0)+
+  (site.startedAt==null?0:Math.max(0,tick-site.startedAt)*(site.buildRate??1)));
 export const themes=['Pastures & wilds','Goblin clans','Ashlands',...campaignThemes];
 // Order defines progression. Each creature has its own rig or equipment profile.
 const roster=[
@@ -182,7 +186,7 @@ export const ticksPerSecond=10;
 export const blinkCooldownTicks=5*ticksPerSecond;
 export const blinkRemaining=(builder,game)=>Math.max(0,(builder.blinkReadyAt??0)-game.tick);
 export const upgradeTicks=5*ticksPerSecond;
-export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/upgradeTicks));
+export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/(project.duration??upgradeTicks)));
 export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind===kind)?.upgrade;
 export const unitNames=Object.fromEntries(roster);
 export function waveRules(wave,gateCount=1){
