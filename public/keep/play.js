@@ -1,11 +1,12 @@
-import {cue,inWorld} from './audio.js';
+import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
-import {resourceAt,townHallPlaced,blinkCost,unitCapacity,unitCapacityCost,trainedCount,trainingCost,trainingTicks} from './rules.js';
+import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
+  trainedCount,trainingCost,trainingTicks} from './rules.js';
 
 const $=id=>document.getElementById(id);
 document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
@@ -226,7 +227,7 @@ function placePlan(spot,keepPlacing=false){
   if(plan.finishing)return;
   plan.finishing=!keepPlacing;
   buildButton();
-  order('build',{type:plan.type,unit:plan.buildUnit,...spot},()=>{
+  order('build',{type:plan.type,...spot},()=>{
     if(!keepPlacing&&selection===plan)clear();
   },()=>{
     if(!keepPlacing)plan.finishing=false;
@@ -277,11 +278,7 @@ for(const type of ['pointerup','pointercancel']){
 for(const [name,control] of buildTabs){
   control.onclick=()=>{
     tab=name;
-    if(selection.buildUnit!=null){
-      selection={worker:selection.buildUnit,buildUnit:selection.buildUnit};
-      tools();
-      details();
-    }else clear();
+    clear();
   };
 }
 
@@ -315,7 +312,8 @@ function tools(){
   const ownWorker=worker?.owner===world.self?worker:null;
   const selectedBuilder=g.builders.find(unit=>unit.id===selection.builder);
   const ownBuilder=selectedBuilder?.id===world.self?selectedBuilder:null;
-  const unitPanel=(worker||selectedBuilder)&&selection.buildUnit==null;
+  if(selection.worker!=null&&!worker||selection.builder!=null&&!selectedBuilder)selection={};
+  const unitPanel=worker||selectedBuilder;
   const castle=Boolean(selection.castle),inspecting=Boolean(b||unitPanel)||castle;
   const used=usedTowerSlots(g),capacity=towerLimit(g),atCapacity=used>=capacity;
   $('tower-count').textContent='Towers '+used+'/'+capacity;
@@ -333,8 +331,8 @@ function tools(){
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
-    selection.builder,selection.worker,selection.buildUnit,selection.blink,g.blinkUnlocked,townHallPlaced(g),
-    b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,...Object.values(trainingCost).map(affordable)],
+    selection.builder,selection.worker,selection.blink,g.blinkUnlocked,townHallPlaced(g),
+    b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
     pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
@@ -342,6 +340,14 @@ function tools(){
       unitCapacity(g),affordable(unitCapacityCost(g)),affordable(blinkCost(g)),
       sharedUpgrade(g,'capacity')?.id,sharedUpgrade(g,'builderSpeed')?.id]]);
   function showProgress(){
+    const blink=bar.querySelector('.blink-control');
+    if(blink){
+      const remaining=blinkRemaining(ownBuilder,g);
+      blink.disabled=remaining>0||ownBuilder.job!=null||!['prepare','battle'].includes(g.phase);
+      const progress=blink.nextElementSibling;
+      progress.hidden=!remaining;
+      progress.value=blinkCooldownTicks-remaining;
+    }
     const training=bar.querySelector('progress.training-progress');
     if(training)training.value=trainingTicks-(b.training[0].endsAt-g.tick);
     const cooldown=bar.querySelector('progress.ability-cooldown');
@@ -452,19 +458,20 @@ function tools(){
         selection.blink=!selection.blink;
         tools();
       });
-      blink.className='plan';
+      blink.className='plan blink-control';
       blink.setAttribute('aria-pressed',Boolean(selection.blink));
       blink.classList.toggle('active',Boolean(selection.blink));
       blink.append(portrait('blink'),'Blink');
+      const progress=document.createElement('progress');
+      progress.className='blink-progress';
+      progress.max=blinkCooldownTicks;
+      progress.setAttribute('aria-label','Blink cooldown');
+      bar.append(progress);
     }
-    if(ownWorker?.role==='builder')button('Build',()=>{
-      selection.buildUnit=ownWorker.id;
-      tools();
-    });
     button('Close',clear);
     describe(selection.blink?'Select a destination on the map.':
       ownWorker||ownBuilder?'Right-click to move or gather · On touch, tap a destination.':'');
-    return;
+    return showProgress();
   }
   if(b){
     const pos={x:b.x,y:b.y};
@@ -507,16 +514,13 @@ function tools(){
           unitCapacityCost(g),'Adds five trained unit slots.',()=>order('research',{...pos,tech:'unitCapacity'}));
       }else if(b.type==='academy'){
         toolTitle('Units '+trainedCount(g)+' / '+unitCapacity(g));
-        for(const [role,price] of Object.entries(trainingCost)){
-          const title=role==='builder'?'Train Builder':'Train Worker';
-          const train=button('',()=>order('train',{...pos,role}));
-          train.className='plan';
-          train.append(portrait('builder'),title);
-          const cost=document.createElement('small');
-          cost.textContent=costLabel(g,price);
-          train.append(cost);
-          train.disabled=!affordable(price)||trainedCount(g)>=unitCapacity(g)||!['prepare','battle'].includes(g.phase);
-        }
+        const train=button('',()=>order('train',{...pos,role:'worker'}));
+        train.className='plan';
+        train.append(portrait('builder'),'Train Worker');
+        const cost=document.createElement('small');
+        cost.textContent=costLabel(g,trainingCost.worker);
+        train.append(cost);
+        train.disabled=!affordable(trainingCost.worker)||trainedCount(g)>=unitCapacity(g)||!['prepare','battle'].includes(g.phase);
         if(b.training?.length){
           toolTitle('Training '+b.training[0].role+' · '+b.training.length+' queued');
           const progress=document.createElement('progress');
@@ -575,7 +579,7 @@ function tools(){
   for(const [type,plan] of Object.entries(plans)){
     if(isTower(type)!==(tab==='Towers'))continue;
     const item=button('',()=>{
-      selection={worker:selection.worker,buildUnit:selection.buildUnit,type:selection.type===type?undefined:type};
+      selection=selection.type===type?{}:{type};
       if(selection.type)cue(buildingCue(type));
       tools();
       details();
@@ -688,12 +692,18 @@ function details(){
   panel.replaceChildren(title,list);
 }
 function clear(){
+  if(!world)return;
   selection={};
   tools();
   details();
 }
 function battleUpdate(event){
   playBattleEffect(event);
+  if(event.type==='blink'){
+    if(event.player===world.self){
+      if(event.arrival)cue('blink');
+    }else cueAt('blink',event);
+  }
   if(event.type==='damage')return;
   if(event.type==='death')return cueAt('splat',event);
   if(event.type==='sale')return cueAt('sell',event);
@@ -713,7 +723,9 @@ function battleUpdate(event){
     lifeLost:'A life has been lost',
     waveStart:'Wave '+event.wave+' started',
     waveComplete:'Wave '+event.wave+' complete',
-    checkpoint:'Checkpoint reached · Wave '+event.wave
+    checkpoint:'Checkpoint reached · Wave '+event.wave,
+    upgradeComplete:'Upgrade completed · '+event.name,
+    buildComplete:event.name+' built'
   };
   if(!messages[event.type])return;
   const row=document.createElement('div');
@@ -878,7 +890,7 @@ canvas.onpointerup=e=>{
   if(e.pointerType==='touch'&&(selection.builder===world.self||selection.worker!=null)&&
     (!target||pickResource(e)))return unitOrder(e);
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
-  selection=target||(structure?{structure}:{castle:terrain(point.x,point.y)==='keep'});
+  selection=target||(structure?{structure}:terrain(point.x,point.y)==='keep'?{castle:true}:{});
   const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);
   if(selection.structure)cueAt(selection.structure.aura==='precision'?'precision':buildingCue(selection.structure.type),
     {...center(selection.structure),lift:.85});
@@ -909,6 +921,8 @@ function frame(now){
   lastTime=now;
   pan((keys.has('KeyA')-keys.has('KeyD'))*speed,(keys.has('KeyW')-keys.has('KeyS'))*speed);
   if(world)draw(world,selection,hover,previous,Math.min(1,Math.max(0,(now-received)/100)));
+  setConstructionAudible(Boolean(socket.connected&&world&&['prepare','battle'].includes(world.game.phase)&&world.game.buildings.some(
+    b=>!b.ready&&b.startedAt!=null&&soundInView({...center(b),lift:.75}))));
   requestAnimationFrame(frame);
 }
 try{

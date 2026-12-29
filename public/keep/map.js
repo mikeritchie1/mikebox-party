@@ -1,6 +1,6 @@
 import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
-import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,fadedMaterial,glaiveBlade} from './models.js';
+import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced} from './rules.js';
 
@@ -364,7 +364,8 @@ export function pickTarget(event,game){
   let fadedTarget;
   for(const hit of hits){
     let node=hit.object;
-    while(node.parent!==scene)node=node.parent;
+    while(node?.visible&&node.parent!==scene)node=node.parent;
+    if(!node?.visible)continue;
     if(!obscured.has(node))return models.get(node);
     fadedTarget??=models.get(node);
   }

@@ -11,6 +11,7 @@ import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
+import {blinkCooldownTicks,buildTicks} from '../public/keep/rules.js';
 import {center,footprint,buildable,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
 function prepare(){
@@ -49,12 +50,14 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
   const academy={type:'academy',x:cx+18,y:cy+11,ready:true,level:1};
   game.buildings.push(hall,academy);
   const train={op:'train',x:academy.x,y:academy.y,role:'worker'};
+  assert.throws(()=>command(game,0,{...train,role:'builder'}),/only trains workers/);
   for(let i=0;i<5;i++)command(game,0,train);
   assert.throws(()=>command(game,0,train),/Unit capacity/);
   ticks(game,trainingTicks);
   const [worker]=game.workers;
   assert.equal(worker.owner,0);
   assert.equal(worker.role,'worker');
+  assert.throws(()=>command(game,0,{op:'build',unit:worker.id,type:'bolt',x:cx+6,y:cy+2}),/starting builder/);
   assert.equal(trainedCount(game),5);
   game.builders.push({id:1,x:cx,y:cy});
   assert.throws(()=>command(game,1,{op:'move',unit:worker.id,x:cx,y:cy}),/Choose an idle/);
@@ -65,9 +68,14 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
   assert.throws(()=>command(game,0,blink),/Research Blink/);
   command(game,0,{op:'research',tech:'blink',x:hall.x,y:hall.y});
   ticks(game,upgradeTicks);
-  command(game,0,blink);
+  const events=[];
+  command(game,0,blink,events);
+  assert.ok(events.some(event=>event.type==='blink'&&event.arrival));
   assert.equal(game.builders[0].x,blink.x);
   assert.equal(game.builders[0].y,blink.y);
+  assert.throws(()=>command(game,0,blink),/recharging/);
+  ticks(game,blinkCooldownTicks);
+  command(game,0,blink);
   for(const cap of [10,15,20]){
     const gold=game.gold,price=unitCapacityCost(game);
     command(game,0,{op:'research',tech:'unitCapacity',x:hall.x,y:hall.y});
@@ -75,6 +83,26 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
     assert.equal(unitCapacity(game),cap);
     assert.equal(game.gold,gold-price);
   }
+});
+
+test('named construction and upgrade notifications are published once, and old builders load as workers',()=>{
+  const game=prepare();
+  const site={type:'poison',x:cx+5,y:cy+2,level:1,ready:false,startedAt:0};
+  game.buildings.push(site);
+  game.builders[0].job=key(site.x,site.y);
+  game.workers=[{id:1,owner:0,role:'builder',name:'Builder',x:cx,y:cy,job:key(cx+8,cy+8),to:{x:cx+8,y:cy+8}}];
+  expandMap(game);
+  assert.equal(game.workers[0].name,'Worker');
+  assert.equal(game.workers[0].role,'worker');
+  const events=[],sounds=[];
+  for(let i=0;i<buildTicks+2;i++)step(game,sounds,events);
+  assert.equal(game.workers[0].job,undefined);
+  assert.deepEqual(events,[{type:'buildComplete',name:'Poison tower'}]);
+  assert.equal(sounds.filter(sound=>sound.name==='build').length,1);
+  command(game,0,{op:'upgrade',x:site.x,y:site.y});
+  for(let i=0;i<upgradeTicks+2;i++)step(game,sounds,events);
+  assert.deepEqual(events.at(-1),{type:'upgradeComplete',name:'Poison tower · Level 2'});
+  assert.equal(events.length,2);
 });
 
 test('workers carry one resource, deliver to the nearest matching building and clear trees for construction',()=>{

@@ -41,7 +41,9 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
   }
 });
 
-test('right drag orders the builder while left drag pans, and Blink targets a map point',async({page})=>{
+test('workers can move, gather and deselect, while the builder has a Blink cooldown',async({page})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
     window.orders=[];
     window.io=(name)=>{
@@ -82,6 +84,17 @@ test('right drag orders the builder while left drag pans, and Blink targets a ma
   await page.getByRole('button',{name:'Blink',exact:true}).click();
   await page.mouse.click(point.x,point.y);
   expect(await page.evaluate(()=>window.orders.at(-1))).toEqual({op:'blink',world:'test',...after});
+  game.builders[0].blinkReadyAt=50;
+  const blinkSound=page.waitForResponse(response=>response.url().endsWith('/audio/blink.mp3')&&response.ok());
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0],
+    events:[{type:'blink',x:game.builders[0].x,y:game.builders[0].y,player:0,arrival:true}]}),game);
+  await blinkSound;
+  const blink=page.getByRole('button',{name:'Blink',exact:true});
+  await expect(blink).toBeDisabled();
+  await expect(page.getByRole('progressbar',{name:'Blink cooldown'})).toBeVisible();
+  game.tick=50;
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
+  await expect(blink).toBeEnabled();
   game.workers.push({id:17,owner:0,role:'worker',name:'Worker',x:cx-9,y:cy-2});
   await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
   const locator=await page.evaluate(async game=>{
@@ -97,6 +110,47 @@ test('right drag orders the builder while left drag pans, and Blink targets a ma
   await expect(page.locator('#stats')).toContainText('Worker');
   await page.mouse.click(point.x,point.y,{button:'right'});
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',unit:17});
+  const tree=await page.evaluate(async game=>{
+    const {pickResource}=await import('/keep/map.js');
+    const {resourceAt}=await import('/keep/rules.js');
+    const box=document.querySelector('#map').getBoundingClientRect();
+    for(let y=box.top+20;y<box.bottom;y+=18)for(let x=box.left+180;x<box.right;x+=18){
+      const candidate=pickResource({clientX:x,clientY:y});
+      if(candidate&&resourceAt(game,candidate.x,candidate.y)==='wood')return {x,y};
+    }
+  },game);
+  expect(tree).toBeTruthy();
+  await page.mouse.click(tree.x,tree.y,{button:'right'});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'gather',unit:17});
+  await expect(page.locator('#stats')).toContainText('Worker');
+  for(const kind of ['wood','gold']){
+    game.workers[0].cargo={kind,amount:3};
+    await page.evaluate(async game=>{
+      window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    },game);
+    await expect(page.locator('#stats')).toContainText('3 '+kind);
+    expect(errors).toEqual([]);
+  }
+  await page.mouse.click(point.x+185,point.y);
+  await expect(page.locator('#stats')).toBeHidden();
+  await page.mouse.click(point.x,point.y,{button:'right'});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',world:'test',unit:undefined});
+  const site={type:'poison',level:1,x:Math.round(after.x),y:Math.round(after.y),ready:false,startedAt:50};
+  game.buildings.push(site);
+  const constructing=page.waitForResponse(response=>response.url().endsWith('/audio/constructing.mp3')&&response.ok());
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
+  await constructing;
+  const built=page.waitForResponse(response=>response.url().endsWith('/audio/build.mp3')&&response.ok());
+  site.ready=true;
+  delete site.startedAt;
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0],
+    events:[{type:'buildComplete',name:'Poison tower'},{type:'upgradeComplete',name:'Blink'}],
+    sounds:[{name:'build',x:game.buildings[0].x+.5,y:game.buildings[0].y+.5}]}),game);
+  await built;
+  await expect(page.locator('#battle-log')).toContainText('Poison tower built');
+  await expect(page.locator('#battle-log')).toContainText('Upgrade completed · Blink');
+  expect(errors).toEqual([]);
 });
 
 test('Siegefall selection shows ability cooldowns and currently received auras',async({page})=>{

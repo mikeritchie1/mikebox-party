@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newGame, command, advanceFrame, expandMap } from './keep.js';
-import { builderStart, maxBuilders } from '../public/keep/rules.js';
+import { blinkRemaining, builderStart, maxBuilders } from '../public/keep/rules.js';
 
 export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-saves',onActivity=()=>{}){
   const active=new Map(),catalog=new Map(),launching=new Map(),reconnects=new Map();
@@ -181,12 +181,12 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
             const game=world.game;
             if(['lobby','lost','won'].includes(game.phase))return;
             if(game.phase==='prepare'&&!game.upgrade&&!game.buildings.some(b=>b.upgrade||b.training?.length)&&
-              ![...game.builders,...game.workers??[]].some(unit=>unit.to||unit.gather||unit.job!=null))return;
+              ![...game.builders,...game.workers??[]].some(unit=>unit.to||unit.gather||unit.job!=null||blinkRemaining(unit,game)))return;
             const previousTick=game.tick;
             const events=[];
             const sounds=advanceFrame(game,events);
             if(Math.floor(previousTick/50)!==Math.floor(game.tick/50)||['lost','won'].includes(game.phase)||
-              events.some(event=>['checkpoint','upgradeComplete','trained','treeFall','delivery'].includes(event.type)))save(session);
+              events.some(event=>['checkpoint','upgradeComplete','buildComplete','trained','treeFall','delivery'].includes(event.type)))save(session);
             publish(session,sounds,events);
           },100).unref();
           return reply({id:world.id});

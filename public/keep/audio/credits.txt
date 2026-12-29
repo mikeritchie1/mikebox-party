@@ -4,6 +4,7 @@ Structure and enemy selection sounds, splatter, poof, and battle announcements w
 The Town Hall selection cue layers the generated Mine and Forge cues.
 Glaive, Sniper, and Aura selection cues are edits of the generated Ballista, Cannon, and Frostspire cues. The Glaive impact is an edit of the generated Forge cue.
 Poison, Flamethrower, Beam, Entanglement, Corrosion, and Precision cues were generated with OpenAI Sound. Selection and poison impact cues are edits of those recordings.
+Blink, construction hammering, and the construction completion chime were generated with OpenAI Sound and edited for play.
 The wave 31–100 creature cues were generated with OpenAI Sound, edited into individual game effects, and level-matched. The Mourning Bell combines two generated effects.
 Recordings below were trimmed, converted to MP3 and in some cases retimed or pitched for play.
 
@@ -14,7 +15,7 @@ frost — Magic Missiles by SpookyModem https://opengameart.org/content/magic-mi
 glaive — retimed from Magic Missiles by SpookyModem https://opengameart.org/content/magic-missiles
 
 OpenGameArt Attribution 3.0 https://opengameart.org/content/oga-by-30-faq
-bolt-hit, build — Fleshy Fight Sounds, Additional Sound FX by Will Leamon https://opengameart.org/content/fleshy-fight-sounds
+bolt-hit — Fleshy Fight Sounds, Additional Sound FX by Will Leamon https://opengameart.org/content/fleshy-fight-sounds
 sniper-hit — edited from Fleshy Fight Sounds by Will Leamon https://opengameart.org/content/fleshy-fight-sounds
 
 CC0 https://creativecommons.org/publicdomain/zero/1.0/

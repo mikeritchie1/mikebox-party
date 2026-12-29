@@ -31,7 +31,7 @@ header>*:not(strong){flex:none}
 #lives{color:#ff887a;margin-left:auto}
 #coins,#team,button small{color:#ffd36e}
 #wood{color:#9bf177}
-.training-progress{width:64px;accent-color:#bce66b}
+.training-progress,.blink-progress{width:64px;flex:none;accent-color:#bce66b}
 #countdown{color:#ffcf69;font-variant-numeric:tabular-nums}
 #field{position:relative;min-height:0;background:#254830}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
