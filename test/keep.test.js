@@ -150,24 +150,26 @@ test('workers carry one resource, deliver to the nearest matching building and c
 
 test('a sealed lane triggers one-hit breaches and castle contact emits a life event',()=>{
   const game=prepare();
-  game.gold=1300;
+  game.infiniteGold=true;
+  game.buildings.push({type:'research',ready:true,level:2,x:cx+15,y:cy+11});
   for(const x of [cx-19,cx-17])for(let y=cy-5;y<cy+5;y+=2){
     command(game,0,{op:'build',type:'aura',x,y});
   }
   ticks(game,500);
-  assert.equal(game.buildings.length,10);
+  assert.equal(game.buildings.length,11);
   assert.ok(game.buildings.every(b=>b.ready));
   assert.equal(routes(game.buildings).waypoint({x:gates[0][0],y:gates[0][1]}),undefined);
+  configureWaveGates(game,[0]);
   command(game,0,{op:'jumpWave',wave:10});
   const events=[];
   const start=game.tick;
   while(game.phase==='battle'&&game.tick<start+1200)step(game,undefined,events);
   const breaches=events.filter(e=>e.type==='collapse');
   assert.equal(breaches.length,2);
-  assert.equal(game.buildings.length,8);
+  assert.equal(game.buildings.length,9);
   assert.ok(routes(game.buildings).waypoint({x:gates[0][0],y:gates[0][1]}));
   const arrivals=events.filter(e=>e.type==='lifeLost');
-  assert.equal(arrivals.length,8);
+  assert.equal(arrivals.length,1);
   for(const event of arrivals)assert.equal(Math.max(Math.abs(event.x-cx),Math.abs(event.y-cy)),1.5);
   assert.equal(game.lives,castleLives);
   assert.deepEqual(events.at(-2),{type:'waveComplete',wave:10});
@@ -203,7 +205,7 @@ test('towers require dirt paths and support buildings require raised grass',()=>
   const ledge={x:cx+11,y:cy+11};
   assert.deepEqual(footprint(ledge).map(p=>terrain(p.x,p.y)),['road','grass','grass','grass']);
   const grass={x:cx+15,y:cy+11},path={x:cx+4,y:cy};
-  for(const type of ['bolt','aura']){
+  for(const type of ['bolt','cannon']){
     assert.equal(buildable({type,...ledge}),false);
     assert.throws(()=>command(g,0,{op:'build',type,...grass}),/dirt path/);
     assert.throws(()=>command(g,0,{op:'build',type,...ledge}),/dirt path/);
@@ -235,9 +237,9 @@ test('a test run locks during battle and Satan is the sole wave 100 boss',()=>{
   assert.throws(()=>jump(1),/still running/);
   assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
   step(g);
-  assert.equal(g.enemies.length,gates.length);
+  assert.equal(g.enemies.length,1);
   assert.ok(g.enemies.every(enemy=>enemy.boss&&enemy.kind==='demon'));
-  assert.deepEqual(g.enemies.map(enemy=>[Math.round(enemy.x),Math.round(enemy.y)]),gates);
+  assert.deepEqual(g.enemies.map(enemy=>[Math.round(enemy.x),Math.round(enemy.y)]),[gates[g.enemies[0].slot]]);
   ticks(g,1200);
   assert.equal(g.wave,30);
   assert.equal(g.phase,'prepare');
@@ -295,7 +297,7 @@ test('chapter bosses grow stronger through the bounded late-game curve',()=>{
     const boss=game.enemies[0];
     assert.ok(boss.max>previousHealth);
     assert.ok(boss.armor<100&&boss.magicResistance<100);
-    assert.equal(game.enemies.length,wave===waveCount?1:gates.length);
+    assert.equal(game.enemies.length,1);
     previousHealth=boss.max;
   }
 });
@@ -408,6 +410,7 @@ test('Frostspire tiers widen the slow while leaving splash targets undamaged',()
 
 test('aura branches apply their own in-range buff, without stacking copies',()=>{
   const game=prepare();
+  game.gold=5000;
   const sniper={type:'sniper',ready:true,x:cx+2,y:cy,level:1,cooldown:0,critChance:0};
   const distant={...sniper,x:cx+20};
   const damage={type:'aura',ready:true,x:cx+2,y:cy+3,level:1};
@@ -416,7 +419,7 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   const base=towerStats(sniper,game.buildings);
   const upgrade=(tower,aura)=>command(game,0,{op:'upgrade',x:tower.x,y:tower.y,aura});
   assert.throws(()=>upgrade(damage),/Choose a damage, speed, or precision aura/);
-  assert.equal(game.gold,startingGold);
+  assert.equal(game.gold,5000);
   upgrade(damage,'damage');
   upgrade(speed,'speed');
   assert.throws(()=>upgrade(speed,'damage'),/already in progress/);
@@ -450,7 +453,7 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
 
 test('specialized auras gain two tiers and Research Center expands their shared radius',()=>{
   const game=prepare();
-  game.gold=10000;
+  game.gold=20000;
   const research={type:'research',ready:true,level:1,x:cx+12,y:cy-7};
   const aura={type:'aura',ready:true,level:1,x:cx+4,y:cy};
   const other={...aura,x:aura.x+2,level:2,aura:'precision'};
@@ -580,17 +583,24 @@ test('Entanglement scales its target count, and a boss can only be rooted once a
   }
 });
 
-test('wave sizes stay within their type ranges at every lobby size',()=>{
-  for(let branches=1;branches<=8;branches++){
-    for(let wave=1;wave<=waveCount;wave++){
-      const {count,style,boss,final}=waveRules(wave,branches);
-      if(boss)assert.equal(count,final?1:branches);
-      else{
-        const [min,max]=style==='Swarm'?[30,40]:style==='Tank'?[4,8]:[16,20];
-        assert.ok(count>=min&&count<=max);
-        if(branches===1||branches===8)assert.equal(count,branches===1?min:max);
+test('wave sizes and spawn timing are identical across lobby sizes',()=>{
+  for(const [wave,count] of [[1,18],[2,36],[3,8],[10,1],[100,1]]){
+    const timings=[];
+    for(const slots of [[0],[0,5],[0,1,2,3,4,5,6,7]]){
+      const game=prepare();
+      configureWaveGates(game,slots);
+      command(game,0,{op:'jumpWave',wave});
+      const spawnTicks=[];
+      while(game.waves[0].remaining){
+        const before=game.waves[0].remaining;
+        step(game);
+        if(game.waves[0].remaining<before)spawnTicks.push(game.tick);
       }
+      assert.equal(spawnTicks.length,count);
+      timings.push(spawnTicks);
     }
+    assert.deepEqual(timings[0],timings[1]);
+    assert.deepEqual(timings[0],timings[2]);
   }
 });
 
@@ -617,7 +627,7 @@ test('occupied branches share the wave quota, and resuming redirects the remaini
   command(game,0,{op:'jumpWave',wave:2});
   step(game);
   configureWaveGates(game,[6]);
-  assert.equal(game.waves[0].remaining,waveRules(2,1).count-2);
+  assert.equal(game.waves[0].remaining,waveRules(2).count-1);
   while(game.waves[0].remaining){
     const nextId=game.nextId;
     step(game);
@@ -640,6 +650,32 @@ test('an in-progress save keeps its old quota when returning with the same party
   configureWaveGates(game,[5]);
   assert.equal(stream.remaining,3);
   assert.equal(game.lineup.count,4);
+});
+
+test('advanced tower construction requires a completed Research Center of the correct tier',()=>{
+  const game=prepare();
+  game.infiniteGold=true;
+  const site={x:cx+15,y:cy+11};
+  const build=type=>command(game,0,{op:'build',type,x:cx+4,y:cy});
+  assert.throws(()=>build('glaive'),/level 1/);
+  command(game,0,{op:'build',type:'research',...site});
+  assert.throws(()=>build('glaive'),/level 1/);
+  ticks(game,140);
+  for(const [index,types] of [['glaive'],['sniper','aura','poison'],['flame','beam'],['roots','corrosion']].entries()){
+    if(index){
+      command(game,0,{op:'upgrade',...site});
+      assert.throws(()=>build(types[0]),new RegExp('level '+(index+1)));
+      ticks(game,upgradeTicks);
+    }
+    for(const type of types){
+      build(type);
+      const tower=game.buildings.at(-1);
+      assert.equal(tower.type,type);
+      ticks(game,100);
+      command(game,0,{op:'sell',x:tower.x,y:tower.y});
+    }
+  }
+  assert.throws(()=>command(game,0,{op:'upgrade',...site}),/fully upgraded/);
 });
 
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{
@@ -699,14 +735,15 @@ test('successive enemies have room to clear the same gate in early and late wave
   for(const wave of [1,97]){
     const {spawnInterval}=waveRules(wave);
     const game=prepare();
+    configureWaveGates(game,[0]);
     command(game,0,{op:'jumpWave',wave});
     step(game);
-    assert.equal(game.enemies.length,gates.length);
+    assert.equal(game.enemies.length,1);
     ticks(game,spawnInterval-1);
-    assert.equal(game.enemies.length,gates.length);
+    assert.equal(game.enemies.length,1);
     step(game);
-    assert.equal(game.enemies.length,gates.length*2);
-    const first=game.enemies[0],second=game.enemies[gates.length];
+    assert.equal(game.enemies.length,2);
+    const first=game.enemies[0],second=game.enemies[1];
     assert.ok(Math.hypot(first.x-second.x,first.y-second.y)>2);
   }
 });
@@ -715,8 +752,7 @@ test('the wave gap consumes 150 simulation ticks and clearing a wave pays no bon
   const g=prepare();
   command(g,0,{op:'wave'});
   step(g);
-  const first=g.enemies[0];
-  assert.equal(g.enemies.length,gates.length);
+  assert.equal(g.enemies.length,1);
   assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
   while(g.waves[0].remaining)step(g);
   assert.equal(g.enemies.length,waveRules(1).count);
@@ -730,9 +766,9 @@ test('the wave gap consumes 150 simulation ticks and clearing a wave pays no bon
   assert.equal(g.nextWaveTick-g.tick,2);
   assert.equal(g.wave,1);
   advanceFrame(g);
-  assert.ok(g.enemies.includes(first));
+  assert.ok(g.enemies.some(enemy=>enemy.kind==='sheep'));
   assert.deepEqual(g.waves.map(w=>w.wave),[1,2]);
-  assert.equal(g.enemies.filter(e=>e.kind==='hen').length,gates.length);
+  assert.equal(g.enemies.filter(e=>e.kind==='hen').length,1);
   const sheep=g.enemies.filter(e=>e.kind==='sheep');
   for(const enemy of sheep)enemy.hp=0;
   const events=[];
@@ -867,7 +903,7 @@ test('Bank research increases the shared resale refund through level five',()=>{
   for(const site of [bank,second,centerSite])command(game,0,{op:'build',...site});
   ticks(game,180);
   assert.ok(game.buildings.every(b=>b.ready));
-  assert.throws(()=>command(game,0,{op:'upgrade',...centerSite}),/fully upgraded/);
+  assert.equal(game.buildings.find(b=>b.type==='research').level,1);
   assert.equal(resalePercent(game),50);
   for(let level=1;level<=5;level++){
     const priorGold=game.gold,price=resaleCost(game);
@@ -1084,10 +1120,13 @@ test('a flying wave spawns flyers at all eight gates with ordinary castle damage
   const game=prepare();
   command(game,0,{op:'jumpWave',wave:7});
   step(game);
-  assert.equal(game.enemies.length,8);
+  while(game.enemies.length<8)step(game);
+  assert.equal(new Set(game.enemies.map(enemy=>enemy.slot)).size,8);
   assert.ok(game.enemies.every(enemy=>enemy.flying&&enemy.attackDamage===1));
   const field=routes([]);
-  assert.deepEqual(game.enemies.map(enemy=>enemy.to),game.enemies.map(({slot})=>{const [x,y]=gates[slot];return field.waypoint({x,y});}));
+  const last=game.enemies.at(-1);
+  const [x,y]=gates[last.slot];
+  assert.deepEqual(last.to,field.waypoint({x,y}));
 });
 
 test('flyers follow the low lane through bends and pass over a sealed line of towers',()=>{
@@ -1306,7 +1345,7 @@ test('all strategies spend independently and overlapping waves report by spawn b
   ticks(g,1000);
   const wave=g.completed.find(w=>w.wave===1);
   assert.equal(wave.rows.length,8);
-  assert.equal(wave.rows.reduce((sum,row)=>sum+row.spawned,0),20);
+  assert.equal(wave.rows.reduce((sum,row)=>sum+row.spawned,0),18);
   for(const row of wave.rows){
     assert.ok(row.spawned===2||row.spawned===3);
     assert.equal(row.kills+row.leaks,row.spawned);
@@ -1359,7 +1398,7 @@ test('a wave report is saved immediately and survives leaving and rejoining',asy
   assert.ok(frame.events.some(e=>e.type==='waveComplete'));
   assert.equal(frame.game.completed,undefined);
   const saved=JSON.parse(readFileSync(file,'utf8')).reports;
-  assert.equal(saved[0].rows[0].kills,16);
+  assert.equal(saved[0].rows[0].kills,18);
   assert.equal(saved[0].livesLost,0);
   await socket.emitWithAck('order',{op:'leave'});
   await joinWorld();

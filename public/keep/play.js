@@ -1,3 +1,4 @@
+import {researchTier,researchRequirements,towerRequirement} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
@@ -5,7 +6,7 @@ import {resaleCost,resaleLevel,resalePercent,sharedUpgrade,upgradeProgress} from
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
-import {activeSpawnSlots,resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
+import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
   trainedCount,trainingCost,trainingTicks} from './rules.js';
 
 const $=id=>document.getElementById(id);
@@ -183,7 +184,7 @@ $('wave').onclick=()=>{
     const cards=document.createElement('div');
     cards.className='wave-cards';
     for(let wave=first;wave<=last;wave++){
-      const rules=waveRules(wave,activeSpawnSlots(world.game).length);
+      const rules=waveRules(wave);
       const button=document.createElement('button');
       const icon=portrait(rules.kind);
       icon.loading='lazy';
@@ -243,7 +244,7 @@ function buildButton(){
   $('build-actions').classList.toggle('placing',Boolean(spot));
   if(!spot)return;
   const game=world.game;
-  button.disabled=selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
+  button.disabled=researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
     type==='works'&&townHallPlaced(game)||
     game.gold<goldPrice(game,plans[type].cost)||(isTower(type)&&(
       usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
@@ -354,13 +355,14 @@ function tools(){
   const pending=castle?g.upgrade:b?.upgrade;
   const bank=b?.type==='bank';
   const bankPrice=resaleCost(g);
+  const tier=researchTier(g);
   const research=b?.type==='research',researchPrice=auraRangeCost(g),researchLevel=auraRangeLevel(g);
   const affordable=price=>g.gold>=goldPrice(g,price);
   const resale=resalePercent(g);
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
-    selection.builder,selection.worker,selection.blink,g.blinkUnlocked,townHallPlaced(g),
+    selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,townHallPlaced(g),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
     pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
@@ -558,10 +560,18 @@ function tools(){
           progress.setAttribute('aria-label','Training progress');
           bar.append(progress);
         }
-      }else if(research&&researchPrice!=null){
-        const next=auraRange({auraRangeLevel:researchLevel+1});
-        upgradeCard('auraRange','upgrade-aura-range','Aura range · Lv '+(researchLevel+1),researchPrice,
-          'Permanently increases all support aura radii to '+next+' tiles.',()=>order('research',{...pos,tech:'auraRange'}));
+      }else if(research){
+        if(b.level<maxLevel(b.type)){
+          const next=b.level+1;
+          const unlocks=Object.keys(researchRequirements).filter(type=>researchRequirements[type]===next).map(type=>plans[type].name);
+          upgradeCard('level','research','Research Center level '+next,upgradeCost(b),
+            'Unlocks '+unlocks.join(', ')+'.',()=>order('upgrade',pos));
+        }
+        if(researchPrice!=null){
+          const next=auraRange({auraRangeLevel:researchLevel+1});
+          upgradeCard('auraRange','upgrade-aura-range','Aura range · Lv '+(researchLevel+1),researchPrice,
+            'Permanently increases all support aura radii to '+next+' tiles.',()=>order('research',{...pos,tech:'auraRange'}));
+        }
       }else if(bank&&bankPrice!=null){
         upgradeCard('resale','upgrade-sale','Sale refund · Lv '+(resaleLevel(g)+1),bankPrice,
           'Raises the shared sale refund from '+resale+'% to '+(resale+10)+'%.',()=>order('upgradeResale',pos));
@@ -607,20 +617,29 @@ function tools(){
   }
   for(const [type,plan] of Object.entries(plans)){
     if(isTower(type)!==(tab==='Towers'))continue;
+    const locked=tier<(researchRequirements[type]??0);
     const item=button('',()=>{
+      if(locked)return describe(towerRequirement(type));
       selection=selection.type===type?{}:{type};
       if(selection.type)cue(buildingCue(type));
       tools();
       details();
     });
     item.classList.add('plan');
+    item.classList.toggle('locked-plan',locked);
+    if(locked){
+      item.setAttribute('aria-disabled','true');
+      item.setAttribute('aria-label',plan.name+'. '+towerRequirement(type));
+      item.onmouseenter=item.onfocus=()=>describe(towerRequirement(type));
+    }
     item.disabled=type==='works'&&townHallPlaced(g);
     item.classList.toggle('active',selection.type===type);
     const icon=portrait(type);
     const price=document.createElement('small');
     price.textContent=g.infiniteGold?'Free':'● '+plan.cost;
     item.append(icon,plan.name,price);
-    item.title=plan.info;
+    if(locked)price.textContent='Locked';
+    item.title=locked?towerRequirement(type):plan.info;
   }
   bar.dataset.palette=tab;
   bar.scrollLeft=paletteScroll[tab];
@@ -687,7 +706,7 @@ function details(){
   }else if(tower?.type==='bank'){
     rows=[['Refund level',resaleLevel(game)+' / 5'],['Sale refund',resalePercent(game)+'%']];
   }else if(tower?.type==='research'){
-    rows=[['Aura range level',auraRangeLevel(game)+' / 3'],['Aura radius',auraRange(game)+' tiles']];
+    rows=[['Research Center level',tower.level+' / 4'],['Aura range level',auraRangeLevel(game)+' / 3'],['Aura radius',auraRange(game)+' tiles']];
   }else if(tower){
     rows=[['Level',tower.level]];
   }else{
@@ -790,7 +809,7 @@ socket.on('world',message=>{
   $('god-mode').setAttribute('aria-pressed',g.godMode===true);
   $('infinite-gold').setAttribute('aria-pressed',g.infiniteGold===true);
   const nextWave=g.phase==='prepare';
-  const wave=nextWave?waveRules(g.wave+1,activeSpawnSlots(g).length):g.lineup;
+  const wave=nextWave?waveRules(g.wave+1):g.lineup;
   const active=g.waves.map(s=>s.wave);
   $('wave').title=active.length?'Active waves · '+active.join(', '):'Choose a wave to test';
   const traits=wave&&(active.length>1?wave.tags[0]+' · '+active.length+' active':wave.tags.join(' / '));

@@ -157,3 +157,6 @@ button{touch-action:manipulation}
 #results details{margin:12px 0;text-align:left;background:#111d2d;padding:12px;border-radius:8px}
 #results summary{cursor:pointer;color:#f6d798}
 #results p{margin:9px 0;line-height:1.45}
+
+#tools .locked-plan img{filter:grayscale(1);opacity:.55}
+#tools .locked-plan small{color:#e7c98b}

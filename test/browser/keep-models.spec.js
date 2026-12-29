@@ -37,13 +37,16 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(page).toHaveURL(/\/siegefall\/\?world=/);
     await expect(page.locator('#team')).toContainText('North B');
     await expect(page.locator('#name')).toHaveText('Browser Keep');
+    const sniper=page.getByRole('button',{name:/Sniper tower.*Research Center at level 2/});
+    await sniper.focus();
+    await expect(page.locator('#tip')).toContainText('Requires a completed Research Center at level 2');
     await page.getByRole('button',{name:'Reports'}).click();
     const download=page.waitForEvent('download');
     await page.getByRole('button',{name:'Download JSON'}).click();
     expect((await download).suggestedFilename()).toMatch(/^siegefall-.*\.json$/);
     await page.locator('#report form button').click();
     await page.locator('#wave').click();
-    await expect(page.getByRole('button',{name:/Wave 1 · 17 foes/})).toBeVisible();
+    await expect(page.getByRole('button',{name:/Wave 1 · 18 foes/})).toBeVisible();
   }finally{
     await page.goto('about:blank');
     await server.close();
@@ -248,6 +251,8 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
         throw new Error('Tower tiers must differ visually '+type);
       }
     }
+    const researchTiers=[1,2,3,4].map(level=>building('research',level));
+    if(new Set(researchTiers.map(signature)).size!==4)throw new Error('Research Center tiers must differ visually');
     models.damageAura=building('aura',2,'damage');
     models.speedAura=building('aura',2,'speed');
     models.precisionAura=building('aura',2,'precision');
@@ -356,6 +361,8 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await palette.getByRole('button',{name:/Aura range · Lv 1/}).click();
     await expect(progress).toBeVisible();
     await expect(page.locator('#stats')).toContainText('8.75 tiles',{timeout:10000});
+    await palette.getByRole('button',{name:/Research Center level 2/}).click();
+    await expect(page.locator('#stats')).toContainText('2 / 4',{timeout:10000});
     await page.locator('#wave').click();
     await page.locator('#wave-options').getByText('91–100 · The Infernal Dominion').click();
     const finale=page.locator('#wave-options').getByRole('button',{name:/Wave 100.*Satan/});

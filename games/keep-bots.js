@@ -1,5 +1,5 @@
 import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
-  plans,upgradeCost,maxLevel} from '../public/keep/rules.js';
+  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements} from '../public/keep/rules.js';
 
 // Width before upgrading, then preferred tower order for upgrades.
 export const styles=[
@@ -55,25 +55,65 @@ function sites(slot,style,outer){
   return points;
 }
 
+const starters=['bolt','cannon','bolt','frost','cannon'];
+
+function supportSite(g,bot,type){
+  const origin=builderStart(bot.spawnSlot);
+  for(let radius=4;radius<=28;radius+=2){
+    for(let dx=-radius;dx<=radius;dx+=2)for(let dy=-radius;dy<=radius;dy+=2){
+      if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;
+      const point={x:origin.x+dx,y:origin.y+dy,type};
+      if(buildable(point,g)&&!g.buildings.some(b=>overlaps(b,point)))return point;
+    }
+  }
+}
+
 export function playBot(g,bot,command){
-  const {style,spawnSlot:slot}=bot,profile=styles[style];
+  const {style,spawnSlot:slot}=bot;
+  const profile=styles[style];
   const owned=g.buildings.filter(b=>b.botSlot===slot);
-  const target=owned.filter(b=>b.ready&&!b.upgrade&&b.level<maxLevel(b.type))
-    .sort((a,b)=>profile.priority.indexOf(a.type)-profile.priority.indexOf(b.type))[0];
-  const type=profile.order[owned.length%profile.order.length];
-  const upgrade=target&&owned.length>=profile.width;
-  const cost=upgrade?upgradeCost(target):plans[type].cost;
-  bot.nextCost=!upgrade&&owned.length>=startingTowerLimit?undefined:cost;
-  bot.waiting=true;
-  if(bot.gold<cost)return;
+  const towers=owned.filter(b=>isTower(b.type));
+  const researchCenter=owned.find(b=>b.type==='research');
+  const forge=owned.find(b=>b.type==='forge');
+  const tier=researchTier(g,slot);
+  const upgrades=towers.filter(b=>b.ready&&!b.upgrade&&b.level<maxLevel(b.type));
+  upgrades.sort((a,b)=>b.level-a.level||profile.priority.indexOf(a.type)-profile.priority.indexOf(b.type));
+  const desiredTier=Math.max(0,...profile.order.map(type=>researchRequirements[type]??0));
+  const plannedTier=Math.min(desiredTier,1+Math.floor(g.wave/12));
+  const nextTowerIndex=Math.max(0,towers.length-starters.length);
+  const desiredType=profile.order[nextTowerIndex%profile.order.length];
+  const buildType=type=>({op:'build',type});
+  const upgrade=b=>({op:'upgrade',x:b.x,y:b.y});
   let action;
-  if(upgrade)action={op:'upgrade',x:target.x,y:target.y};
-  else{
-    if(bot.job!=null||owned.length>=startingTowerLimit)return;
-    const spot=sites(slot,style,bot.outer).find(p=>buildable({...p,type},g)&&!g.buildings.some(b=>overlaps(b,p))&&
-      !g.enemies.some(e=>!e.flying&&withinFoundation(p,e)));
+  if(towers.length<starters.length){
+    action=buildType(starters[towers.length]);
+  }else if(upgrades.length&&towers.filter(b=>b.level>=3||b.level===2&&b.upgrade).length<2){
+    action=upgrade(upgrades[0]);
+  }else if(tier<plannedTier&&(!researchCenter||researchCenter.ready&&!researchCenter.upgrade)){
+    action=researchCenter?upgrade(researchCenter):buildType('research');
+  }else if(g.wave>=12&&!forge){
+    action=buildType('forge');
+  }else if(forge?.ready&&!forge.upgrade&&forge.level<maxLevel('forge')&&g.wave>=forge.level*15){
+    action=upgrade(forge);
+  }else if(upgrades.length&&(towers.length>=profile.width||towers.length>=startingTowerLimit)){
+    action=upgrade(upgrades[0]);
+  }else if(towers.length<startingTowerLimit){
+    const available=(researchRequirements[desiredType]??0)<=tier;
+    action=buildType(available?desiredType:starters[towers.length%starters.length]);
+  }
+  const target=action?.op==='upgrade'?owned.find(b=>b.x===action.x&&b.y===action.y):null;
+  const cost=target?upgradeCost(target):plans[action?.type]?.cost;
+  bot.nextCost=cost;
+  bot.waiting=true;
+  if(!action||(!g.infiniteGold&&bot.gold<cost))return;
+  if(action.op==='build'){
+    if(bot.job!=null)return;
+    const type=action.type;
+    const spot=isTower(type)?sites(slot,style,bot.outer).find(p=>buildable({...p,type},g)&&
+      !g.buildings.some(b=>overlaps(b,p))&&!g.enemies.some(e=>!e.flying&&withinFoundation(p,e))):
+      supportSite(g,bot,type);
     if(!spot)return;
-    action={op:'build',type,...spot};
+    Object.assign(action,spot);
   }
   command(g,bot.id,action);
   bot.waiting=false;

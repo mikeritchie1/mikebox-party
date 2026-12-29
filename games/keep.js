@@ -1,6 +1,6 @@
 import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
-import {range,waveHealth,killGold} from '../public/keep/rules.js';
+import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
@@ -257,6 +257,7 @@ function workPoint(site){
 function place(g,builder,{type,x,y}){
   requireMove(typeof type==='string'&&Object.hasOwn(plans,type),'Choose a building to place.');
   const tower=isTower(type);
+  requireMove(researchTier(g,builder.bot?builder.spawnSlot:undefined)>=(researchRequirements[type]??0),towerRequirement(type));
   requireMove(buildable({type,x,y}),tower?
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
     'Buildings need a 2 by 2 area entirely on raised grass.');
@@ -516,36 +517,17 @@ export function command(g,id,action,events){
 }
 
 export function configureWaveGates(game,slots){
-  const previousCount=activeSpawnSlots(game).length;
   game.spawnSlots=slots;
-  const spawnCount=activeSpawnSlots(game).length;
-  for(const stream of game.waves){
-    if(previousCount===spawnCount)continue;
-    const rules=waveRules(stream.wave,spawnCount);
-    const previousTotal=stream.total??priorWaveCount(rules,previousCount);
-    const total=stream.total==null?priorWaveCount(rules,spawnCount):rules.count;
-    const spawned=Math.max(0,previousTotal-stream.remaining);
-    stream.remaining=Math.max(0,Math.min(stream.remaining,total-spawned));
-    if(stream.total!=null)stream.total=spawned+stream.remaining;
-    if(!stream.remaining&&game.phase==='battle'&&stream.wave===game.wave&&game.wave%checkpointSize!==0&&
-      game.nextWaveTick==null)scheduleWave(game);
-  }
-  if(game.lineup&&game.wave>=1&&game.wave<=waveCount){
-    const current=game.waves.find(stream=>stream.wave===game.wave);
-    const lineup=waveRules(game.wave,spawnCount);
-    if(current)lineup.count=current.total??priorWaveCount(lineup,spawnCount);
-    game.lineup=lineup;
-  }
 }
 
 function beginWave(g,wave=g.wave+1){
   g.phase='battle';
   g.wave=wave;
   const slots=activeSpawnSlots(g);
-  g.lineup=waveRules(wave,slots.length);
+  g.lineup=waveRules(wave);
   delete g.nextWaveTick;
-  const gate=g.lineup.boss?0:(wave-1)%slots.length;
-  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,spawnIn:0,gate};
+  const gate=(wave-1)%slots.length;
+  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,spawnIn:0,gate,interval:g.lineup.spawnInterval};
   for(const slot of slots)branch(g,stream,slot);
   g.waves.push(stream);
 }
@@ -557,12 +539,12 @@ function scheduleWave(g){
 function spawn(g,stream){
   const {wave}=stream;
   const slots=activeSpawnSlots(g);
-  const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave,slots.length);
+  const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
   const tier=Math.floor((wave-1)/10);
   const hp=waveHealth(wave);
   // These late flyers skip switchbacks. Allow one more firing window.
   const pace=({74:.9,85:.94,94:.88})[wave]??1;
-  const count=Math.min(slots.length,stream.remaining);
+  const count=stream.interval==null?Math.min(slots.length,stream.remaining):1;
   stream.gate=(stream.gate??0)%slots.length;
   for(let i=0;i<count;i++){
     const slot=slots[stream.gate];
@@ -576,7 +558,7 @@ function spawn(g,stream){
     stream.gate=(stream.gate+1)%slots.length;
   }
   stream.remaining-=count;
-  stream.spawnIn=stream.total==null?Math.max(8,10-Math.floor((wave-1)/8))-1:spawnInterval-1;
+  stream.spawnIn=(stream.interval??(stream.total==null?Math.max(8,10-Math.floor((wave-1)/8)):spawnInterval))-1;
   if(!stream.remaining&&wave===g.wave&&wave%checkpointSize!==0)scheduleWave(g);
 }
 

@@ -1274,6 +1274,26 @@ export function building(type,level=1,aura){
     beam(root,iron,[0,.91,-.04],[.24,1.24,.25],.037);
     beam(root,brass,[-.026,1.10,.04],[.26,1.26,.29],.087);
     gem(root,0x86e1e8,.27,1.27,.30,.06);
+    if(level>=2){
+      for(const x of [-.45,.45]){
+        drum(root,slate,x,.31,-.23,.14,.6);
+        crown(root,0x394478,x,.7,-.23,.24,.25,.24);
+        gem(root,0x86e1e8,x,.87,-.23,.055);
+      }
+    }
+    if(level>=3){
+      drum(root,brass,0,1.03,-.14,.21,.44);
+      ring(root,0x86e1e8,0,1.31,-.14,.22,.036).rotation.x=Math.PI/2;
+      gem(root,0x7bc5ff,0,1.42,-.14,.16);
+    }
+    if(level>=4){
+      for(const x of [-.38,.38]){
+        drum(root,gold,x,.82,-.23,.09,.25);
+        gem(root,0xc6aaff,x,1.03,-.23,.1);
+      }
+      ring(root,gold,0,1.5,-.14,.27,.039).rotation.x=Math.PI/2;
+      gem(root,0xf3d5ff,0,1.72,-.14,.13);
+    }
   }else if(type==='glaive'||type==='sniper')mannedTower(root,type,level);
   else if(type==='aura')auraTower(root,aura,level);
   else if(['poison','flame','beam','roots','corrosion'].includes(type))effectTower(root,type,level);

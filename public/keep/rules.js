@@ -49,26 +49,26 @@ export function builderStart(id){
 export const plans={
   bolt:{name:'Ballista',cost:60,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:90,range:4,power:32,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
-  frost:{name:'Frostspire',cost:80,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
-  glaive:{name:'Glaive tower',cost:100,range:4.3,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
+  frost:{name:'Frostspire',cost:120,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
+  glaive:{name:'Glaive tower',cost:250,range:4.3,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
-  sniper:{name:'Sniper tower',cost:150,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
+  sniper:{name:'Sniper tower',cost:450,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
-  aura:{name:'Aura tower',cost:120,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
-  poison:{name:'Poison tower',cost:110,range:5.2,power:3,reload:12,damageType:'Magic',penetration:8,
+  aura:{name:'Aura tower',cost:500,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
+  poison:{name:'Poison tower',cost:550,range:5.2,power:3,reload:12,damageType:'Magic',penetration:8,
     info:'Low-impact darts apply a stronger poison that deals damage over time.'},
-  flame:{name:'Flamethrower tower',cost:120,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
+  flame:{name:'Flamethrower tower',cost:750,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
     info:'Scorches all enemies in a continuous cone of fire.'},
-  beam:{name:'Beam tower',cost:150,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
+  beam:{name:'Beam tower',cost:850,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
     info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
-  roots:{name:'Entanglement tower',cost:120,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
+  roots:{name:'Entanglement tower',cost:1100,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
     info:'Roots one ground enemy per level. Each boss can be rooted once.'},
-  corrosion:{name:'Corrosion tower',cost:130,auraRadius:5.8,
+  corrosion:{name:'Corrosion tower',cost:1250,auraRadius:5.8,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
   mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
   forge:{name:'Forge',cost:130,info:'+15% damage per level. Levels 2–4 add 5% crit chance each.'},
   works:{name:'Town Hall',cost:120,info:'One per world. Accepts wood and gold, and researches Blink and capacity upgrades.'},
-  research:{name:'Research Center',cost:110,info:'Permanently increase the radius of damage, speed, and precision auras.'},
+  research:{name:'Research Center',cost:450,info:'Unlocks advanced towers. Upgrade to unlock more designs and research aura range here.'},
   bank:{name:'Bank',cost:180,info:'Upgrade the gold refund you receive when selling buildings.'},
   academy:{name:'Academy',cost:150,info:'Train builders and workers.'},
   lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'}
@@ -107,8 +107,16 @@ export const withinFoundation=(site,point,margin=.24)=>point.x>site.x-.5-margin&
   point.y>site.y-.5-margin&&point.y<site.y+1.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export const upgradeCost=b=>10*Math.round(plans[b.type].cost*[0,1.2,1.8,2.6][b.level]/10);
-export const maxLevel=type=>['aura','mine','forge'].includes(type)?4:isTower(type)?3:1;
+export const upgradeCost=b=>b.type==='research'?[0,400,750,1200][b.level]:10*Math.round(plans[b.type].cost*[0,1.2,1.8,2.6][b.level]/10);
+export const researchRequirements={glaive:1,sniper:2,aura:2,poison:2,flame:3,beam:3,roots:4,corrosion:4};
+export function researchTier(game,slot){
+  return game.buildings.reduce((tier,b)=>b.type==='research'&&b.ready&&b.botSlot===slot?Math.max(tier,b.level):tier,0);
+}
+export function towerRequirement(type){
+  const tier=researchRequirements[type];
+  return tier?'Requires a completed Research Center at level '+tier+' or higher.':'';
+}
+export const maxLevel=type=>['aura','mine','forge','research'].includes(type)?4:isTower(type)?3:1;
 export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&b.ready&&Object.hasOwn(auraTypes,b.aura));
@@ -127,7 +135,7 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
   const physical=plan.damageType==='Physical';
   let forgeBonus=1,extraCrit=0;
   for(const building of buildings){
-    if(!building.ready||building.type!=='forge')continue;
+    if(!building.ready||building.type!=='forge'||building.botSlot!==tower.botSlot)continue;
     forgeBonus+=.15*building.level;
     extraCrit+=5*Math.max(0,building.level-1);
   }
@@ -163,7 +171,7 @@ export const upgradeTicks=5*ticksPerSecond;
 export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/upgradeTicks));
 export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind===kind)?.upgrade;
 export const unitNames=Object.fromEntries(roster);
-export function waveRules(wave,spawnCount=gates.length){
+export function waveRules(wave){
   const [kind,name]=roster[wave-1];
   const unit=campaignEnemies[kind];
   const theme=themes[Math.floor((wave-1)/10)];
@@ -172,15 +180,13 @@ export function waveRules(wave,spawnCount=gates.length){
   const immune=unit?unit.style==='Immune'||final:wave%10===5;
   const style=unit?.style==='Immune'?'Standard':unit?.style??['Standard','Standard','Swarm','Tank','Haste'][wave%5];
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  const [min,max]=style==='Swarm'?[30,40]:style==='Tank'?[4,8]:[16,20];
-  const count=final?1:boss?spawnCount:min+Math.round((max-min)*(spawnCount-1)/(gates.length-1));
-  const spacing=boss?1:Math.sqrt(Math.max(1,count/(spawnCount*4)));
-  const spawnInterval=Math.round(Math.max(8,10-Math.floor((wave-1)/8))*spacing);
+  const count=boss?1:({Swarm:36,Tank:8}[style]??18);
+  const spawnInterval=Math.round(Math.max(8,10-Math.floor((wave-1)/8))*Math.sqrt(Math.max(1,count/4)));
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
     count,spawnInterval};
 }
 // Local adjustments for fast packs that bypass most of the maze.
-const waveModifiers={27:.85,69:.9,85:.9,94:.85};
+const waveModifiers={27:.85,69:.9,85:.9,94:.85,99:.92};
 export function waveHealth(wave){
   const {style,boss,final,flying,immune}=waveRules(wave);
   const base=10+wave*2+wave**2*.12;
