@@ -47,6 +47,7 @@ function ticks(game,n){
 
 test('the Academy queues owned units within the shared cap and the Town Hall unlocks Blink',()=>{
   const game=prepare();
+  game.wave=8;
   game.gold=6000;
   const hall={type:'works',x:cx+15,y:cy+11,ready:true,level:1};
   const academy={type:'academy',x:cx+18,y:cy+11,ready:true,level:1};
@@ -89,6 +90,7 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
 
 test('named construction and upgrade notifications are published once, and old builders load as workers',()=>{
   const game=prepare();
+  game.gold=2000;
   const site={type:'poison',x:cx+5,y:cy+2,level:1,ready:false,startedAt:0};
   game.buildings.push(site);
   game.builders[0].job=key(site.x,site.y);
@@ -151,6 +153,7 @@ test('workers carry one resource, deliver to the nearest matching building and c
 test('a sealed lane triggers one-hit breaches and castle contact emits a life event',()=>{
   const game=prepare();
   game.infiniteGold=true;
+  game.wave=8;
   game.buildings.push({type:'research',ready:true,level:2,x:cx+15,y:cy+11});
   for(const x of [cx-19,cx-17])for(let y=cy-5;y<cy+5;y+=2){
     command(game,0,{op:'build',type:'aura',x,y});
@@ -176,6 +179,16 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
 
+test('four affordable Ballistas still hit the opening limit until wave two',()=>{
+  const g=prepare();
+  for(let x=cx+3;x<=cx+7;x+=2)command(g,0,{op:'build',type:'bolt',x,y:cy});
+  assert.equal(g.gold,140);
+  assert.throws(()=>command(g,0,{op:'build',type:'bolt',x:cx+9,y:cy}),/from wave 2/);
+  g.wave=2;
+  command(g,0,{op:'build',type:'bolt',x:cx+9,y:cy});
+  assert.equal(g.gold,20);
+});
+
 test('build orders reserve full sites and join the queue without Shift',()=>{
   const g=prepare();
   const build=(x,y,queue=true)=>command(g,0,{op:'build',type:'bolt',x,y,queue});
@@ -184,7 +197,7 @@ test('build orders reserve full sites and join the queue without Shift',()=>{
   assert.throws(()=>build(cx+11,cy),/Stone/);
   build(cx+6,cy,false);
   command(g,0,{op:'build',type:'bolt',x:cx+8,y:cy});
-  assert.equal(g.gold,startingGold-3*60);
+  assert.equal(g.gold,startingGold-3*plans.bolt.cost);
   assert.deepEqual(g.builders[0].queue,[key(cx+6,cy),key(cx+8,cy)]);
   ticks(g,9);
   assert.equal(g.buildings[0].startedAt,g.tick);
@@ -202,6 +215,7 @@ test('build orders reserve full sites and join the queue without Shift',()=>{
 
 test('towers require dirt paths and support buildings require raised grass',()=>{
   const g=prepare();
+  g.wave=8;
   const ledge={x:cx+11,y:cy+11};
   assert.deepEqual(footprint(ledge).map(p=>terrain(p.x,p.y)),['road','grass','grass','grass']);
   const grass={x:cx+15,y:cy+11},path={x:cx+4,y:cy};
@@ -658,11 +672,15 @@ test('advanced tower construction requires a completed Research Center of the co
   const site={x:cx+15,y:cy+11};
   const build=type=>command(game,0,{op:'build',type,x:cx+4,y:cy});
   assert.throws(()=>build('glaive'),/level 1/);
+  assert.throws(()=>command(game,0,{op:'build',type:'research',...site}),/wave 5/);
+  game.wave=5;
   command(game,0,{op:'build',type:'research',...site});
   assert.throws(()=>build('glaive'),/level 1/);
   ticks(game,140);
   for(const [index,types] of [['glaive'],['sniper','aura','poison'],['flame','beam'],['roots','corrosion']].entries()){
     if(index){
+      assert.throws(()=>command(game,0,{op:'upgrade',...site}),new RegExp('wave '+index*15));
+      game.wave=index*15;
       command(game,0,{op:'upgrade',...site});
       assert.throws(()=>build(types[0]),new RegExp('level '+(index+1)));
       ticks(game,upgradeTicks);
@@ -696,7 +714,7 @@ test('Siegefall builders complete upgrades, towers fire and projectiles kill ene
   step(g);
   assert.ok(g.shots.length);
   ticks(g,25);
-  assert.ok(g.gold>startingGold-60-70);
+  assert.ok(g.gold>startingGold-plans.bolt.cost-upgradeCost({type:'bolt',level:1}));
   assert.ok(Number.isFinite(g.buildings[0].angle));
 });
 
@@ -819,17 +837,19 @@ test('infinite gold makes purchases free and selling returns only paid gold',()=
   ticks(game,100);
   command(game,0,{op:'upgrade',...free});
   command(game,0,{op:'upgradeCastle'});
-  assert.equal(game.gold,startingGold-60);
+  assert.equal(game.gold,startingGold-plans.bolt.cost);
   command(game,0,{op:'infiniteGold'});
   ticks(game,upgradeTicks);
   command(game,0,{op:'sell',...free},events);
   command(game,0,{op:'sell',...ordinary},events);
-  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:30}]);
-  assert.equal(game.gold,startingGold-60+30);
+  assert.deepEqual(events,[{type:'sale',...center(free),gold:0},{type:'sale',...center(ordinary),gold:plans.bolt.cost/2}]);
+  assert.equal(game.gold,startingGold-plans.bolt.cost/2);
 });
 
 test('the Town Hall raises the shared tower limit and builder speed',()=>{
   const game=prepare();
+  game.wave=8;
+  game.gold=3000;
   const hall={type:'works',x:cx+15,y:cy+11};
   const research=tech=>command(game,0,{op:'research',...hall,tech});
   assert.equal(game.towerLimit,20);
@@ -867,8 +887,13 @@ test('the Town Hall raises the shared tower limit and builder speed',()=>{
   command(game,0,{op:'move',x:before.x-5,y:before.y});
   step(game);
   assert.ok(Math.abs(Math.hypot(builder.x-before.x,builder.y-before.y)-builderSpeed(game))<1e-8);
-  assert.equal(game.gold,startingGold-120-expansion-60-firstCost-secondCost);
+  assert.equal(game.gold,3000-plans.works.cost-expansion-plans.bolt.cost-firstCost-secondCost);
   assert.throws(()=>research('builderSpeed'),/already complete/);
+  assert.throws(()=>command(game,0,{op:'upgrade',...hall}),/wave 15/);
+  game.wave=15;
+  command(game,0,{op:'upgrade',...hall});
+  ticks(game,upgradeTicks);
+  assert.equal(game.buildings[0].level,2);
 });
 
 test('a saved upgrade can be canceled for its exact payment and only once',()=>{
@@ -891,11 +916,12 @@ test('a saved upgrade can be canceled for its exact payment and only once',()=>{
   assert.throws(()=>command(game,0,cancel),/no longer in progress/);
   ticks(game,upgradeTicks);
   assert.equal(game.buildings[0].level,2);
-  assert.equal(game.buildings[0].paid,60+70);
+  assert.equal(game.buildings[0].paid,plans.bolt.cost+upgradeCost({type:'bolt',level:1}));
 });
 
 test('Bank research increases the shared resale refund through level five',()=>{
   const game=prepare(),events=[];
+  game.wave=8;
   game.gold=10000;
   const bank={type:'bank',x:cx+13,y:cy+11};
   const second={...bank,x:bank.x+2};
@@ -1417,6 +1443,6 @@ test('canceling and selling bot purchases refunds the branch budget',()=>{
   command(g,0,{op:'cancelUpgrade',id:b.upgrade.id,...pos});
   const before=bot.gold;
   command(g,0,{op:'sell',...pos});
-  assert.equal(bot.gold,before+30);
+  assert.equal(bot.gold,before+plans.bolt.cost/2);
   assert.equal(g.gold,startingGold);
 });

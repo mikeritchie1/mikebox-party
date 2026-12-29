@@ -1,5 +1,5 @@
 import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
-  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements} from '../public/keep/rules.js';
+  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements,constructionWave,upgradeWave,openingTowerLimitReached} from '../public/keep/rules.js';
 
 // Width before upgrading, then preferred tower order for upgrades.
 export const styles=[
@@ -45,17 +45,17 @@ function sites(slot,style,outer){
     const sign=slot%2?1:-1;
     const zig=style===3?[1,3,4].includes(row):style===4?row%3===0:style===5?row%2===0:row%2;
     const index=row*4+col;
-    const offset=style===0?[0,7,3,5][col]:
+    const offset=style===6?[3,6,2,7][Math.floor(index/5)]:style===5?[5,2,7,4][Math.floor(index/5)]:style===0?[0,7,3,5][col]:
       style===1?[3,6,1,8][Math.floor(index/5)]:
       style===2?col*2+1:zig?8-col*2:col*2;
-    const along=(outer?31:16)+(style===1?3*(index%5):3*row);
+    const along=(outer?31:16)+([1,5,6].includes(style)?3*(index%5):3*row);
     const a=sign*along-(sign<0?1:0),b=offset-4-Number([0,3].includes(slot%4));
     points.push(slot%4<2?{x:cx+a,y:cy+b}:{x:cx+b,y:cy+a});
   }
   return points;
 }
 
-const starters=['bolt','cannon','bolt','frost','cannon'];
+const starters=['bolt','cannon','bolt','cannon','frost','bolt'];
 
 function supportSite(g,bot,type){
   const origin=builderStart(bot.spawnSlot);
@@ -77,27 +77,38 @@ export function playBot(g,bot,command){
   const forge=owned.find(b=>b.type==='forge');
   const tier=researchTier(g,slot);
   const upgrades=towers.filter(b=>b.ready&&!b.upgrade&&b.level<maxLevel(b.type));
-  upgrades.sort((a,b)=>b.level-a.level||profile.priority.indexOf(a.type)-profile.priority.indexOf(b.type));
+  const priority=type=>profile.priority.includes(type)?profile.priority.indexOf(type):profile.priority.length;
+  upgrades.sort((a,b)=>b.level-a.level||priority(a.type)-priority(b.type));
   const desiredTier=Math.max(0,...profile.order.map(type=>researchRequirements[type]??0));
-  const plannedTier=Math.min(desiredTier,1+Math.floor(g.wave/12));
+  const plannedTier=Math.min(desiredTier,1+Math.floor(g.wave/15));
   const nextTowerIndex=Math.max(0,towers.length-starters.length);
   const desiredType=profile.order[nextTowerIndex%profile.order.length];
+  const newUnlock=profile.order.find(type=>researchRequirements[type]===tier&&!towers.some(b=>b.type===type));
   const buildType=type=>({op:'build',type});
   const upgrade=b=>({op:'upgrade',x:b.x,y:b.y});
   let action;
-  if(towers.length<starters.length){
-    action=buildType(starters[towers.length]);
+  if(towers.length<starters.length&&!openingTowerLimitReached(g,slot)){
+    const type=starters[towers.length];
+    const affordableUpgrade=upgrades.find(b=>b.level===1&&upgradeCost(b)<=bot.gold);
+    action=bot.gold<plans[type].cost&&affordableUpgrade?upgrade(affordableUpgrade):buildType(type);
   }else if(upgrades.length&&towers.filter(b=>b.level>=3||b.level===2&&b.upgrade).length<2){
     action=upgrade(upgrades[0]);
-  }else if(tier<plannedTier&&(!researchCenter||researchCenter.ready&&!researchCenter.upgrade)){
+  }else if(upgrades.length&&g.wave>=8&&g.wave<25&&towers.filter(b=>b.level>=2||b.upgrade).length<4){
+    action=upgrade(upgrades.find(b=>b.level===1)??upgrades[0]);
+  }else if(g.wave>=20&&towers.length<Math.min(12,6+Math.floor((g.wave-10)/10))){
+    action=buildType(starters[towers.length%starters.length]);
+  }else if(newUnlock&&g.wave>=8&&towers.length<startingTowerLimit){
+    action=buildType(newUnlock);
+  }else if(tier<plannedTier&&(!researchCenter?g.wave>=Math.max(8,constructionWave('research')):researchCenter.ready&&!researchCenter.upgrade&&g.wave>=upgradeWave(researchCenter))){
     action=researchCenter?upgrade(researchCenter):buildType('research');
   }else if(g.wave>=12&&!forge){
     action=buildType('forge');
-  }else if(forge?.ready&&!forge.upgrade&&forge.level<maxLevel('forge')&&g.wave>=forge.level*15){
+  }else if(forge?.ready&&!forge.upgrade&&forge.level<maxLevel('forge')&&g.wave>=upgradeWave(forge)&&
+    towers.length>=Math.min(12,6+Math.floor(g.wave/10))){
     action=upgrade(forge);
   }else if(upgrades.length&&(towers.length>=profile.width||towers.length>=startingTowerLimit)){
     action=upgrade(upgrades[0]);
-  }else if(towers.length<startingTowerLimit){
+  }else if(towers.length<startingTowerLimit&&!openingTowerLimitReached(g,slot)){
     const available=(researchRequirements[desiredType]??0)<=tier;
     action=buildType(available?desiredType:starters[towers.length%starters.length]);
   }

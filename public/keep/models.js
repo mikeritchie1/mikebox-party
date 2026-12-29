@@ -1167,12 +1167,18 @@ export function building(type,level=1,aura){
       for(const z of [-.072,.072])drum(cart,iron,sign*.143,-.077,z,.051,.034).rotation.z=Math.PI/2;
     }
     for(let i=0;i<5;i++)chunk(cart,gold,.091*Math.sin(i*2),.097,.062*Math.cos(i*2),.058);
+    for(let tier=2;tier<=level;tier++){
+      const x=(tier%2?1:-1)*(.3+.09*tier);
+      box(root,walnut,x,.23,-.27,.14,.46,.19);
+      crown(root,tier===2?brass:tier===3?gold:0xffe5a3,x,.61,-.26,.26,.29+.07*tier,.25);
+    }
   }else if(type==='forge'){
+    const roofColors=[[0xbd3e21,0xe45828],[0x294d72,0x437dae],[0x65275a,0x985082]][Math.min(level,3)-1];
     box(root,stone,0,.34,0,.82,.68,.79);
     for(const sign of [-1,1]){
       box(root,wood,sign*.361,.34,.396,.085,.69,.079);
       for(let i=0;i<5;i++){
-        box(root,i%2?0xbd3e21:0xe45828,sign*(.055+i*.108),.963-i*.066,0,.175,.098,1.02).rotation.z=-sign*.43;
+        box(root,roofColors[i%2],sign*(.055+i*.108),.963-i*.066,0,.175,.098,1.02).rotation.z=-sign*.43;
       }
     }
     box(root,wood,0,1.03,0,.094,.115,1.07);
@@ -1183,14 +1189,26 @@ export function building(type,level=1,aura){
     gem(root,0xff8124,0,.18,.46,.17,.21,.08);
     for(let i=0;i<4;i++)box(root,iron,i*.09-.136,.17,.54,.024,.33,.03);
     gem(root,0xff8124,.23,1.36,-.16,.1,.056);
+    if(level>=2){
+      box(root,slate,-.29,1.02,-.18,.26,.84,.27);
+      box(root,brass,-.29,1.46,-.18,.33,.1,.34);
+      gem(root,0xff8124,-.29,1.52,-.18,.09);
+    }
+    if(level>=3){
+      arch(root,.21,.29,.58);
+      box(root,gold,0,.64,.56,.63,.11,.1);
+      drum(root,iron,0,1.19,-.2,.22,.56);
+      gem(root,0xffa725,0,1.52,-.2,.15);
+    }
   }else if(type==='works'){
+    const roofColors=[[0x237369,0x2a8877],[0x28477c,0x466bad],[0x732841,0xa83d55]][level-1];
     box(root,slate,0,.06,0,1.04,.12,1.02);
     box(root,stone,0,.40,0,.87,.68,.82);
     box(root,walnut,0,.68,0,.96,.12,.90);
     for(const side of [-1,1]){
       for(const z of [-.41,.41])box(root,oak,side*.39,.42,z,.115,.68,.114);
       for(let i=0;i<5;i++){
-        box(root,i%2?0x237369:0x2a8877,side*(.062+i*.105),1.05-i*.079,0,.19,.09,1.03).rotation.z=-side*.59;
+        box(root,roofColors[i%2],side*(.062+i*.105),1.05-i*.079,0,.19,.09,1.03).rotation.z=-side*.59;
       }
       box(root,trim,side*.34,.48,.431,.203,.235,.055);
       box(root,0x234857,side*.34,.48,.46,.14,.178,.024);
@@ -1209,6 +1227,17 @@ export function building(type,level=1,aura){
     box(root,0xdce5b8,.265,.252,.626,.226,.022,.144).rotation.y=-.19;
     beam(root,trim,[.179,.263,.565],[.156,.263,.69],.018);
     beam(root,trim,[.374,.263,.558],[.350,.263,.692],.018);
+    if(level>=2){
+      for(const x of [-.43,.43]){
+        drum(root,stone,x,.56,-.32,.17,1.1);
+        crown(root,roofColors[1],x,1.2,-.32,.28,.36,.28);
+      }
+    }
+    if(level>=3){
+      box(root,trim,0,1.1,-.2,.47,.59,.48);
+      crown(root,roofColors[1],0,1.47,-.2,.4,.45,.4);
+      jewel(root,gold,0,1.71,-.2,.105,.2);
+    }
   }else if(type==='academy'){
     box(root,slate,0,.07,0,1.14,.14,1.08);
     box(root,stone,0,.45,0,.97,.67,.9);
@@ -1264,7 +1293,8 @@ export function building(type,level=1,aura){
     box(root,slate,0,.06,0,1.04,.12,1.02);
     box(root,stone,0,.34,0,.91,.57,.85);
     box(root,trim,0,.65,0,.99,.12,.91);
-    crown(root,0x394478,0,.77,-.04,.58,.37,.53);
+    const roofColor=[0x394478,0x176f84,0x562c89,0x9b6025][level-1];
+    crown(root,roofColor,0,.77,-.04,.68,.41,.62);
     for(const x of [-.32,.32]){
       box(root,slate,x,.41,.43,.2,.23,.055);
       box(root,0x7dc6cf,x,.41,.466,.13,.15,.025);
@@ -1277,7 +1307,7 @@ export function building(type,level=1,aura){
     if(level>=2){
       for(const x of [-.45,.45]){
         drum(root,slate,x,.31,-.23,.14,.6);
-        crown(root,0x394478,x,.7,-.23,.24,.25,.24);
+        crown(root,roofColor,x,.7,-.23,.24,.25,.24);
         gem(root,0x86e1e8,x,.87,-.23,.055);
       }
     }

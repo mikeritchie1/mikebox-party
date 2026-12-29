@@ -2,7 +2,7 @@
 
 In the lobby choose a strategy and press **Add bot**. Each bot takes the first free branch. Remove a bot using its seat. Bots buy towers during preparation and battle, so allow about 30 seconds for a full opening build. The player starts each ten-wave set.
 
-Bots get their own 660 gold and 20 tower slots. Each branch pays its kill rewards to its bot or the human team. Towers and saved bot budgets stay with their branch when changing the roster. Bots that use advanced towers build and upgrade their own Research Centers. Human players share their highest completed Research Center. Use a new world for a clean comparison.
+Bots get their own 500 gold and 20 tower slots. Each branch pays its kill rewards to its bot or the human team. Towers and saved bot budgets stay with their branch when changing the roster. Bots that use advanced towers build and upgrade their own Research Centers. Human players share their highest completed Research Center. Use a new world for a clean comparison. The opening allows up to three towers per builder or human team until wave 2. Research Centers, Forges, Town Halls and their structural upgrades become available at campaign milestones.
 
 | Strategy | Approach |
 | --- | --- |

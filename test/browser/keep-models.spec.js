@@ -251,8 +251,10 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
         throw new Error('Tower tiers must differ visually '+type);
       }
     }
-    const researchTiers=[1,2,3,4].map(level=>building('research',level));
-    if(new Set(researchTiers.map(signature)).size!==4)throw new Error('Research Center tiers must differ visually');
+    for(const [type,max] of [['research',4],['forge',3],['works',3],['mine',4]]){
+      const tiers=Array.from({length:max},(_,i)=>building(type,i+1));
+      if(new Set(tiers.map(signature)).size!==max)throw new Error('Building tiers must differ visually '+type);
+    }
     models.damageAura=building('aura',2,'damage');
     models.speedAura=building('aura',2,'speed');
     models.precisionAura=building('aura',2,'precision');
@@ -304,7 +306,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
   const directory=mkdtempSync(join(tmpdir(),'siegefall-upgrades-'));
   const id='abcd'.repeat(4),member='a'.repeat(64);
   const game=newGame();
-  Object.assign(game,{phase:'prepare',gold:2000});
+  Object.assign(game,{phase:'prepare',gold:2000,wave:20,checkpoint:20});
   game.builders.push({id:0,x:cx-6,y:cy-2,name:'Builder'});
   const sites=[['works',12,-7],['bank',14,6],['research',-13,7],['bolt',5,3]];
   game.buildings=sites.map(([type,x,y])=>({type,x:cx+x,y:cy+y,ready:true,level:1}));
@@ -337,13 +339,13 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     const close=palette.getByRole('button',{name:'Close'});
     const progress=palette.getByRole('progressbar');
     await expect(cancel).toBeDisabled();
-    await expect(palette.getByRole('button',{name:/Sell for 30 gold \(50%/})).toBeVisible();
+    await expect(palette.getByRole('button',{name:/Sell for 60 gold \(50%/})).toBeVisible();
     await palette.getByRole('button',{name:/Level 2/}).click();
     await expect(progress).toBeVisible();
     await expect.poll(async()=>Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
     await close.click();
     await expect(progress).toHaveCount(0);
-    await expect(coins).toContainText('1930');
+    await expect(coins).toContainText('1850');
     await selectSite(sites[3]);
     await cancel.click();
     await expect(coins).toContainText('2000');
@@ -361,7 +363,9 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await palette.getByRole('button',{name:/Aura range · Lv 1/}).click();
     await expect(progress).toBeVisible();
     await expect(page.locator('#stats')).toContainText('8.75 tiles',{timeout:10000});
-    await palette.getByRole('button',{name:/Research Center level 2/}).click();
+    const centerUpgrade=palette.getByRole('button',{name:/Research Center level 2/});
+    await expect.poll(()=>centerUpgrade.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+    await centerUpgrade.click();
     await expect(page.locator('#stats')).toContainText('2 / 4',{timeout:10000});
     await page.locator('#wave').click();
     await page.locator('#wave-options').getByText('91–100 · The Infernal Dominion').click();

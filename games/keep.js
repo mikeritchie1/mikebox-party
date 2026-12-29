@@ -1,6 +1,6 @@
 import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
-import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement} from '../public/keep/rules.js';
+import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,openingTowerLimitReached,baseTowerLimit} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
@@ -80,6 +80,16 @@ export function expandMap(game){
   if(game.nextWaveAt!=null){
     game.nextWaveTick=game.tick+Math.max(0,Math.ceil((game.nextWaveAt-game.tick)/game.speed));
     delete game.nextWaveAt;
+  }
+  for(const stream of game.waves??[]){
+    if(stream.wave<1||stream.wave>waveCount)continue;
+    const {spawnInterval}=waveRules(stream.wave);
+    stream.spawnIn=Math.min(stream.spawnIn??0,spawnInterval-1);
+  }
+  for(const building of game.buildings){
+    if(building.type!=='forge')continue;
+    if(building.level>=3&&building.upgrade?.kind==='level')cancelUpgrade(game,building);
+    if(building.level>3)building.level=3;
   }
   if(game.mapVersion>=mapVersion)return capSavedWaves(game);
   const oldCoordinates=(game.mapVersion??0)<5;
@@ -189,7 +199,7 @@ function refund(game,slot,amount){
   else{
     const bot=game.builders.find(b=>b.bot&&b.spawnSlot===slot);
     if(bot){bot.gold+=amount;bot.waiting=false;}
-    else game.botFunds[slot]=(game.botFunds[slot]??0)+amount;
+    else (game.botFunds??={})[slot]=(game.botFunds[slot]??0)+amount;
   }
 }
 
@@ -208,7 +218,7 @@ function finishUpgrade(game,target,events,sounds){
       game.lives++;
       break;
     case 'capacity':
-      game.towerLimit=towerLimit(game)+10;
+      game.towerLimit=baseTowerLimit(game)+10;
       break;
     case 'builderSpeed':
       game.builderSpeedLevel=builderSpeedLevel(game)+1;
@@ -257,6 +267,8 @@ function workPoint(site){
 function place(g,builder,{type,x,y}){
   requireMove(typeof type==='string'&&Object.hasOwn(plans,type),'Choose a building to place.');
   const tower=isTower(type);
+  requireMove(g.wave>=constructionWave(type),plans[type].name+' becomes available at wave '+constructionWave(type)+'.');
+  requireMove(!tower||!openingTowerLimitReached(g,builder.bot?builder.spawnSlot:undefined),'You can build more than three towers from wave 2.');
   requireMove(researchTier(g,builder.bot?builder.spawnSlot:undefined)>=(researchRequirements[type]??0),towerRequirement(type));
   requireMove(buildable({type,x,y}),tower?
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
@@ -504,6 +516,7 @@ export function command(g,id,action,events){
         removeBuilding(g,b);
       }else{
         requireMove(b.level<maxLevel(b.type),'This structure is already fully upgraded.');
+        requireMove(g.wave>=upgradeWave(b),'This upgrade becomes available at wave '+upgradeWave(b)+'.');
         if(b.type==='aura'&&!b.aura){
           requireMove(typeof action.aura==='string'&&Object.hasOwn(auraTypes,action.aura),'Choose a damage, speed, or precision aura.');
         }
@@ -543,7 +556,7 @@ function spawn(g,stream){
   const tier=Math.floor((wave-1)/10);
   const hp=waveHealth(wave);
   // These late flyers skip switchbacks. Allow one more firing window.
-  const pace=({74:.9,85:.94,94:.88})[wave]??1;
+  const pace=({4:.88,74:.9,85:.94,94:.88})[wave]??1;
   const count=stream.interval==null?Math.min(slots.length,stream.remaining):1;
   stream.gate=(stream.gate??0)%slots.length;
   for(let i=0;i<count;i++){
@@ -558,7 +571,7 @@ function spawn(g,stream){
     stream.gate=(stream.gate+1)%slots.length;
   }
   stream.remaining-=count;
-  stream.spawnIn=(stream.interval??(stream.total==null?Math.max(8,10-Math.floor((wave-1)/8)):spawnInterval))-1;
+  stream.spawnIn=spawnInterval-1;
   if(!stream.remaining&&wave===g.wave&&wave%checkpointSize!==0)scheduleWave(g);
 }
 
@@ -705,7 +718,7 @@ function fight(g,sounds,events,auras,auraRadius){
       for(const enemy of affected)if(!enemy.immune)enemy.slow=Math.max(enemy.slow??0,22);
     }
     if(shot.type==='cannon'){
-      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.6)hit(g,e,shot,events,.65);
+      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.85)hit(g,e,shot,events,.75);
     }
     if(shot.bounces>0){
       const hits=[...shot.hits,target.id];

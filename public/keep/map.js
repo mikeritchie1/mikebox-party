@@ -18,7 +18,7 @@ const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
 const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
 const objects=new Map();
-const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??'')+':'+(isTower(b.type)?b.level:1);
+const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??'')+':'+b.level;
 const raycaster=new T.Raycaster();
 let keep,obscured=new Set();
 function fade(model,active){
@@ -901,7 +901,6 @@ export function draw(world,selection,pointer,previous,fraction){
         }
       }
     }
-    if(!isTower(b.type)&&b.level>1)label('★'.repeat(b.level-1),pos.x,pos.y,base+3.4,'#ffd960');
     if(b.upgrade)upgradeBar(b.upgrade,tick,pos.x,pos.y,base+Math.max(2.65,popupHeight[b.type]??0));
   }
   for(const collection of ['builders','workers','enemies','shots']){
