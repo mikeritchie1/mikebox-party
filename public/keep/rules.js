@@ -117,9 +117,6 @@ export function upgradeWave(building){
   if(['works','forge'].includes(building.type))return [0,15,30][building.level]??0;
   return 0;
 }
-export const openingTowerLimit=3;
-export const openingTowersUsed=(game,slot)=>game.buildings.filter(b=>b.botSlot===slot&&isTower(b.type)).length;
-export const openingTowerLimitReached=(game,slot)=>game.wave<2&&openingTowersUsed(game,slot)>=openingTowerLimit;
 export const researchRequirements={glaive:1,sniper:2,aura:2,poison:2,flame:3,beam:3,roots:4,corrosion:4};
 export function researchTier(game,slot){
   return game.buildings.reduce((tier,b)=>b.type==='research'&&b.ready&&b.botSlot===slot?Math.max(tier,b.level):tier,0);
@@ -194,8 +191,10 @@ export function waveRules(wave){
   const immune=unit?unit.style==='Immune'||final:wave%10===5;
   const style=unit?.style==='Immune'?'Standard':unit?.style??['Standard','Standard','Swarm','Tank','Haste'][wave%5];
   const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
-  const count=boss?1:({Swarm:36,Tank:8}[style]??18);
-  const spawnInterval=Math.max(5,8-Math.floor((wave-1)/10));
+  const group=Math.floor((wave-1)/5)%3;
+  const counts={Swarm:[30,36,40],Tank:[8,10,12]};
+  const count=boss?1:counts[style]?.[group]??[18,20,16][(wave-1)%3];
+  const spawnInterval=3;
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
     count,spawnInterval};
 }

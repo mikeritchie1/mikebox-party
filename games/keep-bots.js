@@ -1,5 +1,5 @@
 import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
-  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements,constructionWave,upgradeWave,openingTowerLimitReached} from '../public/keep/rules.js';
+  plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements,constructionWave,upgradeWave} from '../public/keep/rules.js';
 
 // Width before upgrading, then preferred tower order for upgrades.
 export const styles=[
@@ -87,7 +87,7 @@ export function playBot(g,bot,command){
   const buildType=type=>({op:'build',type});
   const upgrade=b=>({op:'upgrade',x:b.x,y:b.y});
   let action;
-  if(towers.length<starters.length&&!openingTowerLimitReached(g,slot)){
+  if(towers.length<starters.length){
     const type=starters[towers.length];
     const affordableUpgrade=upgrades.find(b=>b.level===1&&upgradeCost(b)<=bot.gold);
     action=bot.gold<plans[type].cost&&affordableUpgrade?upgrade(affordableUpgrade):buildType(type);
@@ -108,7 +108,7 @@ export function playBot(g,bot,command){
     action=upgrade(forge);
   }else if(upgrades.length&&(towers.length>=profile.width||towers.length>=startingTowerLimit)){
     action=upgrade(upgrades[0]);
-  }else if(towers.length<startingTowerLimit&&!openingTowerLimitReached(g,slot)){
+  }else if(towers.length<startingTowerLimit){
     const available=(researchRequirements[desiredType]??0)<=tier;
     action=buildType(available?desiredType:starters[towers.length%starters.length]);
   }

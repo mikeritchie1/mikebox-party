@@ -1,4 +1,4 @@
-import {researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,openingTowerLimitReached} from './rules.js';
+import {researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView} from './map.js';
@@ -244,7 +244,7 @@ function buildButton(){
   $('build-actions').classList.toggle('placing',Boolean(spot));
   if(!spot)return;
   const game=world.game;
-  button.disabled=game.wave<constructionWave(type)||isTower(type)&&openingTowerLimitReached(game)||researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
+  button.disabled=game.wave<constructionWave(type)||researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
     type==='works'&&townHallPlaced(game)||
     game.gold<goldPrice(game,plans[type].cost)||(isTower(type)&&(
       usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
@@ -362,7 +362,7 @@ function tools(){
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
-    selection.builder,selection.worker,selection.blink,tier,g.wave,openingTowerLimitReached(g),g.blinkUnlocked,townHallPlaced(g),
+    selection.builder,selection.worker,selection.blink,tier,g.wave,g.blinkUnlocked,townHallPlaced(g),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
     pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id],
@@ -627,7 +627,6 @@ function tools(){
     let requirement='';
     if(tier<(researchRequirements[type]??0))requirement=towerRequirement(type);
     else if(g.wave<constructionWave(type))requirement=plan.name+' becomes available at wave '+constructionWave(type)+'.';
-    else if(isTower(type)&&openingTowerLimitReached(g))requirement='You can build more than three towers from wave 2.';
     const locked=Boolean(requirement);
     const item=button('',()=>{
       if(locked)return describe(requirement);

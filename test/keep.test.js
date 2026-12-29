@@ -179,14 +179,13 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
 
-test('four affordable Ballistas still hit the opening limit until wave two',()=>{
+test('four Ballistas fit the opening budget and regular tower limit',()=>{
   const g=prepare();
-  for(let x=cx+3;x<=cx+7;x+=2)command(g,0,{op:'build',type:'bolt',x,y:cy});
-  assert.equal(g.gold,140);
-  assert.throws(()=>command(g,0,{op:'build',type:'bolt',x:cx+9,y:cy}),/from wave 2/);
-  g.wave=2;
-  command(g,0,{op:'build',type:'bolt',x:cx+9,y:cy});
+  for(let x=cx+3;x<=cx+9;x+=2)command(g,0,{op:'build',type:'bolt',x,y:cy});
+  assert.equal(g.wave,0);
+  assert.equal(usedTowerSlots(g),4);
   assert.equal(g.gold,20);
+  assert.throws(()=>command(g,0,{op:'build',type:'bolt',x:cx-4,y:cy}),/Not enough gold/);
 });
 
 test('build orders reserve full sites and join the queue without Shift',()=>{
@@ -597,24 +596,26 @@ test('Entanglement scales its target count, and a boss can only be rooted once a
   }
 });
 
-test('wave sizes and spawn timing are identical across lobby sizes',()=>{
-  for(const [wave,count] of [[1,18],[2,36],[3,8],[10,1],[100,1]]){
-    const timings=[];
+test('wave totals vary by type and every occupied gate follows the same fast cadence',()=>{
+  for(const [wave,count] of [[1,18],[2,30],[3,8],[5,20],[8,10],[10,1],[13,12],[100,1]]){
+    assert.equal(waveRules(wave).count,count);
     for(const slots of [[0],[0,5],[0,1,2,3,4,5,6,7]]){
       const game=prepare();
       configureWaveGates(game,slots);
       command(game,0,{op:'jumpWave',wave});
       const spawnTicks=[];
+      const sizes=[];
       while(game.waves[0].remaining){
         const before=game.waves[0].remaining;
         step(game);
-        if(game.waves[0].remaining<before)spawnTicks.push(game.tick);
+        const spawned=before-game.waves[0].remaining;
+        if(spawned){spawnTicks.push(game.tick);sizes.push(spawned);}
       }
-      assert.equal(spawnTicks.length,count);
-      timings.push(spawnTicks);
+      assert.equal(sizes.reduce((sum,size)=>sum+size,0),count);
+      assert.equal(spawnTicks.length,Math.ceil(count/slots.length));
+      assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*3));
+      assert.ok(sizes.slice(0,-1).every(size=>size===slots.length));
     }
-    assert.deepEqual(timings[0],timings[1]);
-    assert.deepEqual(timings[0],timings[2]);
   }
 });
 
@@ -641,7 +642,7 @@ test('occupied branches share the wave quota, and resuming redirects the remaini
   command(game,0,{op:'jumpWave',wave:2});
   step(game);
   configureWaveGates(game,[6]);
-  assert.equal(game.waves[0].remaining,waveRules(2).count-1);
+  assert.equal(game.waves[0].remaining,waveRules(2).count-2);
   while(game.waves[0].remaining){
     const nextId=game.nextId;
     step(game);
@@ -749,7 +750,7 @@ test('each altar reserves a centered three by three patch entirely inside its la
   assert.equal(game.buildings.length,0);
 });
 
-test('successive enemies have room to clear the same gate in early and late waves',()=>{
+test('successive enemies stay close together at the gate in early and late waves',()=>{
   for(const wave of [1,97]){
     const {spawnInterval}=waveRules(wave);
     const game=prepare();
@@ -762,39 +763,52 @@ test('successive enemies have room to clear the same gate in early and late wave
     step(game);
     assert.equal(game.enemies.length,2);
     const first=game.enemies[0],second=game.enemies[1];
-    assert.ok(Math.hypot(first.x-second.x,first.y-second.y)>2);
+    const gap=Math.hypot(first.x-second.x,first.y-second.y);
+    assert.ok(gap>0&&gap<1.3);
   }
 });
 
-test('the wave gap consumes 150 simulation ticks and clearing a wave pays no bonus',()=>{
+test('the full 150-tick countdown starts after the last enemy leaves the field',()=>{
   const g=prepare();
+  configureWaveGates(g,[0]);
   command(g,0,{op:'wave'});
   step(g);
   assert.equal(g.enemies.length,1);
   assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
   while(g.waves[0].remaining)step(g);
   assert.equal(g.enemies.length,waveRules(1).count);
+  assert.equal(g.nextWaveTick,undefined);
+
+  // Older saves could already have a countdown running during combat.
+  g.nextWaveTick=g.tick+1;
+  expandMap(g);
+  assert.equal(g.nextWaveTick,undefined);
+  ticks(g,160);
+  assert.equal(g.wave,1);
+  assert.equal(g.nextWaveTick,undefined);
+
+  const sheep=g.enemies.slice();
+  for(const enemy of sheep.slice(1))enemy.hp=0;
+  step(g);
+  assert.equal(g.enemies.length,1);
+  assert.equal(g.nextWaveTick,undefined);
+  sheep[0].hp=0;
+  const events=[];
+  step(g,undefined,events);
+  assert.equal(g.gold,startingGold+killGold(1)*sheep.length);
+  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
   assert.equal(g.nextWaveTick-g.tick,150);
   command(g,0,{op:'speed'});
-  assert.equal(g.nextWaveTick-g.tick,150);
   for(let i=0;i<74;i++)advanceFrame(g);
   assert.equal(g.nextWaveTick-g.tick,2);
   command(g,0,{op:'speed'});
-  assert.equal(g.speed,3);
-  assert.equal(g.nextWaveTick-g.tick,2);
-  assert.equal(g.wave,1);
-  advanceFrame(g);
-  assert.ok(g.enemies.some(enemy=>enemy.kind==='sheep'));
-  assert.deepEqual(g.waves.map(w=>w.wave),[1,2]);
+  const starts=[];
+  advanceFrame(g,starts);
+  assert.deepEqual(starts.filter(event=>event.type==='waveStart'),[{type:'waveStart',wave:2}]);
+  assert.deepEqual(g.waves.map(w=>w.wave),[2]);
   assert.equal(g.enemies.filter(e=>e.kind==='hen').length,1);
-  const sheep=g.enemies.filter(e=>e.kind==='sheep');
-  for(const enemy of sheep)enemy.hp=0;
-  const events=[];
-  step(g,undefined,events);
-  assert.equal(g.gold,startingGold+5*sheep.length);
-  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
-  step(g);
-  assert.equal(g.gold,startingGold+5*sheep.length);
+  assert.equal(g.gold,startingGold+killGold(1)*sheep.length);
+
   const legacy=prepare();
   legacy.tick=400;
   legacy.speed=3;
@@ -1355,7 +1369,7 @@ test('Siegefall pairs eight builders by approach and restores their frozen world
   assert.equal(restored.self,1);
 });
 
-test('all strategies spend independently and overlapping waves report by spawn branch',()=>{
+test('all strategies spend independently and completed waves report by spawn branch',()=>{
   const g=prepare();
   const players=styles.map(({name},style)=>({bot:true,slot:style+1,style,name}));
   seatBots(g,players);

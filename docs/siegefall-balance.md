@@ -2,7 +2,7 @@
 
 In the lobby choose a strategy and press **Add bot**. Each bot takes the first free branch. Remove a bot using its seat. Bots buy towers during preparation and battle, so allow about 30 seconds for a full opening build. The player starts each ten-wave set.
 
-Bots get their own 500 gold and 20 tower slots. Each branch pays its kill rewards to its bot or the human team. Towers and saved bot budgets stay with their branch when changing the roster. Bots that use advanced towers build and upgrade their own Research Centers. Human players share their highest completed Research Center. Use a new world for a clean comparison. The opening allows up to three towers per builder or human team until wave 2. Research Centers, Forges, Town Halls and their structural upgrades become available at campaign milestones.
+Bots get their own 500 gold and 20 tower slots. Each branch pays its kill rewards to its bot or the human team. Towers and saved bot budgets stay with their branch when changing the roster. Bots that use advanced towers build and upgrade their own Research Centers. Human players share their highest completed Research Center. Use a new world for a clean comparison. Research Centers, Forges, Town Halls and their structural upgrades become available at campaign milestones.
 
 | Strategy | Approach |
 | --- | --- |
@@ -16,7 +16,7 @@ Bots get their own 500 gold and 20 tower slots. Each branch pays its kill reward
 
 ## Reviewing a game
 
-Each wave saves automatically. Open **Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. Gold balances are snapshots because waves overlap. Each boss wave sends one boss. New waves use the same enemy count and spawn interval at every lobby size and rotate through occupied gates.
+Each wave saves automatically. Open **Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. After the last enemy is defeated or leaks, the next regular wave starts in 15 seconds. Boss waves still end the set. Each boss wave sends one boss. Each occupied gate can spawn one enemy every 0.3 seconds until the wave reaches its total. The total stays the same across lobby sizes.
 
 Run the following from the project root. Replace the filename with your download.
 

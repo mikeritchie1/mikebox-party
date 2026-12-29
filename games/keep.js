@@ -1,6 +1,6 @@
 import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
-import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,openingTowerLimitReached,baseTowerLimit} from '../public/keep/rules.js';
+import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,baseTowerLimit} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
@@ -53,7 +53,6 @@ function capSavedWaves(game){
     const oldCount=(baseline+({Swarm:4,Tank:-2}[rules.style]??0))*gates.length;
     const spawned=Math.max(0,oldCount-stream.remaining);
     stream.remaining=Math.max(0,Math.min(stream.remaining,priorWaveCount(rules,gates.length)-spawned));
-    if(!stream.remaining&&game.phase==='battle'&&wave===game.wave&&game.nextWaveTick==null)scheduleWave(game);
   }
   if(game.lineup&&game.wave>=1&&game.wave<=waveCount)game.lineup=waveRules(game.wave);
   game.waveCap=true;
@@ -91,7 +90,11 @@ export function expandMap(game){
     if(building.level>=3&&building.upgrade?.kind==='level')cancelUpgrade(game,building);
     if(building.level>3)building.level=3;
   }
-  if(game.mapVersion>=mapVersion)return capSavedWaves(game);
+  if(game.mapVersion>=mapVersion){
+    capSavedWaves(game);
+    resetActiveWaveCountdown(game);
+    return;
+  }
   const oldCoordinates=(game.mapVersion??0)<5;
   if(oldCoordinates){
     const oldWidth=game.mapVersion>=3?139:game.mapVersion===2?111:39;
@@ -169,11 +172,9 @@ export function expandMap(game){
     game.phase=game.wave>=waveCount?'won':game.wave%checkpointSize===0?'prepare':'battle';
     delete game.wait;
   }
-  if(game.phase==='battle'&&game.nextWaveTick==null&&game.wave%checkpointSize!==0&&!game.waves.some(stream=>stream.wave===game.wave&&stream.remaining)){
-    scheduleWave(game);
-  }
   game.mapVersion=mapVersion;
   capSavedWaves(game);
+  resetActiveWaveCountdown(game);
 }
 
 function requireMove(condition,message){
@@ -268,7 +269,6 @@ function place(g,builder,{type,x,y}){
   requireMove(typeof type==='string'&&Object.hasOwn(plans,type),'Choose a building to place.');
   const tower=isTower(type);
   requireMove(g.wave>=constructionWave(type),plans[type].name+' becomes available at wave '+constructionWave(type)+'.');
-  requireMove(!tower||!openingTowerLimitReached(g,builder.bot?builder.spawnSlot:undefined),'You can build more than three towers from wave 2.');
   requireMove(researchTier(g,builder.bot?builder.spawnSlot:undefined)>=(researchRequirements[type]??0),towerRequirement(type));
   requireMove(buildable({type,x,y}),tower?
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
@@ -540,9 +540,17 @@ function beginWave(g,wave=g.wave+1){
   g.lineup=waveRules(wave);
   delete g.nextWaveTick;
   const gate=(wave-1)%slots.length;
-  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,spawnIn:0,gate,interval:g.lineup.spawnInterval};
+  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,spawnIn:0,gate};
   for(const slot of slots)branch(g,stream,slot);
   g.waves.push(stream);
+}
+
+function waveFieldClear(game){
+  return !game.waves.length&&!game.enemies.length;
+}
+
+function resetActiveWaveCountdown(game){
+  if(game.phase==='battle'&&!waveFieldClear(game))delete game.nextWaveTick;
 }
 
 function scheduleWave(g){
@@ -557,7 +565,7 @@ function spawn(g,stream){
   const hp=waveHealth(wave);
   // Give fast packs that bypass the maze and the final boss more time in range.
   const pace=({4:.88,74:.9,85:.94,94:.88,100:.8})[wave]??1;
-  const count=stream.interval==null?Math.min(slots.length,stream.remaining):1;
+  const count=Math.min(slots.length,stream.remaining);
   stream.gate=(stream.gate??0)%slots.length;
   for(let i=0;i<count;i++){
     const slot=slots[stream.gate];
@@ -572,7 +580,6 @@ function spawn(g,stream){
   }
   stream.remaining-=count;
   stream.spawnIn=spawnInterval-1;
-  if(!stream.remaining&&wave===g.wave&&wave%checkpointSize!==0)scheduleWave(g);
 }
 
 function advance(unit,speed){
@@ -809,7 +816,7 @@ export function step(g,sounds,events){
     }
   }
   if(g.phase!=='battle')return;
-  if(g.nextWaveTick!=null&&g.tick>=g.nextWaveTick){
+  if(waveFieldClear(g)&&g.nextWaveTick!=null&&g.tick>=g.nextWaveTick){
     beginWave(g);
     events?.push({type:'waveStart',wave:g.wave});
   }
@@ -861,12 +868,16 @@ export function step(g,sounds,events){
     events?.push({type:'waveComplete',wave:stream.wave});
     return false;
   });
-  if(!g.waves.length&&!g.enemies.length&&g.wave%checkpointSize===0){
+  if(!waveFieldClear(g))return;
+  if(g.wave%checkpointSize===0){
+    delete g.nextWaveTick;
     g.checkpoint=g.wave;
     g.lives=maxCastleLives(g);
     g.phase=g.wave>=waveCount?'won':'prepare';
     g.shots=[];
     for(const tower of g.buildings)tower.cooldown=0;
     if(g.phase==='prepare')events?.push({type:'checkpoint',wave:g.wave});
+  }else if(g.nextWaveTick==null){
+    scheduleWave(g);
   }
 }
