@@ -16,7 +16,7 @@ Bots get their own 500 gold and 20 tower slots. Each branch pays its kill reward
 
 ## Reviewing a game
 
-Each wave saves automatically. Open **Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. After the last enemy is defeated or leaks, the next regular wave starts in 15 seconds. Boss waves still end the set. Each boss wave sends one boss. Each occupied gate receives the full regular-wave quota and spawns one enemy every 0.3 seconds. Eight occupied gates with a swarm quota of 40 spawn 320 enemies in total.
+Each wave saves automatically. Open **Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. The next regular wave starts 15 seconds after the last enemy spawns, even if earlier enemies are still on the map. Boss waves still end the set. Each boss wave sends one boss. Each occupied gate receives the full regular-wave quota and spawns one enemy every 0.6 seconds. Eight occupied gates with a swarm quota of 40 spawn 320 enemies in total.
 
 Run the following from the project root. Replace the filename with your download.
 

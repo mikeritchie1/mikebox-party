@@ -1,6 +1,6 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,constructionTicks,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
-import {foundation,scaffolding,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
+import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildable,isTower,overlaps,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
+import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced} from './rules.js';
 
@@ -836,7 +836,7 @@ export function draw(world,selection,pointer,previous,fraction){
     structures.push(model);
     if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]??1.5);
     const towerEffects=towerAuras(b,auras,auraRadius);
-    if(b.ready&&b.type==='corrosion'){
+    if(towerOperational(b)&&b.type==='corrosion'){
       const field=object('corrosion'+siteKey,()=>{
         const mesh=new T.Mesh(corrosionGeometry,corrosionMaterial);
         mesh.rotation.x=-Math.PI/2;
@@ -882,7 +882,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const angle=b.angle??.61;
       const turn=(old?.angle??angle)-angle;
       head.rotation.y=b.type==='frost'?time:-angle-Math.atan2(Math.sin(turn),Math.cos(turn))*(1-fraction);
-      if(b.ready&&game.phase==='battle')drawTowerAttack(b,head,game,previous,fraction,time);
+      if(towerOperational(b)&&game.phase==='battle')drawTowerAttack(b,head,game,previous,fraction,time);
       if(gun){
         const elapsed=b.cooldown>0&&b.firedAt!=null?Math.max(0,tick-b.firedAt):plans[b.type].reload;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
@@ -901,7 +901,12 @@ export function draw(world,selection,pointer,previous,fraction){
         }
       }
     }
-    if(b.upgrade)upgradeBar(b.upgrade,tick,pos.x,pos.y,base+Math.max(2.65,popupHeight[b.type]??0));
+    if(b.upgrade){
+      const clouds=object('upgradeClouds'+siteKey,constructionClouds);
+      clouds.position.set(pos.x,base,pos.y);
+      smoke(clouds,Math.max(.001,upgradeProgress(b.upgrade,tick)));
+      upgradeBar(b.upgrade,tick,pos.x,pos.y,base+Math.max(2.65,popupHeight[b.type]??0));
+    }
   }
   for(const collection of ['builders','workers','enemies','shots']){
     for(const item of game[collection]??[]){

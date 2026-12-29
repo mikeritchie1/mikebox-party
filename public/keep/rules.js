@@ -48,23 +48,23 @@ export function builderStart(id){
   return {x,y};
 }
 export const plans={
-  bolt:{name:'Ballista',cost:120,range:4.6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
-  cannon:{name:'Cannon',cost:200,range:4,power:32,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
-  frost:{name:'Frostspire',cost:350,range:3.8,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
-  glaive:{name:'Glaive tower',cost:450,range:4.3,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
+  bolt:{name:'Ballista',cost:120,range:6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
+  cannon:{name:'Cannon',cost:200,range:5.2,power:32,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
+  frost:{name:'Frostspire',cost:350,range:5,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
+  glaive:{name:'Glaive tower',cost:450,range:5.6,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
-  sniper:{name:'Sniper tower',cost:650,range:13.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
+  sniper:{name:'Sniper tower',cost:650,range:16.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
   aura:{name:'Aura tower',cost:700,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
-  poison:{name:'Poison tower',cost:750,range:5.2,power:3,reload:12,damageType:'Magic',penetration:8,
+  poison:{name:'Poison tower',cost:750,range:6.7,power:3,reload:12,damageType:'Magic',penetration:8,
     info:'Low-impact darts apply a stronger poison that deals damage over time.'},
-  flame:{name:'Flamethrower tower',cost:950,range:3.8,power:3,reload:2,damageType:'Magic',penetration:6,
+  flame:{name:'Flamethrower tower',cost:950,range:5,power:3,reload:2,damageType:'Magic',penetration:6,
     info:'Scorches all enemies in a continuous cone of fire.'},
-  beam:{name:'Beam tower',cost:1050,range:6.8,power:3,reload:2,damageType:'Magic',penetration:9,
+  beam:{name:'Beam tower',cost:1050,range:8.8,power:3,reload:2,damageType:'Magic',penetration:9,
     info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
-  roots:{name:'Entanglement tower',cost:1350,range:5.4,power:0,reload:45,damageType:'Magic',penetration:0,
+  roots:{name:'Entanglement tower',cost:1350,range:7,power:0,reload:45,damageType:'Magic',penetration:0,
     info:'Roots one ground enemy per level. Each boss can be rooted once.'},
-  corrosion:{name:'Corrosion tower',cost:1450,auraRadius:5.8,
+  corrosion:{name:'Corrosion tower',cost:1450,auraRadius:7.4,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
   mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
   forge:{name:'Forge',cost:400,info:'+15% damage per level. Levels 2 and 3 add 5% crit chance each.'},
@@ -128,7 +128,8 @@ export function towerRequirement(type){
 export const maxLevel=type=>['aura','mine','research'].includes(type)?4:isTower(type)||['forge','works'].includes(type)?3:1;
 export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
-export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&b.ready&&Object.hasOwn(auraTypes,b.aura));
+export const towerOperational=tower=>tower.ready&&!tower.upgrade;
+export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&towerOperational(b)&&Object.hasOwn(auraTypes,b.aura));
 export function towerAuras(tower,auras,radius=plans.aura.auraRadius){
   const effects={damage:0,speed:0,precision:0};
   if(!tower.ready||!plans[tower.type].range)return effects;
@@ -154,7 +155,7 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
   return {
     damageType:plan.damageType, damage:Math.round(plan.power*damageBoost),
     poisonDamage:tower.type==='poison'?Math.round(poisonStats(tower.level).power*forgeBonus*(1+effects.damage)):undefined,
-    range:range(tower), attacksPerSecond:ticksPerSecond*fireRate(effects)/towerReload(tower),
+    range:range(tower), attacksPerSecond:tower.upgrade?0:ticksPerSecond*fireRate(effects)/towerReload(tower),
     armorPenetration:physical?plan.penetration+5*(tower.level-1):0, magicPenetration:physical?0:plan.penetration,
     critChance:Math.min(100,(tower.critChance??plan.critChance??0)+extraCrit+effects.precision),
     critMultiplier:tower.critMultiplier??plan.critMultiplier??1.5
@@ -196,7 +197,7 @@ export function waveRules(wave,gateCount=1){
   const counts={Swarm:[30,36,40],Tank:[8,10,12]};
   const perGate=counts[style]?.[group]??[18,20,16][(wave-1)%3];
   const count=boss?1:perGate*gateCount;
-  const spawnInterval=3;
+  const spawnInterval=6;
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
     count,perGate:boss?null:perGate,spawnInterval};
 }

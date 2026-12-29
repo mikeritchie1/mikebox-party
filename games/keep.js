@@ -1,6 +1,6 @@
 import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
-import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,baseTowerLimit,constructionTicks} from '../public/keep/rules.js';
+import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,constructionWave,upgradeWave,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
@@ -92,7 +92,7 @@ export function expandMap(game){
   }
   if(game.mapVersion>=mapVersion){
     capSavedWaves(game);
-    resetActiveWaveCountdown(game);
+    normalizeWaveCountdown(game);
     return;
   }
   const oldCoordinates=(game.mapVersion??0)<5;
@@ -175,7 +175,7 @@ export function expandMap(game){
   }
   game.mapVersion=mapVersion;
   capSavedWaves(game);
-  resetActiveWaveCountdown(game);
+  normalizeWaveCountdown(game);
 }
 
 function requireMove(condition,message){
@@ -582,8 +582,12 @@ function waveFieldClear(game){
   return !game.waves.length&&!game.enemies.length;
 }
 
-function resetActiveWaveCountdown(game){
-  if(game.phase==='battle'&&!waveFieldClear(game))delete game.nextWaveTick;
+function latestWaveSpawning(game){
+  return game.waves?.some(stream=>stream.wave===game.wave&&stream.remaining>0);
+}
+
+function normalizeWaveCountdown(game){
+  if(game.phase==='battle'&&(game.wave%checkpointSize===0||latestWaveSpawning(game)))delete game.nextWaveTick;
 }
 
 function scheduleWave(g){
@@ -658,7 +662,7 @@ function hit(g,enemy,shot,events,scale=1){
 function applyCorrosion(g,sounds){
   for(const enemy of g.enemies)delete enemy.corroded;
   for(const tower of g.buildings){
-    if(!tower.ready||tower.type!=='corrosion')continue;
+    if(!towerOperational(tower)||tower.type!=='corrosion')continue;
     const origin=center(tower),radius=corrosionRadius(tower),reduction=corrosionReduction(tower.level);
     let active=false;
     for(const enemy of g.enemies){
@@ -686,7 +690,11 @@ function fight(g,sounds,events,auras,auraRadius){
   }
   for(const tower of g.buildings){
     const plan=plans[tower.type];
-    if(!tower.ready||!plan.range)continue;
+    if(!towerOperational(tower)){
+      delete tower.targetId;
+      continue;
+    }
+    if(!plan.range)continue;
     const radius=range(tower);
     const origin=center(tower);
     const eligible=e=>e.hp>0&&distance(e,origin)<=radius&&
@@ -863,11 +871,12 @@ export function step(g,sounds,events){
     }
   }
   if(g.phase!=='battle')return;
-  if(waveFieldClear(g)&&g.nextWaveTick!=null&&g.tick>=g.nextWaveTick){
+  if(g.nextWaveTick!=null&&g.tick>=g.nextWaveTick&&!latestWaveSpawning(g)){
     beginWave(g);
     events?.push({type:'waveStart',wave:g.wave});
   }
   for(const stream of g.waves)if(stream.remaining&&stream.spawnIn--<=0)spawn(g,stream);
+  if(g.nextWaveTick==null&&g.wave%checkpointSize!==0&&!latestWaveSpawning(g))scheduleWave(g);
   for(const enemy of g.enemies){
     if(enemy.hp<=0||(enemy.rootedUntil??0)>g.tick)continue;
     const stats=enemyStats(enemy);
@@ -924,7 +933,5 @@ export function step(g,sounds,events){
     g.shots=[];
     for(const tower of g.buildings)tower.cooldown=0;
     if(g.phase==='prepare')events?.push({type:'checkpoint',wave:g.wave});
-  }else if(g.nextWaveTick==null){
-    scheduleWave(g);
   }
 }

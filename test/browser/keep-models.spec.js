@@ -249,10 +249,13 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
   await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto('/keep/');
   const invalid=await page.evaluate(async()=>{
-    const {castle,building,character,walk,drawBow,foundation,scaffolding,smoke}=await import('./models.js');
+    const {castle,building,character,walk,drawBow,foundation,scaffolding,constructionClouds,smoke}=await import('./models.js');
     const {plans,waveRules,waveCount}=await import('./rules.js');
     const models={castle:castle(),foundation:foundation(),site:scaffolding(),builder:character('builder',0x278bea)};
     smoke(models.site,.6);
+    models.upgradeClouds=constructionClouds();
+    smoke(models.upgradeClouds,.6);
+    if(!models.upgradeClouds.userData.dust.visible)throw new Error('Upgrade clouds must render without scaffolding');
     for(const type of Object.keys(plans))models[type]=building(type);
     const signature=model=>{
       const geometry=[];

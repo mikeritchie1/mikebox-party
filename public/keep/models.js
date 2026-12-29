@@ -547,10 +547,18 @@ export function scaffolding(){
     box(edge,brass,.845,.883,.845,.103,.084,.103);
   }
   batchDetails(root);
+  addConstructionClouds(root);
+  return root;
+}
+function addConstructionClouds(root){
   const dust=new T.InstancedMesh(leafCluster,dustMaterial,16);
   dust.frustumCulled=false;
   root.add(dust);
   root.userData.dust=dust;
+}
+export function constructionClouds(){
+  const root=group();
+  addConstructionClouds(root);
   return root;
 }
 const puff=new T.Object3D();

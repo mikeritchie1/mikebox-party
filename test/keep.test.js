@@ -642,7 +642,7 @@ test('wave totals vary by type and every occupied gate follows the same fast cad
       const boss=waveRules(wave).boss;
       assert.equal(sizes.reduce((sum,size)=>sum+size,0),boss?1:count*slots.length);
       assert.equal(spawnTicks.length,boss?1:count);
-      assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*3));
+      assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*6));
       const rows=Object.values(game.waves[0].results);
       assert.ok(boss||rows.every(row=>row.spawned===count));
     }
@@ -728,6 +728,29 @@ test('advanced tower construction requires a completed Research Center of the co
   assert.throws(()=>command(game,0,{op:'upgrade',...site}),/fully upgraded/);
 });
 
+test('Ballistas use the longer range, stop firing through upgrades, and resume when the tier changes',()=>{
+  const game=prepare();
+  const tower={type:'bolt',x:cx+5,y:cy,ready:true,level:1,cooldown:0};
+  game.buildings=[tower];
+  game.phase='battle';
+  game.wave=1;
+  game.enemies=[{id:100,kind:'sheep',x:tower.x+6,y:tower.y+.5,hp:1000,speed:0}];
+  step(game);
+  assert.equal(tower.firedAt,game.tick);
+  const lastShot=tower.firedAt;
+
+  command(game,0,{op:'upgrade',x:tower.x,y:tower.y});
+  assert.equal(towerStats(tower,game.buildings).attacksPerSecond,0);
+  ticks(game,upgradeTicks-1);
+  assert.equal(tower.level,1);
+  assert.equal(tower.firedAt,lastShot);
+  assert.ok(tower.upgrade);
+  step(game);
+  assert.equal(tower.level,2);
+  assert.equal(tower.upgrade,undefined);
+  assert.equal(tower.firedAt,game.tick);
+});
+
 test('Siegefall builders complete upgrades, towers fire and projectiles kill enemies',()=>{
   const g=prepare();
   const [x,y]=gates[0];
@@ -780,7 +803,7 @@ test('each altar reserves a centered three by three patch entirely inside its la
   assert.equal(game.buildings.length,0);
 });
 
-test('successive enemies stay close together at the gate in early and late waves',()=>{
+test('successive enemies leave a visible gap at the gate in early and late waves',()=>{
   for(const wave of [1,97]){
     const {spawnInterval}=waveRules(wave);
     const game=prepare();
@@ -794,40 +817,30 @@ test('successive enemies stay close together at the gate in early and late waves
     assert.equal(game.enemies.length,2);
     const first=game.enemies[0],second=game.enemies[1];
     const gap=Math.hypot(first.x-second.x,first.y-second.y);
-    assert.ok(gap>0&&gap<1.3);
+    assert.ok(gap>1.4&&gap<3);
   }
 });
 
-test('the full 150-tick countdown starts after the last enemy leaves the field',()=>{
+test('the final spawn starts the countdown and the next wave can overlap',()=>{
   const g=prepare();
   configureWaveGates(g,[0]);
   command(g,0,{op:'wave'});
   step(g);
   assert.equal(g.enemies.length,1);
-  assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
-  while(g.waves[0].remaining)step(g);
-  assert.equal(g.enemies.length,waveRules(1).count);
   assert.equal(g.nextWaveTick,undefined);
+  assert.throws(()=>command(g,0,{op:'wave'}),/still running/);
 
-  // Older saves could already have a countdown running during combat.
+  // A countdown in a save is only valid once the latest wave finishes spawning.
   g.nextWaveTick=g.tick+1;
   expandMap(g);
   assert.equal(g.nextWaveTick,undefined);
-  ticks(g,160);
-  assert.equal(g.wave,1);
-  assert.equal(g.nextWaveTick,undefined);
-
+  while(g.waves[0].remaining)step(g);
   const sheep=g.enemies.slice();
-  for(const enemy of sheep.slice(1))enemy.hp=0;
-  step(g);
-  assert.equal(g.enemies.length,1);
-  assert.equal(g.nextWaveTick,undefined);
-  sheep[0].hp=0;
-  const events=[];
-  step(g,undefined,events);
-  assert.equal(g.gold,startingGold+killGold(1)*sheep.length);
-  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
+  assert.equal(sheep.length,waveRules(1).count);
   assert.equal(g.nextWaveTick-g.tick,150);
+  expandMap(g);
+  assert.equal(g.nextWaveTick-g.tick,150);
+
   command(g,0,{op:'speed'});
   for(let i=0;i<74;i++)advanceFrame(g);
   assert.equal(g.nextWaveTick-g.tick,2);
@@ -835,9 +848,17 @@ test('the full 150-tick countdown starts after the last enemy leaves the field',
   const starts=[];
   advanceFrame(g,starts);
   assert.deepEqual(starts.filter(event=>event.type==='waveStart'),[{type:'waveStart',wave:2}]);
-  assert.deepEqual(g.waves.map(w=>w.wave),[2]);
+  assert.deepEqual(g.waves.map(w=>w.wave),[1,2]);
+  assert.ok(g.enemies.some(enemy=>enemy.kind==='sheep'));
   assert.equal(g.enemies.filter(e=>e.kind==='hen').length,1);
+  assert.equal(g.nextWaveTick,undefined);
+
+  for(const enemy of sheep)enemy.hp=0;
+  const events=[];
+  step(g,undefined,events);
+  assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1}]);
   assert.equal(g.gold,startingGold+killGold(1)*sheep.length);
+  assert.equal(g.nextWaveTick,undefined);
 
   const legacy=prepare();
   legacy.tick=400;
