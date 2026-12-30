@@ -57,13 +57,18 @@
       <p id="audio-credits"><a href="audio/credits.txt" target="_blank" rel="noopener">Audio credits</a></p>
     </div>
   </div>
-  <footer>
+  <footer hidden>
     <div id="build-tabs" role="group" aria-label="Construction category">
       <button id="tab-towers" aria-pressed="true">Towers</button>
       <button id="tab-buildings" aria-pressed="false">Buildings</button>
     </div>
     <div id="build-tools"><div id="tools"></div><div id="build-caption"><small id="tip"></small><small id="tower-count"></small></div></div>
-    <div id="build-actions"><button id="cancel-build">Cancel</button><button id="confirm-build" class="gold">Build</button></div>
+    <div id="build-actions">
+      <button id="deselect-builder" hidden>Deselect</button>
+      <button id="cancel-build">Cancel</button>
+      <button id="hold-build" aria-pressed="false" hidden>Hold</button>
+      <button id="confirm-build" class="gold">Build</button>
+    </div>
   </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>

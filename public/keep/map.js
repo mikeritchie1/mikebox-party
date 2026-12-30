@@ -2,7 +2,7 @@ import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildableTile,isTower,covers,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
-import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced} from './rules.js';
+import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced,ownsBuilding} from './rules.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -885,13 +885,15 @@ export function draw(world,selection,pointer,previous,fraction){
   if(focus){
     const {type}=focus;
     const {x,y}=center(focus);
-    if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),'#b5ff62');
+    const ally=selection.structure&&!ownsBuilding(focus,self);
+    const selectionColor=ally?'#fff':'#b5ff62';
+    if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),selectionColor);
     if(type==='aura'){
       const color=auraTypes[focus.aura]?.color.toString(16)??'c4aaf9';
-      circle(x,y,baseHeight(focus),auraRadius,'#'+color);
+      circle(x,y,baseHeight(focus),auraRadius,ally?'#fff':'#'+color);
     }
-    if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),'#6be7c7');
-    if(selection.structure)plotOutline(focus,'#b5ff62');
+    if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),ally?'#fff':'#6be7c7');
+    if(selection.structure)plotOutline(focus,selectionColor);
     else{
       const tower=isTower(type);
       const cells=footprint(focus).map(tile=>{
@@ -1095,7 +1097,7 @@ export function draw(world,selection,pointer,previous,fraction){
           cargo.scale.setScalar(.68+.064*item.cargo.amount);
         }
         const selected=item.id===(worker?selection.worker:selection.builder);
-        if(selected)circle(x,y,h,.53,'#ffec98');
+        if(selected)circle(x,y,h,.53,(worker?item.owner:item.id)===self?'#ffec98':'#fff');
         label(!worker&&item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
       }else{
         if(item.poison){

@@ -47,6 +47,8 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(page).toHaveURL(/\/siegefall\/\?world=/);
     await expect(page.locator('#team')).toContainText('North B');
     await expect(page.locator('#name')).toHaveText('Browser Keep');
+    await expect(page.locator('#game footer')).toBeHidden();
+    await page.locator('#builder').click();
     const sniper=page.getByRole('button',{name:/Sniper tower.*Research Center at level 2/});
     await expect(sniper).toHaveText('SniperLocked');
     await sniper.focus();
@@ -108,9 +110,11 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   const after=await worldPoint();
   expect(after).not.toEqual(before);
   await page.locator('#builder').click();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const blinkTarget=await worldPoint();
   await page.getByRole('button',{name:'Blink',exact:true}).click();
   await page.mouse.click(point.x,point.y);
-  expect(await page.evaluate(()=>window.orders.at(-1))).toEqual({op:'blink',world:'test',...after});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toEqual({op:'blink',world:'test',...blinkTarget});
   game.builders[0].blinkReadyAt=50;
   const blinkSound=page.waitForResponse(response=>response.url().endsWith('/audio/blink.mp3')&&response.ok());
   await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0],
@@ -169,6 +173,7 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   game.gold=100;
   game.buildings.push({x:cx+4,y:cy,type:'bolt',level:1,ready:false,workDone:10});
   await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
+  await page.locator('#builder').click();
   const ballista=page.getByRole('button',{name:/Ballista/});
   await expect(ballista).toHaveClass(/unaffordable/);
   await expect(ballista).toHaveAttribute('aria-disabled','true');
@@ -253,6 +258,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
     });
     window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0]});
   },game);
+  await page.locator('#builder').click();
   const canvas=await page.locator('#map').boundingBox();
   const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
   const angle=Math.PI*.303;
@@ -275,6 +281,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   expect(selection.fills).toEqual([]);
   expect(selection.outlines).toEqual([{width:2*scale,color:'#b5ff62',alpha:1}]);
   await tools.getByRole('button',{name:'Close'}).click();
+  await page.locator('#builder').click();
   await tools.getByRole('button',{name:/Ballista/}).click();
   for(const [x,fills,colors] of [
     [7,[4],['#b5ff62','#b5ff62','#b5ff62','#b5ff62']],
@@ -297,6 +304,15 @@ test('placement shades cells inside one perimeter and selection and orders use o
     }
   }
 
+  const openPlot=screen(7,3);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(openPlot.x,openPlot.y);
+  await page.keyboard.up('Shift');
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'build',x:cx+7,y:cy+3});
+  await expect(tools.getByRole('button',{name:/Ballista/})).toHaveClass(/active/);
+  await page.mouse.click(openPlot.x,openPlot.y);
+  await expect(tools.getByRole('button',{name:/Ballista/})).not.toHaveClass(/active/);
+
   await click(screen(5,3));
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',x:tower.x-.85,y:tower.y-.5});
   for(let pulse=0;pulse<3;pulse++){
@@ -313,7 +329,6 @@ test('placement shades cells inside one perimeter and selection and orders use o
   await click(screen(-6,3));
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'resumeBuild',x:cx-6,y:cy+3});
   expect((await frame(0)).outlines[0].width).toBeCloseTo(2*scale);
-  await page.locator('#builder').click();
   for(const [x,y] of [[-6,-13],[-12,-12]]){
     const dx=x*scale,dy=y*Math.sin(angle)*scale;
     await page.evaluate(async({dx,dy})=>{
@@ -334,6 +349,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
       await expect(page.locator('#stats')).toHaveText('Gold mineUsed to gather gold.');
     }
   }
+  await page.locator('#builder').click();
   await page.evaluate(async()=>{(await import('/keep/map.js')).resetView();});
   await frame(0);
   await click(screen(8,0));
@@ -384,7 +400,8 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
           builderWidth:document.querySelector('#builder').offsetWidth,
           cursor:getComputedStyle(document.querySelector('#map')).cursor,
           wrap:getComputedStyle(header).flexWrap,
-          buttonRows:[...header.children].filter(item=>item.getBoundingClientRect().width).map(item=>item.offsetTop+item.offsetHeight/2)
+          buttonRows:[...header.children].filter(item=>item.getBoundingClientRect().width).map(item=>item.offsetTop+item.offsetHeight/2),
+          overflow:header.scrollWidth-header.clientWidth
         };
       });
       await push();
@@ -394,17 +411,21 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       expect(initial.minimapWidth).toBe(phone?80:164);
       expect(initial.builderWidth).toBe(phone?40:48);
       expect(initial.cursor).toContain('pointing-glove.png');
+      if(phone)expect(initial.overflow).toBe(0);
       expect(Math.max(...initial.buttonRows)-Math.min(...initial.buttonRows)).toBeLessThanOrEqual(1);
+      await expect(page.locator('#game footer')).toBeHidden();
       await page.locator('#builder').click();
       await expect(page.locator('#builder')).toHaveAttribute('aria-pressed','true');
-      expect((await layout()).boxes).toEqual(initial.boxes);
+      await expect(page.locator('#stats')).toBeHidden();
+      await expect(page.locator('#tools').getByRole('button',{name:'Close'})).toHaveCount(0);
+      const building=await layout();
       game.phase='battle';
       game.wave=2;
       game.lineup={tags:['Hen']};
       game.waves=[{id:1,wave:1,total:18,remaining:0},{id:2,wave:2,total:30,remaining:0}];
       game.nextWaveTick=100;
       await push();
-      expect((await layout()).boxes).toEqual(initial.boxes);
+      expect((await layout()).boxes).toEqual(building.boxes);
       await page.locator('#wave').click();
       const waves=page.getByRole('dialog',{name:'Waves',exact:true});
       await expect(waves).toBeVisible();
@@ -421,6 +442,122 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
     }finally{
       await context.close();
     }
+  }
+});
+
+test('phone builder placement supports Hold and Deselect, and the minimap expands to pan',async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width:360,height:640},hasTouch:true,isMobile:true});
+  try{
+    const page=await context.newPage();
+    await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
+      window.orders=[];
+      window.io=name=>({
+        connected:true,
+        on:(event,handler)=>{if(name==='/wildkeep'&&event==='world')window.pushWorld=handler;},
+        emit:(event,data,done)=>{if(event==='order')window.orders.push(data);done?.({});}
+      });
+    `}));
+    await page.goto('/keep/');
+    const game=newGame();
+    Object.assign(game,{phase:'prepare',gold:12345,wood:4321});
+    game.builders.push({id:0,x:cx-6,y:cy,name:'Builder'});
+    await page.evaluate(game=>window.pushWorld({
+      game,id:'test',name:'A Long Siegefall World Name',self:0,online:[0]
+    }),game);
+    const header=page.locator('#hud-header');
+    expect(await header.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    await expect(page.locator('#options')).toBeInViewport();
+    const footer=page.locator('#game footer'),palette=page.locator('#tools');
+    const build=page.getByRole('button',{name:'Build',exact:true});
+    const hold=page.getByRole('button',{name:'Hold',exact:true});
+    const cancel=page.getByRole('button',{name:'Cancel',exact:true});
+    const deselect=page.getByRole('button',{name:'Deselect'});
+    await expect(footer).toBeHidden();
+    await page.locator('#builder').tap();
+    await expect(deselect).toBeVisible();
+    await expect(page.locator('#stats')).toBeHidden();
+    await page.getByRole('button',{name:'Buildings',exact:true}).tap();
+    await expect(palette.getByRole('button',{name:/Town Hall/})).toBeVisible();
+    await page.getByRole('button',{name:'Towers',exact:true}).tap();
+    const layout=await palette.evaluate(el=>{
+      const footer=el.closest('footer').getBoundingClientRect(),count=document.querySelector('#tower-count').getBoundingClientRect();
+      return {overflow:el.scrollWidth>el.clientWidth,rightGap:footer.bottom-el.getBoundingClientRect().bottom,
+        countGap:footer.bottom-count.bottom,countBelow:count.right<el.getBoundingClientRect().right};
+    });
+    expect(layout.overflow).toBe(true);
+    expect(layout.rightGap).toBeLessThanOrEqual(8);
+    expect(layout.countGap).toBeLessThanOrEqual(8);
+    expect(layout.countBelow).toBe(true);
+    const strip=await palette.boundingBox();
+    const touch=await context.newCDPSession(page);
+    const x=strip.x+strip.width/2,y=strip.y+strip.height*.65;
+    for(const [type,pointY] of [['touchStart',y],['touchMove',y-30],['touchMove',y-90],['touchEnd',null]]){
+      await touch.send('Input.dispatchTouchEvent',{type,touchPoints:pointY==null?[]:[{x,y:pointY}]});
+    }
+    await expect.poll(()=>palette.evaluate(el=>el.scrollLeft)).toBeGreaterThan(50);
+    await palette.evaluate(el=>{el.scrollLeft=0;});
+    await touch.detach();
+    const ballista=palette.getByRole('button',{name:/Ballista/});
+    await ballista.tap();
+    await expect(hold).toHaveAttribute('aria-pressed','false');
+    await expect(build).toBeDisabled();
+    expect((await build.boundingBox()).x).toBeGreaterThan((await footer.boundingBox()).x+(await footer.boundingBox()).width);
+    await hold.tap();
+    const tapTile=async(x,y)=>{
+      const point=await page.evaluate(async tile=>{
+        const {cell}=await import('/keep/map.js');
+        const box=document.querySelector('#map').getBoundingClientRect();
+        for(let y=box.top+10;y<box.bottom-10;y+=4)for(let x=box.left+10;x<box.right-10;x+=4){
+          const {x:wx,y:wy}=cell({clientX:x,clientY:y},false);
+          if(Math.abs(wx-tile.x)<.18&&Math.abs(wy-tile.y)<.18)return {x,y};
+        }
+      },{x,y});
+      expect(point).toBeTruthy();
+      await page.touchscreen.tap(point.x,point.y);
+      await expect(build).toBeEnabled();
+      await build.tap();
+    };
+    await tapTile(cx+4,cy+3);
+    await expect(hold).toHaveAttribute('aria-pressed','true');
+    await expect(build).toBeDisabled();
+    await tapTile(cx+6,cy+3);
+    await hold.tap();
+    await tapTile(cx+8,cy+3);
+    await expect(hold).toBeHidden();
+    expect(await page.evaluate(()=>window.orders.filter(order=>order.op==='build').map(order=>[order.x,order.y])))
+      .toEqual([[cx+4,cy+3],[cx+6,cy+3],[cx+8,cy+3]]);
+    await ballista.tap();
+    await hold.tap();
+    await cancel.tap();
+    await ballista.tap();
+    await expect(hold).toHaveAttribute('aria-pressed','false');
+    await cancel.tap();
+    await deselect.tap();
+    await expect(footer).toBeHidden();
+    const mini=page.locator('#mini');
+    const original=await mini.evaluate(el=>el.offsetWidth);
+    const camera=()=>page.evaluate(async()=>{
+      const {cell}=await import('/keep/map.js');
+      const rect=document.querySelector('#map').getBoundingClientRect();
+      return cell({clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2});
+    });
+    const before=await camera();
+    await mini.tap();
+    await expect.poll(()=>mini.evaluate(el=>el.offsetWidth)).toBeGreaterThan(original*2);
+    expect(await camera()).toEqual(before);
+    const box=await mini.boundingBox();
+    await page.touchscreen.tap(box.x+box.width*.27,box.y+box.height*.27);
+    await expect.poll(camera).not.toEqual(before);
+    await page.locator('#options').tap();
+    const options=page.getByRole('dialog',{name:'World options'});
+    await expect(options).toBeVisible();
+    expect(await mini.evaluate(el=>el.offsetWidth)).toBe(original);
+    await options.getByRole('button',{name:'Close'}).tap();
+    await page.setViewportSize({width:568,height:320});
+    expect(await header.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    await expect(page.locator('#options')).toBeInViewport({ratio:1});
+  }finally{
+    await context.close();
   }
 });
 
@@ -447,6 +584,7 @@ test('Siegefall selection shows ability cooldowns and currently received auras',
     await page.goto('http://127.0.0.1:'+server.http.address().port+'/keep/?world='+id);
     await expect(page.locator('#coins')).toContainText('2000');
     const palette=page.locator('#tools');
+    await page.locator('#builder').click();
     const canvas=await page.locator('#map').boundingBox();
     const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
     const angle=Math.PI*.303;
@@ -583,16 +721,19 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     const palette=page.locator('#tools');
     const coins=page.locator('#coins');
     await expect(coins).toContainText('3000');
+    await page.locator('#builder').click();
     await page.locator('#tab-buildings').click();
     for(const name of ['Town Hall','Bank','Research Center']){
       await expect(palette.getByRole('button',{name:new RegExp(name)})).toBeVisible();
     }
-    const canvas=await page.locator('#map').boundingBox();
-    const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
     const angle=Math.PI*.303;
-    const pick=async(x,y,lift=0,dx=0)=>
-      page.mouse.click(canvas.x+canvas.width/2+x*scale+dx,
+    const pick=async(x,y,lift=0,dx=0)=>{
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const canvas=await page.locator('#map').boundingBox();
+      const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
+      await page.mouse.click(canvas.x+canvas.width/2+x*scale+dx,
         canvas.y+canvas.height/2+(y*Math.sin(angle)-lift*Math.cos(angle))*scale);
+    };
     const selectSite=async([,x,y])=>pick(x+.5,y+.5,elevation(cx+x,cy+y)+.2);
     const footer=page.locator('#game footer');
     const footerBefore=await footer.boundingBox();
@@ -604,6 +745,17 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     expect(await footer.boundingBox()).toEqual(footerBefore);
     await selectSite(sites[4]);
     await expect(page.locator('#stats')).toContainText('Cannon');
+    const selectionColors=await page.evaluate(async()=>{
+      const hud=document.querySelector('#overlay').getContext('2d');
+      const stroke=hud.stroke,strokeRect=hud.strokeRect,colors=[];
+      hud.stroke=function(...args){colors.push(this.strokeStyle);return stroke.apply(this,args);};
+      hud.strokeRect=function(...args){colors.push(this.strokeStyle);return strokeRect.apply(this,args);};
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      hud.stroke=stroke;
+      hud.strokeRect=strokeRect;
+      return colors;
+    });
+    expect(selectionColors.filter(color=>color==='#ffffff').length).toBeGreaterThanOrEqual(2);
     for(const name of [/Level 2/,/Sell for/,/Splash damage/,/Cancel upgrade/]){
       const control=palette.getByRole('button',{name});
       await expect(control).toBeVisible();

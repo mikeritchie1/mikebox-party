@@ -33,6 +33,7 @@ dialog::backdrop{background:#07132699}
   grid-template-rows:var(--hud-top) minmax(0,1fr) var(--hud-bottom);
   background:#241e17;overflow:hidden
 }
+#game:has(footer[hidden]){grid-template-rows:var(--hud-top) minmax(0,1fr)}
 #hud-header,#game footer{
   z-index:1;color:var(--hud-ink);
   background:
@@ -75,7 +76,7 @@ dialog::backdrop{background:#07132699}
 #wood{color:#9bf177}
 .training-progress,.blink-progress{width:64px;flex:none;accent-color:#bce66b}
 #countdown{color:#ffcf69;font-variant-numeric:tabular-nums}
-#field{position:relative;min-height:0;background:#254830}
+#field{position:relative;min-height:0;background:#254830;container-type:size}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #map{cursor:url("pointing-glove.png") 8 2, pointer}
 #lobby{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-height:96%;text-align:center}
@@ -149,13 +150,24 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
  #tools .plan .portrait{width:23px}
 }
 body.phone-device #game{--hud-top:34px}
-body.phone-device #hud-header{padding-block:2px}
-body.phone-device #hud-header button{height:25px}
+body.phone-device #hud-header{
+  gap:3px;padding:2px 4px;overflow:hidden;touch-action:manipulation;
+  font-size:clamp(9px,1.7cqw,12px)
+}
+body.phone-device #hud-header button{height:25px;padding-inline:4px}
+body.phone-device #hud-header strong{flex:1 1 5em;min-width:0;padding-inline:2px}
+body.phone-device #hud-header #team{flex:0 1 auto;min-width:0}
+body.phone-device #hud-header :is(#speed,#lives,#coins,#wood){min-width:0}
+body.phone-device #hud-header :is(#speed,#invite)[hidden]{display:none!important}
+body.phone-device #wave,body.phone-device #wave-action{width:auto}
+body.phone-device #wave-action:not(:has(> :not([hidden]))){display:none}
 
 #overlay{position:absolute;inset:0;pointer-events:none}
 #map-controls{position:absolute;bottom:10px;left:10px;display:grid;justify-items:start;gap:6px}
 #mini{width:clamp(80px,17vmin,170px);height:auto;border:3px ridge #b89457;border-radius:3px;box-shadow:0 2px 8px #1d140e90;cursor:pointer}
 body:not(.phone-device) #mini{width:clamp(100px,21vmin,206px)}
+body.phone-device #map-controls:has(.expanded){z-index:3}
+body.phone-device #mini.expanded{width:min(285px,65cqw,72cqh)}
 #online-builders{display:grid;gap:6px;max-height:32vh;overflow:auto;margin-bottom:12px}
 #online-builders button{text-align:left}
 #stats{position:absolute;z-index:2;right:12px;top:calc(var(--hud-top) + 8px);max-width:48vw;padding:10px 14px;background:linear-gradient(#3d3023f5,#211a13f5);border:2px ridge #b99555;border-radius:3px;color:#ffe7b9;pointer-events:none}
@@ -197,7 +209,14 @@ body:not(.phone-device) #mini{width:clamp(100px,21vmin,206px)}
 #build-tools{grid-column:2;grid-row:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 #build-actions{grid-column:3;grid-row:1;display:flex;gap:3px;justify-content:end}
 #build-actions button{padding:.55em .65em;white-space:nowrap}
-#build-actions:not(.placing){visibility:hidden}
+#build-actions:not(.placing,.deselecting){visibility:hidden}
+body.phone-device #game footer{grid-template-columns:var(--hud-tabs) minmax(0,1fr)}
+body.phone-device #game footer:not(.show-palette) #build-tools{grid-column:1/-1}
+body.phone-device #build-actions{
+  position:absolute;right:8px;bottom:calc(var(--hud-bottom) + 8px);z-index:2;grid-area:auto;gap:5px
+}
+body.phone-device #build-actions button{min-height:32px}
+#hold-build[aria-pressed=true]{border-color:#ffe091;box-shadow:inset 0 0 0 1px #ffcf69}
 #builder{width:40px;aspect-ratio:1;padding:2px;border-radius:5px}
 body:not(.phone-device) #builder{width:48px}
 #builder .portrait{width:100%;height:100%;border-radius:2px}
@@ -218,7 +237,7 @@ body:not(.phone-device) #builder{width:48px}
   }
   body.phone-device #worlds,body.phone-device #online-builders{max-height:32dvw}
   body.phone-device #stats{max-width:48dvh}
-  body.phone-device #tools,body.phone-device #hud-header{touch-action:none}
+  body.phone-device #tools{touch-action:none}
 }
 
 button{touch-action:manipulation}

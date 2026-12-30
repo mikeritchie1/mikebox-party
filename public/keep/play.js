@@ -11,7 +11,9 @@ import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,un
   trainedCount,trainingCost,trainingTicks,workPoint} from './rules.js';
 
 const $=id=>document.getElementById(id);
-document.body.classList.toggle('phone-device',/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches);
+const phone=/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
+document.body.classList.toggle('phone-device',phone);
+const footer=$('build-tools').closest('footer');
 resetView();
 let member=localStorage.getItem('wildkeep-key');
 if(!member){
@@ -294,7 +296,17 @@ const costLabel=(game,price)=>game.infiniteGold?'Free':price+' gold';
 function buildButton(){
   const {spot,type}=selection;
   const button=$('confirm-build');
-  $('build-actions').classList.toggle('placing',Boolean(spot));
+  const placing=Boolean(phone?type:spot);
+  const deselect=phone&&selection.builder===world.self&&!type;
+  $('build-actions').classList.toggle('placing',placing);
+  $('build-actions').classList.toggle('deselecting',deselect);
+  $('deselect-builder').hidden=!deselect;
+  $('hold-build').hidden=!phone||!placing;
+  $('hold-build').setAttribute('aria-pressed',Boolean(selection.hold));
+  $('hold-build').disabled=Boolean(selection.finishing);
+  $('cancel-build').hidden=!placing;
+  button.hidden=!placing;
+  button.disabled=!spot;
   if(!spot)return;
   const game=world.game;
   button.disabled=researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
@@ -303,33 +315,49 @@ function buildButton(){
       usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
 }
 function confirmBuild(){
-  if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot);
+  if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot,Boolean(selection.hold),true);
 }
-function placePlan(spot,keepPlacing=false){
+function cancelPlacement(){
+  selection={builder:world.self};
+  tools();
+  details();
+}
+function placePlan(spot,keepPlacing=false,confirming=false){
   const plan=selection;
   if(plan.finishing)return;
-  plan.finishing=!keepPlacing;
+  plan.finishing=confirming||!keepPlacing;
   buildButton();
   order('build',{type:plan.type,...spot},()=>{
-    if(!keepPlacing&&selection===plan)clear();
+    if(selection!==plan)return;
+    if(!keepPlacing)return cancelPlacement();
+    if(confirming){
+      delete plan.spot;
+      plan.finishing=false;
+      buildButton();
+    }
   },()=>{
-    if(!keepPlacing)plan.finishing=false;
+    plan.finishing=false;
     if(selection===plan)buildButton();
   });
 }
-for(const [id,action] of [['confirm-build',confirmBuild],['cancel-build',clear]]){
+function toggleHold(){
+  selection.hold=!selection.hold;
+  buildButton();
+}
+for(const [id,action] of [['confirm-build',confirmBuild],['cancel-build',cancelPlacement],['hold-build',toggleHold],['deselect-builder',clear]]){
   const button=$(id);
   button.onclick=action;
   // A touch drag can suppress the synthetic click on the next tap.
   button.addEventListener('touchend',event=>{
     const touch=event.changedTouches[0];
-    if(button.disabled||document.elementFromPoint(touch.clientX,touch.clientY)!==button)return;
+    if(button.disabled||!button.contains(document.elementFromPoint(touch.clientX,touch.clientY)))return;
     event.preventDefault();
     cue('click');
     action();
   },{passive:false});
 }
 $('builder').onclick=()=>{
+  if(!world)return;
   selection=selection.builder===world.self?{}:{builder:world.self};
   tools();
   details();
@@ -338,37 +366,35 @@ const buildTabs=[['Towers',$('tab-towers')],['Buildings',$('tab-buildings')]];
 const paletteScroll={Towers:0,Buildings:0};
 const palette=$('tools');
 let hudSwipe;
-// Translate touch movement into the HUD's horizontal axis on rotated phones.
-for(const bar of [palette,$('hud-header')]){
-  bar.addEventListener('pointerdown',event=>{
-    if(event.pointerType!=='touch'||!rotatedLayout()||bar.scrollWidth<=bar.clientWidth)return;
-    hudSwipe={id:event.pointerId,x:mapPoint(event).x,scroll:bar.scrollLeft};
-  });
-  bar.addEventListener('pointermove',event=>{
-    if(hudSwipe?.id!==event.pointerId)return;
-    const delta=mapPoint(event).x-hudSwipe.x;
-    if(!hudSwipe.dragging){
-      if(Math.abs(delta)<6)return;
-      hudSwipe.dragging=true;
-      bar.setPointerCapture(event.pointerId);
-    }
-    bar.scrollLeft=hudSwipe.scroll-delta;
-  });
-  for(const type of ['pointerup','pointercancel']){
-    bar.addEventListener(type,event=>{
-      if(hudSwipe?.id===event.pointerId)hudSwipe=null;
-    });
+// Translate touch movement into the palette's horizontal axis on rotated phones.
+palette.addEventListener('pointerdown',event=>{
+  if(event.pointerType!=='touch'||!rotatedLayout()||palette.scrollWidth<=palette.clientWidth)return;
+  hudSwipe={id:event.pointerId,x:mapPoint(event).x,scroll:palette.scrollLeft};
+});
+palette.addEventListener('pointermove',event=>{
+  if(hudSwipe?.id!==event.pointerId)return;
+  const delta=mapPoint(event).x-hudSwipe.x;
+  if(!hudSwipe.dragging){
+    if(Math.abs(delta)<6)return;
+    hudSwipe.dragging=true;
+    palette.setPointerCapture(event.pointerId);
   }
-  bar.addEventListener('wheel',event=>{
-    if(!event.deltaY||event.deltaX||bar.scrollWidth<=bar.clientWidth)return;
-    bar.scrollLeft+=event.deltaY;
-    event.preventDefault();
-  },{passive:false});
+  palette.scrollLeft=hudSwipe.scroll-delta;
+});
+for(const type of ['pointerup','pointercancel']){
+  palette.addEventListener(type,event=>{
+    if(hudSwipe?.id===event.pointerId)hudSwipe=null;
+  });
 }
+palette.addEventListener('wheel',event=>{
+  if(!event.deltaY||event.deltaX||palette.scrollWidth<=palette.clientWidth)return;
+  palette.scrollLeft+=event.deltaY;
+  event.preventDefault();
+},{passive:false});
 for(const [name,control] of buildTabs){
   control.onclick=()=>{
     tab=name;
-    clear();
+    tools();
   };
 }
 
@@ -393,7 +419,6 @@ function tools(){
   const g=world.game;
   $('builder').disabled=!['prepare','battle'].includes(g.phase);
   $('builder').setAttribute('aria-pressed',selection.builder===world.self);
-  buildButton();
   const selected=selection.structure;
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
@@ -404,12 +429,16 @@ function tools(){
   const selectedBuilder=g.builders.find(unit=>unit.id===selection.builder);
   const ownBuilder=selectedBuilder?.id===world.self?selectedBuilder:null;
   if(selection.worker!=null&&!worker||selection.builder!=null&&!selectedBuilder)selection={};
-  const unitPanel=worker||selectedBuilder;
-  const castle=Boolean(selection.castle),inspecting=Boolean(b||unitPanel)||castle;
+  const castle=Boolean(selection.castle),inspecting=Boolean(b||worker)||castle;
+  const showPalette=Boolean(ownBuilder);
+  footer.hidden=!showPalette&&!inspecting;
+  footer.classList.toggle('show-palette',showPalette);
+  buildButton();
   const used=usedTowerSlots(g),capacity=towerLimit(g),atCapacity=used>=capacity;
   $('tower-count').textContent='Towers '+used+'/'+capacity;
   $('tower-count').classList.toggle('limit-reached',atCapacity);
-  $('build-tabs').hidden=inspecting;
+  $('tower-count').hidden=phone&&!showPalette;
+  $('build-tabs').hidden=!showPalette;
   for(const [name,control] of buildTabs)control.setAttribute('aria-pressed',tab===name);
   const lifeCost=castleLifeCost(g);
   const speedLevel=builderSpeedLevel(g);
@@ -466,6 +495,7 @@ function tools(){
   if(bar.dataset.palette)paletteScroll[bar.dataset.palette]=bar.scrollLeft;
   delete bar.dataset.palette;
   bar.replaceChildren();
+  if(footer.hidden)return;
   function button(text,click){
     const element=document.createElement('button');
     element.textContent=text;
@@ -549,27 +579,26 @@ function tools(){
     describe(pending?'Castle vitality upgrade in progress.':description);
     return;
   }
-  if(unitPanel){
-    toolTitle(ownBuilder?'Your builder':(worker??selectedBuilder).name);
-    if(ownBuilder&&g.blinkUnlocked){
-      const blink=button('',()=>{
-        selection.blink=!selection.blink;
-        tools();
-      });
-      blink.className='plan blink-control';
-      blink.setAttribute('aria-pressed',Boolean(selection.blink));
-      blink.classList.toggle('active',Boolean(selection.blink));
-      blink.append(portrait('blink'),'Blink');
-      const progress=document.createElement('progress');
-      progress.className='blink-progress';
-      progress.max=blinkCooldownTicks;
-      progress.setAttribute('aria-label','Blink cooldown');
-      bar.append(progress);
-    }
+  if(worker){
+    toolTitle(worker.name);
     button('Close',clear);
-    describe(selection.blink?'Select a destination on the map.':
-      ownWorker||ownBuilder?'Right-click to move or gather · On touch, tap a destination.':'');
-    return showProgress();
+    describe(ownWorker?'Right-click to move or gather · On touch, tap a destination.':'');
+    return;
+  }
+  if(ownBuilder&&g.blinkUnlocked){
+    const blink=button('',()=>{
+      selection={builder:world.self,blink:!selection.blink};
+      tools();
+    });
+    blink.className='plan blink-control';
+    blink.setAttribute('aria-pressed',Boolean(selection.blink));
+    blink.classList.toggle('active',Boolean(selection.blink));
+    blink.append(portrait('blink'),'Blink');
+    const progress=document.createElement('progress');
+    progress.className='blink-progress';
+    progress.max=blinkCooldownTicks;
+    progress.setAttribute('aria-label','Blink cooldown');
+    bar.append(progress);
   }
   if(b){
     const pos={x:b.x,y:b.y};
@@ -711,7 +740,7 @@ function tools(){
     const unavailableDescription=requirement||(shortOfGold?'Not enough gold. '+plan.info:'');
     const item=button('',()=>{
       if(unavailableDescription)return describe(unavailableDescription);
-      selection=selection.type===type?{}:{type};
+      selection=selection.type===type?{builder:world.self}:{builder:world.self,type,hold:selection.hold};
       if(selection.type)cue(buildingCue(type));
       tools();
       details();
@@ -737,8 +766,10 @@ function tools(){
   bar.scrollLeft=paletteScroll[tab];
   $('tip').textContent=selection.type&&isTower(selection.type)&&atCapacity?'Tower limit reached. Upgrade capacity at the Town Hall.':
     selection.type?plans[selection.type].info+' · 2×2 on '+
-    (isTower(selection.type)?'dirt paths':'raised grass')+' · Shift-click to keep placing':
-    'Right-click to move · Left-drag or WASD to pan · Space for castle';
+    (isTower(selection.type)?'dirt paths':'raised grass')+(phone?' · Tap or drag to position':' · Shift-click to keep placing'):
+    selection.blink?'Select a destination on the map.':
+    phone?'Tap to move or gather':'Right-click to move · Left-drag or WASD to pan · Space for castle';
+  showProgress();
 }
 const buildingCue=type=>['bank','research','lumber','academy'].includes(type)?'select':'select-'+type;
 function portrait(type){
@@ -749,17 +780,21 @@ function portrait(type){
   return img;
 }
 function details(){
+  const panel=$('stats');
+  if(selection.builder!=null){
+    panel.hidden=true;
+    return;
+  }
   const game=world.game;
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
-  const builder=game.builders.find(unit=>unit.id===selection.builder)??game.workers?.find(unit=>unit.id===selection.worker);
+  const builder=game.workers?.find(unit=>unit.id===selection.worker);
   const resource=selection.resource;
   const material=resource&&resourceAt(game,resource.x,resource.y);
   if(resource&&!material)selection={};
   const kind=material??tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
   const name=material?(material==='wood'?'Tree':'Gold mine'):selection.castle?'Castle':
     tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
-  const panel=$('stats');
   panel.hidden=!kind;
   if(panel.hidden)return;
   let rows;
@@ -924,11 +959,13 @@ socket.on('world',message=>{
   const nextWave=g.phase==='prepare';
   const wave=nextWave?waveRules(g.wave+1,activeSpawnSlots(g).length):g.lineup;
   const active=g.waves.map(s=>s.wave);
-  $('wave').title=active.length?'Active waves · '+active.join(', '):'View waves';
   const traits=wave&&(active.length>1?wave.tags[0]+' · '+active.length+' active':wave.tags.join(' / '));
-  $('wave').textContent=(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0))+(traits?' · '+traits:'');
+  const waveLabel=g.phase==='won'?'Victory':(nextWave?'Next ':'Wave ')+(g.wave+(nextWave?1:0));
+  const fullWaveLabel=g.phase==='won'?'Victory · '+waveCount+' waves':waveLabel+(traits?' · '+traits:'');
+  $('wave').textContent=phone?waveLabel:fullWaveLabel;
+  $('wave').title=active.length?'Active waves · '+active.join(', '):fullWaveLabel;
+  $('wave').setAttribute('aria-label',fullWaveLabel);
   if($('waves').open)updateWavePanel(g);
-  if(g.phase==='won')$('wave').textContent='Victory · '+waveCount+' waves';
   $('countdown').hidden=g.phase!=='battle'||g.nextWaveTick==null;
   if(!$('countdown').hidden)$('countdown').textContent='Next in '+Math.ceil((g.nextWaveTick-g.tick)/ticksPerSecond)+'s';
   const speed=$('speed');
@@ -937,7 +974,8 @@ socket.on('world',message=>{
   speed.title='World speed '+g.speed+'×. Switch everyone to '+(g.speed%3+1)+'×';
   speed.setAttribute('aria-label',speed.title);
   $('start').hidden=!nextWave;
-  $('start').textContent='Start wave '+(g.wave+1);
+  $('start').textContent=phone?'Start '+(g.wave+1):'Start wave '+(g.wave+1);
+  $('start').setAttribute('aria-label','Start wave '+(g.wave+1));
   $('lobby').hidden=!['lobby','lost'].includes(g.phase);
   $('heading').textContent=g.phase==='lost'?'Castle overrun':world.name;
   $('roster').textContent=g.builders.map(b=>b.name+' ('+approachNames[b.id%approachNames.length]+
@@ -1026,7 +1064,7 @@ function unitOrder(event){
   const flash=(tile,size)=>()=>{
     if(world?.id===id)flashOrderTarget(tile,size);
   };
-  if(selection.type||selection.blink)clear();
+  if(selection.type||selection.blink)cancelPlacement();
   cue('select');
   if(target){
     if(target.ready)order('move',workPoint(target,game.builders.find(builder=>builder.id===self)),flash(target,2));
@@ -1056,20 +1094,22 @@ canvas.onpointerup=e=>{
   }
   if(selection.type){
     cue('select');
-    if(e.pointerType==='touch'){
+    if(phone||e.pointerType==='touch'){
+      if(selection.finishing)return;
       if(!wasPreview)selection.spot=point;
       buildButton();
       return;
     }
     return placePlan(point,e.shiftKey);
   }
-  const target=pickTarget(e,world.game);
-  const pickedResource=pickResource(e);
-  if(e.pointerType==='touch'&&(selection.builder===world.self||selection.worker!=null)&&
-    (!target||pickedResource))return unitOrder(e);
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
+  const target=pickTarget(e,world.game)??(structure?{structure}:null);
+  const pickedResource=pickResource(e);
+  const ownWorker=world.game.workers?.some(worker=>worker.id===selection.worker&&worker.owner===world.self);
+  if(e.pointerType==='touch'&&(selection.builder===world.self||ownWorker)&&
+    (!target||pickedResource))return unitOrder(e);
   const resource=pickedResource??(resourceAt(world.game,point.x,point.y)?point:null);
-  selection=target||(structure?{structure}:resource?{resource}:terrain(point.x,point.y)==='keep'?{castle:true}:{});
+  selection=target||(resource?{resource}:terrain(point.x,point.y)==='keep'?{castle:true}:{});
   const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);
   if(selection.structure)cueAt(selection.structure.aura==='precision'?'precision':buildingCue(selection.structure.type),
     {...center(selection.structure),lift:.85});
@@ -1080,8 +1120,30 @@ canvas.onpointerup=e=>{
   details();
 };
 const keys=new Set();
-$('mini').onpointerdown=e=>{cue('select');jump(e);};
-$('mini').onpointermove=e=>{if(e.buttons===1)jump(e);};
+const mini=$('mini');
+let miniPointer;
+mini.onpointerdown=e=>{
+  if(e.button!==0)return;
+  cue('select');
+  if(phone&&!mini.classList.contains('expanded')){
+    mini.classList.add('expanded');
+    mini.setAttribute('aria-label','Pan to a location on the expanded world map');
+    return;
+  }
+  miniPointer=e.pointerId;
+  jump(e);
+};
+mini.onpointermove=e=>{if(e.buttons===1&&(!phone||miniPointer===e.pointerId))jump(e);};
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  mini.addEventListener(event,()=>{miniPointer=null;});
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.target===mini||!mini.classList.contains('expanded'))return;
+  mini.classList.remove('expanded');
+  mini.setAttribute('aria-label','Expand the world map');
+  miniPointer=null;
+},true);
+if(phone)mini.setAttribute('aria-label','Expand the world map');
 document.addEventListener('keydown',e=>{
   if(!world||document.querySelector('dialog[open]')||!$('lobby').hidden||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.key==='Escape')clear();
