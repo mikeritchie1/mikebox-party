@@ -641,6 +641,16 @@ export function command(g,id,action,events){
       startUpgrade(g,b,kind,price,builder);
       break;
     }
+    case 'cancelBuild': {
+      const site=g.buildings.find(b=>b.x===x&&b.y===y);
+      requireMove(site&&!site.ready,'Choose an unfinished structure.');
+      requireMove(ownsBuilding(site,id),'You can only manage your own buildings.');
+      const gold=site.paid??plans[site.type].cost;
+      refundBuilding(g,site,gold);
+      events?.push({type:'sale',...center(site),gold});
+      removeBuilding(g,site);
+      break;
+    }
     case 'upgrade':
     case 'sell': {
       const b=g.buildings.find(item=>item.x===x&&item.y===y);

@@ -96,7 +96,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .upgrade-card .portrait{grid-row:span 2;width:38px}
 #tools .refund-card{padding:3px}
 .refund-card .portrait{width:38px}
-.upgrade-card[aria-disabled=true],.refund-card[aria-disabled=true]{opacity:.64}
+.upgrade-card[aria-disabled=true],.refund-card:disabled{opacity:.64}
 #tools .upgrade-card.is-upgrading{
   opacity:1;border-color:#e6bb69;cursor:default;
   background:#2d271f linear-gradient(#947042,#5e451d) left center/var(--progress,0%) 100% no-repeat;
@@ -115,7 +115,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #tools .ability-card.is-casting button{border-color:#dafa86;box-shadow:inset 0 0 9px #c5ff6080}
 .received-auras{display:flex;flex:none;gap:4px;align-items:center;padding-left:6px;border-left:1px solid #a88951}
 .received-auras small{white-space:nowrap;color:#e6d5ac}
-#tools .cancel-upgrade{min-width:40px;padding:5px 8px;background:#17151c;border-color:#b54c4c;color:#ff6963;font-size:20px;line-height:1.3}
 #build-caption{display:flex;align-items:center;gap:7px;min-width:0;height:15px}
 #tower-count{flex:none;white-space:nowrap;color:#ffd36e}
 #tower-count.limit-reached{color:#ff9981}
@@ -164,7 +163,7 @@ body.phone-device #wave-action:not(:has(> :not([hidden]))){display:none}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #map-controls{position:absolute;bottom:var(--field-inset);left:var(--field-inset)}
 #mini{width:clamp(80px,17vmin,170px);height:auto;border:3px ridge #b89457;border-radius:3px;box-shadow:0 2px 8px #1d140e90;cursor:pointer}
-body:not(.phone-device) #mini{width:clamp(100px,21vmin,206px)}
+body:not(.phone-device) #mini{width:clamp(114px,24vmin,230px)}
 body.phone-device #map-controls:has(.expanded){z-index:3}
 body.phone-device #mini.expanded{
   height:calc(100cqh - 2 * var(--field-inset));width:auto;
@@ -224,7 +223,7 @@ body.phone-device #build-actions button{min-height:32px}
 #confirm-build[aria-disabled=true]{opacity:.56;cursor:default}
 #hold-build[aria-pressed=true]{border-color:#ffe091;box-shadow:inset 0 0 0 1px #ffcf69}
 #builder{position:relative;width:44px;aspect-ratio:1;padding:2px;border-radius:5px}
-body:not(.phone-device) #builder{width:48px}
+body:not(.phone-device) #builder{width:56px}
 #builder .portrait{width:100%;height:100%;border-radius:2px}
 #builder-label{
   position:absolute;inset:auto 2px 2px;background:#181811e8;color:#fff2d8;

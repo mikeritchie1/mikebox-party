@@ -287,7 +287,8 @@ test('placement shades cells inside one perimeter and selection and orders use o
   const selection=await frame(0);
   expect(selection.fills).toEqual([]);
   expect(selection.outlines).toEqual([{width:2*scale,color:'#b5ff62',alpha:1}]);
-  await tools.getByRole('button',{name:'Close'}).click();
+  const ground=screen(9,0);
+  await page.mouse.click(ground.x,ground.y);
   await page.locator('#builder').click();
   await tools.getByRole('button',{name:/Ballista/}).click();
   for(const [x,fills,colors] of [
@@ -415,8 +416,8 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       const initial=await layout();
       expect(initial.wrap).toBe('nowrap');
       expect(initial.headerHeight).toBe(phone?34:52);
-      expect(initial.minimapWidth).toBe(phone?80:164);
-      expect(initial.builderWidth).toBe(phone?44:48);
+      expect(initial.minimapWidth).toBe(phone?80:187);
+      expect(initial.builderWidth).toBe(phone?44:56);
       expect(initial.cursor).toContain('pointing-glove.png');
       if(phone)expect(initial.overflow).toBe(0);
       expect(Math.max(...initial.buttonRows)-Math.min(...initial.buttonRows)).toBeLessThanOrEqual(1);
@@ -588,6 +589,19 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     await expect(footer).toBeVisible();
     await expect(palette).toBeEmpty();
     expect(await footer.boundingBox()).toEqual(footerBeforeSelection);
+    const unfinished={type:'bolt',x:cx+4,y:cy+3,ready:false,level:1,paid:120};
+    game.buildings=[unfinished];
+    await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Siegefall',self:0,online:[0]}),game);
+    await tapPreview(unfinished.x,unfinished.y);
+    const cancelConstruction=palette.getByRole('button',{name:'Cancel construction'});
+    await expect(cancelConstruction).toBeVisible();
+    await cancelConstruction.tap();
+    expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'cancelBuild',x:unfinished.x,y:unfinished.y});
+    await select.tap();
+    await tapPreview(unfinished.x,unfinished.y);
+    expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'resumeBuild',x:unfinished.x,y:unfinished.y});
+    await expect(deselect).toBeVisible();
+    await deselect.tap();
     const mini=page.locator('#mini');
     const original=await mini.evaluate(el=>el.offsetWidth);
     const camera=()=>page.evaluate(async()=>{
@@ -928,13 +942,13 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
   expect(invalid).toEqual([]);
 });
 
-test('Siegefall upgrade cards show live progress, and Close and Cancel act independently',async({page})=>{
+test('Siegefall swaps Sell for Cancel during upgrades and restores the description after hover',async({page})=>{
   const directory=mkdtempSync(join(tmpdir(),'siegefall-upgrades-'));
   const id='abcd'.repeat(4),member='a'.repeat(64);
   const game=newGame();
   Object.assign(game,{phase:'prepare',gold:3000});
   game.builders.push({id:0,x:cx-6,y:cy-2,name:'Builder'});
-  const sites=[['works',12,-7],['bank',14,6],['research',-13,7],['bolt',5,3],['cannon',5,-4]];
+  const sites=[['works',12,-7],['bank',14,6],['research',-10,7],['bolt',5,3],['cannon',5,-4]];
   game.buildings=sites.map(([type,x,y])=>({type,x:cx+x,y:cy+y,ready:true,level:1}));
   game.buildings.at(-1).owner=1;
   game.enemies.push({id:100,kind:'sheep',x:cx-6,y:cy+4,hp:20,max:20});
@@ -984,25 +998,30 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
       return colors;
     });
     expect(selectionColors.filter(color=>color==='#ffffff').length).toBeGreaterThanOrEqual(2);
-    for(const name of [/Level 2/,/Sell for/,/Splash damage/,/Cancel upgrade/]){
+    for(const name of [/Level 2/,/Sell for/,/Splash damage/]){
       const control=palette.getByRole('button',{name});
       await expect(control).toBeVisible();
       await expect(control).toBeDisabled();
     }
-    await palette.getByRole('button',{name:'Close'}).click();
+    await expect(palette.getByRole('button',{name:'Close'})).toHaveCount(0);
     await expect(coins).toContainText('3000');
     await pick(-6,4,1.46*.72,10);
     await expect(page.locator('#stats')).toContainText('Sheep');
     await selectSite(sites[3]);
     const cancel=palette.getByRole('button',{name:'Cancel upgrade'});
-    const close=palette.getByRole('button',{name:'Close'});
     const progress=palette.getByRole('progressbar');
-    await expect(cancel).toBeDisabled();
-    await expect(palette.getByRole('button',{name:/Sell for 60 gold \(50%/})).toBeVisible();
+    const sell=palette.getByRole('button',{name:/Sell for 60 gold \(50%/});
+    await expect(cancel).toHaveCount(0);
+    await sell.hover();
+    await expect(page.locator('#tip')).toContainText('Sell for 60 gold');
+    await page.locator('#map').hover({position:{x:100,y:100}});
+    await expect(page.locator('#tip')).toContainText('Fast single shots');
     await palette.getByRole('button',{name:/Level 2/}).click();
     await expect(progress).toBeVisible();
     await expect.poll(async()=>Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
-    await close.click();
+    await expect(cancel).toBeVisible();
+    await expect(sell).toHaveCount(0);
+    await pick(0,6);
     await expect(progress).toHaveCount(0);
     await expect(coins).toContainText('2750');
     await selectSite(sites[3]);
@@ -1020,7 +1039,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await palette.getByRole('button',{name:/Sale refund · Lv 1/}).click();
     await expect(progress).toBeVisible();
     await expect(page.locator('#stats')).toContainText('60%',{timeout:10000});
-    await expect(cancel).toBeDisabled();
+    await expect(cancel).toHaveCount(0);
     await expect(palette.getByRole('button',{name:/Sell for 108 gold \(60%/})).toBeVisible();
     await selectSite(sites[2]);
     await expect(page.locator('#stats')).toContainText('Research Center');

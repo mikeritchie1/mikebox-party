@@ -573,13 +573,21 @@ function tools(){
   function describe(text){
     $('tip').textContent=text;
   }
+  const structureTip=readOnly?'Only the owner can manage this building.':b?.ready?plans[b.type].info:
+    phone?'Select your builder, then tap this plot to build.':'Right-click this plot to build.';
+  let inspectionTip=structureTip;
+  function describeControl(control){
+    control.onmouseenter=control.onfocus=()=>describe(control.title);
+    control.onmouseleave=control.onblur=()=>describe(inspectionTip);
+  }
   function abilityCard(container,icon,name,description,hasCooldown){
     const card=document.createElement('div');
     card.className='ability-card';
     const info=document.createElement('button');
     info.title=description;
     info.disabled=readOnly;
-    info.onclick=info.onmouseenter=info.onfocus=()=>describe(description);
+    info.onclick=()=>describe(description);
+    describeControl(info);
     info.append(portrait(icon),name);
     card.append(info);
     if(hasCooldown){
@@ -612,7 +620,7 @@ function tools(){
     card.title=description;
     card.disabled=readOnly;
     card.setAttribute('aria-disabled',!enabled);
-    card.onmouseenter=card.onfocus=()=>describe(description);
+    describeControl(card);
     const cost=document.createElement('small');
     cost.textContent=costLabel(g,price);
     if(upgrading){
@@ -621,32 +629,31 @@ function tools(){
     }
     card.append(portrait(icon),name,cost);
   }
-  function closeControls(pos,canUpgrade){
-    if(canUpgrade){
-      const cancel=button('',()=>order('cancelUpgrade',{...pos,id:pending.id}));
-      cancel.className='cancel-upgrade';
-      cancel.disabled=readOnly||!pending;
-      cancel.title=pending?'Cancel upgrade and refund '+pending.paid+' gold':'Cancel upgrade';
-      cancel.setAttribute('aria-label','Cancel upgrade');
-      const x=document.createElement('span');
-      x.textContent='✕';
-      x.setAttribute('aria-hidden','true');
-      cancel.append(x);
-    }
-    button('Close',clear);
-    showProgress();
+  function refundControl(icon,label,description,enabled,action){
+    const control=button('',()=>{if(enabled)action();});
+    control.className='refund-card';
+    control.title=description;
+    control.setAttribute('aria-label',label);
+    control.disabled=!enabled;
+    control.append(portrait(icon));
+    describeControl(control);
+  }
+  function cancelUpgradeControl(pos){
+    refundControl('upgrade-cancel','Cancel upgrade','Cancel upgrade and refund '+pending.paid+' gold',
+      !readOnly,()=>order('cancelUpgrade',{...pos,id:pending.id}));
   }
   if(castle){
     const description='Adds one current and maximum life, including one more on checkpoint and retry refills.';
     toolTitle('Castle');
     upgradeCard('life','upgrade-life','Castle vitality',lifeCost,description,()=>order('upgradeCastle'));
-    closeControls({castle:true},true);
-    describe(pending?'Castle vitality upgrade in progress.':description);
+    if(pending)cancelUpgradeControl({castle:true});
+    inspectionTip=description;
+    describe(inspectionTip);
+    showProgress();
     return;
   }
   if(worker){
     toolTitle(worker.name);
-    button('Close',clear);
     describe(ownWorker?'Right-click to move or gather · On touch, tap a destination.':'');
     return;
   }
@@ -791,21 +798,21 @@ function tools(){
             effects[b.type]??'Increases this tower’s damage and range.',()=>order('upgrade',pos));
         }
       }
-      const refund=sellRefund(g,b);
-      const canSell=!readOnly&&b.type!=='works'&&!pending&&['prepare','battle'].includes(g.phase);
-      const sell=button('',()=>{if(canSell)order('sell',pos);});
-      sell.className='refund-card';
-      sell.title=b.type==='works'?'The Town Hall cannot be sold.':
-        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(b.botSlot!=null?' Bot funds return to the branch.':'')+(pending?' Cancel the upgrade first.':'');
-      sell.setAttribute('aria-label',sell.title);
-      sell.disabled=readOnly;
-      sell.setAttribute('aria-disabled',!canSell);
-      sell.append(portrait('upgrade-sale'));
-      sell.onmouseenter=sell.onfocus=()=>describe(sell.title);
     }
-    closeControls(pos,b.ready&&(b.type==='works'||research||bank||maxLevel(b.type)>1));
-    describe(readOnly?'Only the owner can manage this building.':pending?'Upgrade in progress.':
-      b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Right-click this plot to build.');
+    const canManage=!readOnly&&['prepare','battle'].includes(g.phase);
+    if(pending)cancelUpgradeControl(pos);
+    else if(!b.ready){
+      const refund=b.paid??plans[b.type].cost;
+      refundControl('upgrade-cancel','Cancel construction','Cancel construction and refund '+refund+' gold',
+        canManage,()=>order('cancelBuild',pos));
+    }else{
+      const refund=sellRefund(g,b);
+      const description=b.type==='works'?'The Town Hall cannot be sold.':
+        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(b.botSlot!=null?' Bot funds return to the branch.':'');
+      refundControl('upgrade-sale',description,description,canManage&&b.type!=='works',()=>order('sell',pos));
+    }
+    describe(structureTip);
+    showProgress();
     return;
   }
   const defaultTip=selection.type&&isTower(selection.type)&&atCapacity?towerCapacityMessage:
@@ -1202,8 +1209,9 @@ canvas.onpointerup=e=>{
   const target=pickTarget(e,world.game)??(structure?{structure}:null);
   const pickedResource=pickResource(e);
   const ownWorker=world.game.workers?.some(worker=>worker.id===selection.worker&&worker.owner===world.self);
-  if(e.pointerType==='touch'&&(selection.builder===world.self||ownWorker)&&
-    (!target||pickedResource))return unitOrder(e);
+  const commandingBuilder=selection.builder===world.self;
+  if(e.pointerType==='touch'&&(commandingBuilder||ownWorker)&&
+    (!target||pickedResource||commandingBuilder&&target.structure&&!target.structure.ready))return unitOrder(e);
   const resource=pickedResource??(resourceAt(world.game,point.x,point.y)?point:null);
   selection=target||(resource?{resource}:terrain(point.x,point.y)==='keep'?{castle:true}:{});
   const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);

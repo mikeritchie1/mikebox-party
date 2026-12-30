@@ -1041,6 +1041,22 @@ test('infinite gold makes purchases free and selling returns only paid gold',()=
   assert.equal(game.gold,startingGold-plans.bolt.cost/2);
 });
 
+test('canceling construction removes the plot and returns the amount paid',()=>{
+  const game=prepare(),events=[];
+  const site={x:cx+4,y:cy};
+  command(game,0,{op:'build',type:'bolt',...site});
+  assert.equal(game.gold,startingGold-plans.bolt.cost);
+  command(game,0,{op:'cancelBuild',...site},events);
+  assert.equal(game.gold,startingGold);
+  assert.equal(game.buildings.length,0);
+  assert.equal(game.builders[0].job,undefined);
+  assert.deepEqual(events,[{type:'sale',...center(site),gold:plans.bolt.cost}]);
+  assert.throws(()=>command(game,0,{op:'cancelBuild',...site}),/unfinished structure/);
+  command(game,0,{op:'build',type:'bolt',...site});
+  ticks(game,100);
+  assert.throws(()=>command(game,0,{op:'cancelBuild',...site}),/unfinished structure/);
+});
+
 test('the Town Hall raises the shared tower limit and builder speed',()=>{
   const game=prepare();
   game.gold=3000;
