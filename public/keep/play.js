@@ -1,5 +1,5 @@
 import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots,ownsBuilding,
-  hasBuilding,playerGold,playerColor,cssPlayerColor,buildingName,frostSlow,frostSlowStrength} from './rules.js';
+  hasBuilding,playerGold,playerColor,cssPlayerColor,buildingName,frostSlow,frostSlowStrength,towerCapacityMessage} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
@@ -329,26 +329,31 @@ $('options').onclick=()=>$('hud-options').showModal();
 
 const costLabel=(game,price)=>game.infiniteGold?'Free':price+' gold';
 
+function capacityBlocks(type){
+  return isTower(type)&&usedTowerSlots(world.game)>=towerLimit(world.game);
+}
+
 function buildButton(){
   const {spot,type}=selection;
   const button=$('confirm-build');
   const placing=Boolean(phone?type:spot);
-  const deselect=phone&&selection.builder===world.self&&!type;
-  $('build-actions').classList.toggle('placing',placing);
-  $('build-actions').classList.toggle('deselecting',deselect);
-  $('deselect-builder').hidden=!deselect;
+  $('build-actions').hidden=!placing;
   $('hold-build').hidden=!phone||!placing;
   $('hold-build').setAttribute('aria-pressed',Boolean(selection.hold));
   $('hold-build').disabled=Boolean(selection.finishing);
-  $('cancel-build').hidden=!placing;
-  button.hidden=!placing;
   button.disabled=!spot;
+  button.removeAttribute('aria-disabled');
   if(!spot)return;
+  if(capacityBlocks(type)&&!selection.finishing){
+    // Keep the control tappable so it can explain the capacity limit.
+    button.setAttribute('aria-disabled','true');
+    return;
+  }
   const game=world.game;
   button.disabled=researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
     !isTower(type)&&hasBuilding(game,type,world.self)||
-    playerGold(game,world.self)<goldPrice(game,plans[type].cost)||(isTower(type)&&(
-      usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
+    playerGold(game,world.self)<goldPrice(game,plans[type].cost)||
+    (isTower(type)&&game.enemies.some(e=>!e.flying&&withinFoundation(spot,e)));
 }
 function confirmBuild(){
   if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot,Boolean(selection.hold),true);
@@ -361,6 +366,7 @@ function cancelPlacement(){
 function placePlan(spot,keepPlacing=false,confirming=false){
   const plan=selection;
   if(plan.finishing)return;
+  if(capacityBlocks(plan.type))return notice(towerCapacityMessage);
   plan.finishing=confirming||!keepPlacing;
   buildButton();
   order('build',{type:plan.type,...spot},()=>{
@@ -380,7 +386,13 @@ function toggleHold(){
   selection.hold=!selection.hold;
   buildButton();
 }
-for(const [id,action] of [['confirm-build',confirmBuild],['cancel-build',cancelPlacement],['hold-build',toggleHold],['deselect-builder',clear]]){
+function toggleBuilder(){
+  if(!world)return;
+  selection=selection.builder===world.self?{}:{builder:world.self};
+  tools();
+  details();
+}
+for(const [id,action] of [['confirm-build',confirmBuild],['cancel-build',cancelPlacement],['hold-build',toggleHold],['builder',toggleBuilder]]){
   const button=$(id);
   button.onclick=action;
   // A touch drag can suppress the synthetic click on the next tap.
@@ -392,12 +404,6 @@ for(const [id,action] of [['confirm-build',confirmBuild],['cancel-build',cancelP
     action();
   },{passive:false});
 }
-$('builder').onclick=()=>{
-  if(!world)return;
-  selection=selection.builder===world.self?{}:{builder:world.self};
-  tools();
-  details();
-};
 const buildTabs=[['Towers',$('tab-towers')],['Buildings',$('tab-buildings')]];
 const paletteScroll={Towers:0,Buildings:0};
 const palette=$('tools');
@@ -454,7 +460,6 @@ const towerAbilities={
 function tools(){
   const g=world.game;
   $('builder').disabled=!['prepare','battle'].includes(g.phase);
-  $('builder').setAttribute('aria-pressed',selection.builder===world.self);
   const selected=selection.structure;
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
@@ -465,6 +470,11 @@ function tools(){
   const selectedBuilder=g.builders.find(unit=>unit.id===selection.builder);
   const ownBuilder=selectedBuilder?.id===world.self?selectedBuilder:null;
   if(selection.worker!=null&&!worker||selection.builder!=null&&!selectedBuilder)selection={};
+  const builderAction=ownBuilder?'Deselect':'Select';
+  $('builder-label').textContent=builderAction;
+  $('builder').setAttribute('aria-pressed',Boolean(ownBuilder));
+  $('builder').setAttribute('aria-label',builderAction+' builder');
+  $('builder').title=builderAction+' builder';
   const castle=Boolean(selection.castle),inspecting=Boolean(b||worker)||castle;
   const showPalette=Boolean(ownBuilder);
   const activePanel=showPalette||inspecting;
@@ -789,7 +799,7 @@ function tools(){
       b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Right-click this plot to build.');
     return;
   }
-  const defaultTip=selection.type&&isTower(selection.type)&&atCapacity?'Tower limit reached. Upgrade capacity at the Town Hall.':
+  const defaultTip=selection.type&&isTower(selection.type)&&atCapacity?towerCapacityMessage:
     selection.type?plans[selection.type].info+' · 2×2 on '+
     (isTower(selection.type)?'dirt paths':'raised grass')+(phone?' · Tap or drag to position':' · Shift-click to keep placing'):
     selection.blink?'Select a destination on the map.':
@@ -1174,6 +1184,7 @@ canvas.onpointerup=e=>{
       if(selection.finishing)return;
       if(!wasPreview)selection.spot=point;
       buildButton();
+      if(!wasPreview&&capacityBlocks(selection.type))notice(towerCapacityMessage);
       return;
     }
     return placePlan(point,e.shiftKey);

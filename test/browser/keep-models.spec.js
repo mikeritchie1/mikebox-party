@@ -416,14 +416,17 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       expect(initial.wrap).toBe('nowrap');
       expect(initial.headerHeight).toBe(phone?34:52);
       expect(initial.minimapWidth).toBe(phone?80:164);
-      expect(initial.builderWidth).toBe(phone?40:48);
+      expect(initial.builderWidth).toBe(phone?44:48);
       expect(initial.cursor).toContain('pointing-glove.png');
       if(phone)expect(initial.overflow).toBe(0);
       expect(Math.max(...initial.buttonRows)-Math.min(...initial.buttonRows)).toBeLessThanOrEqual(1);
       await expect(page.locator('#game footer')).toBeVisible();
       await expect(page.locator('#tools')).toBeEmpty();
+      await expect(page.locator('#builder')).toHaveText('Select');
       await page.locator('#builder').click();
       await expect(page.locator('#builder')).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('#builder')).toHaveText('Deselect');
+      expect(await page.locator('#builder-label').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       await expect(page.locator('#stats')).toBeHidden();
       await expect(page.locator('#tools').getByRole('button',{name:'Close'})).toHaveCount(0);
       const building=await layout();
@@ -445,6 +448,18 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       await expect(waves).toBeVisible();
       await expect(page.locator('#wave-status')).toHaveText('Wave 2 · Hen');
       await waves.getByRole('button',{name:'Close'}).click();
+      if(!phone){
+        const field=await page.locator('#field').boundingBox();
+        const builder=await page.locator('#builder').boundingBox();
+        expect(field.x+field.width-builder.x-builder.width).toBe(10);
+        expect(field.y+field.height-builder.y-builder.height).toBe(10);
+        game.towerLimit=1;
+        game.buildings=[{type:'bolt',x:cx+5,y:cy-3,ready:true,level:1}];
+        await push();
+        await page.locator('#tools').getByRole('button',{name:/Ballista/}).click();
+        await page.mouse.click(field.x+field.width*.65,field.y+field.height*.55);
+        await expect(page.getByRole('status')).toHaveText('Tower capacity reached. Increase capacity at the Town Hall.');
+      }
       await page.getByRole('button',{name:'Options',exact:true}).click();
       await expect(page.getByRole('dialog',{name:'World options'})).toBeVisible();
       await expect(page.getByRole('button',{name:'God mode'})).toBeVisible();
@@ -480,12 +495,15 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     const build=page.getByRole('button',{name:'Build',exact:true});
     const hold=page.getByRole('button',{name:'Hold',exact:true});
     const cancel=page.getByRole('button',{name:'Cancel',exact:true});
-    const deselect=page.getByRole('button',{name:'Deselect'});
+    const select=page.getByRole('button',{name:'Select builder',exact:true});
+    const deselect=page.getByRole('button',{name:'Deselect builder',exact:true});
     await expect(footer).toBeVisible();
     const footerBeforeSelection=await footer.boundingBox();
     await expect(palette).toBeEmpty();
-    await page.locator('#builder').tap();
+    const builderBeforeSelection=await select.boundingBox();
+    await select.tap();
     await expect(deselect).toBeVisible();
+    expect(await deselect.boundingBox()).toEqual(builderBeforeSelection);
     await expect(page.locator('#stats')).toBeHidden();
     await page.getByRole('button',{name:'Buildings',exact:true}).tap();
     await expect(palette.getByRole('button',{name:/Town Hall/})).toBeVisible();
@@ -515,9 +533,12 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     await expect(page.locator('#tip')).toContainText('Fast single shots');
     await expect(hold).toHaveAttribute('aria-pressed','false');
     await expect(build).toBeDisabled();
-    expect((await build.boundingBox()).x).toBeGreaterThan((await footer.boundingBox()).x+(await footer.boundingBox()).width);
+    const buildBox=await build.boundingBox();
+    expect(buildBox.x).toBeGreaterThan(footerBeforeSelection.x+footerBeforeSelection.width);
+    // Logical left-to-right is screen top-to-bottom in rotated portrait mode.
+    expect(buildBox.y+buildBox.height).toBeLessThan(builderBeforeSelection.y);
     await hold.tap();
-    const tapTile=async(x,y)=>{
+    const tapPreview=async(x,y)=>{
       const point=await page.evaluate(async tile=>{
         const {cell}=await import('/keep/map.js');
         const box=document.querySelector('#map').getBoundingClientRect();
@@ -528,6 +549,9 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
       },{x,y});
       expect(point).toBeTruthy();
       await page.touchscreen.tap(point.x,point.y);
+    };
+    const tapTile=async(x,y)=>{
+      await tapPreview(x,y);
       await expect(build).toBeEnabled();
       await build.tap();
     };
@@ -546,7 +570,21 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     await ballista.tap();
     await expect(hold).toHaveAttribute('aria-pressed','false');
     await cancel.tap();
+    game.towerLimit=1;
+    game.buildings=[{type:'bolt',x:cx-7,y:cy+4,ready:true,level:1}];
+    await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Siegefall',self:0,online:[0]}),game);
+    await ballista.tap();
+    await tapPreview(cx+4,cy+3);
+    const capacityMessage='Tower capacity reached. Increase capacity at the Town Hall.';
+    await expect(page.getByRole('status')).toHaveText(capacityMessage);
+    await expect(build).toBeDisabled();
+    await page.locator('output').evaluate(el=>{el.hidden=true;});
+    const blockedBuild=await build.boundingBox();
+    await page.touchscreen.tap(blockedBuild.x+blockedBuild.width/2,blockedBuild.y+blockedBuild.height/2);
+    await expect(page.getByRole('status')).toHaveText(capacityMessage);
+    expect(await page.evaluate(()=>window.orders.filter(order=>order.op==='build').length)).toBe(3);
     await deselect.tap();
+    await expect(select).toHaveText('Select');
     await expect(footer).toBeVisible();
     await expect(palette).toBeEmpty();
     expect(await footer.boundingBox()).toEqual(footerBeforeSelection);
@@ -560,6 +598,11 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     const before=await camera();
     await mini.tap();
     await expect.poll(()=>mini.evaluate(el=>el.offsetWidth)).toBeGreaterThan(original*2);
+    const padding=await mini.evaluate(el=>{
+      const controls=el.parentElement,field=controls.parentElement;
+      return [controls.offsetTop,controls.offsetLeft,field.clientHeight-controls.offsetTop-controls.offsetHeight];
+    });
+    expect(padding).toEqual([10,10,10]);
     expect(await camera()).toEqual(before);
     const box=await mini.boundingBox();
     await page.touchscreen.tap(box.x+box.width*.27,box.y+box.height*.27);

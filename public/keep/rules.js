@@ -6,6 +6,7 @@ export const maxCastleLives=game=>game.maxLives??castleLives;
 export const castleLifeCost=game=>120+60*(maxCastleLives(game)-castleLives);
 export const startingGold=500;
 export const startingTowerLimit=20;
+export const towerCapacityMessage='Tower capacity reached. Increase capacity at the Town Hall.';
 export const baseTowerLimit=game=>game.towerLimit??startingTowerLimit;
 export const towerLimit=game=>baseTowerLimit(game)+5*game.buildings.reduce((bonus,b)=>
   b.ready&&b.type==='works'?Math.max(bonus,b.level-1):bonus,0);

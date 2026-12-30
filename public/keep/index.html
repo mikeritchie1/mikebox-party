@@ -47,8 +47,17 @@
     <div id="battle-log" role="log" aria-label="Battle updates"></div>
     <canvas id="overlay" aria-hidden="true"></canvas>
     <div id="map-controls">
-      <button id="builder" aria-pressed="false" aria-label="Select builder" title="Select builder"><img class="portrait" src="portraits/builder.webp" alt=""></button>
       <canvas id="mini" width="111" height="99" aria-label="Pan to a location on the world map"></canvas>
+    </div>
+    <div id="builder-controls">
+      <div id="build-actions" hidden>
+        <button id="cancel-build">Cancel</button>
+        <button id="confirm-build" class="gold">Build</button>
+        <button id="hold-build" aria-pressed="false" hidden>Hold</button>
+      </div>
+      <button id="builder" aria-pressed="false" aria-label="Select builder" title="Select builder">
+        <img class="portrait" src="portraits/builder.webp" alt=""><span id="builder-label">Select</span>
+      </button>
     </div>
     <div id="lobby" class="panel">
       <h2 id="heading"></h2><div id="roster"></div>
@@ -63,12 +72,6 @@
       <button id="tab-buildings" aria-pressed="false">Buildings</button>
     </div>
     <div id="build-tools"><div id="tools"></div><div id="build-caption"><small id="tip"></small><small id="tower-count"></small></div></div>
-    <div id="build-actions">
-      <button id="deselect-builder" hidden>Deselect</button>
-      <button id="cancel-build">Cancel</button>
-      <button id="hold-build" aria-pressed="false" hidden>Hold</button>
-      <button id="confirm-build" class="gold">Build</button>
-    </div>
   </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>

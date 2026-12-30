@@ -1059,7 +1059,7 @@ test('the Town Hall raises the shared tower limit and builder speed',()=>{
   }
   game.buildings.push(...towers.slice(0,20));
   assert.equal(usedTowerSlots(game),20);
-  assert.throws(()=>command(game,0,{op:'build',...towers[20]}),/Tower limit reached/);
+  assert.throws(()=>command(game,0,{op:'build',...towers[20]}),/Tower capacity reached.*Town Hall/);
   const expansion=towerLimitCost(game);
   research('capacity');
   assert.equal(game.towerLimit,20);

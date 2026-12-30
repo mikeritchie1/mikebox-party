@@ -3,7 +3,7 @@ import {branch,recordWave} from './keep-report.js';
 import {range,legacyWaveHealth,legacyKillGold,waveGoldBudget,waveHealthBudget,waveShare,ownsBuilding,
   researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
-import {activeSpawnSlots,buildingName,frostSlow,gateBuilder,workPoint} from '../public/keep/rules.js';
+import {activeSpawnSlots,buildingName,frostSlow,gateBuilder,towerCapacityMessage,workPoint} from '../public/keep/rules.js';
 import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks,upgradeProgress} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,hasBuilding,buildingOwner,playerGold,goldWallet,unitCapacity,unitCapacityCost,blinkCost,
@@ -353,7 +353,7 @@ function place(g,builder,{type,x,y}){
   requireMove(tower||!hasBuilding(g,type,builder.id),'You already have a '+plans[type].name+'.');
   requireMove(buildable({type,x,y},g),'Clear the trees and leave gold deposits open.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
-  requireMove(!tower||builder.bot||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Upgrade capacity at the Town Hall.');
+  requireMove(!tower||builder.bot||usedTowerSlots(g)<towerLimit(g),towerCapacityMessage);
   const site={x,y,type,level:1,ready:false,cooldown:0,owner:builder.id};
   if(tower){
     for(const enemy of g.enemies){

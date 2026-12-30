@@ -27,7 +27,7 @@ form,#worlds{display:flex;gap:7px;align-items:center}
 #new{width:100%;margin:14px 0 6px}
 dialog::backdrop{background:#07132699}
 #game{
-  --hud-top:52px;--hud-bottom:90px;--hud-tools:58px;--hud-tabs:100px;--hud-actions:148px;
+  --hud-top:52px;--hud-bottom:90px;--hud-tools:58px;--hud-tabs:100px;
   --hud-brass:#987343;--hud-ink:#ead9b0;--hud-muted:#baa782;
   width:100%;height:100%;position:relative;display:grid;
   grid-template-rows:var(--hud-top) minmax(0,1fr) var(--hud-bottom);
@@ -52,14 +52,14 @@ dialog::backdrop{background:#07132699}
   width:clamp(86px,10vw,142px);padding:0 6px;font:700 1.18em Georgia,serif;color:#ffe5ad;
   overflow:hidden;text-overflow:ellipsis
 }
-#hud-header button,#game footer button,#builder,#hud-options button{
+#hud-header button,#game footer button,#builder-controls button,#hud-options button{
   border:1px solid var(--hud-brass);border-radius:3px;
   background:linear-gradient(#494236,#2b2821 51%,#211d17);
   box-shadow:inset 0 1px #f0d6a640,inset 0 -1px #110e0a,0 1px 2px #100c08;
   color:var(--hud-ink);text-shadow:0 1px #100d08
 }
 #hud-header button{height:32px;padding:0 7px}
-#hud-header button.gold,#game footer button.gold{
+#hud-header button.gold,#game footer button.gold,#builder-controls button.gold{
   background:linear-gradient(#e3c385,#a47b3f);color:#29180e;text-shadow:0 1px #ffeabe90;border-color:#f0cd86
 }
 #wave-action{display:grid;width:105px;justify-items:center;align-items:center}
@@ -75,13 +75,13 @@ dialog::backdrop{background:#07132699}
 #wood{color:#9bf177}
 .training-progress,.blink-progress{width:64px;flex:none;accent-color:#bce66b}
 #countdown{color:#ffcf69;font-variant-numeric:tabular-nums}
-#field{position:relative;min-height:0;background:#254830;container-type:size}
+#field{--field-inset:10px;position:relative;min-height:0;background:#254830;container-type:size}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #map{cursor:url("pointing-glove.png") 8 2, pointer}
 #lobby{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-height:96%;text-align:center}
 #roster{overflow-wrap:anywhere}
 #game footer{
-  display:grid;grid-template-columns:var(--hud-tabs) minmax(0,1fr) var(--hud-actions);align-items:center;
+  display:grid;grid-template-columns:var(--hud-tabs) minmax(0,1fr);align-items:center;
   min-height:0;gap:8px;padding:5px 8px;border-top:3px ridge var(--hud-brass)
 }
 #tools{
@@ -126,7 +126,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:#111e2cf5;border:1px solid #efbb65;border-radius:10px;padding:12px 18px;pointer-events:none;z-index:3}
 @media(max-width:800px),(max-height:550px){
  body{font-size:12px}
- #game{--hud-top:43px;--hud-bottom:68px;--hud-tools:43px;--hud-tabs:72px;--hud-actions:100px}
+ #game{--hud-top:43px;--hud-bottom:68px;--hud-tools:43px;--hud-tabs:72px}
  #hud-header,#game footer{padding-inline:4px;gap:4px}
  #hud-header button{height:29px;padding-inline:5px}
  #tools button{padding:6px}
@@ -162,11 +162,14 @@ body.phone-device #wave,body.phone-device #wave-action{width:auto}
 body.phone-device #wave-action:not(:has(> :not([hidden]))){display:none}
 
 #overlay{position:absolute;inset:0;pointer-events:none}
-#map-controls{position:absolute;bottom:10px;left:10px;display:grid;justify-items:start;gap:6px}
+#map-controls{position:absolute;bottom:var(--field-inset);left:var(--field-inset)}
 #mini{width:clamp(80px,17vmin,170px);height:auto;border:3px ridge #b89457;border-radius:3px;box-shadow:0 2px 8px #1d140e90;cursor:pointer}
 body:not(.phone-device) #mini{width:clamp(100px,21vmin,206px)}
 body.phone-device #map-controls:has(.expanded){z-index:3}
-body.phone-device #mini.expanded{width:min(285px,65cqw,72cqh)}
+body.phone-device #mini.expanded{
+  height:calc(100cqh - 2 * var(--field-inset));width:auto;
+  max-width:calc(100cqw - 2 * var(--field-inset))
+}
 #online-builders{display:grid;gap:6px;max-height:32vh;overflow:auto;margin-bottom:12px}
 #online-builders button{text-align:left}
 #tools .trade-player{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;white-space:nowrap}
@@ -210,19 +213,23 @@ body.phone-device #mini.expanded{width:min(285px,65cqw,72cqh)}
 #build-tabs button{padding:.3em .65em}
 #build-tabs [aria-pressed=true]{border-color:#ffe091;box-shadow:inset 0 0 0 1px #ffcf69}
 #build-tools{grid-column:2;grid-row:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
-#build-actions{grid-column:3;grid-row:1;display:flex;gap:3px;justify-content:end}
-#build-actions button{padding:.55em .65em;white-space:nowrap}
-#build-actions:not(.placing,.deselecting){visibility:hidden}
-body.phone-device #game footer{grid-template-columns:var(--hud-tabs) minmax(0,1fr)}
-body.phone-device #game footer:not(.show-palette) #build-tools{grid-column:1/-1}
-body.phone-device #build-actions{
-  position:absolute;right:8px;bottom:calc(var(--hud-bottom) + 8px);z-index:2;grid-area:auto;gap:5px
+#builder-controls{
+  position:absolute;right:var(--field-inset);bottom:var(--field-inset);z-index:2;
+  display:flex;align-items:flex-end;gap:6px
 }
+#build-actions{display:flex;gap:5px}
+#build-actions button{padding:.55em .65em;white-space:nowrap}
+body.phone-device #game footer:not(.show-palette) #build-tools{grid-column:1/-1}
 body.phone-device #build-actions button{min-height:32px}
+#confirm-build[aria-disabled=true]{opacity:.56;cursor:default}
 #hold-build[aria-pressed=true]{border-color:#ffe091;box-shadow:inset 0 0 0 1px #ffcf69}
-#builder{width:40px;aspect-ratio:1;padding:2px;border-radius:5px}
+#builder{position:relative;width:44px;aspect-ratio:1;padding:2px;border-radius:5px}
 body:not(.phone-device) #builder{width:48px}
 #builder .portrait{width:100%;height:100%;border-radius:2px}
+#builder-label{
+  position:absolute;inset:auto 2px 2px;background:#181811e8;color:#fff2d8;
+  border-radius:0 0 2px 2px;font-size:9px;line-height:1.25;text-align:center
+}
 #builder[aria-pressed=true]{border-color:#7feeff;box-shadow:inset 0 0 0 1px #7feeff}
 #battle-log{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:grid;gap:4px;text-align:center;z-index:1;pointer-events:none;font-size:clamp(12px,2.5vmin,16px)}
 #battle-log div{padding:3px 12px;border-radius:8px;background:#101820e8;color:#fff0af}
