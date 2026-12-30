@@ -298,7 +298,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   }
 
   await click(screen(5,3));
-  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',x:tower.x+.5,y:tower.y+1.85});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',x:tower.x-.85,y:tower.y-.5});
   for(let pulse=0;pulse<3;pulse++){
     const visible=await frame(pulse===0?0:36);
     expect(visible.fills).toEqual([]);

@@ -1065,7 +1065,7 @@ export function draw(world,selection,pointer,previous,fraction){
       if(builder){
         for(const offset of [.38,.75])builderRays.push(new T.Ray(new T.Vector3(x,h+offset,y),towardCamera));
         if(item.job!=null&&!item.to){
-          model.rotation.y=item.y>Math.floor(item.job/width)?Math.PI:0;
+          model.rotation.y=Math.atan2(item.job%width+.5-x,Math.floor(item.job/width)+.5-y);
           model.userData.arms[1].rotation.x=-1.14+.74*Math.sin(time*10);
         }
         if(item.gather&&!item.to){

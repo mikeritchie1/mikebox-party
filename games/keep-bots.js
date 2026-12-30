@@ -36,7 +36,7 @@ export function seatBots(g,players){
     const host=g.builders.find(b=>!b.bot);
     if(host&&host.job==null){
       host.job=old.job;
-      host.to=workPoint(site);
+      host.to=workPoint(site,host);
       delete host.gather;
     }
   }

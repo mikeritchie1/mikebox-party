@@ -93,6 +93,11 @@ export function expandMap(game){
     if(building.level>3)building.level=3;
   }
   if(game.mapVersion>=mapVersion){
+    for(const builder of game.builders){
+      if(builder.job==null||!builder.to)continue;
+      const site=game.buildings.find(b=>!b.ready&&key(b.x,b.y)===builder.job);
+      if(site)builder.to=workPoint(site,builder);
+    }
     capSavedWaves(game);
     normalizeWaveCountdown(game);
     return;
@@ -137,8 +142,8 @@ export function expandMap(game){
     relocated.set(previous,key(b.x,b.y));
     if(builder){
       builder.job=key(b.x,b.y);
+      if(moved||oldCoordinates||builder.to)builder.to=workPoint(b,builder);
       if(moved||oldCoordinates){
-        builder.to=workPoint(b);
         if(b.startedAt!=null)b.workDone=constructionTicks(b,game.tick);
         delete b.startedAt;
       }
@@ -319,7 +324,7 @@ function place(g,builder,{type,x,y}){
 
 function beginConstruction(builder,site){
   builder.job=key(site.x,site.y);
-  builder.to=workPoint(site);
+  builder.to=workPoint(site,builder);
   delete builder.gather;
 }
 
@@ -341,7 +346,7 @@ function nextConstruction(game,builder){
   let closest,minimum=Infinity;
   for(const site of game.buildings){
     if(site.ready||assigned.has(key(site.x,site.y))||builder.bot&&site.botSlot!==builder.spawnSlot)continue;
-    const length=distance(builder,workPoint(site));
+    const length=distance(builder,workPoint(site,builder));
     if(length<minimum){
       closest=site;
       minimum=length;
@@ -388,17 +393,19 @@ function gatherResources(game,unit,events){
   const sourceOpen=resourceAt(game,job.x,job.y)===job.kind&&!game.buildings.some(b=>covers(b,job.x,job.y));
   const cargo=unit.cargo;
   if(cargo&&(cargo.amount>=cargoCapacity||cargo.kind!==job.kind||!sourceOpen)){
-    let destination,shortest=Infinity;
+    let destination,approach,shortest=Infinity;
     for(const site of game.buildings){
       if(!acceptsResource(site,cargo.kind))continue;
-      const length=distance(unit,workPoint(site));
+      const point=workPoint(site,unit);
+      const length=distance(unit,point);
       if(length<shortest){
         shortest=length;
         destination=site;
+        approach=point;
       }
     }
     if(!destination)return;
-    unit.to=workPoint(destination);
+    unit.to=approach;
     if(!advance(unit,builderSpeed(game)))return;
     delete unit.to;
     game[cargo.kind]=(game[cargo.kind]??0)+cargo.amount;
@@ -412,7 +419,7 @@ function gatherResources(game,unit,events){
     delete unit.gather;
     return;
   }
-  unit.to={x:job.x,y:job.y+(job.y+.78<height?.78:-.78)};
+  unit.to=workPoint(job,unit,1);
   if(!advance(unit,builderSpeed(game)))return;
   delete unit.to;
   if(game.tick<(job.nextAt??0))return;

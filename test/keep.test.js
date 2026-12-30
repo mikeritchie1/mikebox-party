@@ -128,26 +128,44 @@ test('workers carry one resource, deliver to the nearest matching building and c
   const mill={type:'lumber',x:tree.x+2,y:tree.y+2,ready:true,level:1};
   const mine={type:'mine',x:gold.x-2,y:gold.y,ready:true,level:1};
   game.buildings.push(hall,mill,mine);
-  const worker={id:91,owner:0,role:'worker',x:tree.x,y:tree.y+.78};
+  const worker={id:91,owner:0,role:'worker',x:tree.x+.2,y:tree.y-2};
   game.workers.push(worker);
   game.trees={[key(tree.x,tree.y)]:7};
   assert.equal(buildable(plot,game),false);
   command(game,0,{op:'gather',unit:worker.id,...tree});
   step(game);
+  assert.deepEqual(worker.to,{x:tree.x+.2,y:tree.y-.78});
+  assert.equal(worker.cargo,undefined);
+  ticks(game,2);
   assert.deepEqual(worker.cargo,{kind:'wood',amount:1});
   assert.equal(game.wood,0);
   const events=[];
-  for(let i=0;i<120;i++)step(game,[],events);
+  for(let i=0;i<120;i++){
+    const woodBefore=game.wood;
+    step(game,[],events);
+    if(game.wood>woodBefore){
+      assert.equal(worker.y,mill.y-.85);
+      assert.equal(worker.x,mill.x-.5);
+    }
+  }
   assert.deepEqual(events.filter(e=>e.type==='delivery').map(e=>[e.kind,e.amount,e.x,e.y]),
     [['wood',5,mill.x+.5,mill.y+.5],['wood',2,mill.x+.5,mill.y+.5]]);
   assert.equal(events.filter(e=>e.type==='treeFall').length,1);
   assert.equal(game.wood,7);
   assert.equal(buildable(plot,game),true);
   const previousGold=game.gold;
+  Object.assign(worker,{x:gold.x+2,y:gold.y+.25});
   command(game,0,{op:'gather',unit:worker.id,...gold});
-  for(let i=0;i<100;i++)step(game,[],events);
+  step(game,[],events);
+  assert.deepEqual(worker.to,{x:gold.x+.78,y:gold.y+.25});
+  for(let i=0;i<100;i++){
+    step(game,[],events);
+    if(events.at(-1)?.kind==='gold'&&events.at(-1)?.type==='delivery')break;
+  }
   assert.ok(game.gold>=previousGold+5);
   assert.ok(events.some(e=>e.type==='delivery'&&e.kind==='gold'&&e.x===mine.x+.5&&e.y===mine.y+.5));
+  assert.equal(worker.x,mine.x+1.85);
+  assert.equal(worker.y,gold.y+.25);
 });
 
 test('a sealed lane triggers one-hit breaches and castle contact emits a life event',()=>{
@@ -188,6 +206,26 @@ test('four Ballistas fit the opening budget and regular tower limit',()=>{
   assert.throws(()=>command(g,0,{op:'build',type:'bolt',x:cx-4,y:cy}),/Not enough gold/);
 });
 
+test('construction approaches from the nearest side and starts on arrival',()=>{
+  const site={type:'bolt',x:cx+4,y:cy};
+  for(const [dx,dy,x,y] of [[-3,.2,-.85,.2],[3,.8,1.85,.8],[.2,-3,.2,-.85],[.8,3,.8,1.85]]){
+    const game=prepare();
+    const [builder]=game.builders;
+    Object.assign(builder,{x:site.x+dx,y:site.y+dy});
+    command(game,0,{op:'build',...site});
+    assert.deepEqual(builder.to,{x:site.x+x,y:site.y+y});
+    builder.to=workPoint(site); // A world saved while walking to the former destination.
+    expandMap(game);
+    assert.deepEqual(builder.to,{x:site.x+x,y:site.y+y});
+    step(game);
+    assert.equal(game.buildings[0].startedAt,undefined);
+    ticks(game,4);
+    assert.equal(builder.to,undefined);
+    assert.deepEqual({x:builder.x,y:builder.y},{x:site.x+x,y:site.y+y});
+    assert.ok(game.buildings[0].startedAt<=game.tick);
+  }
+});
+
 test('build orders reserve full sites and the builder visits the closest plot next',()=>{
   const g=prepare();
   const build=(x,y,queue=true)=>command(g,0,{op:'build',type:'bolt',x,y,queue});
@@ -198,7 +236,7 @@ test('build orders reserve full sites and the builder visits the closest plot ne
   build(cx+6,cy,false);
   assert.equal(g.gold,startingGold-3*plans.bolt.cost);
   assert.equal(g.builders[0].job,key(cx+4,cy));
-  ticks(g,9);
+  while(g.buildings[0].startedAt==null)step(g);
   assert.equal(g.buildings[0].startedAt,g.tick);
   ticks(g,29);
   assert.equal(g.buildings[0].ready,false);
@@ -1283,7 +1321,7 @@ test('redrawn bridges preserve construction jobs, shots and routes in v2 saves',
   const [mine]=game.buildings;
   assert.ok(levelFoundation(mine));
   assert.equal(game.builders[0].job,key(mine.x,mine.y));
-  assert.equal(game.builders[0].to.x,mine.x+.5);
+  assert.equal(game.builders[0].to.x,mine.x+1.85);
   assert.deepEqual(game.shots[0].origin,center(mine));
   assert.ok(routes(game.buildings).waypoint(game.enemies[0]));
   ticks(game,72);

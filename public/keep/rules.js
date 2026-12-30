@@ -111,7 +111,28 @@ export const key=(x,y)=>y*width+x;
 // A building is addressed by its north-west tile. Combat uses its center.
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];
 export const center=({x,y})=>({x:x+.5,y:y+.5});
-export const workPoint=({x,y})=>({x:x+.5,y:y+1.85<height?y+1.85:y-.85});
+export function workPoint({x,y},from,size=2){
+  const clearance=size===1?.28:.35;
+  const left=x-.5,right=x+size-.5,top=y-.5,bottom=y+size-.5;
+  if(!from)return {x:x+.5,y:bottom+clearance<height?bottom+clearance:top-clearance};
+  // Project the unit onto each edge and stand just outside the footprint.
+  const across=Math.max(0,left,Math.min(right,from.x));
+  const along=Math.max(0,top,Math.min(bottom,from.y));
+  const sides=[
+    {x:across,y:bottom+clearance},{x:across,y:top-clearance},
+    {x:left-clearance,y:along},{x:right+clearance,y:along}
+  ];
+  let closest,shortest=Infinity;
+  for(const point of sides){
+    if(point.x<0||point.x>=width||point.y<0||point.y>=height)continue;
+    const length=distance(from,point);
+    if(length<shortest){
+      closest=point;
+      shortest=length;
+    }
+  }
+  return closest;
+}
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
 export const usedTowerSlots=game=>game.buildings.filter(b=>b.botSlot==null&&isTower(b.type)).length;

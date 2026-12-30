@@ -1029,7 +1029,7 @@ function unitOrder(event){
   if(selection.type||selection.blink)clear();
   cue('select');
   if(target){
-    if(target.ready)order('move',workPoint(target),flash(target,2));
+    if(target.ready)order('move',workPoint(target,game.builders.find(builder=>builder.id===self)),flash(target,2));
     else if(!ownsBuilding(target,self))notice('Only the owner can build on this plot.');
     else order('resumeBuild',{x:target.x,y:target.y},flash(target,2));
   }else if(resource&&!game.buildings.some(b=>covers(b,resource.x,resource.y))){
