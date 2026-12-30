@@ -2,6 +2,8 @@ import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildableTile,isTower,covers,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
+import {phone,resolutionCap} from './mobile.js';
+import {batchEnemies} from './enemy-batches.js';
 import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,
   hasBuilding,ownsBuilding,buildingOwner,playerColor,cssPlayerColor,frostSlow} from './rules.js';
 
@@ -22,6 +24,7 @@ miniBuilderPortrait.src='portraits/builder.webp';
 const objects=new Map();
 const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??'')+':'+b.level;
 const raycaster=new T.Raycaster();
+const enemyBatches=phone?batchEnemies(scene,raycaster):null;
 let keep,obscured=new Set();
 function fade(model,active){
   model.traverse(part=>{
@@ -85,7 +88,7 @@ function groundShadow(parent,size){
   parent.add(shadow);
   return parent;
 }
-const smokeShape=new T.IcosahedronGeometry(1,2);
+const smokeShape=new T.IcosahedronGeometry(1,phone?1:2);
 const effects=[];
 const floatingText=[];
 const impacts=[];
@@ -102,53 +105,75 @@ const impactRing=new T.RingGeometry(.87,1,48);
 const frostRippleMaterial=new T.MeshBasicMaterial({
   color:0x89efff,transparent:true,opacity:.72,depthWrite:false,blending:T.AdditiveBlending
 });
-function removeImpact({root,fire,smoke}){
+const impactPools=new Map();
+function removeImpact(impact){
+  const {root,fire,smoke,pool}=impact;
+  if(pool.length<8){
+    scene.remove(root);
+    pool.push(impact);
+    return;
+  }
   release(root);
   if(fire)fire.material.dispose();
   if(smoke)smoke.material.dispose();
 }
-export function playImpact(sound){
-  if(!Object.hasOwn(impactColors,sound.name)||!soundInView(sound))return;
-  const color=impactColors[sound.name];
-  const blast=Boolean(sound.blastRadius);
-  const radius=sound.blastRadius??sound.slowRadius;
+function createImpact(color,blast,slow,pool){
   if(!strikeMaterials.has(color))strikeMaterials.set(color,new T.LineBasicMaterial({
     color,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending
   }));
-  const ground=blast?elevation(sound.x,sound.y):0;
-  const root=group(scene,sound.x,ground+(sound.flying?flightHeight:0)+.48,sound.y);
+  const root=group();
   const spark=new T.LineSegments(strikeLines,strikeMaterials.get(color));
-  spark.rotation.set(.68,Math.random()*Math.PI,0);
   root.add(spark);
   const flash=glow(root,color,.8,0);
   let ripple,fire,smoke;
   if(blast){
-    fire=particles(effectMaterial(0xff7321,.84),14);
-    smoke=particles(effectMaterial(0x554238,.58),13);
+    fire=particles(effectMaterial(0xff7321,.84),phone?9:14);
+    smoke=particles(effectMaterial(0x554238,.58),phone?7:13);
     smoke.material.blending=T.NormalBlending;
     root.add(smoke,fire);
-  }else if(radius){
+  }else if(slow){
     ripple=new T.Mesh(impactRing,frostRippleMaterial);
     ripple.rotation.x=-Math.PI/2;
-    ripple.position.y=(sound.flying?-flightHeight:0)-.45;
-    ripple.scale.setScalar(.1);
     root.add(ripple);
   }
-  impacts.push({root,spark,flash,ripple,radius,fire,smoke,start:performance.now()});
-  if(impacts.length>64)removeImpact(impacts.shift());
+  return {root,spark,flash,ripple,fire,smoke,pool};
+}
+export function playImpact(sound){
+  if(document.hidden||!Object.hasOwn(impactColors,sound.name))return;
+  const {x,y,blastRadius,slowRadius}=sound;
+  const radius=blastRadius??slowRadius;
+  const ground=blastRadius?elevation(x,y):0;
+  const height=ground+(sound.flying?flightHeight:0)+.48;
+  if(!inView(x,y,height,radius??.8))return;
+  const start=performance.now();
+  const key=sound.name+(blastRadius?'-blast':slowRadius?'-slow':'');
+  if(!impactPools.has(key))impactPools.set(key,[]);
+  const pool=impactPools.get(key);
+  if(phone&&impacts.some(hit=>hit.pool===pool&&start-hit.start<90&&
+    Math.abs(hit.root.position.y-height)<.5&&(hit.root.position.x-x)**2+(hit.root.position.z-y)**2<.36))return;
+  if(impacts.length>=(phone?24:64))removeImpact(impacts.shift());
+  const impact=pool.pop()??createImpact(impactColors[sound.name],blastRadius,slowRadius,pool);
+  impact.root.position.set(x,height,y);
+  impact.spark.rotation.set(.68,Math.random()*Math.PI,0);
+  if(impact.ripple)impact.ripple.position.y=(sound.flying?-flightHeight:0)-.45;
+  impact.radius=radius;
+  impact.start=start;
+  scene.add(impact.root);
+  impacts.push(impact);
 }
 function animateImpacts(now){
   for(let i=impacts.length-1;i>=0;i--){
     const impact=impacts[i];
     const {spark,flash,ripple,radius,fire,smoke,start}=impact,elapsed=now-start;
     const duration=fire?560:ripple?420:210;
-    if(elapsed>=duration){
+    if(elapsed>=duration||!effectInView(impact.root,radius??.8)){
       removeImpact(impact);
       impacts.splice(i,1);
       continue;
     }
     const t=Math.min(1,elapsed/210);
     spark.visible=t<1;
+    flash.visible=t<1;
     spark.scale.setScalar((fire?radius*1.4:1)*(.4+t*1.25)*(1-t));
     flash.scale.setScalar((fire?radius*1.9:.85)*(1-t)**2);
     if(fire)animateBlast(fire,smoke,radius,elapsed/duration);
@@ -164,6 +189,8 @@ function animateBlast(fire,smoke,radius,phase){
   fire.material.opacity=.84*Math.max(0,1-phase*1.8);
   smoke.material.opacity=.58*Math.sin(Math.PI*phase)**.8;
   for(const cloud of [fire,smoke]){
+    cloud.visible=cloud.material.opacity>.001;
+    if(!cloud.visible)continue;
     const burning=cloud===fire;
     for(let i=0;i<cloud.count;i++){
       const angle=i*2.4+(burning?0:.55);
@@ -206,28 +233,48 @@ function bloodTexture(){
   map.colorSpace=T.SRGBColorSpace;
   return map;
 }
-function addBlood({x,y,flying,boss}){
+const bloodPool=[];
+function createBlood(){
   splashTexture??=bloodTexture();
-  const root=group(scene,x,elevation(x,y),y);
-  const size=boss?1.35:1;
+  const root=group();
   const stain=new T.Mesh(splashPlane,new T.MeshBasicMaterial({map:splashTexture,
     transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
-  stain.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);
   stain.position.y=.015;
-  stain.scale.setScalar(1.6*size);
   root.add(stain);
-  const drops=new T.InstancedMesh(dropShape,dropMaterial,18);
-  drops.frustumCulled=false;
+  const drops=particles(dropMaterial,phone?9:18,dropShape);
   root.add(drops);
-  const jets=Array.from({length:drops.count},(_,i)=>{
-    const a=i*2.4,spread=(.55+Math.random()*1.25)*size;
-    return {x:Math.cos(a)*spread,y:Math.sin(a)*spread,up:.9+Math.random()*2,r:(.035+Math.random()*.065)*size};
-  });
-  bloodBursts.push({root,stain,drops,jets,height:(flying?flightHeight:0)+.45,start:performance.now()});
-  if(bloodBursts.length>96)disposeBlood(bloodBursts.shift());
+  return {root,stain,drops,jets:Array.from({length:drops.count},()=>({}))};
 }
-function disposeBlood({root,stain,drops}){
+function addBlood({x,y,flying,boss}){
+  const start=performance.now();
+  if(phone&&!boss&&bloodBursts.some(burst=>start-burst.start<180&&
+    (burst.root.position.x-x)**2+(burst.root.position.z-y)**2<.49))return;
+  if(bloodBursts.length>=(phone?32:96))removeBlood(bloodBursts.shift());
+  const burst=bloodPool.pop()??createBlood();
+  const {root,stain,jets}=burst;
+  const size=boss?1.35:1;
+  root.position.set(x,elevation(x,y),y);
+  stain.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);
+  stain.scale.setScalar(1.6*size);
+  for(let i=0;i<jets.length;i++){
+    const a=i*2.4,spread=(.55+Math.random()*1.25)*size;
+    jets[i].x=Math.cos(a)*spread;
+    jets[i].y=Math.sin(a)*spread;
+    jets[i].up=.9+Math.random()*2;
+    jets[i].r=(.035+Math.random()*.065)*size;
+  }
+  burst.start=start;
+  burst.height=(flying?flightHeight:0)+.45;
+  scene.add(root);
+  bloodBursts.push(burst);
+}
+function removeBlood(burst){
+  const {root,stain,drops}=burst;
   scene.remove(root);
+  if(bloodPool.length<16){
+    bloodPool.push(burst);
+    return;
+  }
   stain.material.dispose();
   drops.dispose();
 }
@@ -236,12 +283,13 @@ function animateBlood(now){
     const burst=bloodBursts[i];
     const {stain,drops,jets,height}=burst;
     const elapsed=(now-burst.start)/1000;
-    if(elapsed>=5){
-      disposeBlood(burst);
+    if(elapsed>=5||!effectInView(burst.root,elapsed<1.1?height+1.5:1)){
+      removeBlood(burst);
       bloodBursts.splice(i,1);
       continue;
     }
     const land=height>1?.65:.27;
+    stain.visible=elapsed>land;
     stain.material.opacity=.82*T.MathUtils.smoothstep(elapsed,land,land+.28)*
       (1-T.MathUtils.smoothstep(elapsed,2.7,5));
     drops.visible=elapsed<1.1;
@@ -257,6 +305,8 @@ function animateBlood(now){
   }
 }
 export function playBattleEffect(event){
+  if(document.hidden)return;
+  if(event.x!=null&&!inView(event.x,event.y,event.flying?flightHeight:1,3))return;
   if(event.type==='treeFall')return updateLand?.fall(event.x,event.y);
   if(event.type==='delivery')return addFloatingText(event);
   if(event.type==='damage'||event.type==='sale')return addFloatingText(event);
@@ -304,7 +354,7 @@ export function clearBattleEffects(){
   updateLand?.clearFalling();
   for(const effect of effects)disposeEffect(effect);
   effects.length=0;
-  for(const burst of bloodBursts)disposeBlood(burst);
+  for(const burst of bloodBursts)removeBlood(burst);
   bloodBursts.length=0;
   for(const impact of impacts)removeImpact(impact);
   impacts.length=0;
@@ -323,7 +373,7 @@ function animateEffects(now){
     const effect=effects[i];
     const {collapse,root,cloud,bolts,puffs,flash}=effect;
     const t=(now-effect.start)/(collapse?1050:630);
-    if(t>=1){
+    if(t>=1||!effectInView(root,3)){
       disposeEffect(effect);
       effects.splice(i,1);
       continue;
@@ -342,7 +392,10 @@ function animateEffects(now){
 }
 function release(model){
   scene.remove(model);
-  model.traverse(part=>{if(part.isInstancedMesh)part.dispose();});
+  model.traverse(part=>{
+    enemyBatches?.remove(part);
+    if(part.isInstancedMesh)part.dispose();
+  });
 }
 const overview=document.createElement('canvas');
 let scale=50,renderer,updateLand,lastGame,auras=[];
@@ -452,7 +505,7 @@ function lighting(){
   rim.position.set(4,3,-7);
   scene.add(rim);
   sun.castShadow=true;
-  const resolution=matchMedia('(pointer:coarse)').matches?1024:2048;
+  const resolution=phone?1024:2048;
   sun.shadow.mapSize.set(resolution,resolution);
   sun.shadow.normalBias=.026;
   sun.shadow.bias=-.00025;
@@ -462,6 +515,7 @@ export function loadArt(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   lighting();
   renderer.shadowMap.enabled=true;
+  renderer.shadowMap.autoUpdate=!phone;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   scene.background=new T.Color(0x385c53);
   updateLand=landscape(scene);
@@ -478,14 +532,16 @@ export function loadArt(){
   }
 }
 
+let lastShadowUpdate=-Infinity;
 function positionCamera(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
-  if(w!==screenWidth||h!==screenHeight){
+  const ratio=Math.min(devicePixelRatio,resolutionCap());
+  const resized=w!==screenWidth||h!==screenHeight;
+  if(resized||renderer.getPixelRatio()!==ratio)renderer.setDrawingBufferSize(w,h,ratio);
+  if(resized){
     screenWidth=w;
     screenHeight=h;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
-    renderer.setSize(w,h,false);
     hud.canvas.width=w;
     hud.canvas.height=h;
   }
@@ -493,6 +549,9 @@ function positionCamera(){
   const halfX=w/(scale*2),halfY=h/(scale*2);
   view.x=T.MathUtils.clamp(view.x,halfX-1,width-halfX);
   view.y=T.MathUtils.clamp(view.y,halfY/sin-1,height-halfY/sin);
+  if(!resized&&halfX===camera.right&&sun.target.position.x===view.x&&sun.target.position.z===view.y)return false;
+  updateLand.setView(view.x,view.y,halfX,halfY/sin);
+  keep.visible=Math.abs(view.x-cx)<=halfX+5&&Math.abs(view.y-cy)<=halfY/sin+8;
   Object.assign(camera,{left:-halfX,right:halfX,top:halfY,bottom:-halfY});
   camera.position.set(view.x,60*sin,view.y+60*cos);
   camera.lookAt(view.x,0,view.y);
@@ -502,9 +561,17 @@ function positionCamera(){
   const extent=Math.max(halfX,halfY/sin)+5;
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
   sun.shadow.camera.updateProjectionMatrix();
+  return true;
 }
 const sx=x=>screenWidth/2+(x-view.x)*scale;
 const sy=(y,h=0)=>screenHeight/2+((y-view.y)*sin-h*cos)*scale;
+function inView(x,y,height,margin){
+  return Math.abs(x-view.x)<=camera.right+margin&&Math.abs((y-view.y)*sin-height*cos)<=camera.top+margin;
+}
+function effectInView(root,margin){
+  const {x,y,z}=root.position;
+  return inView(x,z,y,margin);
+}
 export function soundInView({x,y,flying,lift=.45}){
   const px=sx(x),py=sy(y,(flying?flightHeight:elevation(x,y))+lift);
   return px>=0&&px<screenWidth&&py>=0&&py<screenHeight;
@@ -574,6 +641,7 @@ function drawFloatingText(now){
   for(const {x,y,h,text,color,start,offset,lift,critical} of floatingText){
     const t=Math.max(0,(now-start)/900);
     const px=sx(x)+offset,py=sy(y,h)-lift-36*(1-(1-t)**2);
+    if(px<-48||px>screenWidth+48||py<-24||py>screenHeight+24)continue;
     hud.globalAlpha=Math.min(1,(1-t)*2.8);
     hud.font=critical?'bold 17px system-ui':'bold 14px system-ui';
     hud.strokeText(text,px,py);
@@ -789,7 +857,7 @@ function beamEffect(level){
 }
 function flameEffect(){
   const root=group();
-  for(const material of flameMaterials)root.add(particles(material,11));
+  for(const material of flameMaterials)root.add(particles(material,phone?8:11));
   return root;
 }
 function particles(material,count,geometry=smokeShape){
@@ -798,9 +866,9 @@ function particles(material,count,geometry=smokeShape){
   mesh.frustumCulled=false;
   return mesh;
 }
-function drawTowerAttack(tower,head,game,previous,fraction,time){
+function drawTowerAttack(tower,head,game,fraction,time){
   if((tower.type!=='beam'&&tower.type!=='flame')||tower.targetId==null)return;
-  const target=game.enemies.find(enemy=>enemy.id===tower.targetId);
+  const target=enemiesById.get(tower.targetId);
   if(!target)return;
   const from=head.localToWorld(new T.Vector3(head.userData.muzzleX,0,0));
   if(tower.type==='flame'){
@@ -824,7 +892,7 @@ function drawTowerAttack(tower,head,game,previous,fraction,time){
       batch.instanceMatrix.needsUpdate=true;
     });
   }else{
-    const end=movingPosition(target,previous?.enemies.find(e=>e.id===target.id),fraction);
+    const end=movingPosition(target,previousItems.enemies.get(target.id),fraction);
     const to=new T.Vector3(end.x,(target.flying?flightHeight:0)+(target.boss ? .85 : .55),end.y);
     const delta=to.clone().sub(from);
     const beam=object('beam'+structureId(tower),()=>beamEffect(tower.level));
@@ -897,10 +965,24 @@ function fadeBlockers(builders,structures){
   for(const model of next)if(!obscured.has(model))fade(model,true);
   obscured=next;
 }
+const enemiesById=new Map(),previousBuildings=new Map();
+const previousItems={builders:new Map(),workers:new Map(),enemies:new Map(),shots:new Map()};
+function indexUnits(game,previous){
+  enemiesById.clear();
+  for(const enemy of game.enemies)enemiesById.set(enemy.id,enemy);
+  previousBuildings.clear();
+  for(const b of previous?.buildings??[])previousBuildings.set(key(b.x,b.y),b);
+  for(const [collection,index] of Object.entries(previousItems)){
+    index.clear();
+    for(const item of previous?.[collection]??[])index.set(item.id,item);
+  }
+}
 export function draw(world,selection,pointer,previous,fraction){
   const {game,online,self}=world;
-  positionCamera();
-  if(lastGame!==game){
+  const moved=positionCamera();
+  const updated=lastGame!==game;
+  if(updated){
+    indexUnits(game,previous);
     updateLand.sync(game);
     auras=activeAuras(game.buildings);
     lastGame=game;
@@ -1031,11 +1113,11 @@ export function draw(world,selection,pointer,previous,fraction){
       runes.scale.setScalar(1+.055*Math.sin(time*4));
     }
     if(head){
-      const old=previous?.buildings.find(p=>p.x===b.x&&p.y===b.y);
+      const old=previousBuildings.get(siteKey);
       const angle=b.angle??.61;
       const turn=(old?.angle??angle)-angle;
       head.rotation.y=b.type==='frost'?time:-angle-Math.atan2(Math.sin(turn),Math.cos(turn))*(1-fraction);
-      if(towerOperational(b)&&game.phase==='battle')drawTowerAttack(b,head,game,previous,fraction,time);
+      if(towerOperational(b)&&game.phase==='battle')drawTowerAttack(b,head,game,fraction,time);
       if(gun){
         const elapsed=b.cooldown>0&&b.firedAt!=null?Math.max(0,tick-b.firedAt):plans[b.type].reload;
         gun.position.x=-.16*Math.max(0,1-elapsed/3);
@@ -1064,12 +1146,14 @@ export function draw(world,selection,pointer,previous,fraction){
   for(const collection of ['builders','workers','enemies','shots']){
     for(const item of game[collection]??[]){
       if(!nearby(item))continue;
-      const old=previous?.[collection]?.find(p=>p.id===item.id);
+      const old=previousItems[collection].get(item.id);
       const rooted=collection==='enemies'&&(item.rootedUntil??0)>game.tick;
       const {x,y}=rooted||item.blinkSequence!==old?.blinkSequence?item:movingPosition(item,old,fraction);
+      if(collection==='enemies'&&!inView(x,y,(item.flying?flightHeight:0)+.8,item.boss?2.8:1.6))continue;
       if(collection==='shots'){
+        if(!inView(x,y,1.5,2))continue;
         const model=object('shot'+item.id,()=>projectile(item.type));
-        const target=item.aim??game.enemies.find(e=>e.id===item.target);
+        const target=item.aim??enemiesById.get(item.target);
         const distance=target?Math.hypot(target.x-x,target.y-y):0;
         const from=item.origin??item;
         const travel=Math.hypot(x-from.x,y-from.y);
@@ -1091,6 +1175,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const model=object((worker?'worker':kind)+item.id,()=>{
         const unit=character(kind,item.role==='worker'?0x528145:playerColor(item),item.flying,item.boss);
         unit.scale.setScalar(item.boss?1.12:builder ? .82 : item.flying ? .85 : .72);
+        if(!builder)enemyBatches?.register(unit);
         return item.flying?unit:groundShadow(unit,1.05);
       });
       const h=builder?builderHeight(x,y):item.flying?flightHeight+.1*Math.sin(time*6+item.id):0;
@@ -1142,7 +1227,7 @@ export function draw(world,selection,pointer,previous,fraction){
         label(!worker&&item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
       }else{
         if(item.corroded){
-          const bubbles=object('corroded'+item.id,()=>particles(corrosionBubbleMaterial,8,corrosionBubbleShape));
+          const bubbles=object('corroded'+item.id,()=>particles(corrosionBubbleMaterial,phone?5:8,corrosionBubbleShape));
           bubbles.position.set(x,h,y);
           for(let i=0;i<bubbles.count;i++){
             const age=(time*1.37+i*.383+item.id*.037)%1;
@@ -1155,10 +1240,10 @@ export function draw(world,selection,pointer,previous,fraction){
           bubbles.instanceMatrix.needsUpdate=true;
         }
         if(item.poison){
-          const clouds=object('poisoned'+item.id,()=>particles(poisonMaterial,5));
+          const clouds=object('poisoned'+item.id,()=>particles(poisonMaterial,phone?3:5));
           clouds.position.set(x,h+.2,y);
           for(let i=0;i<clouds.count;i++){
-            const a=time*2.1+i*Math.PI*2/5;
+            const a=time*2.1+i*Math.PI*2/clouds.count;
             const t=(time+i*.22)%1;
             particlePose.position.set(.39*Math.cos(a),t*.92,.39*Math.sin(a));
             particlePose.scale.setScalar(.12+.16*t);
@@ -1194,6 +1279,10 @@ export function draw(world,selection,pointer,previous,fraction){
       objects.delete(id);
     }
   }
+  if(phone&&(moved||frameTime-lastShadowUpdate>=100)){
+    renderer.shadowMap.needsUpdate=true;
+    lastShadowUpdate=frameTime;
+  }
   renderer.render(scene,camera);
-  drawOverview(game,self);
+  if(updated||moved||!phone)drawOverview(game,self);
 }

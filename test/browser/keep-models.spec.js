@@ -784,6 +784,72 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'sendGold',x:trade.x,y:trade.y,recipient:1,amount:75});
 });
 
+test('mobile battles pace frames, adapt 3D resolution and reuse visible hits',async({browser,baseURL})=>{
+  const page=await browser.newPage({baseURL,viewport:{width:844,height:390},hasTouch:true,deviceScaleFactor:3});
+  try{
+    await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
+      window.io=name=>({
+        connected:true,
+        on:(event,handler)=>{if(name==='/wildkeep'&&event==='world')window.pushWorld=handler;},
+        emit:()=>{}
+      });
+      const schedule=window.requestAnimationFrame;
+      window.requestAnimationFrame=callback=>{
+        if(callback.name==='frame')window.renderFrame=callback;
+        else return schedule(callback);
+      };
+    `}));
+    await page.goto('/keep/');
+    const game=newGame();
+    Object.assign(game,{phase:'battle',wave:1,lineup:{tags:[]}});
+    game.builders.push({id:0,x:cx-7,y:cy,name:'Builder'});
+    game.enemies=Array.from({length:12},(_,id)=>({id,kind:'sheep',x:cx-6+id,y:cy-2,hp:25,max:50}));
+    const result=await page.evaluate(async({game,cx,cy})=>{
+      const {mobileFrame}=await import('/keep/mobile.js');
+      const {playImpact,clearBattleEffects,pickTarget}=await import('/keep/map.js');
+      const {Scene}=await import('/keep/three/three.module.js');
+      const map=document.querySelector('#map'),hud=document.querySelector('#overlay');
+      const world={game,id:'test',name:'Battle',self:0,online:[0]};
+      window.pushWorld(world);
+      window.renderFrame(0);
+      const sizes=()=>[map.width,hud.width];
+      const full=sizes();
+      const rect=map.getBoundingClientRect();
+      const target=pickTarget({clientX:rect.left+rect.width/2-5*rect.width/21,
+        clientY:rect.top+rect.height/2-1.8*rect.width/21,pointerType:'touch'},game);
+      const hits=[];
+      const add=Scene.prototype.add;
+      Scene.prototype.add=function(root){
+        hits.push(root);
+        return add.call(this,root);
+      };
+      const hit={x:cx,y:cy,name:'cannon-hit',blastRadius:2};
+      playImpact({...hit,x:cx+60});
+      playImpact(hit);
+      playImpact(hit);
+      clearBattleEffects();
+      playImpact(hit);
+      Scene.prototype.add=add;
+
+      // Feed the clock directly between real draws so GPU speed cannot bias the test.
+      for(let i=1;i<20;i++)mobileFrame(i*50);
+      window.renderFrame(1000);
+      const medium=sizes();
+      for(let i=1;i<20;i++)mobileFrame(1000+i*50);
+      window.renderFrame(2000);
+      const low=sizes();
+      let frames=0;
+      for(let i=1;i<=1320;i++)if(mobileFrame(2000+i*1000/120))frames++;
+      window.renderFrame(13034);
+      return {full,medium,low,recovered:sizes(),frames,target,hits:hits.length,reused:hits[0]===hits[1]};
+    },{game,cx,cy});
+    expect(result).toMatchObject({full:[1350,844],medium:[1055,844],low:[844,844],recovered:[1350,844],
+      frames:330,target:{enemy:1},hits:2,reused:true});
+  }finally{
+    await page.close();
+  }
+});
+
 test('Siegefall tower tiers have distinct models and all rigs have finite transforms',async({page})=>{
   await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto('/keep/');

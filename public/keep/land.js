@@ -64,9 +64,12 @@ export function landscape(scene){
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
   const pick=palette=>palette[Math.floor(random()*palette.length)];
   function collect(root,tile){
-    const chunk=Math.floor(root.position.x/12)+32*Math.floor(root.position.z/12);
-    if(!chunks.has(chunk))chunks.set(chunk,new Map());
-    const batches=chunks.get(chunk);
+    const column=Math.floor(root.position.x/12),row=Math.floor(root.position.z/12);
+    const chunk=column+32*row;
+    if(!chunks.has(chunk)){
+      chunks.set(chunk,{x:column*12+5.5,y:row*12+5.5,root:group(),batches:new Map()});
+    }
+    const {batches}=chunks.get(chunk);
     root.updateMatrixWorld();
     root.traverse(mesh=>{
       if(!mesh.isMesh)return;
@@ -161,7 +164,7 @@ export function landscape(scene){
   }
   collect(courtyard);
   const materials=new Map();
-  for(const batches of chunks.values())for(const [geometry,batch] of batches){
+  for(const {root,batches} of chunks.values())for(const [geometry,batch] of batches){
     const surface=surfaceOf(geometry);
     if(!materials.has(surface))materials.set(surface,terrainMaterial(surface));
     const mesh=new T.InstancedMesh(geometry,materials.get(surface),batch.length);
@@ -171,7 +174,8 @@ export function landscape(scene){
       mesh.setColorAt(index,color);
     });
     mesh.receiveShadow=mesh.castShadow=true;
-    scene.add(mesh);
+    mesh.matrixAutoUpdate=false;
+    root.add(mesh);
     // Only removable foliage needs a second copy of its transforms.
     if(batch.removable)batch.transforms=mesh.instanceMatrix.array.slice();
     batch.length=0;
@@ -229,6 +233,19 @@ export function landscape(scene){
     });
   }
   return {
+    setView(x,y,halfWidth,halfHeight){
+      // Detach distant chunks so Three skips their world matrices too. Allow
+      // half a chunk and a margin for trees, falling foliage and shadows.
+      for(const chunk of chunks.values()){
+        const nearby=Math.abs(chunk.x-x)<=halfWidth+10&&Math.abs(chunk.y-y)<=halfHeight+11;
+        if(nearby&&!chunk.root.parent)scene.add(chunk.root);
+        if(!nearby&&chunk.root.parent)scene.remove(chunk.root);
+      }
+      for(const ring of portals){
+        const position=ring.parent.position;
+        ring.parent.visible=Math.abs(position.x-x)<=halfWidth+3&&Math.abs(position.z-y)<=halfHeight+4;
+      }
+    },
     clearFalling(){
       for(const tile of falling.keys())if(!faded.has(tile))toggle(tile,false);
       falling.clear();

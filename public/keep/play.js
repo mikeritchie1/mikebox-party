@@ -8,11 +8,11 @@ import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks} from './rul
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
+import {phone,mobileFrame} from './mobile.js';
 import {resourceAt,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
   trainedCount,trainingCost,trainingTicks,workPoint} from './rules.js';
 
 const $=id=>document.getElementById(id);
-const phone=/Android|iPhone|iPod|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
 document.body.classList.toggle('phone-device',phone);
 const footer=$('build-tools').closest('footer');
 resetView();
@@ -423,11 +423,20 @@ palette.addEventListener('pointermove',event=>{
   }
   palette.scrollLeft=hudSwipe.scroll-delta;
 });
-for(const type of ['pointerup','pointercancel']){
-  palette.addEventListener(type,event=>{
-    if(hudSwipe?.id===event.pointerId)hudSwipe=null;
-  });
-}
+palette.addEventListener('pointercancel',event=>{
+  if(hudSwipe?.id===event.pointerId)hudSwipe=null;
+});
+// A swipe can suppress the browser's synthetic click on the next tap.
+palette.addEventListener('touchend',event=>{
+  const swipe=hudSwipe;
+  hudSwipe=null;
+  if(!swipe||swipe.dragging||event.touches.length)return;
+  const plan=event.target.closest('.plan');
+  const touch=event.changedTouches[0];
+  if(!plan?.contains(document.elementFromPoint(touch.clientX,touch.clientY)))return;
+  event.preventDefault();
+  plan.click();
+},{passive:false});
 palette.addEventListener('wheel',event=>{
   if(!event.deltaY||event.deltaX||palette.scrollWidth<=palette.clientWidth)return;
   palette.scrollLeft+=event.deltaY;
@@ -1244,6 +1253,10 @@ document.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());
 let lastTime=0;
 function frame(now){
+  if(document.hidden||phone&&world&&!mobileFrame(now)){
+    requestAnimationFrame(frame);
+    return;
+  }
   if(!world||document.querySelector('dialog[open]')||!$('lobby').hidden)keys.clear();
   const speed=Math.min(80,now-lastTime)*.94;
   lastTime=now;
