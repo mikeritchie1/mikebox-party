@@ -3,7 +3,7 @@ import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint
 import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,
-  hasBuilding,ownsBuilding,buildingOwner,playerColor,cssPlayerColor} from './rules.js';
+  hasBuilding,ownsBuilding,buildingOwner,playerColor,cssPlayerColor,frostSlow} from './rules.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -102,9 +102,10 @@ const impactRing=new T.RingGeometry(.87,1,48);
 const frostRippleMaterial=new T.MeshBasicMaterial({
   color:0x89efff,transparent:true,opacity:.72,depthWrite:false,blending:T.AdditiveBlending
 });
-function removeImpact({root,ripple,blast}){
-  scene.remove(root);
-  if(blast)ripple.material.dispose();
+function removeImpact({root,fire,smoke}){
+  release(root);
+  if(fire)fire.material.dispose();
+  if(smoke)smoke.material.dispose();
 }
 export function playImpact(sound){
   if(!Object.hasOwn(impactColors,sound.name)||!soundInView(sound))return;
@@ -120,24 +121,27 @@ export function playImpact(sound){
   spark.rotation.set(.68,Math.random()*Math.PI,0);
   root.add(spark);
   const flash=glow(root,color,.8,0);
-  let ripple;
-  if(radius){
-    const material=blast?frostRippleMaterial.clone():frostRippleMaterial;
-    if(blast)material.color.setHex(0xffa347);
-    ripple=new T.Mesh(impactRing,material);
+  let ripple,fire,smoke;
+  if(blast){
+    fire=particles(effectMaterial(0xff7321,.84),14);
+    smoke=particles(effectMaterial(0x554238,.58),13);
+    smoke.material.blending=T.NormalBlending;
+    root.add(smoke,fire);
+  }else if(radius){
+    ripple=new T.Mesh(impactRing,frostRippleMaterial);
     ripple.rotation.x=-Math.PI/2;
     ripple.position.y=(sound.flying?-flightHeight:0)-.45;
     ripple.scale.setScalar(.1);
     root.add(ripple);
   }
-  impacts.push({root,spark,flash,ripple,radius,blast,start:performance.now()});
+  impacts.push({root,spark,flash,ripple,radius,fire,smoke,start:performance.now()});
   if(impacts.length>64)removeImpact(impacts.shift());
 }
 function animateImpacts(now){
   for(let i=impacts.length-1;i>=0;i--){
     const impact=impacts[i];
-    const {spark,flash,ripple,radius,blast,start}=impact,elapsed=now-start;
-    const duration=blast?460:ripple?420:210;
+    const {spark,flash,ripple,radius,fire,smoke,start}=impact,elapsed=now-start;
+    const duration=fire?560:ripple?420:210;
     if(elapsed>=duration){
       removeImpact(impact);
       impacts.splice(i,1);
@@ -145,13 +149,33 @@ function animateImpacts(now){
     }
     const t=Math.min(1,elapsed/210);
     spark.visible=t<1;
-    spark.scale.setScalar((blast?radius*1.4:1)*(.4+t*1.25)*(1-t));
-    flash.scale.setScalar((blast?radius*1.9:.85)*(1-t)**2);
+    spark.scale.setScalar((fire?radius*1.4:1)*(.4+t*1.25)*(1-t));
+    flash.scale.setScalar((fire?radius*1.9:.85)*(1-t)**2);
+    if(fire)animateBlast(fire,smoke,radius,elapsed/duration);
     if(ripple){
-      const expansion=Math.min(1,elapsed/(blast?180:duration));
+      const expansion=elapsed/duration;
       ripple.scale.setScalar(radius*(1-(1-expansion)**2));
-      if(blast)ripple.material.opacity=.9*(1-elapsed/duration);
     }
+  }
+}
+const blastPose=new T.Object3D();
+function animateBlast(fire,smoke,radius,phase){
+  const spread=1-(1-phase)**3;
+  fire.material.opacity=.84*Math.max(0,1-phase*1.8);
+  smoke.material.opacity=.58*Math.sin(Math.PI*phase)**.8;
+  for(const cloud of [fire,smoke]){
+    const burning=cloud===fire;
+    for(let i=0;i<cloud.count;i++){
+      const angle=i*2.4+(burning?0:.55);
+      const reach=radius*(.22+.47*(i*7%13)/12)*spread;
+      const size=radius*(.11+.13*(i%4)/3)*(burning?.38+spread:.35+phase);
+      const rise=radius*spread*(.13+.17*(i%5)/4);
+      blastPose.position.set(Math.cos(angle)*reach,rise-.32,Math.sin(angle)*reach);
+      blastPose.scale.set(size,size*1.25,size);
+      blastPose.updateMatrix();
+      cloud.setMatrixAt(i,blastPose.matrix);
+    }
+    cloud.instanceMatrix.needsUpdate=true;
   }
 }
 const bloodBursts=[];
@@ -664,7 +688,12 @@ function drawOverview(game,self){
       cssPlayerColor(playerColor(builders.get(buildingOwner(building)),building.botSlot??buildingOwner(building)));
     mini.fillRect(building.x-.5,building.y-.5,2.4,2.4);
   }
-  for(const [items,color] of [[game.enemies,'#ff312d'],[game.builders.filter(b=>b.id!==self),'#58e8ff'],[game.workers??[],'#90ed79']]){
+  for(const builder of game.builders){
+    if(builder.id===self)continue;
+    mini.fillStyle=cssPlayerColor(playerColor(builder));
+    mini.fillRect(builder.x-1,builder.y-1,2.4,2.4);
+  }
+  for(const [items,color] of [[game.enemies,'#ff312d'],[game.workers??[],'#90ed79']]){
     mini.fillStyle=color;
     for(const item of items)mini.fillRect(item.x-1,item.y-1,2.4,2.4);
   }
@@ -1109,7 +1138,7 @@ export function draw(world,selection,pointer,previous,fraction){
           cargo.scale.setScalar(.68+.064*item.cargo.amount);
         }
         const selected=item.id===(worker?selection.worker:selection.builder);
-        if(selected)circle(x,y,h,.53,(worker?item.owner:item.id)===self?'#ffec98':'#fff');
+        if(selected)circle(x,y,h,.53,(worker?item.owner:item.id)===self?'#b5ff62':'#fff');
         label(!worker&&item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
       }else{
         if(item.corroded){
@@ -1146,11 +1175,11 @@ export function draw(world,selection,pointer,previous,fraction){
           const spread=1.6*Math.sqrt(growth);
           roots.scale.set(model.scale.x*spread,model.scale.y*1.65*growth,model.scale.z*spread);
         }
-        if(item.id===selection.enemy)circle(x,y,elevation(x,y),.6,'#ffec98');
+        if(item.id===selection.enemy)circle(x,y,h,.6,'#ff5c54');
         const top=sy(y,h+(model.userData.labelHeight??1.46)*model.scale.y);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
-        hud.fillStyle=rooted?'#e5ff79':item.slow>0?'#a8eaff':item.poison?'#91e64d':'#fd5340';
+        hud.fillStyle=rooted?'#e5ff79':frostSlow(item,game.tick)>0?'#a8eaff':item.poison?'#91e64d':'#fd5340';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74*item.hp/item.max,4);
       }
     }

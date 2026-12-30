@@ -70,7 +70,7 @@ export function builderStart(id){
 export const plans={
   bolt:{name:'Ballista',cost:120,range:6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:200,range:5.2,power:32,reload:17,damageType:'Physical',penetration:5,info:'Ground only · Shells explode at the aim point'},
-  frost:{name:'Frostspire',cost:350,range:5,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
+  frost:{name:'Frostspire',cost:350,range:5,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows nearby enemies on impact. Upgrades widen and strengthen the slow.'},
   glaive:{name:'Glaive tower',cost:450,range:5.6,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
   sniper:{name:'Sniper tower',cost:650,range:16.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
@@ -114,7 +114,13 @@ export const corrosionReduction=level=>[.35,.55,.75][level-1];
 export const corrosionRadius=tower=>plans.corrosion.auraRadius+(tower.level-1)*.4;
 export const glaiveBounceRadius=3;
 export const glaiveBounces=tower=>tower.level+1;
-export const frostSlowRadius=level=>[0,1.45,2.55][level-1]??0;
+export const frostSlowRadius=level=>[1.1,1.45,2.55][level-1]??0;
+export const frostSlowStrength=level=>[.3,.5,.65][level-1]??0;
+export function frostSlow(enemy,tick){
+  if(enemy.immune)return 0;
+  const activeTier=(enemy.frostUntil?.findLastIndex(endsAt=>endsAt>tick)??-1)+1;
+  return Math.max(frostSlowStrength(activeTier),enemy.slow>0?.5:0);
+}
 export const cannonBlastRadius=level=>[1.85,2.4,2.95][level-1]??1.85;
 export const key=(x,y)=>y*width+x;
 // A building is addressed by its north-west tile. Combat uses its center.
@@ -144,6 +150,10 @@ export function workPoint({x,y},from,size=2){
 }
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
 export const isTower=type=>Boolean(plans[type]?.range||plans[type]?.auraRadius);
+export function buildingName(type,aura){
+  const name=auraTypes[aura]?.name??plans[type]?.name;
+  return name&&isTower(type)&&!/ tower$/i.test(name)?name+' tower':name;
+}
 export const usedTowerSlots=game=>game.buildings.filter(b=>b.botSlot==null&&isTower(b.type)).length;
 export const buildableTile=(type,x,y,game)=>foundationTile(type,x,y)&&(!game||!resourceAt(game,x,y));
 export const buildable=(b,game)=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>

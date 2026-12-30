@@ -235,8 +235,8 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
         }
         const events=[];
         command(session.world.game,session.clients.get(socket),data,events);
-        if(data.op==='sendGold'){
-          const [gift]=events;
+        const [gift]=events;
+        if(gift?.type==='goldReceived'){
           if(![...session.clients.values()].includes(gift.recipient)){
             const inbox=((session.world.goldInbox??={})[gift.recipient]??={});
             gift.amount+=inbox[gift.sender]?.amount??0;

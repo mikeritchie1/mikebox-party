@@ -1,5 +1,5 @@
 import {routes} from './keep-routes.js';
-import {activeSpawnSlots,constructionTicks,gates,key,workPoint} from '../public/keep/rules.js';
+import {activeSpawnSlots,constructionTicks,distance,gates,height,key,resourceAt,terrain,width,workPoint} from '../public/keep/rules.js';
 import {approachFoundation,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
   plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements} from '../public/keep/rules.js';
 
@@ -23,7 +23,7 @@ export function seatBots(g,players){
     const bot=previous.find(b=>b.spawnSlot===slot)??{
       id:8+slot,bot:true,spawnSlot:slot,lane:slot%4,...builderStart(slot),gold:g.botFunds[slot]??startingGold
     };
-    g.builders.push(Object.assign(bot,{style,name}));
+    g.builders.push(Object.assign(bot,{style,name,waiting:false}));
   }
   // Keep abandoned construction moving when the bot leaves a saved world.
   for(const old of previous)if(!g.builders.includes(old)&&old.job!=null){
@@ -191,4 +191,25 @@ export function playBot(g,bot,command){
   }
   command(g,bot.id,action);
   bot.waiting=false;
+}
+
+export function parkBot(game,bot){
+  if(bot.job!=null||bot.to)return;
+  const x=Math.round(bot.x),y=Math.round(bot.y);
+  const others=game.builders.filter(builder=>builder!==bot&&builder.bot);
+  const clear=point=>terrain(point.x,point.y)==='grass'&&!resourceAt(game,point.x,point.y)&&
+    !game.buildings.some(b=>withinFoundation(b,point,1))&&
+    !others.some(builder=>distance(builder.to??builder,point)<1.4);
+  if(clear({x,y}))return;
+  let closest,shortest=Infinity;
+  for(let py=Math.max(0,y-16);py<=Math.min(height-1,y+16);py++){
+    for(let px=Math.max(0,x-16);px<=Math.min(width-1,x+16);px++){
+      const point={x:px,y:py};
+      const length=distance(bot,point);
+      if(length>=shortest||!clear(point))continue;
+      closest=point;
+      shortest=length;
+    }
+  }
+  if(closest)bot.to=closest;
 }

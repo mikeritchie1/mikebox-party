@@ -1,5 +1,5 @@
 import {styles,seatBots,mazeSites} from '../games/keep-bots.js';
-import {approachFoundation,playerGold,waveGoldBudget,waveHealthBudget,waveShare} from '../public/keep/rules.js';
+import {approachFoundation,frostSlow,frostSlowStrength,playerGold,waveGoldBudget,waveHealthBudget,waveShare,withinFoundation} from '../public/keep/rules.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
@@ -430,7 +430,8 @@ test('fast frames preserve firing, impact and splatter positions for instant kil
     const enemy=g.enemies[0],events=[];
     assert.deepEqual(advanceFrame(g,events),[
       {name:type,x:cx+5.5,y:cy+.5,lift:.9},
-      {name:type+'-hit',x:enemy.x,y:enemy.y,...(flying?{flying}:{blastRadius:cannonBlastRadius(1)})}
+      {name:type+'-hit',x:enemy.x,y:enemy.y,...(flying?{flying}:{blastRadius:cannonBlastRadius(1)}),
+        ...(type==='frost'?{slowRadius:frostSlowRadius(1)}:{})}
     ]);
     assert.deepEqual(events.find(event=>event.type==='death'),{
       type:'death',x:enemy.x,y:enemy.y,flying,boss:undefined,gold:5
@@ -526,22 +527,26 @@ test('sniper reaches distant enemies and uses a five percent triple critical',t=
   assert.equal(tower.firedAt,1+plans.sniper.reload);
 });
 
-test('Frostspire tiers widen the slow while leaving splash targets undamaged',()=>{
+test('every Frostspire tier slows an area, with greater reach and strength at higher levels',()=>{
   for(const level of [1,2,3]){
     const game=prepare();
     game.phase='battle';
     game.wave=1;
     game.buildings=[{type:'frost',ready:true,x:cx+4,y:cy,level,cooldown:0}];
-    game.enemies=[0,1,2,3,1.1].map((offset,index)=>({
-      id:200+index,x:cx+6.5+offset,y:cy+.5,hp:1000,speed:0,immune:index===4,flying:index===1
+    game.enemies=[0,1,1.35,2,3,1].map((offset,index)=>({
+      id:200+index,x:cx+6.5+offset,y:cy+.5,hp:1000,speed:0,immune:index===5,flying:index===1
     }));
     const sounds=[];
     for(let tick=0;tick<3;tick++)step(game,sounds);
-    assert.deepEqual(game.enemies.map(enemy=>Boolean(enemy.slow)),
-      [true,level>=2,level>=3,false,false]);
+    const slow=frostSlowStrength(level);
+    assert.deepEqual(game.enemies.map(enemy=>frostSlow(enemy,game.tick)),
+      [slow,slow,level>=2?slow:0,level>=3?slow:0,0,0]);
     assert.ok(game.enemies[0].hp<1000);
     assert.ok(game.enemies.slice(1).every(enemy=>enemy.hp===1000));
     assert.equal(sounds.find(sound=>sound.name==='frost-hit').slowRadius??0,frostSlowRadius(level));
+    game.buildings[0].cooldown=999;
+    ticks(game,22);
+    assert.ok(game.enemies.every(enemy=>frostSlow(enemy,game.tick)===0));
   }
 });
 
@@ -1483,7 +1488,7 @@ test('Siegefall damage respects armor, magic resistance, penetration and status 
   enemy.immune=false;
   game.shots.push({...shot,x:enemy.x,y:enemy.y,type:'frost',damageType:'Magic'});
   step(game);
-  assert.equal(enemy.slow,22);
+  assert.equal(frostSlow(enemy,game.tick),.5);
 });
 
 test('expanding a saved valley keeps construction and moving units aligned',()=>{
@@ -1788,12 +1793,15 @@ test('canceling and selling bot purchases refunds the branch budget',()=>{
   assert.equal(g.gold,startingGold);
 });
 
-test('the Trade Center transfers real gold and delivers private notices to online and returning players',async t=>{
+test('the Trade Center transfers gold to bots and delivers private notices to online and returning players',async t=>{
   const directory=mkdtempSync(join(tmpdir(),'siege-trade-'));
   const id='fedcba0987654321',members=['a'.repeat(64),'b'.repeat(64)];
   const game=prepare();
   game.builders[0].name='Sender';
   game.builders.push({id:1,x:cx-6,y:cy,name:'Recipient',gold:300});
+  seatBots(game,[{bot:true,style:0,name:'Rookie',slot:2}]);
+  const bot=game.builders.find(builder=>builder.bot);
+  bot.gold=0;
   const site={x:cx+13,y:cy+11};
   game.buildings.push({...site,type:'trade',owner:0,level:1,ready:true});
   writeFileSync(join(directory,id+'.json'),JSON.stringify({id,name:'Trade',members,game}));
@@ -1829,7 +1837,7 @@ test('the Trade Center transfers real gold and delivers private notices to onlin
   const gift={...site,recipient:1,amount:200};
   assert.match((await order(sender,'sendGold',{...gift,amount:501})).error,/within your balance/);
   assert.match((await order(sender,'sendGold',{...gift,amount:1.5})).error,/whole gold amount/);
-  assert.match((await order(sender,'sendGold',{...gift,recipient:0})).error,/another player/);
+  assert.match((await order(sender,'sendGold',{...gift,recipient:0})).error,/another builder/);
   assert.match((await order(recipient,'sendGold',{...gift,recipient:0})).error,/your completed Trade Center/);
   const onlineGift=receiveGift();
   assert.deepEqual(await order(sender,'sendGold',gift),{});
@@ -1850,6 +1858,10 @@ test('the Trade Center transfers real gold and delivers private notices to onlin
   assert.equal(playerGold(returning.game,0),200);
   assert.equal(playerGold(returning.game,1),600);
   assert.deepEqual(returning.events,[{type:'goldReceived',recipient:1,sender:0,name:'Sender',amount:100}]);
+  assert.deepEqual(await order(sender,'sendGold',{...gift,recipient:bot.id,amount:120}),{});
+  const afterBotGift=JSON.parse(readFileSync(join(directory,id+'.json'),'utf8'));
+  assert.equal(playerGold(afterBotGift.game,0),80);
+  assert.equal(afterBotGift.goldInbox?.[bot.id],undefined);
 });
 
 test('gate bounties reach their assigned builders and the wave reward is split',()=>{
@@ -1872,6 +1884,31 @@ test('gate bounties reach their assigned builders and the wave reward is split',
   for(const enemy of game.enemies)enemy.hp=0;
   step(game,undefined,events);
   assert.deepEqual(events.findLast(event=>event.type==='waveComplete').shares,{0:50,1:50});
+});
+
+test('an idle bot parks off the lane and starts construction as soon as a gift funds it',()=>{
+  const game=prepare(),trade={type:'trade',x:cx+15,y:cy+11,ready:true,owner:0};
+  game.buildings=[trade];
+  seatBots(game,[{bot:true,style:0,name:'Rookie',slot:0}]);
+  const bot=game.builders.find(builder=>builder.bot);
+  Object.assign(bot,{gold:0,x:cx-20,y:cy});
+  ticks(game,62);
+  assert.equal(bot.waiting,true);
+  assert.equal(bot.nextCost,plans.bolt.cost);
+  assert.equal(bot.to,undefined);
+  assert.equal(terrain(bot.x,bot.y),'grass');
+  assert.ok(!withinFoundation(trade,bot,1));
+  const events=[];
+  command(game,0,{op:'sendGold',x:trade.x,y:trade.y,recipient:bot.id,amount:plans.bolt.cost},events);
+  assert.equal(game.gold,startingGold-plans.bolt.cost);
+  assert.deepEqual(events,[]);
+  step(game);
+  assert.equal(game.tick,63);
+  assert.equal(game.wave,0);
+  assert.equal(bot.gold,0);
+  assert.ok(bot.job!=null);
+  for(let i=0;i<100&&!events.length;i++)step(game,undefined,events);
+  assert.deepEqual(events,[{type:'buildComplete',recipient:bot.id,name:'Ballista tower'}]);
 });
 
 test('construction and upgrade notices only reach the player who placed the order',{timeout:10000},async t=>{

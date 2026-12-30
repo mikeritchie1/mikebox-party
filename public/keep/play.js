@@ -1,5 +1,5 @@
 import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots,ownsBuilding,
-  hasBuilding,playerGold,playerColor,cssPlayerColor} from './rules.js';
+  hasBuilding,playerGold,playerColor,cssPlayerColor,buildingName,frostSlow,frostSlowStrength} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
@@ -467,13 +467,13 @@ function tools(){
   if(selection.worker!=null&&!worker||selection.builder!=null&&!selectedBuilder)selection={};
   const castle=Boolean(selection.castle),inspecting=Boolean(b||worker)||castle;
   const showPalette=Boolean(ownBuilder);
-  footer.hidden=!showPalette&&!inspecting;
+  const activePanel=showPalette||inspecting;
   footer.classList.toggle('show-palette',showPalette);
   buildButton();
   const used=usedTowerSlots(g),capacity=towerLimit(g),atCapacity=used>=capacity;
   $('tower-count').textContent='Towers '+used+'/'+capacity;
   $('tower-count').classList.toggle('limit-reached',atCapacity);
-  $('tower-count').hidden=phone&&!showPalette;
+  $('tower-count').hidden=!activePanel||phone&&!showPalette;
   $('build-tabs').hidden=!showPalette;
   for(const [name,control] of buildTabs)control.setAttribute('aria-pressed',tab===name);
   const lifeCost=castleLifeCost(g);
@@ -484,7 +484,7 @@ function tools(){
   const tier=researchTier(g);
   const research=b?.type==='research',researchPrice=auraRangeCost(g),researchLevel=auraRangeLevel(g);
   const affordable=price=>playerGold(g,world.self)>=goldPrice(g,price);
-  const recipients=b?.type==='trade'?g.builders.filter(player=>!player.bot&&player.id!==world.self):null;
+  const recipients=b?.type==='trade'?g.builders.filter(player=>player.id!==world.self):null;
   const resale=resalePercent(g);
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
@@ -534,7 +534,10 @@ function tools(){
   if(bar.dataset.palette)paletteScroll[bar.dataset.palette]=bar.scrollLeft;
   delete bar.dataset.palette;
   bar.replaceChildren();
-  if(footer.hidden)return;
+  if(!activePanel){
+    $('tip').textContent='';
+    return;
+  }
   function button(text,click){
     const element=document.createElement('button');
     element.textContent=text;
@@ -646,7 +649,7 @@ function tools(){
   if(b){
     const pos={x:b.x,y:b.y};
     const level=b.aura?b.level-1:b.level;
-    toolTitle((auraTypes[b.aura]?.name??plans[b.type].name)+
+    toolTitle(buildingName(b.type,b.aura)+
       (maxLevel(b.type)===1||b.type==='aura'&&!b.aura?'':' · Lv '+level));
     if(b.ready){
       const ability=towerAbilities[b.type];
@@ -670,7 +673,7 @@ function tools(){
         bar.append(received);
       }
       if(recipients){
-        if(!recipients.length)toolTitle('No other players in this world');
+        if(!recipients.length)toolTitle('No other builders in this world');
         for(const player of recipients){
           const recipient=button('',()=>openTrade(b,player));
           recipient.className='trade-player';
@@ -725,7 +728,7 @@ function tools(){
       }else if(research){
         if(b.level<maxLevel(b.type)){
           const next=b.level+1;
-          const unlocks=Object.keys(researchRequirements).filter(type=>researchRequirements[type]===next).map(type=>plans[type].name);
+          const unlocks=Object.keys(researchRequirements).filter(type=>researchRequirements[type]===next).map(type=>buildingName(type));
           if(next===researchRequirements.aura)unlocks.push('aura range research');
           upgradeCard('level',towerPortrait(b,next),'Research Center level '+next,upgradeCost(b),
             'Unlocks '+unlocks.join(', ')+'.',()=>order('upgrade',pos));
@@ -758,7 +761,7 @@ function tools(){
           const next=b.level+1;
           const effects={
             cannon:'Increases damage and range, and widens the blast to '+cannonBlastRadius(next).toFixed(2)+' tiles.',
-            frost:'Increases damage and range, and widens the splash slow to '+frostSlowRadius(next).toFixed(2)+' tiles.',
+            frost:'Increases damage and range. Slows by '+Math.round(frostSlowStrength(next)*100)+'% within '+frostSlowRadius(next)+' tiles.',
             glaive:'Increases damage and range, and adds a ricochet.',
             forge:'Raises the tower damage bonus to '+next*10+'%.',
             poison:'Increases poison damage and extends the effect to '+poisonStats(next).duration/ticksPerSecond+' seconds.',
@@ -856,7 +859,7 @@ function details(){
   if(resource&&!material)selection={};
   const kind=material??tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
   const name=material?(material==='wood'?'Tree':'Gold deposit'):selection.castle?'Castle':
-    tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
+    tower?buildingName(tower.type,tower.aura):builder?.name??unitNames[enemy?.kind];
   panel.hidden=!kind;
   if(panel.hidden)return;
   let rows;
@@ -890,8 +893,7 @@ function details(){
     if(tower.type==='glaive')rows.push(['Bounces',glaiveBounces(tower)]);
     if(tower.type==='cannon')rows.push(['Targets','Ground only'],['Blast radius',cannonBlastRadius(tower.level).toFixed(2)+' tiles']);
     if(tower.type==='frost'){
-      const radius=frostSlowRadius(tower.level);
-      rows.push(['Slow radius',radius?radius.toFixed(2)+' tiles':'Single target']);
+      rows.push(['Slow radius',frostSlowRadius(tower.level)+' tiles'],['Slow strength',Math.round(frostSlowStrength(tower.level)*100)+'%']);
     }
     if(Object.values(effects).some(Boolean)){
       rows.push(['Auras',Object.keys(effects).filter(key=>effects[key]).map(key=>auraTypes[key].name).join(', ')]);
@@ -922,10 +924,12 @@ function details(){
     rows=[['Level',tower.level]];
   }else{
     const s=builder?builderStats:enemyStats(enemy);
-    rows=[['Health',builder?s.health+' / '+s.health:enemy.hp+' / '+enemy.max],['Attack damage',s.attackDamage],
-      ['Movement speed',((builder?builderSpeed(game):s.speed)*ticksPerSecond*
-        ((enemy?.rootedUntil??0)>game.tick?0:enemy?.slow>0&&!enemy.immune ? .5 : 1)).toFixed(2)+'/s'],
+    const rooted=enemy&&(enemy.rootedUntil??0)>game.tick;
+    const speed=builder?builderSpeed(game):rooted?0:s.speed*(1-frostSlow(enemy,game.tick));
+    rows=[['Health',builder?s.health+' / '+s.health:enemy.hp+' / '+enemy.max],
+      ['Movement speed',(speed*ticksPerSecond).toFixed(2)+'/s'],
       ['Armor',s.armor+'%'],['Magic resistance',s.magicResistance+'%']];
+    if(builder)rows.splice(1,0,['Attack damage',s.attackDamage]);
     if(enemy?.flying||enemy?.immune)rows.push(['Traits',[enemy.flying&&'Flying',enemy.immune&&'Immune'].filter(Boolean).join(', ')]);
     const status=[enemy?.poison&&'Poisoned',(enemy?.rootedUntil??0)>game.tick&&'Entangled',enemy?.corroded&&'Corroded'].filter(Boolean);
     if(status.length)rows.push(['Effects',status.join(', ')]);
@@ -984,7 +988,7 @@ function battleUpdate(event){
     waveComplete:'Wave '+event.wave+' complete · +'+(event.shares?(event.shares[world.self]??0):event.gold)+' gold',
     checkpoint:'Checkpoint reached · Wave '+event.wave,
     upgradeComplete:'Upgrade completed · '+event.name,
-    buildComplete:event.name+' built'
+    buildComplete:event.name+' completed'
   };
   if(!messages[event.type])return;
   const row=document.createElement('div');

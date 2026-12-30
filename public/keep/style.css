@@ -33,7 +33,6 @@ dialog::backdrop{background:#07132699}
   grid-template-rows:var(--hud-top) minmax(0,1fr) var(--hud-bottom);
   background:#241e17;overflow:hidden
 }
-#game:has(footer[hidden]){grid-template-rows:var(--hud-top) minmax(0,1fr)}
 #hud-header,#game footer{
   z-index:1;color:var(--hud-ink);
   background:
@@ -83,7 +82,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #roster{overflow-wrap:anywhere}
 #game footer{
   display:grid;grid-template-columns:var(--hud-tabs) minmax(0,1fr) var(--hud-actions);align-items:center;
-  gap:8px;padding:5px 8px;border-top:3px ridge var(--hud-brass)
+  min-height:0;gap:8px;padding:5px 8px;border-top:3px ridge var(--hud-brass)
 }
 #tools{
   display:flex;gap:6px;width:100%;height:var(--hud-tools);align-items:center;overflow-x:auto;overflow-y:hidden;

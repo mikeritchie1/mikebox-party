@@ -1,9 +1,9 @@
-import {playBot} from './keep-bots.js';
+import {playBot,parkBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
 import {range,legacyWaveHealth,legacyKillGold,waveGoldBudget,waveHealthBudget,waveShare,ownsBuilding,
   researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
-import {activeSpawnSlots,gateBuilder,workPoint} from '../public/keep/rules.js';
+import {activeSpawnSlots,buildingName,frostSlow,gateBuilder,workPoint} from '../public/keep/rules.js';
 import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks,upgradeProgress} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,hasBuilding,buildingOwner,playerGold,goldWallet,unitCapacity,unitCapacityCost,blinkCost,
@@ -125,6 +125,7 @@ export function expandMap(game){
   if(game.mapVersion>=mapVersion){
     migrateEconomy(game);
     for(const builder of game.builders){
+      if(builder.bot)parkBot(game,builder);
       if(builder.job==null||!builder.to)continue;
       const site=game.buildings.find(b=>!b.ready&&key(b.x,b.y)===builder.job);
       if(site)builder.to=workPoint(site,builder);
@@ -225,6 +226,10 @@ function requireMove(condition,message){
 function addGold(game,id,amount){
   const wallet=goldWallet(game,id)??game;
   wallet.gold=(wallet.gold??startingGold)+amount;
+  if(wallet.bot&&amount>0){
+    if(wallet.waiting&&wallet.gold>=wallet.nextCost)wallet.investNow=true;
+    wallet.waiting=false;
+  }
 }
 
 function purchase(game,price,id){
@@ -247,7 +252,7 @@ function refund(game,slot,amount,owner=0){
   if(slot==null)addGold(game,owner,amount);
   else{
     const bot=game.builders.find(b=>b.bot&&b.spawnSlot===slot);
-    if(bot){bot.gold+=amount;bot.waiting=false;}
+    if(bot)addGold(game,bot.id,amount);
     else (game.botFunds??={})[slot]=(game.botFunds[slot]??0)+amount;
   }
 }
@@ -310,7 +315,11 @@ function finishUpgrade(game,target,events,sounds){
       game.auraRangeLevel=auraRangeLevel(game)+1;
       break;
     case 'level':
-      if(project.botSlot!=null)target.botPaid+=project.paid;
+      if(project.botSlot!=null){
+        target.botPaid+=project.paid;
+        const bot=goldWallet(game,project.owner);
+        if(bot?.bot)bot.waiting=false;
+      }
       target.paid=(target.paid??plans[target.type].cost)+project.paid;
       if(project.aura){
         target.aura=project.aura;
@@ -323,7 +332,7 @@ function finishUpgrade(game,target,events,sounds){
     life:'Castle vitality',capacity:'Tower capacity',builderSpeed:'Builder speed',buildSpeed:'Build speed',blink:'Blink',
     unitCapacity:'Unit capacity',resale:'Sale refund',waveGold:'Wave reward',auraRange:'Aura range'
   }[project.kind];
-  const structure=auraTypes[target.aura]?.name??plans[target.type]?.name;
+  const structure=buildingName(target.type,target.aura);
   const level=target.aura?target.level-1:target.level;
   events?.push({type:'upgradeComplete',recipient:project.owner,name:name??(structure?structure+' · Level '+level:'Upgrade')});
 }
@@ -591,14 +600,14 @@ export function command(g,id,action,events){
     case 'sendGold': {
       const center=g.buildings.find(b=>b.x===x&&b.y===y);
       requireMove(center?.type==='trade'&&center.ready&&ownsBuilding(center,id)&&!builder.bot,'Use your completed Trade Center.');
-      const recipient=g.builders.find(player=>!player.bot&&player.id===action.recipient&&player.id!==id);
-      requireMove(recipient,'Choose another player.');
+      const recipient=g.builders.find(player=>player.id===action.recipient&&player.id!==id);
+      requireMove(recipient,'Choose another builder.');
       const amount=action.amount;
       requireMove(Number.isSafeInteger(amount)&&amount>0&&amount<=playerGold(g,id),'Enter a whole gold amount within your balance.');
       requireMove(Number.isSafeInteger(playerGold(g,recipient.id)+amount),'That player cannot hold more gold.');
       addGold(g,id,-amount);
       addGold(g,recipient.id,amount);
-      events?.push({type:'goldReceived',recipient:recipient.id,sender:id,name:builder.name,amount});
+      if(!recipient.bot)events?.push({type:'goldReceived',recipient:recipient.id,sender:id,name:builder.name,amount});
       break;
     }
     case 'upgradeCastle': {
@@ -863,7 +872,10 @@ function fight(g,sounds,events,auras,auraRadius){
       shot.bounces=glaiveBounces(tower);
       shot.hits=[];
     }
-    if(tower.type==='frost')shot.slowRadius=frostSlowRadius(tower.level);
+    if(tower.type==='frost'){
+      shot.slowRadius=frostSlowRadius(tower.level);
+      shot.frostTier=tower.level;
+    }
     g.shots.push(shot);
   }
   const enemiesById=new Map(g.enemies.map(enemy=>[enemy.id,enemy])),ricochets=[];
@@ -908,7 +920,10 @@ function fight(g,sounds,events,auras,auraRadius){
     }
     if(shot.type==='frost'){
       const affected=shot.slowRadius?g.enemies.filter(e=>distance(target,e)<=shot.slowRadius):[target];
-      for(const enemy of affected)if(!enemy.immune)enemy.slow=Math.max(enemy.slow??0,22);
+      for(const enemy of affected){
+        if(enemy.immune||enemy.hp<=0)continue;
+        (enemy.frostUntil??=[])[(shot.frostTier??2)-1]=g.tick+22;
+      }
     }
     if(shot.bounces>0){
       const hits=[...shot.hits,target.id];
@@ -953,7 +968,12 @@ export function advanceFrame(game,events){
 export function step(g,sounds,events){
   if(g.phase==='lobby'||g.phase==='lost'||g.phase==='won')return;
   g.tick++;
-  if(g.tick%10===1)for(const bot of g.builders)if(bot.bot)playBot(g,bot,command);
+  for(const bot of g.builders){
+    if(!bot.bot||!bot.investNow&&g.tick%ticksPerSecond!==1)continue;
+    delete bot.investNow;
+    playBot(g,bot,command);
+    parkBot(g,bot);
+  }
   finishUpgrade(g,g,events,sounds);
   for(const b of g.buildings){
     finishUpgrade(g,b,events,sounds);
@@ -999,7 +1019,7 @@ export function step(g,sounds,events){
       delete site.workDone;
       delete site.buildRate;
       sounds?.push({name:'build',...center(site),lift:.75});
-      events?.push({type:'buildComplete',recipient:site.owner??builder.id,name:plans[site.type].name});
+      events?.push({type:'buildComplete',recipient:site.owner??builder.id,name:buildingName(site.type)});
       nextConstruction(g,builder);
     }else if(builder.queue?.length){
       nextConstruction(g,builder);
@@ -1015,7 +1035,7 @@ export function step(g,sounds,events){
   for(const enemy of g.enemies){
     if(enemy.hp<=0||(enemy.rootedUntil??0)>g.tick)continue;
     const stats=enemyStats(enemy);
-    const speed=enemy.slow>0&&!enemy.immune?stats.speed/2:stats.speed;
+    const speed=stats.speed*(1-frostSlow(enemy,g.tick));
     let arrived=false;
     if(enemy.flying){
       airRoutes??=routes([]);

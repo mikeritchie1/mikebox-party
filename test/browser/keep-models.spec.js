@@ -47,7 +47,8 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(page).toHaveURL(/\/siegefall\/\?world=/);
     await expect(page.locator('#team')).toContainText('North B');
     await expect(page.locator('#name')).toHaveText('Browser Keep');
-    await expect(page.locator('#game footer')).toBeHidden();
+    await expect(page.locator('#game footer')).toBeVisible();
+    await expect(page.locator('#tools')).toBeEmpty();
     await page.locator('#builder').click();
     const sniper=page.getByRole('button',{name:/Sniper tower.*Research Center at level 2/});
     await expect(sniper).toHaveText('SniperLocked');
@@ -206,7 +207,7 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
     events:[{type:'buildComplete',name:'Poison tower'},{type:'upgradeComplete',name:'Blink'}],
     sounds:[{name:'build',x:game.buildings[0].x+.5,y:game.buildings[0].y+.5}]}),game);
   await built;
-  await expect(page.locator('#battle-log')).toContainText('Poison tower built');
+  await expect(page.locator('#battle-log')).toContainText('Poison tower completed');
   await expect(page.locator('#battle-log')).toContainText('Upgrade completed · Blink');
   expect(errors).toEqual([]);
 });
@@ -419,12 +420,14 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       expect(initial.cursor).toContain('pointing-glove.png');
       if(phone)expect(initial.overflow).toBe(0);
       expect(Math.max(...initial.buttonRows)-Math.min(...initial.buttonRows)).toBeLessThanOrEqual(1);
-      await expect(page.locator('#game footer')).toBeHidden();
+      await expect(page.locator('#game footer')).toBeVisible();
+      await expect(page.locator('#tools')).toBeEmpty();
       await page.locator('#builder').click();
       await expect(page.locator('#builder')).toHaveAttribute('aria-pressed','true');
       await expect(page.locator('#stats')).toBeHidden();
       await expect(page.locator('#tools').getByRole('button',{name:'Close'})).toHaveCount(0);
       const building=await layout();
+      expect(building.boxes.slice(0,3)).toEqual(initial.boxes.slice(0,3));
       game.phase='battle';
       game.wave=2;
       game.lineup={tags:['Hen']};
@@ -478,7 +481,9 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     const hold=page.getByRole('button',{name:'Hold',exact:true});
     const cancel=page.getByRole('button',{name:'Cancel',exact:true});
     const deselect=page.getByRole('button',{name:'Deselect'});
-    await expect(footer).toBeHidden();
+    await expect(footer).toBeVisible();
+    const footerBeforeSelection=await footer.boundingBox();
+    await expect(palette).toBeEmpty();
     await page.locator('#builder').tap();
     await expect(deselect).toBeVisible();
     await expect(page.locator('#stats')).toBeHidden();
@@ -542,7 +547,9 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     await expect(hold).toHaveAttribute('aria-pressed','false');
     await cancel.tap();
     await deselect.tap();
-    await expect(footer).toBeHidden();
+    await expect(footer).toBeVisible();
+    await expect(palette).toBeEmpty();
+    expect(await footer.boundingBox()).toEqual(footerBeforeSelection);
     const mini=page.locator('#mini');
     const original=await mini.evaluate(el=>el.offsetWidth);
     const camera=()=>page.evaluate(async()=>{
@@ -647,6 +654,8 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
   Object.assign(game,{phase:'prepare',wood:14});
   game.builders.push({id:0,x:cx-5,y:cy,name:'Morgan'},{
     id:1,x:cx+5,y:cy,name:'Robin',spawnSlot:1
+  },{
+    id:10,x:cx+5,y:cy+2,name:'Architect',spawnSlot:2,bot:true
   });
   const trade={type:'trade',owner:0,ready:true,level:1,x:cx+7,y:cy+5};
   const corrosion={type:'corrosion',owner:0,ready:true,level:1,x:cx+4,y:cy-5};
@@ -680,11 +689,20 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
   const frame=await page.evaluate(()=>({points:window.points,bars:window.bars,effects:window.effects}));
   expect(frame.points.some(([,color,x,y])=>color==='#ffffff'&&x===trade.x-.5&&y===trade.y-.5)).toBe(true);
   expect(frame.points.some(([,color,x,y])=>color==='#c74436'&&x===aura.x-.5&&y===aura.y-.5)).toBe(true);
+  expect(frame.points.some(([,color,x,y])=>color==='#c74436'&&x===cx+4&&y===cy-1)).toBe(true);
   expect(frame.bars.some(bar=>bar[1]==='#fd5340'&&bar.at(-1)===4)).toBe(true);
   expect(frame.effects).toContainEqual(['SphereGeometry',0x79f263]);
   expect(frame.effects).not.toContainEqual(['RingGeometry',0x49e7bf]);
+  await page.evaluate(({game,cx,cy})=>window.pushWorld({
+    game,id:'test',name:'Trade and corrosion',self:0,online:[0,1],
+    sounds:[{name:'cannon-hit',x:cx+6,y:cy,blastRadius:2.4}]
+  }),{game,cx,cy});
+  await expect.poll(()=>page.evaluate(()=>window.effects.some(([shape,color])=>shape==='IcosahedronGeometry'&&color===0xff7321))).toBe(true);
+  expect(await page.evaluate(()=>window.effects)).not.toContainEqual(['RingGeometry',0xffa347]);
 
+  await page.evaluate(()=>{window.strokes=[];});
   await page.locator('#builder').click();
+  await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#b5ff62'))).toBe(true);
   await page.getByRole('button',{name:'Buildings',exact:true}).click();
   await expect(page.locator('#tools .plan')).toHaveText([
     /^Town Hall/,/^Research Center/,/^Forge/,/^Academy/,/^Lumber mill/,/^Bank/,/^Trade Center/
@@ -698,6 +716,10 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
     await page.mouse.click(canvas.x+canvas.width/2+(site.x+.5-cx)*scale,
       canvas.y+canvas.height/2+((site.y+.5-cy)*Math.sin(angle)-.18*Math.cos(angle))*scale);
   };
+  await select({x:game.enemies[0].x-.5,y:game.enemies[0].y-.5});
+  await expect(page.locator('#stats')).toContainText('Sheep');
+  await expect(page.locator('#stats')).not.toContainText('Attack damage');
+  await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#ff5c54'))).toBe(true);
   await select(corrosion);
   await expect(page.locator('#stats')).toContainText('Corrosion');
   await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#b5ff62'))).toBe(true);
@@ -705,6 +727,7 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
   await expect(page.locator('#stats')).toContainText('Precision');
   await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#ffffff'))).toBe(true);
   await select(trade);
+  await expect(page.getByRole('button',{name:'Send gold to Architect'})).toBeEnabled();
   await page.getByRole('button',{name:'Send gold to Robin'}).click();
   await expect(page.getByRole('dialog',{name:'Send gold to Robin'})).toBeVisible();
   const amount=page.getByRole('spinbutton',{name:'Gold amount'});
@@ -840,7 +863,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await expect.poll(()=>buildSpeed.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
     expect(await footer.boundingBox()).toEqual(footerBefore);
     await selectSite(sites[4]);
-    await expect(page.locator('#stats')).toContainText('Cannon');
+    await expect(page.locator('#stats')).toContainText('Cannon tower');
     const selectionColors=await page.evaluate(async()=>{
       const hud=document.querySelector('#overlay').getContext('2d');
       const stroke=hud.stroke,strokeRect=hud.strokeRect,colors=[];
