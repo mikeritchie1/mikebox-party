@@ -1,10 +1,11 @@
-import {legacyWaveHealth,legacyKillGold,waveRules,waveShare} from '../public/keep/rules.js';
+import {gateBuilder,legacyWaveHealth,legacyKillGold,ownsBuilding,playerGold,waveRules,waveShare} from '../public/keep/rules.js';
 
 export function branch(g,stream,slot){
   if(!stream)return;
-  const bot=g.builders.find(b=>b.bot&&b.spawnSlot===slot);
+  const player=gateBuilder(g,slot);
   return (stream.results??={})[slot]??={
-    slot,style:bot?.name??'Team',damage:{},openingGold:bot?.gold??g.gold,spawned:0,kills:0,leaks:0,livesLost:0,remainingHP:0,earned:0
+    slot,style:player?.bot?player.name:'Team',damage:{},openingGold:playerGold(g,player?.id??0),
+    spawned:0,kills:0,leaks:0,livesLost:0,remainingHP:0,earned:0
   };
 }
 
@@ -15,8 +16,9 @@ export function recordWave(g,stream,{partial=false,completionGold=0}={}){
   const reward=stream.goldBudget==null?legacyKillGold(wave):waveShare(stream.goldBudget,stream.perGate,0);
   for(const row of rows){
     const bot=g.builders.find(b=>b.bot&&b.spawnSlot===row.slot&&b.name===row.style);
-    const towers=g.buildings.filter(b=>bot?b.botSlot===row.slot:b.botSlot==null);
-    row.gold=bot?.gold??g.gold;
+    const player=bot??gateBuilder(g,row.slot);
+    const towers=g.buildings.filter(b=>ownsBuilding(b,player?.id??0));
+    row.gold=playerGold(g,player?.id??0);
     row.nextCost=bot?.nextCost;
     row.invested=towers.reduce((total,b)=>total+(b.paid??0)+(b.upgrade?.paid??0),0);
     row.defense={};

@@ -1,4 +1,5 @@
-import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots,ownsBuilding} from './rules.js';
+import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots,ownsBuilding,
+  hasBuilding,playerGold,playerColor,cssPlayerColor} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
@@ -7,7 +8,7 @@ import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks} from './rul
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
-import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
+import {resourceAt,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
   trainedCount,trainingCost,trainingTicks,workPoint} from './rules.js';
 
 const $=id=>document.getElementById(id);
@@ -95,6 +96,41 @@ function order(op,data={},done,failed){
     done?.(result);
   });
 }
+let trade;
+const tradeDialog=$('trade-gold'),tradeAmount=$('trade-amount'),tradeSend=$('trade-send');
+function updateTrade(){
+  if(!trade)return;
+  const balance=playerGold(world.game,world.self);
+  tradeAmount.max=balance;
+  $('trade-balance').textContent='Available gold · '+balance;
+  tradeSend.disabled=trade.sending||!tradeAmount.validity.valid;
+}
+function openTrade(building,player){
+  trade={world:world.id,x:building.x,y:building.y,recipient:player.id,name:player.name};
+  $('trade-title').textContent='Send gold to '+player.name;
+  tradeAmount.value='';
+  updateTrade();
+  tradeDialog.showModal();
+  tradeAmount.focus();
+}
+tradeAmount.oninput=updateTrade;
+$('trade-cancel').onclick=()=>tradeDialog.close();
+tradeDialog.onclose=()=>{if(!tradeDialog.open)trade=null;};
+$('trade-form').onsubmit=e=>{
+  e.preventDefault();
+  if(!trade||trade.sending||!tradeAmount.reportValidity())return;
+  const gift=trade,amount=tradeAmount.valueAsNumber;
+  gift.sending=true;
+  updateTrade();
+  order('sendGold',{x:gift.x,y:gift.y,recipient:gift.recipient,amount},()=>{
+    if(trade===gift)tradeDialog.close();
+    notice('Sent '+amount+' gold to '+gift.name+'.');
+  },()=>{
+    if(trade!==gift)return;
+    gift.sending=false;
+    updateTrade();
+  });
+};
 function list(){
   if(!socket.connected)return;
   order('list',{},({worlds})=>{
@@ -310,8 +346,8 @@ function buildButton(){
   if(!spot)return;
   const game=world.game;
   button.disabled=researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
-    type==='works'&&townHallPlaced(game)||
-    game.gold<goldPrice(game,plans[type].cost)||(isTower(type)&&(
+    !isTower(type)&&hasBuilding(game,type,world.self)||
+    playerGold(game,world.self)<goldPrice(game,plans[type].cost)||(isTower(type)&&(
       usedTowerSlots(game)>=towerLimit(game)||game.enemies.some(e=>!e.flying&&withinFoundation(spot,e))));
 }
 function confirmBuild(){
@@ -447,14 +483,17 @@ function tools(){
   const bankPrice=resaleCost(g),waveGoldPrice=waveGoldUpgradeCost(g),waveGoldTier=waveGoldLevel(g);
   const tier=researchTier(g);
   const research=b?.type==='research',researchPrice=auraRangeCost(g),researchLevel=auraRangeLevel(g);
-  const affordable=price=>g.gold>=goldPrice(g,price);
+  const affordable=price=>playerGold(g,world.self)>=goldPrice(g,price);
+  const recipients=b?.type==='trade'?g.builders.filter(player=>!player.bot&&player.id!==world.self):null;
   const resale=resalePercent(g);
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,readOnly,
-    selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,townHallPlaced(g),buildSpeedLevel(g),
+    selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,buildSpeedLevel(g),
+    recipients?.map(player=>[player.id,player.name,player.spawnSlot]),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
-    inspecting?null:Object.values(plans).map(plan=>affordable(plan.cost)),pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
+    inspecting?null:Object.entries(plans).map(([type,plan])=>[affordable(plan.cost),!isTower(type)&&hasBuilding(g,type,world.self)]),
+    pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id,
       waveGoldTier,affordable(waveGoldPrice),sharedUpgrade(g,'waveGold')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
@@ -630,7 +669,18 @@ function tools(){
         }
         bar.append(received);
       }
-      if(b.type==='works'){
+      if(recipients){
+        if(!recipients.length)toolTitle('No other players in this world');
+        for(const player of recipients){
+          const recipient=button('',()=>openTrade(b,player));
+          recipient.className='trade-player';
+          recipient.style.setProperty('--player-color',cssPlayerColor(playerColor(player)));
+          recipient.setAttribute('aria-haspopup','dialog');
+          recipient.setAttribute('aria-label','Send gold to '+player.name);
+          recipient.disabled=readOnly;
+          recipient.append(portrait('builder'),player.name);
+        }
+      }else if(b.type==='works'){
         if(b.level<maxLevel(b.type)){
           const next=b.level+1;
           upgradeCard('level',towerPortrait(b,next),'Town Hall level '+next,upgradeCost(b),
@@ -710,8 +760,7 @@ function tools(){
             cannon:'Increases damage and range, and widens the blast to '+cannonBlastRadius(next).toFixed(2)+' tiles.',
             frost:'Increases damage and range, and widens the splash slow to '+frostSlowRadius(next).toFixed(2)+' tiles.',
             glaive:'Increases damage and range, and adds a ricochet.',
-            mine:'Adds one more gold per enemy defeated.',
-            forge:'Adds 15% tower damage and 5 percentage points of critical hit chance.',
+            forge:'Raises the tower damage bonus to '+next*10+'%.',
             poison:'Increases poison damage and extends the effect to '+poisonStats(next).duration/ticksPerSecond+' seconds.',
             roots:'Roots up to '+next+' ground enemies for '+rootDuration(next)/ticksPerSecond+' seconds per cast.',
             corrosion:'Reduces enemy armor by '+Math.round(corrosionReduction(next)*100)+'% within '+corrosionRadius({...b,level:next}).toFixed(1)+' tiles.'
@@ -747,7 +796,7 @@ function tools(){
     const requirement=tier<(researchRequirements[type]??0)?towerRequirement(type):'';
     const locked=Boolean(requirement);
     const shortOfGold=!affordable(plan.cost);
-    const unavailableDescription=requirement||(type==='works'&&townHallPlaced(g)?'A Town Hall is already placed.':
+    const unavailableDescription=requirement||(!isTower(type)&&hasBuilding(g,type,world.self)?'You already have a '+plan.name+'.':
       shortOfGold?'Not enough gold. '+plan.info:'');
     const info=unavailableDescription||plan.info;
     const item=button('',()=>{
@@ -784,7 +833,7 @@ function tools(){
   describe(hovered?.title||defaultTip);
   showProgress();
 }
-const buildingCue=type=>['bank','research','lumber','academy'].includes(type)?'select':'select-'+type;
+const buildingCue=type=>['bank','research','lumber','academy','trade'].includes(type)?'select':'select-'+type;
 function portrait(type){
   const img=document.createElement('img');
   img.className='portrait';
@@ -806,7 +855,7 @@ function details(){
   const material=resource&&resourceAt(game,resource.x,resource.y);
   if(resource&&!material)selection={};
   const kind=material??tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
-  const name=material?(material==='wood'?'Tree':'Gold mine'):selection.castle?'Castle':
+  const name=material?(material==='wood'?'Tree':'Gold deposit'):selection.castle?'Castle':
     tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   panel.hidden=!kind;
   if(panel.hidden)return;
@@ -854,6 +903,8 @@ function details(){
   }else if(tower?.type==='corrosion'){
     rows=[['Level',tower.level],['Aura radius',corrosionRadius(tower).toFixed(1)+' tiles'],
       ['Armor reduction',Math.round(corrosionReduction(tower.level)*100)+'%']];
+  }else if(tower?.type==='forge'){
+    rows=[['Level',tower.level+' / 3'],['Tower damage','+'+tower.level*10+'%']];
   }else if(tower?.type==='works'){
     rows=[['Town Hall level',tower.level+' / 3'],['Tower capacity',towerLimit(game)],['Builder speed level',builderSpeedLevel(game)],
       ['Builder speed',(builderSpeed(game)*ticksPerSecond).toFixed(1)+'/s'],
@@ -930,7 +981,7 @@ function battleUpdate(event){
   const messages={
     lifeLost:'A life has been lost',
     waveStart:'Wave '+event.wave+' started',
-    waveComplete:'Wave '+event.wave+' complete · +'+event.gold+' gold',
+    waveComplete:'Wave '+event.wave+' complete · +'+(event.shares?(event.shares[world.self]??0):event.gold)+' gold',
     checkpoint:'Checkpoint reached · Wave '+event.wave,
     upgradeComplete:'Upgrade completed · '+event.name,
     buildComplete:event.name+' built'
@@ -948,8 +999,15 @@ socket.on('world',message=>{
   previous=world?.id===message.id?world.game:null;
   if(!previous)clearBattleEffects();
   world=message;
+  if(tradeDialog.open&&trade?.world!==world.id)tradeDialog.close();
+  else if(tradeDialog.open)updateTrade();
   $('invite').hidden=message.managed===true;
-  for(const event of message.events??[])battleUpdate(event);
+  const gifts=[];
+  for(const event of message.events??[]){
+    if(event.type==='goldReceived')gifts.push(event.name+' sent you '+event.amount+' gold.');
+    else battleUpdate(event);
+  }
+  if(gifts.length)notice(gifts.join(' '));
   inWorld(true);
   for(const sound of message.sounds||[]){
     if(sound.name.endsWith('-hit'))playImpact(sound);
@@ -965,8 +1023,8 @@ socket.on('world',message=>{
   const lane=builder?.lane??world.self%approachNames.length;
   const branch=builder?.spawnSlot==null?'':' '+(builder.spawnSlot<approachNames.length?'A':'B');
   $('team').textContent=online.length+'/'+maxBuilders+' · '+approachNames[lane]+branch;
-  $('coins').textContent=g.infiniteGold?'● ∞':'● '+g.gold;
-  $('wood').textContent=(g.wood??0)+' wood';
+  $('coins').textContent=g.infiniteGold?'● ∞':'● '+playerGold(g,world.self);
+  $('wood').textContent='● '+(g.wood??0);
   $('lives').textContent='♥ '+g.lives+'/'+maxCastleLives(g);
   $('god-mode').setAttribute('aria-pressed',g.godMode===true);
   $('infinite-gold').setAttribute('aria-pressed',g.infiniteGold===true);

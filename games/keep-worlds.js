@@ -11,7 +11,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
   const nameKey=name=>name.normalize('NFKC').trim().toLowerCase();
   function index(world){
     const {id,name,members,game}=world;
-    const sites=game.buildings.map(({x,y,type})=>({x,y,type}));
+    const sites=game.buildings.filter(b=>b.type!=='mine').map(({x,y,type})=>({x,y,type}));
     catalog.set(id,{id,name,members,owner:world.owner??members[0],wave:game.wave,sites});
   }
   if(existsSync(directory)){
@@ -53,7 +53,7 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
       },3000).unref();
     }
   }
-  const privateEvents=new Set(['buildComplete','upgradeComplete','trained']);
+  const privateEvents=new Set(['buildComplete','upgradeComplete','trained','goldReceived']);
   function publish(session,sounds=[],events=[]){
     const online=[...new Set(session.clients.values()),...session.world.game.builders.filter(b=>b.bot).map(b=>b.id)];
     for(const [client,self] of session.clients){
@@ -64,7 +64,8 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
   }
   function updateStandaloneGates(session){
     if(!session.world.managed&&session.clients.size){
-      configureWaveGates(session.world.game,[...new Set(session.clients.values())].sort((a,b)=>a-b));
+      const slots=[...new Set(session.clients.values())].sort((a,b)=>a-b);
+      configureWaveGates(session.world.game,slots,Object.fromEntries(slots.map(id=>[id,id])));
     }
   }
   function leave(socket,disconnected=false){
@@ -115,7 +116,8 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
         delete builder.pendingSpawn;
       }
       seatBots(world.game,players);
-      configureWaveGates(world.game,players.map(player=>player.slot));
+      configureWaveGates(world.game,players.map(player=>player.slot),Object.fromEntries(
+        players.map(player=>[player.slot,player.bot?8+player.slot:world.members.indexOf(player.member)])));
       world.managed=true;
       world.lobbyCode=roomCode;
       if(world.game.phase==='lobby')command(world.game,world.members.indexOf(hostMember),{op:'start'});
@@ -188,8 +190,10 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
           session.clients.set(socket,id);
           updateStandaloneGates(session);
           reconnects.delete(world.id+member);
+          const goldMessages=Object.values(world.goldInbox?.[id]??{});
+          if(goldMessages.length)delete world.goldInbox[id];
           save(session);
-          publish(session);
+          publish(session,[],goldMessages);
           onActivity();
           if(!session.timer)session.timer=setInterval(()=>{
             const game=world.game;
@@ -231,6 +235,15 @@ export function attachWorlds(io,directory=process.env.WILDKEEP_DIR||'wildkeep-sa
         }
         const events=[];
         command(session.world.game,session.clients.get(socket),data,events);
+        if(data.op==='sendGold'){
+          const [gift]=events;
+          if(![...session.clients.values()].includes(gift.recipient)){
+            const inbox=((session.world.goldInbox??={})[gift.recipient]??={});
+            gift.amount+=inbox[gift.sender]?.amount??0;
+            inbox[gift.sender]=gift;
+            events.pop();
+          }
+        }
         save(session);
         if(['wave','jumpWave'].includes(data.op))events.push({type:'waveStart',wave:session.world.game.wave});
         publish(session,[],events);

@@ -3,10 +3,10 @@ import {branch,recordWave} from './keep-report.js';
 import {range,legacyWaveHealth,legacyKillGold,waveGoldBudget,waveHealthBudget,waveShare,ownsBuilding,
   researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
-import {activeSpawnSlots,workPoint} from '../public/keep/rules.js';
+import {activeSpawnSlots,gateBuilder,workPoint} from '../public/keep/rules.js';
 import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks,upgradeProgress} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
-import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
+import {resourceAt,cargoCapacity,treeYield,hasBuilding,buildingOwner,playerGold,goldWallet,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
 import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,corrosionRadius,corrosionReduction,flameHalfAngle,
   poisonInterval,poisonStats,rootDuration,towerReload} from '../public/keep/rules.js';
@@ -16,7 +16,7 @@ const mapVersion=6;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
 
 export function newGame(){
-  return {mapVersion,waveCap:true,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,
+  return {mapVersion,personalGold:true,waveCap:true,waves:[],speed:1,phase:'lobby',lives:castleLives,maxLives:castleLives,gold:startingGold,
     godMode:false,infiniteGold:false,towerLimit:startingTowerLimit,builderSpeedLevel:1,
     wave:0,checkpoint:0,tick:0,nextId:1,wood:0,builders:[],workers:[],buildings:[],enemies:[],shots:[]};
 }
@@ -60,6 +60,36 @@ function capSavedWaves(game){
   game.waveCap=true;
 }
 
+function migrateEconomy(game){
+  if(game.personalGold)return;
+  const humans=game.builders.filter(builder=>!builder.bot).sort((a,b)=>a.id-b.id);
+  const sharedGold=game.gold??startingGold;
+  humans.forEach(({id},index)=>{goldWallet(game,id).gold=waveShare(sharedGold,humans.length,index);});
+  const kept=new Map();
+  const obsolete=[];
+  for(const building of game.buildings){
+    if(building.type==='mine'){
+      obsolete.push(building);
+      continue;
+    }
+    if(isTower(building.type))continue;
+    const key=buildingOwner(building)+':'+building.type;
+    const previous=kept.get(key);
+    if(!previous){
+      kept.set(key,building);
+    }else if(building.ready&&(!previous.ready||building.level>previous.level)){
+      kept.set(key,building);
+      obsolete.push(previous);
+    }else obsolete.push(building);
+  }
+  for(const building of obsolete){
+    refundBuilding(game,building,building.paid??plans[building.type]?.cost??100);
+    removeBuilding(game,building);
+  }
+  delete game.townHallPlaced;
+  game.personalGold=true;
+}
+
 export function expandMap(game){
   for(const worker of game.workers??[]){
     if(worker.role==='builder')Object.assign(worker,{role:'worker',name:'Worker'});
@@ -93,6 +123,7 @@ export function expandMap(game){
     if(building.level>3)building.level=3;
   }
   if(game.mapVersion>=mapVersion){
+    migrateEconomy(game);
     for(const builder of game.builders){
       if(builder.job==null||!builder.to)continue;
       const site=game.buildings.find(b=>!b.ready&&key(b.x,b.y)===builder.job);
@@ -131,7 +162,7 @@ export function expandMap(game){
     }
     const moved=!fits(b.x,b.y);
     if(moved)Object.assign(b,nearest(b,fits));
-    if(b.level>maxLevel(b.type)){
+    if(b.type!=='mine'&&b.level>maxLevel(b.type)){
       while(b.level>maxLevel(b.type)){
         b.level--;
         game.gold+=b.level===3&&isTower(b.type)?10*Math.round(plans[b.type].cost*2.6/10):upgradeCost(b);
@@ -182,6 +213,7 @@ export function expandMap(game){
     delete game.wait;
   }
   game.mapVersion=mapVersion;
+  migrateEconomy(game);
   capSavedWaves(game);
   normalizeWaveCountdown(game);
 }
@@ -190,24 +222,29 @@ function requireMove(condition,message){
   if(!condition)throw new Error(message);
 }
 
-function purchase(game,price,payer=game){
+function addGold(game,id,amount){
+  const wallet=goldWallet(game,id)??game;
+  wallet.gold=(wallet.gold??startingGold)+amount;
+}
+
+function purchase(game,price,id){
   const paid=goldPrice(game,price);
-  requireMove(payer.gold>=paid,'Not enough gold.');
-  payer.gold-=paid;
+  requireMove(playerGold(game,id)>=paid,'Not enough gold.');
+  addGold(game,id,-paid);
   return paid;
 }
 
 function startUpgrade(game,target,kind,price,builder,aura){
   requireMove(!target.upgrade,'An upgrade is already in progress here.');
-  const paid=purchase(game,price,builder.bot?builder:game);
+  const paid=purchase(game,price,builder.id);
   const baseDuration=kind==='level'?levelUpgradeTicks(target):upgradeTicks;
   const duration=Math.ceil(baseDuration/buildSpeed(game));
   target.upgrade={id:game.nextId++,kind,paid,baseDuration,duration,endsAt:game.tick+duration,aura,owner:builder.id};
   if(builder.bot)target.upgrade.botSlot=builder.spawnSlot;
 }
 
-function refund(game,slot,amount){
-  if(slot==null)game.gold+=amount;
+function refund(game,slot,amount,owner=0){
+  if(slot==null)addGold(game,owner,amount);
   else{
     const bot=game.builders.find(b=>b.bot&&b.spawnSlot===slot);
     if(bot){bot.gold+=amount;bot.waiting=false;}
@@ -216,7 +253,7 @@ function refund(game,slot,amount){
 }
 
 function cancelUpgrade(game,target){
-  refund(game,target.upgrade.botSlot,target.upgrade.paid);
+  refund(game,target.upgrade.botSlot,target.upgrade.paid,target.upgrade.owner??(target===game?0:buildingOwner(target)));
   delete target.upgrade;
 }
 
@@ -304,7 +341,7 @@ function place(g,builder,{type,x,y}){
   requireMove(buildable({type,x,y}),tower?
     'Towers need a 2 by 2 area entirely on the dirt path. Stone lanes and spawn altars must stay clear.':
     'Buildings need a 2 by 2 area entirely on raised grass.');
-  requireMove(type!=='works'||!townHallPlaced(g),'Only one Town Hall can be built in this world.');
+  requireMove(tower||!hasBuilding(g,type,builder.id),'You already have a '+plans[type].name+'.');
   requireMove(buildable({type,x,y},g),'Clear the trees and leave gold deposits open.');
   requireMove(!g.buildings.some(b=>overlaps(b,{x,y})),'That space is taken.');
   requireMove(!tower||builder.bot||usedTowerSlots(g)<towerLimit(g),'Tower limit reached. Upgrade capacity at the Town Hall.');
@@ -314,9 +351,8 @@ function place(g,builder,{type,x,y}){
       requireMove(enemy.flying||(!withinFoundation(site,enemy)),'Leave a route for passing enemies.');
     }
   }
-  site.paid=purchase(g,plans[type].cost,builder.bot?builder:g);
+  site.paid=purchase(g,plans[type].cost,builder.id);
   if(builder.bot)Object.assign(site,{botSlot:builder.spawnSlot,botPaid:site.paid});
-  if(type==='works')g.townHallPlaced=true;
   delete builder.gather;
   if(tower)routeCache.delete(g);
   g.buildings.push(site);
@@ -356,9 +392,15 @@ function nextConstruction(game,builder){
   if(closest)beginConstruction(builder,closest);
 }
 
+function refundBuilding(game,building,gold){
+  const share=building.botSlot==null?0:building.paid?Math.floor(gold*(building.botPaid??building.paid)/building.paid):gold;
+  if(share)refund(game,building.botSlot,share);
+  const owner=building.botSlot==null?buildingOwner(building):0;
+  if(gold>share)addGold(game,owner,gold-share);
+}
+
 function removeBuilding(g,building){
-  if(building.type==='works')g.townHallPlaced=true;
-  for(const trainee of building.training??[])g.gold+=trainee.paid;
+  for(const trainee of building.training??[])addGold(g,trainee.owner??0,trainee.paid);
   if(building.upgrade)cancelUpgrade(g,building);
   const id=key(building.x,building.y);
   g.buildings.splice(g.buildings.indexOf(building),1);
@@ -371,7 +413,7 @@ function removeBuilding(g,building){
 }
 
 function acceptsResource(building,kind){
-  return building.ready&&(building.type==='works'||building.type===(kind==='wood'?'lumber':'mine'));
+  return building.ready&&(building.type==='works'||kind==='wood'&&building.type==='lumber');
 }
 
 function academySpawn(game,academy){
@@ -409,7 +451,8 @@ function gatherResources(game,unit,events){
     unit.to=approach;
     if(!advance(unit,builderSpeed(game)))return;
     delete unit.to;
-    game[cargo.kind]=(game[cargo.kind]??0)+cargo.amount;
+    if(cargo.kind==='gold')addGold(game,unit.owner??unit.id,cargo.amount);
+    else game.wood=(game.wood??0)+cargo.amount;
     events?.push({type:'delivery',...center(destination),kind:cargo.kind,amount:cargo.amount});
     delete unit.cargo;
     if(!sourceOpen)delete unit.gather;
@@ -523,7 +566,7 @@ export function command(g,id,action,events){
       requireMove(ownsBuilding(academy,id),'You can only manage your own buildings.');
       requireMove(action.role==='worker','The Academy only trains workers.');
       requireMove(trainedCount(g)<unitCapacity(g),'Unit capacity reached. Upgrade it at the Town Hall.');
-      const paid=purchase(g,trainingCost[action.role]);
+      const paid=purchase(g,trainingCost[action.role],id);
       const queue=academy.training??=[];
       queue.push({owner:id,role:action.role,paid,endsAt:(queue.at(-1)?.endsAt??g.tick)+trainingTicks});
       break;
@@ -545,6 +588,19 @@ export function command(g,id,action,events){
       requireMove(unit===builder,'Use your starting builder to construct buildings.');
       place(g,builder,action);
       break;
+    case 'sendGold': {
+      const center=g.buildings.find(b=>b.x===x&&b.y===y);
+      requireMove(center?.type==='trade'&&center.ready&&ownsBuilding(center,id)&&!builder.bot,'Use your completed Trade Center.');
+      const recipient=g.builders.find(player=>!player.bot&&player.id===action.recipient&&player.id!==id);
+      requireMove(recipient,'Choose another player.');
+      const amount=action.amount;
+      requireMove(Number.isSafeInteger(amount)&&amount>0&&amount<=playerGold(g,id),'Enter a whole gold amount within your balance.');
+      requireMove(Number.isSafeInteger(playerGold(g,recipient.id)+amount),'That player cannot hold more gold.');
+      addGold(g,id,-amount);
+      addGold(g,recipient.id,amount);
+      events?.push({type:'goldReceived',recipient:recipient.id,sender:id,name:builder.name,amount});
+      break;
+    }
     case 'upgradeCastle': {
       startUpgrade(g,g,'life',castleLifeCost(g),builder);
       break;
@@ -585,9 +641,7 @@ export function command(g,id,action,events){
         requireMove(b.type!=='works','The Town Hall cannot be sold.');
         requireMove(!b.upgrade,'Cancel the current upgrade before selling.');
         const gold=sellRefund(g,b);
-        const share=b.paid?Math.floor(gold*(b.botPaid??0)/b.paid):0;
-        if(share)refund(g,b.botSlot,share);
-        g.gold+=gold-share;
+        refundBuilding(g,b,gold);
         events?.push({type:'sale',...center(b),gold});
         removeBuilding(g,b);
       }else{
@@ -604,8 +658,9 @@ export function command(g,id,action,events){
   }
 }
 
-export function configureWaveGates(game,slots){
+export function configureWaveGates(game,slots,owners){
   game.spawnSlots=slots;
+  if(owners)game.gateOwners=owners;
   for(const stream of game.waves){
     if(stream.perGate==null&&stream.results&&waveRules(stream.wave).boss){
       stream.perGate=1;
@@ -670,9 +725,10 @@ function spawn(g,stream){
     // Use each gate's spawn index so out-of-order kills still pay the exact total.
     const hp=stream.healthBudget==null?legacyWaveHealth(wave):waveShare(stream.healthBudget,stream.perGate,row.spawned);
     const bounty=stream.goldBudget==null?legacyKillGold(wave):waveShare(stream.goldBudget,stream.perGate,row.spawned);
+    const beneficiary=gateBuilder(g,slot)?.id;
     row.spawned++;
     spawned++;
-    g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,bounty,slow:0,
+    g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,bounty,beneficiary,slow:0,
       boss,flying,immune,attackDamage:final?maxCastleLives(g):1,
       speed:enemyStats({kind}).speed*pace*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
       armor:final?60:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
@@ -873,16 +929,15 @@ function fight(g,sounds,events,auras,auraRadius){
     return false;
   });
   g.shots.push(...ricochets);
-  const bonus=g.buildings.reduce((bonus,b)=>bonus+(b.ready&&b.type==='mine'?b.level:0),0);
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
     const stream=g.waves.find(s=>s.id===enemy.waveId);
-    const gold=(enemy.bounty??legacyKillGold(stream?.wave||1))+bonus;
+    const gold=enemy.bounty??legacyKillGold(stream?.wave||1);
     const row=branch(g,stream,enemy.slot);
     if(row){row.kills++;row.earned+=gold;}
-    const bot=g.builders.find(b=>b.bot&&b.spawnSlot===enemy.slot);
-    if(bot)bot.gold+=gold;
-    else g.gold+=gold;
+    const beneficiary=enemy.beneficiary??gateBuilder(g,enemy.slot)?.id??0;
+    if(beneficiary>=8&&!goldWallet(g,beneficiary))refund(g,beneficiary-8,gold);
+    else addGold(g,beneficiary,gold);
     events?.push({type:'death',x:enemy.x,y:enemy.y,flying:enemy.flying,boss:enemy.boss,gold});
     return false;
   });
@@ -1001,9 +1056,12 @@ export function step(g,sounds,events){
   g.waves=g.waves.filter(stream=>{
     if(stream.remaining||alive.has(stream.id))return true;
     const gold=waveCompletionGold(g);
-    g.gold+=gold;
+    const humans=activeSpawnSlots(g).map(slot=>gateBuilder(g,slot)).filter(player=>player&&!player.bot);
+    const shares=humans.length>1?Object.fromEntries(humans.map(({id},index)=>[id,waveShare(gold,humans.length,index)])):null;
+    if(shares)for(const {id} of humans)addGold(g,id,shares[id]);
+    else addGold(g,humans[0]?.id??0,gold);
     recordWave(g,stream,{completionGold:gold});
-    events?.push({type:'waveComplete',wave:stream.wave,gold});
+    events?.push({type:'waveComplete',wave:stream.wave,gold,...(shares&&{shares})});
     return false;
   });
   if(!waveFieldClear(g)||g.shots.some(shot=>shot.type==='cannon'))return;

@@ -72,7 +72,7 @@
   </footer>
   <aside id="stats" aria-label="Selected unit stats" hidden></aside>
 </section>
-<output hidden></output>
+<output role="status" hidden></output>
 </div>
 <dialog id="report" class="panel">
   <form method="dialog"><button>Close</button></form>
@@ -106,6 +106,17 @@
   <p>Anyone with this link can join your team. Use the same server address your friends use.</p>
   <input readonly id="link" aria-label="Invite link">
   <button id="copy" class="gold">Copy link</button><button id="close">Done</button>
+</dialog>
+<dialog id="trade-gold" class="panel" aria-labelledby="trade-title">
+  <h2 id="trade-title">Send gold</h2>
+  <p id="trade-balance"></p>
+  <form id="trade-form">
+    <label for="trade-amount">Gold amount<input id="trade-amount" type="number" inputmode="numeric" min="1" step="1" required></label>
+    <div id="trade-actions">
+      <button type="button" id="trade-cancel">Cancel</button>
+      <button type="submit" id="trade-send" class="gold">Send gold</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="incoming" class="panel">
   <h2>World invitation</h2>

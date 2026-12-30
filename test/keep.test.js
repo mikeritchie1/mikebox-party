@@ -1,5 +1,5 @@
 import {styles,seatBots,mazeSites} from '../games/keep-bots.js';
-import {approachFoundation,waveGoldBudget,waveHealthBudget,waveShare} from '../public/keep/rules.js';
+import {approachFoundation,playerGold,waveGoldBudget,waveHealthBudget,waveShare} from '../public/keep/rules.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
@@ -66,7 +66,7 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
   assert.throws(()=>command(game,1,{op:'move',unit:worker.id,x:cx,y:cy}),/Choose a builder or worker/);
   command(game,0,{op:'move',unit:worker.id,x:cx,y:cy});
   assert.deepEqual(worker.to,{x:cx,y:cy});
-  assert.throws(()=>command(game,0,{op:'build',type:'works',x:cx+20,y:cy+11}),/Only one Town Hall/);
+  assert.throws(()=>command(game,0,{op:'build',type:'works',x:cx+20,y:cy+11}),/already have a Town Hall/);
   const blink={op:'blink',x:cx-12,y:cy-12};
   assert.throws(()=>command(game,0,blink),/Research Blink/);
   command(game,0,{op:'research',tech:'blink',x:hall.x,y:hall.y});
@@ -126,8 +126,8 @@ test('workers carry one resource, deliver to the nearest matching building and c
   assert.equal(resourceAt(game,gold.x,gold.y),'gold');
   const hall={type:'works',x:cx-15,y:cy-15,ready:true,level:1};
   const mill={type:'lumber',x:tree.x+2,y:tree.y+2,ready:true,level:1};
-  const mine={type:'mine',x:gold.x-2,y:gold.y,ready:true,level:1};
-  game.buildings.push(hall,mill,mine);
+  const dropOff={type:'works',owner:1,x:gold.x-2,y:gold.y,ready:true,level:1};
+  game.buildings.push(hall,mill,dropOff);
   const worker={id:91,owner:0,role:'worker',x:tree.x+.2,y:tree.y-2};
   game.workers.push(worker);
   game.trees={[key(tree.x,tree.y)]:7};
@@ -163,8 +163,8 @@ test('workers carry one resource, deliver to the nearest matching building and c
     if(events.at(-1)?.kind==='gold'&&events.at(-1)?.type==='delivery')break;
   }
   assert.ok(game.gold>=previousGold+5);
-  assert.ok(events.some(e=>e.type==='delivery'&&e.kind==='gold'&&e.x===mine.x+.5&&e.y===mine.y+.5));
-  assert.equal(worker.x,mine.x+1.85);
+  assert.ok(events.some(e=>e.type==='delivery'&&e.kind==='gold'&&e.x===dropOff.x+.5&&e.y===dropOff.y+.5));
+  assert.equal(worker.x,dropOff.x+1.85);
   assert.equal(worker.y,gold.y+.25);
 });
 
@@ -307,14 +307,14 @@ test('towers require dirt paths and support buildings require raised grass',()=>
     assert.throws(()=>command(g,0,{op:'build',type,...grass}),/dirt path/);
     assert.throws(()=>command(g,0,{op:'build',type,...ledge}),/dirt path/);
   }
-  for(const type of ['mine','forge']){
+  for(const type of ['lumber','forge']){
     assert.equal(buildable({type,...ledge}),false);
     assert.throws(()=>command(g,0,{op:'build',type,...path}),/raised grass/);
   }
   assert.equal(g.gold,startingGold);
   assert.equal(g.buildings.length,0);
   command(g,0,{op:'build',type:'bolt',...path});
-  command(g,0,{op:'build',type:'mine',...grass});
+  command(g,0,{op:'build',type:'lumber',...grass});
   assert.equal(g.buildings.length,2);
 });
 
@@ -883,7 +883,12 @@ test('Siegefall builders complete upgrades, towers fire and projectiles kill ene
   step(g);
   assert.equal(g.buildings[0].level,2);
   assert.equal(towerStats(g.buildings[0],g.buildings).critChance,0);
-  assert.equal(towerStats(g.buildings[0],[{type:'forge',ready:true,level:2}]).critChance,5);
+  const base=towerStats(g.buildings[0],g.buildings);
+  for(const level of [1,2,3]){
+    const stats=towerStats(g.buildings[0],[{type:'forge',ready:true,level},{type:'forge',ready:true,level:1,owner:1}]);
+    assert.equal(stats.damage,Math.round(plans.bolt.power*2.2*(1+.1*level)));
+    assert.equal(stats.critChance,base.critChance);
+  }
   command(g,0,{op:'wave'});
   step(g);
   assert.ok(g.shots.length);
@@ -1150,7 +1155,11 @@ test('Bank research increases the shared resale refund through level five',()=>{
   const bank={type:'bank',x:cx+13,y:cy+11};
   const second={...bank,x:bank.x+2};
   const centerSite={type:'research',x:bank.x+4,y:bank.y};
-  for(const site of [bank,second,centerSite])command(game,0,{op:'build',...site});
+  game.builders.push({id:1,x:cx+8,y:cy,name:'Ally'});
+  command(game,0,{op:'build',...bank});
+  assert.throws(()=>command(game,0,{op:'build',...second}),/already have a Bank/);
+  command(game,1,{op:'build',...second});
+  command(game,0,{op:'build',...centerSite});
   ticks(game,180);
   assert.ok(game.buildings.every(b=>b.ready));
   assert.equal(game.buildings.find(b=>b.type==='research').level,1);
@@ -1159,7 +1168,7 @@ test('Bank research increases the shared resale refund through level five',()=>{
     const priorGold=game.gold,price=resaleCost(game);
     command(game,0,{op:'upgradeResale',...bank});
     assert.equal(game.gold,priorGold-price);
-    assert.throws(()=>command(game,0,{op:'upgradeResale',...second}),/already in progress/);
+    assert.throws(()=>command(game,1,{op:'upgradeResale',...second}),/already in progress/);
     assert.equal(resalePercent(game),40+10*level);
     ticks(game,upgradeTicks);
     assert.equal(resalePercent(game),50+10*level);
@@ -1171,16 +1180,21 @@ test('Bank research increases the shared resale refund through level five',()=>{
   assert.equal(resalePercent(game),100);
 });
 
-test('completed gold mines increase kill bounties',()=>{
+test('legacy mines and extra support buildings are removed and refunded once',()=>{
   const game=prepare();
-  game.phase='battle';
-  game.wave=1;
-  game.buildings=[{type:'mine',level:2,ready:true},{type:'mine',level:1,ready:false}];
-  game.enemies=[{id:100,x:cx+6,y:cy,kind:'sheep',hp:0}];
-  const events=[];
-  step(game,undefined,events);
-  assert.equal(events.find(event=>event.type==='death').gold,7);
-  assert.equal(game.gold,startingGold+7);
+  delete game.personalGold;
+  game.builders.push({id:1,name:'Ally',x:cx,y:cy});
+  const mine={type:'mine',x:cx+15,y:cy+11,level:2,ready:true,paid:225,owner:1};
+  const bank={type:'bank',x:mine.x+2,y:mine.y,level:1,ready:true,paid:180};
+  const duplicate={...bank,x:bank.x+2,ready:false};
+  game.buildings=[mine,bank,duplicate];
+  expandMap(game);
+  assert.deepEqual(game.buildings,[bank]);
+  assert.equal(game.gold,startingGold/2+180);
+  assert.equal(playerGold(game,1),startingGold/2+225);
+  expandMap(game);
+  assert.equal(playerGold(game,1),startingGold/2+225);
+  assert.throws(()=>command(game,0,{op:'build',type:'mine',x:mine.x,y:mine.y}),/Choose a building/);
 });
 
 test('the Bank raises the shared wave payout from 100 to 500 in four upgrades',()=>{
@@ -1189,10 +1203,11 @@ test('the Bank raises the shared wave payout from 100 to 500 in four upgrades',(
   configureWaveGates(game,[0]);
   const bank={type:'bank',x:cx+13,y:cy+11};
   const second={...bank,x:bank.x+2};
-  const upgrade=site=>command(game,0,{op:'upgradeWaveGold',...site});
+  game.builders.push({id:1,x:cx+8,y:cy,name:'Ally'});
+  const upgrade=(site,id=0)=>command(game,id,{op:'upgradeWaveGold',...site});
   command(game,0,{op:'build',...bank});
   assert.throws(()=>upgrade(bank),/completed Bank/);
-  command(game,0,{op:'build',...second});
+  command(game,1,{op:'build',...second});
   ticks(game,180);
 
   for(const gold of [100,200,300,400,500]){
@@ -1211,7 +1226,7 @@ test('the Bank raises the shared wave payout from 100 to 500 in four upgrades',(
     const balance=game.gold;
     upgrade(bank);
     assert.equal(game.gold,balance-price);
-    assert.throws(()=>upgrade(second),/already in progress/);
+    assert.throws(()=>upgrade(second,1),/already in progress/);
     assert.equal(waveCompletionGold(game),gold);
     ticks(game,upgradeTicks);
     assert.equal(waveCompletionGold(game),gold+100);
@@ -1333,7 +1348,7 @@ test('v5 worlds retain their progress and receive credit for legacy fourth tower
 test('redrawn bridges preserve construction jobs, shots and routes in v2 saves',()=>{
   const game=prepare();
   game.mapVersion=2;
-  game.buildings=[{type:'mine',x:42,y:49,ready:false}];
+  game.buildings=[{type:'lumber',x:42,y:49,ready:false}];
   game.builders=[{id:0,x:55,y:51,job:49*111+42,to:{x:42,y:49}}];
   game.enemies=[{x:1,y:44}];
   game.shots=[{x:45,y:49,origin:{x:42,y:49}}];
@@ -1421,7 +1436,7 @@ test('flyers follow the low lane through bends and pass over a sealed line of to
   const [x,y]=gates[0];
   game.phase='battle';
   game.wave=7;
-  game.buildings=Array.from({length:5},(_,i)=>({x:cx-19,y:cy-5+i*2,type:'mine',ready:true,level:1}));
+  game.buildings=Array.from({length:5},(_,i)=>({x:cx-19,y:cy-5+i*2,type:'aura',ready:true,level:1}));
   assert.equal(routes(game.buildings).waypoint({x,y}),undefined);
   const enemy={id:99,x,y,kind:'hawk',flying:true,hp:100,slow:0};
   game.enemies=[enemy];
@@ -1771,6 +1786,92 @@ test('canceling and selling bot purchases refunds the branch budget',()=>{
   command(g,bot.id,{op:'sell',...pos});
   assert.equal(bot.gold,before+plans.bolt.cost/2);
   assert.equal(g.gold,startingGold);
+});
+
+test('the Trade Center transfers real gold and delivers private notices to online and returning players',async t=>{
+  const directory=mkdtempSync(join(tmpdir(),'siege-trade-'));
+  const id='fedcba0987654321',members=['a'.repeat(64),'b'.repeat(64)];
+  const game=prepare();
+  game.builders[0].name='Sender';
+  game.builders.push({id:1,x:cx-6,y:cy,name:'Recipient',gold:300});
+  const site={x:cx+13,y:cy+11};
+  game.buildings.push({...site,type:'trade',owner:0,level:1,ready:true});
+  writeFileSync(join(directory,id+'.json'),JSON.stringify({id,name:'Trade',members,game}));
+  const server=createPartyServer({worldDirectory:directory});
+  server.http.listen(0,'127.0.0.1');
+  await once(server.http,'listening');
+  const clients=members.map(member=>io('http://127.0.0.1:'+server.http.address().port+'/wildkeep',
+    {auth:{member},ackTimeout:2000,reconnection:false}));
+  t.after(async()=>{
+    clients.forEach(client=>client.disconnect());
+    await server.close();
+    rmSync(directory,{recursive:true,force:true});
+  });
+  await Promise.all(clients.map(client=>once(client,'connect')));
+  const [sender,recipient]=clients;
+  const order=(client,op,data={})=>client.emitWithAck('order',{op,world:id,...data});
+  const joinWorld=(client,player)=>order(client,'join',{id,player});
+  const receiveGift=()=>new Promise(resolve=>{
+    const onWorld=frame=>{
+      if(!frame.events.some(event=>event.type==='goldReceived'))return;
+      recipient.off('world',onWorld);
+      resolve(frame);
+    };
+    recipient.on('world',onWorld);
+  });
+  const latest=clients.map(client=>{
+    const frames=[];
+    client.on('world',frame=>frames.push(frame));
+    return frames;
+  });
+  await joinWorld(sender,'Sender');
+  await joinWorld(recipient,'Recipient');
+  const gift={...site,recipient:1,amount:200};
+  assert.match((await order(sender,'sendGold',{...gift,amount:501})).error,/within your balance/);
+  assert.match((await order(sender,'sendGold',{...gift,amount:1.5})).error,/whole gold amount/);
+  assert.match((await order(sender,'sendGold',{...gift,recipient:0})).error,/another player/);
+  assert.match((await order(recipient,'sendGold',{...gift,recipient:0})).error,/your completed Trade Center/);
+  const onlineGift=receiveGift();
+  assert.deepEqual(await order(sender,'sendGold',gift),{});
+  const online=await onlineGift;
+  assert.equal(playerGold(online.game,0),300);
+  assert.equal(playerGold(online.game,1),500);
+  assert.deepEqual(online.events,[{type:'goldReceived',recipient:1,sender:0,name:'Sender',amount:200}]);
+  assert.deepEqual(latest[0].at(-1).events,[]);
+  await order(recipient,'leave');
+  await order(sender,'sendGold',{...gift,amount:70});
+  await order(sender,'sendGold',{...gift,amount:30});
+  const saved=JSON.parse(readFileSync(join(directory,id+'.json'),'utf8'));
+  assert.equal(saved.goldInbox[1][0].amount,100);
+  assert.equal(playerGold(saved.game,1),600);
+  const offlineGift=receiveGift();
+  await joinWorld(recipient,'Recipient');
+  const returning=await offlineGift;
+  assert.equal(playerGold(returning.game,0),200);
+  assert.equal(playerGold(returning.game,1),600);
+  assert.deepEqual(returning.events,[{type:'goldReceived',recipient:1,sender:0,name:'Sender',amount:100}]);
+});
+
+test('gate bounties reach their assigned builders and the wave reward is split',()=>{
+  const game=prepare();
+  game.builders.push({id:1,x:cx,y:cy,name:'Ally',spawnSlot:3});
+  configureWaveGates(game,[0,3],{0:0,3:1});
+  command(game,0,{op:'jumpWave',wave:10});
+  step(game);
+  assert.equal(game.enemies.length,2);
+  // A builder keeps their bounties after disconnecting during the wave.
+  configureWaveGates(game,[0],{0:0});
+  for(const enemy of game.enemies)enemy.hp=0;
+  const events=[];
+  step(game,undefined,events);
+  assert.equal(playerGold(game,0),startingGold+waveGoldBudget(10)+100);
+  assert.equal(playerGold(game,1),startingGold+waveGoldBudget(10));
+  configureWaveGates(game,[0,3],{0:0,3:1});
+  command(game,0,{op:'jumpWave',wave:10});
+  step(game);
+  for(const enemy of game.enemies)enemy.hp=0;
+  step(game,undefined,events);
+  assert.deepEqual(events.findLast(event=>event.type==='waveComplete').shares,{0:50,1:50});
 });
 
 test('construction and upgrade notices only reach the player who placed the order',{timeout:10000},async t=>{

@@ -170,6 +170,10 @@ body.phone-device #map-controls:has(.expanded){z-index:3}
 body.phone-device #mini.expanded{width:min(285px,65cqw,72cqh)}
 #online-builders{display:grid;gap:6px;max-height:32vh;overflow:auto;margin-bottom:12px}
 #online-builders button{text-align:left}
+#tools .trade-player{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;white-space:nowrap}
+.trade-player .portrait{width:34px;border-color:var(--player-color);border-width:2px}
+#trade-form{display:grid;gap:8px}
+#trade-actions{display:flex;justify-content:flex-end;gap:8px}
 #stats{position:absolute;z-index:2;right:12px;top:calc(var(--hud-top) + 8px);max-width:48vw;padding:10px 14px;background:linear-gradient(#3d3023f5,#211a13f5);border:2px ridge #b99555;border-radius:3px;color:#ffe7b9;pointer-events:none}
 #stats dl{display:grid;grid-template-columns:auto auto;gap:3px 13px;margin:6px 0 0;font-size:.85em}
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}

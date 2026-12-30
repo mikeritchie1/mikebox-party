@@ -2,7 +2,8 @@ import * as T from './three/three.module.js';
 import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildableTile,isTower,covers,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
-import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,townHallPlaced,ownsBuilding} from './rules.js';
+import {upgradeProgress,auraRange,beamMultiplier,corrosionRadius,flameHalfAngle,
+  hasBuilding,ownsBuilding,buildingOwner,playerColor,cssPlayerColor} from './rules.js';
 
 const canvas=document.querySelector('#map');
 const hud=document.querySelector('#overlay').getContext('2d');
@@ -16,7 +17,8 @@ export const rotatedLayout=()=>portraitPhone.matches&&document.body.classList.co
 const initialView=()=>({x:cx,y:cy,zoom:(rotatedLayout()?innerHeight:innerWidth)>=900 ? .57 : 1});
 const view=initialView();
 const angle=Math.PI*.303,sin=Math.sin(angle),cos=Math.cos(angle);
-const palette=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
+const miniBuilderPortrait=new Image();
+miniBuilderPortrait.src='portraits/builder.webp';
 const objects=new Map();
 const structureId=b=>b.type+':'+key(b.x,b.y)+':'+(b.aura??'')+':'+b.level;
 const raycaster=new T.Raycaster();
@@ -649,19 +651,41 @@ function drawMoveTarget(now){
   }
   hud.restore();
 }
-function drawOverview(game){
+function drawOverview(game,self){
   mini.drawImage(overview,0,0);
   const open=game.waves.some(stream=>stream.remaining>0);
   gates.forEach(([x,y])=>{
     mini.fillStyle=open?'#ff663b':'#18191b';
     mini.fillRect(x-2,y-2,5,5);
   });
-  for(const [items,color] of [[game.buildings,'#faf0cd'],[game.enemies,'#ff312d'],[game.builders,'#58e8ff'],[game.workers??[],'#90ed79']]){
+  const builders=new Map(game.builders.map(builder=>[builder.id,builder]));
+  for(const building of game.buildings){
+    mini.fillStyle=ownsBuilding(building,self)?'#fff':
+      cssPlayerColor(playerColor(builders.get(buildingOwner(building)),building.botSlot??buildingOwner(building)));
+    mini.fillRect(building.x-.5,building.y-.5,2.4,2.4);
+  }
+  for(const [items,color] of [[game.enemies,'#ff312d'],[game.builders.filter(b=>b.id!==self),'#58e8ff'],[game.workers??[],'#90ed79']]){
     mini.fillStyle=color;
     for(const item of items)mini.fillRect(item.x-1,item.y-1,2.4,2.4);
   }
   mini.strokeStyle='#fff';
   mini.strokeRect(view.x+camera.left,view.y-camera.top/sin,camera.right*2,camera.top*2/sin);
+  const builder=builders.get(self);
+  if(builder){
+    const {x,y}=builder;
+    const radius=Math.max(6,6*width/(mini.canvas.clientWidth||80));
+    mini.save();
+    mini.beginPath();
+    mini.arc(x,y,radius,0,Math.PI*2);
+    mini.fillStyle='#253240';
+    mini.fill();
+    mini.stroke();
+    if(miniBuilderPortrait.complete&&miniBuilderPortrait.naturalWidth){
+      mini.clip();
+      mini.drawImage(miniBuilderPortrait,x-radius,y-radius,radius*2,radius*2);
+    }
+    mini.restore();
+  }
 }
 function projectile(type){
   const root=group();
@@ -723,8 +747,8 @@ const beamMaterials=[0x43d5ff,0x558dff,0xc66aff].map(color=>[effectMaterial(colo
 const poisonMaterial=effectMaterial(0x90e748,.35);
 const particlePose=new T.Object3D();
 const beamGeometry=new T.CylinderGeometry(1,1,1,8);
-const corrosionGeometry=new T.RingGeometry(.975,1,56);
-const corrosionMaterial=effectMaterial(0x49e7bf,.48);
+const corrosionBubbleShape=new T.SphereGeometry(1,8,6);
+const corrosionBubbleMaterial=effectMaterial(0x79f263,.64);
 function beamEffect(level){
   const root=group();
   for(const material of beamMaterials[level-1]){
@@ -739,8 +763,8 @@ function flameEffect(){
   for(const material of flameMaterials)root.add(particles(material,11));
   return root;
 }
-function particles(material,count){
-  const mesh=new T.InstancedMesh(smokeShape,material,count);
+function particles(material,count,geometry=smokeShape){
+  const mesh=new T.InstancedMesh(geometry,material,count);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled=false;
   return mesh;
@@ -888,11 +912,8 @@ export function draw(world,selection,pointer,previous,fraction){
     const ally=selection.structure&&!ownsBuilding(focus,self);
     const selectionColor=ally?'#fff':'#b5ff62';
     if(plans[type].range)circle(x,y,baseHeight(focus),range(focus),selectionColor);
-    if(type==='aura'){
-      const color=auraTypes[focus.aura]?.color.toString(16)??'c4aaf9';
-      circle(x,y,baseHeight(focus),auraRadius,ally?'#fff':'#'+color);
-    }
-    if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),ally?'#fff':'#6be7c7');
+    if(type==='aura')circle(x,y,baseHeight(focus),auraRadius,selectionColor);
+    if(type==='corrosion')circle(x,y,baseHeight(focus),corrosionRadius(focus),selectionColor);
     if(selection.structure)plotOutline(focus,selectionColor);
     else{
       const tower=isTower(type);
@@ -905,7 +926,7 @@ export function draw(world,selection,pointer,previous,fraction){
           top:sy(tile.y-.5,lift),bottom:sy(tile.y+.5,lift)};
       });
       placementOutline(focus,cells);
-      const free=cells.every(tile=>tile.free)&&(type!=='works'||!townHallPlaced(game))&&
+      const free=cells.every(tile=>tile.free)&&(tower||!hasBuilding(game,type,self))&&
         (!tower||usedTowerSlots(game)<towerLimit(game));
       if(free||selection.spot&&cells.every(tile=>tile.ground)){
         const preview=object('preview'+type,()=>building(type));
@@ -946,17 +967,8 @@ export function draw(world,selection,pointer,previous,fraction){
     });
     positionStructure(model,b);
     structures.push(model);
-    if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,mine:1.36,forge:1.5}[b.type]??1.5);
+    if(!b.ready)model.position.y-=(1-progress)*towerScale*({bolt:1.25,cannon:1.4,frost:2.1,forge:1.5}[b.type]??1.5);
     const towerEffects=towerAuras(b,auras,auraRadius);
-    if(towerOperational(b)&&b.type==='corrosion'){
-      const field=object('corrosion'+siteKey,()=>{
-        const mesh=new T.Mesh(corrosionGeometry,corrosionMaterial);
-        mesh.rotation.x=-Math.PI/2;
-        return mesh;
-      });
-      field.position.set(pos.x,base+.036,pos.y);
-      field.scale.setScalar(corrosionRadius(b));
-    }
     for(const type of Object.keys(auraTypes)){
       if(!towerEffects[type])continue;
       const marker=object(type+'Aura'+siteKey,()=>auraMarker(type));
@@ -1048,7 +1060,7 @@ export function draw(world,selection,pointer,previous,fraction){
       if(builder&&!worker&&!online.includes(item.id)&&item.job==null&&!item.gather)continue;
       const kind=builder?'builder':item.kind;
       const model=object((worker?'worker':kind)+item.id,()=>{
-        const unit=character(kind,item.role==='worker'?0x528145:palette[worker?item.owner:item.spawnSlot??item.id],item.flying,item.boss);
+        const unit=character(kind,item.role==='worker'?0x528145:playerColor(item),item.flying,item.boss);
         unit.scale.setScalar(item.boss?1.12:builder ? .82 : item.flying ? .85 : .72);
         return item.flying?unit:groundShadow(unit,1.05);
       });
@@ -1100,6 +1112,19 @@ export function draw(world,selection,pointer,previous,fraction){
         if(selected)circle(x,y,h,.53,(worker?item.owner:item.id)===self?'#ffec98':'#fff');
         label(!worker&&item.id===self?'You':item.name,x,y,h+1.28,'#fff6c8');
       }else{
+        if(item.corroded){
+          const bubbles=object('corroded'+item.id,()=>particles(corrosionBubbleMaterial,8,corrosionBubbleShape));
+          bubbles.position.set(x,h,y);
+          for(let i=0;i<bubbles.count;i++){
+            const age=(time*1.37+i*.383+item.id*.037)%1;
+            const angle=i*2.4+age*.9,radius=.20+(i%4)*.085;
+            particlePose.position.set(radius*Math.cos(angle),.15+age*age*.95,radius*Math.sin(angle));
+            particlePose.scale.setScalar((.045+i%3*.025)*Math.sin(Math.PI*age));
+            particlePose.updateMatrix();
+            bubbles.setMatrixAt(i,particlePose.matrix);
+          }
+          bubbles.instanceMatrix.needsUpdate=true;
+        }
         if(item.poison){
           const clouds=object('poisoned'+item.id,()=>particles(poisonMaterial,5));
           clouds.position.set(x,h+.2,y);
@@ -1125,7 +1150,7 @@ export function draw(world,selection,pointer,previous,fraction){
         const top=sy(y,h+(model.userData.labelHeight??1.46)*model.scale.y);
         hud.fillStyle='#372022';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74,4);
-        hud.fillStyle=rooted?'#e5ff79':item.slow>0?'#a8eaff':item.poison?'#91e64d':item.corroded?'#4ee6c0':'#fd5340';
+        hud.fillStyle=rooted?'#e5ff79':item.slow>0?'#a8eaff':item.poison?'#91e64d':'#fd5340';
         hud.fillRect(sx(x)-scale*.37,top,scale*.74*item.hp/item.max,4);
       }
     }
@@ -1141,5 +1166,5 @@ export function draw(world,selection,pointer,previous,fraction){
     }
   }
   renderer.render(scene,camera);
-  drawOverview(game);
+  drawOverview(game,self);
 }

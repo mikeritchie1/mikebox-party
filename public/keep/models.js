@@ -1156,30 +1156,23 @@ function effectTower(root,type,level){
 
 export function building(type,level=1,aura){
   const root=group();
-  if(type==='mine'){
-    for(let i=0;i<9;i++)crown(root,i%2?0x524c53:0x998673,Math.sin(i*2)*.26,.27+i*.05,Math.cos(i*2)*.23,.32,.35,.32);
-    box(root,iron,0,.3,.37,.44,.53,.16);
-    for(const sign of [-1,1])box(root,wood,sign*.25,.28,.45,.1,.56,.12);
-    box(root,wood,0,.59,.45,.68,.13,.12);
-    for(let i=0;i<7;i++)jewel(root,gold,Math.sin(i*2)*.23,.75+i*.05,Math.cos(i*2)*.2,.11,.23).rotation.z=i*.65;
-    for(const sign of [-1,1]){
-      box(root,slate,sign*.13,.04,.59,.045,.064,.46);
-      box(root,wood,sign*.17,.445,.46,.07,.29,.09).rotation.z=sign*.77;
-      gem(root,0xffdc7a,sign*.265,.4,.54,.05,.085);
+  if(type==='trade'){
+    box(root,slate,0,.07,0,1.17,.14,1.08);
+    box(root,walnut,0,.43,-.29,.92,.62,.18);
+    for(const x of [-.45,.45])for(const z of [-.36,.36])box(root,oak,x,.49,z,.09,.86,.09);
+    box(root,oak,0,.34,.28,.95,.10,.32);
+    for(let i=0;i<7;i++){
+      const stripe=box(root,i%2?0xf1d2a1:0x235b70,(i-3)*.159,.83,.25,.161,.057,.88);
+      stripe.rotation.x=.24;
     }
-    for(let i=0;i<3;i++)box(root,wood,0,.025,.52+i*.14,.39,.043,.069);
-    const cart=group(root,0,.157,.669);
-    box(cart,walnut,0,0,0,.286,.153,.223);
-    for(const sign of [-1,1]){
-      box(cart,iron,0,sign*.068,0,.301,.026,.246);
-      for(const z of [-.072,.072])drum(cart,iron,sign*.143,-.077,z,.051,.034).rotation.z=Math.PI/2;
+    beam(root,trim,[-.55,.93,-.17],[.55,.93,-.17],.09);
+    box(root,walnut,0,1.025,-.13,.4,.175,.078);
+    drum(root,gold,0,1.02,-.082,.068,.026).rotation.x=Math.PI/2;
+    for(const [x,z] of [[-.31,.38],[.3,.25]]){
+      box(root,wood,x,.47,z,.22,.16,.167);
+      box(root,brass,x,.49,z+.087,.07,.08,.025);
     }
-    for(let i=0;i<5;i++)chunk(cart,gold,.091*Math.sin(i*2),.097,.062*Math.cos(i*2),.058);
-    for(let tier=2;tier<=level;tier++){
-      const x=(tier%2?1:-1)*(.3+.09*tier);
-      box(root,walnut,x,.23,-.27,.14,.46,.19);
-      crown(root,tier===2?brass:tier===3?gold:0xffe5a3,x,.61,-.26,.26,.29+.07*tier,.25);
-    }
+    for(let i=0;i<4;i++)drum(root,gold,.04+i*.041,.405+i*.014,.38,.07,.035);
   }else if(type==='forge'){
     const roofColors=[[0xbd3e21,0xe45828],[0x294d72,0x437dae],[0x65275a,0x985082]][Math.min(level,3)-1];
     box(root,stone,0,.34,0,.82,.68,.79);

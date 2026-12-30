@@ -352,7 +352,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
     expect(outline.outlines[0].width).toBeCloseTo(scale);
     if(x===-12){
       await page.mouse.click(resourcePoint.x,resourcePoint.y);
-      await expect(page.locator('#stats')).toHaveText('Gold mineUsed to gather gold.');
+      await expect(page.locator('#stats')).toHaveText('Gold depositUsed to gather gold.');
     }
   }
   await page.locator('#builder').click();
@@ -632,6 +632,92 @@ test('Siegefall selection shows ability cooldowns and currently received auras',
   }
 });
 
+test('Siegefall shows corrosion only on selection, marks ownership, and opens gold trades',async({page})=>{
+  await page.setViewportSize({width:1180,height:780});
+  await page.route('**/socket.io/socket.io.js',route=>route.fulfill({contentType:'text/javascript',body:`
+    window.orders=[];
+    window.io=name=>({
+      connected:true,
+      on:(event,handler)=>{if(name==='/wildkeep'&&event==='world')window.pushWorld=handler;},
+      emit:(event,data,done)=>{if(event==='order')window.orders.push(data);done?.({});}
+    });
+  `}));
+  await page.goto('/keep/');
+  const game=newGame();
+  Object.assign(game,{phase:'prepare',wood:14});
+  game.builders.push({id:0,x:cx-5,y:cy,name:'Morgan'},{
+    id:1,x:cx+5,y:cy,name:'Robin',spawnSlot:1
+  });
+  const trade={type:'trade',owner:0,ready:true,level:1,x:cx+7,y:cy+5};
+  const corrosion={type:'corrosion',owner:0,ready:true,level:1,x:cx+4,y:cy-5};
+  const aura={type:'aura',owner:1,ready:true,level:2,aura:'precision',x:cx-6,y:cy+4};
+  game.buildings=[trade,corrosion,aura];
+  game.enemies=[{id:10,kind:'sheep',x:cx+8,y:cy-2,hp:25,max:50,corroded:.2}];
+  await page.evaluate(async game=>{
+    const {Object3D}=await import('/keep/three/three.module.js');
+    const add=Object3D.prototype.add;
+    window.effects=[];
+    Object3D.prototype.add=function(...items){
+      for(const item of items){
+        if(item.material?.color&&item.geometry)window.effects.push([item.geometry.type,item.material.color.getHex()]);
+      }
+      return add.apply(this,items);
+    };
+    const hud=document.querySelector('#overlay').getContext('2d');
+    const mini=document.querySelector('#mini').getContext('2d');
+    for(const [ctx,method,slot] of [[hud,'stroke','strokes'],[hud,'fillRect','bars'],[mini,'fillRect','points'],[mini,'drawImage','icons']]){
+      const original=ctx[method];
+      window[slot]=[];
+      ctx[method]=function(...args){
+        window[slot].push(method==='drawImage'?args[0].src:[this.strokeStyle,this.fillStyle,...args]);
+        return original.apply(this,args);
+      };
+    }
+    window.pushWorld({game,id:'test',name:'Trade and corrosion',self:0,online:[0,1]});
+  },game);
+  await expect(page.locator('#wood')).toHaveText('● 14');
+  await expect.poll(()=>page.evaluate(()=>window.icons.some(src=>src?.endsWith('/builder.webp')))).toBe(true);
+  const frame=await page.evaluate(()=>({points:window.points,bars:window.bars,effects:window.effects}));
+  expect(frame.points.some(([,color,x,y])=>color==='#ffffff'&&x===trade.x-.5&&y===trade.y-.5)).toBe(true);
+  expect(frame.points.some(([,color,x,y])=>color==='#c74436'&&x===aura.x-.5&&y===aura.y-.5)).toBe(true);
+  expect(frame.bars.some(bar=>bar[1]==='#fd5340'&&bar.at(-1)===4)).toBe(true);
+  expect(frame.effects).toContainEqual(['SphereGeometry',0x79f263]);
+  expect(frame.effects).not.toContainEqual(['RingGeometry',0x49e7bf]);
+
+  await page.locator('#builder').click();
+  await page.getByRole('button',{name:'Buildings',exact:true}).click();
+  await expect(page.locator('#tools .plan')).toHaveText([
+    /^Town Hall/,/^Research Center/,/^Forge/,/^Academy/,/^Lumber mill/,/^Bank/,/^Trade Center/
+  ]);
+  await expect(page.locator('#tools').getByRole('button',{name:/Trade Center/})).toBeDisabled();
+  const canvas=await page.locator('#map').boundingBox();
+  const scale=Math.max(canvas.width/21,canvas.height/11,30)*.57;
+  const angle=Math.PI*.303;
+  const select=async site=>{
+    await page.evaluate(()=>{window.strokes=[];});
+    await page.mouse.click(canvas.x+canvas.width/2+(site.x+.5-cx)*scale,
+      canvas.y+canvas.height/2+((site.y+.5-cy)*Math.sin(angle)-.18*Math.cos(angle))*scale);
+  };
+  await select(corrosion);
+  await expect(page.locator('#stats')).toContainText('Corrosion');
+  await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#b5ff62'))).toBe(true);
+  await select(aura);
+  await expect(page.locator('#stats')).toContainText('Precision');
+  await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#ffffff'))).toBe(true);
+  await select(trade);
+  await page.getByRole('button',{name:'Send gold to Robin'}).click();
+  await expect(page.getByRole('dialog',{name:'Send gold to Robin'})).toBeVisible();
+  const amount=page.getByRole('spinbutton',{name:'Gold amount'});
+  const send=page.getByRole('button',{name:'Send gold',exact:true});
+  await expect(amount).toHaveAttribute('max','500');
+  await amount.fill('501');
+  await expect(send).toBeDisabled();
+  await amount.fill('75');
+  await send.click();
+  await expect(page.getByRole('status')).toHaveText('Sent 75 gold to Robin.');
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'sendGold',x:trade.x,y:trade.y,recipient:1,amount:75});
+});
+
 test('Siegefall tower tiers have distinct models and all rigs have finite transforms',async({page})=>{
   await page.route('**/keep/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto('/keep/');
@@ -659,7 +745,7 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
         throw new Error('Tower tiers must differ visually '+type);
       }
     }
-    for(const [type,max] of [['research',4],['forge',3],['works',3],['mine',4]]){
+    for(const [type,max] of [['research',4],['forge',3],['works',3],['trade',1]]){
       const tiers=Array.from({length:max},(_,i)=>building(type,i+1));
       if(new Set(tiers.map(signature)).size!==max)throw new Error('Building tiers must differ visually '+type);
     }

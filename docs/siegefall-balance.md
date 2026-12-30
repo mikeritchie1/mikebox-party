@@ -2,7 +2,7 @@
 
 In the lobby press **Add bot**. Each bot takes the first free branch and is randomly assigned one of the unused ranks. A full roster has each rank exactly once. Remove a bot using its seat. Bots buy towers during preparation and battle, so allow about 30 seconds for a full opening build. The player starts each ten-wave set.
 
-Bots get their own 500 gold and 20 tower slots. Each branch pays its kill rewards to its bot or the human team. Towers and saved bot budgets stay with their branch when changing the roster. Bots that use advanced towers build and upgrade their own Research Centers. Human players share their highest completed Research Center. Use a new world for a clean comparison. Research Centers, Forges, Town Halls and their structural upgrades become available at campaign milestones.
+Bots get their own 500 gold and 20 tower slots. Each branch pays its kill rewards to its builder’s gold balance. The Bank’s wave completion reward is divided among the human players on occupied branches. Human players share wood, the highest completed Research Center, and the highest completed Forge damage bonus. Each player can build one of each support building. A Trade Center lets human players send gold to one another. Towers and saved bot budgets stay with their branch when changing the roster. Use a new world for a clean comparison.
 
 | Rank | Strategy | Approach |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Bots rotate the same layout for each of the four approaches. When both branches 
 
 Each wave saves automatically. Open **Options → Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. The next regular wave starts 15 seconds after the last enemy spawns, even if earlier enemies are still on the map. Boss waves still end the set. Each occupied gate spawns one enemy every 0.6 seconds, with one enemy per gate on a boss wave. Eight occupied gates with a swarm quota of 40 spawn 320 enemies in total.
 
-Each wave raises the base bounty and starting HP budgets per gate. The spawn quota determines each enemy's share, so a swarm has smaller bounties and less HP per enemy than a comparable tank wave. Gold mine bonuses and the team's wave completion reward are paid separately.
+Each wave raises the base bounty and starting HP budgets per gate. The spawn quota determines each enemy’s share, so a swarm has smaller bounties and less HP per enemy than a comparable tank wave. The wave completion reward is paid separately. Workers bring gold from deposits to a Town Hall.
 
 Run the following from the project root. Replace the filename with your download.
 

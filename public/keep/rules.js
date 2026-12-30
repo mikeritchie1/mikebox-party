@@ -7,7 +7,8 @@ export const castleLifeCost=game=>120+60*(maxCastleLives(game)-castleLives);
 export const startingGold=500;
 export const startingTowerLimit=20;
 export const baseTowerLimit=game=>game.towerLimit??startingTowerLimit;
-export const towerLimit=game=>baseTowerLimit(game)+5*Math.max(0,(game.buildings.find(b=>b.ready&&b.type==='works')?.level??1)-1);
+export const towerLimit=game=>baseTowerLimit(game)+5*game.buildings.reduce((bonus,b)=>
+  b.ready&&b.type==='works'?Math.max(bonus,b.level-1):bonus,0);
 export const towerLimitCost=game=>140+90*((baseTowerLimit(game)-startingTowerLimit)/10);
 export const builderSpeedLevel=game=>game.builderSpeedLevel??1;
 export const builderSpeedCost=game=>[130,210][builderSpeedLevel(game)-1];
@@ -33,7 +34,6 @@ export const blinkCost=game=>game.blinkUnlocked?undefined:350;
 export const trainingCost={worker:50};
 export const trainingTicks=40;
 export const trainedCount=game=>(game.workers?.length??0)+game.buildings.reduce((sum,b)=>sum+(b.training?.length??0),0);
-export const townHallPlaced=game=>game.townHallPlaced||game.buildings.some(b=>b.type==='works');
 export const approachNames=['West','East','North','South'];
 export const maxBuilders=8;
 const approaches=[
@@ -46,7 +46,14 @@ export function approachFoundation(slot,depth,offset){
   const [x,y]=approachPoint(approaches[slot%approaches.length],depth+.5,offset+.5);
   return {x:Math.floor(x),y:Math.floor(y)};
 }
-export const ownsBuilding=(building,id)=>(building.owner??(building.botSlot==null?0:8+building.botSlot))===id;
+export const buildingOwner=building=>building.owner??(building.botSlot==null?0:8+building.botSlot);
+export const ownsBuilding=(building,id)=>buildingOwner(building)===id;
+export const hasBuilding=(game,type,id)=>game.buildings.some(b=>b.type===type&&ownsBuilding(b,id));
+export const goldWallet=(game,id)=>id===0?game:game.builders.find(builder=>builder.id===id);
+export const playerGold=(game,id)=>goldWallet(game,id)?.gold??startingGold;
+export const playerColors=[0x278bea,0xc74436,0x409434,0xffba32,0x9654de,0xf082c5,0xeee0aa,0x33c4b4];
+export const playerColor=(player,slot)=>playerColors[(player?.spawnSlot??slot??player?.id??0)%playerColors.length];
+export const cssPlayerColor=color=>'#'+color.toString(16).padStart(6,'0');
 const approachEnd=({vertical})=>vertical?cy:cx;
 const forkOffset=-24;
 export const gates=[32,-32].flatMap(branch=>approaches.map(approach=>
@@ -54,6 +61,8 @@ export const gates=[32,-32].flatMap(branch=>approaches.map(approach=>
 ));
 const allSpawnSlots=gates.map((_,slot)=>slot);
 export const activeSpawnSlots=game=>game.spawnSlots?.length?game.spawnSlots:allSpawnSlots;
+export const gateBuilder=(game,slot)=>game.builders.find(builder=>
+  game.gateOwners?builder.id===game.gateOwners[slot]:(builder.spawnSlot??builder.id)===slot);
 export function builderStart(id){
   const [x,y]=approachPoint(approaches[id%approaches.length],7,id<approaches.length?-2:2);
   return {x,y};
@@ -77,13 +86,13 @@ export const plans={
     info:'Roots one ground enemy per level. Each boss can be rooted once.'},
   corrosion:{name:'Corrosion tower',cost:1450,auraRadius:7.4,
     info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
-  mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
-  forge:{name:'Forge',cost:400,info:'+15% damage per level. Levels 2 and 3 add 5% crit chance each.'},
-  works:{name:'Town Hall',cost:450,info:'One per world. Accepts wood and gold, and researches Blink and capacity upgrades.'},
+  works:{name:'Town Hall',cost:450,info:'Accepts wood and gold, and researches Blink and capacity upgrades.'},
   research:{name:'Research Center',cost:600,info:'Unlocks advanced towers. Each level unlocks more tower designs.'},
-  bank:{name:'Bank',cost:180,info:'Upgrade wave completion gold and the refund for selling buildings.'},
+  forge:{name:'Forge',cost:400,info:'Increases tower damage by 10% per level.'},
   academy:{name:'Academy',cost:150,info:'Train builders and workers.'},
-  lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'}
+  lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'},
+  bank:{name:'Bank',cost:180,info:'Upgrade wave completion gold and the refund for selling buildings.'},
+  trade:{name:'Trade Center',cost:350,info:'Send gold to another player.'}
 };
 export const auraTypes={
   damage:{name:'Damage aura',stat:'damage',bonuses:[.20,.30,.45],color:0x54baff},
@@ -134,7 +143,7 @@ export function workPoint({x,y},from,size=2){
   return closest;
 }
 export const covers=(b,x,y)=>x>=b.x&&x<=b.x+1&&y>=b.y&&y<=b.y+1;
-export const isTower=type=>Boolean(plans[type].range||plans[type].auraRadius);
+export const isTower=type=>Boolean(plans[type]?.range||plans[type]?.auraRadius);
 export const usedTowerSlots=game=>game.buildings.filter(b=>b.botSlot==null&&isTower(b.type)).length;
 export const buildableTile=(type,x,y,game)=>foundationTile(type,x,y)&&(!game||!resourceAt(game,x,y));
 export const buildable=(b,game)=>Object.hasOwn(plans,b.type)&&footprint(b).every(p=>
@@ -143,7 +152,7 @@ export const withinFoundation=(site,point,margin=.24,size=2)=>point.x>site.x-.5-
   point.y>site.y-.5-margin&&point.y<site.y+size-.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const structureUpgradePrices={research:[0,1200,2500,4000],forge:[0,550,900],works:[0,750,1250]};
+const structureUpgradePrices={research:[0,1200,2500,4000],forge:[0,850,1500],works:[0,750,1250]};
 const towerUpgradeMultipliers=[0,2.1,3.35,7.1];
 const structureUpgradeMultipliers=[0,1.25,1.9,2.6];
 export const upgradeCost=b=>structureUpgradePrices[b.type]?.[b.level]??
@@ -156,7 +165,7 @@ export function towerRequirement(type){
   const tier=researchRequirements[type];
   return tier?'Requires a completed Research Center at level '+tier+' or higher.':'';
 }
-export const maxLevel=type=>['aura','mine','research'].includes(type)?4:isTower(type)||['forge','works'].includes(type)?3:1;
+export const maxLevel=type=>['aura','research'].includes(type)?4:isTower(type)||['forge','works'].includes(type)?3:1;
 export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export const towerOperational=tower=>tower.ready&&!tower.upgrade;
@@ -174,12 +183,12 @@ export const fireRate=effects=>1+effects.speed;
 export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(buildings))){
   const plan=plans[tower.type];
   const physical=plan.damageType==='Physical';
-  let forgeBonus=1,extraCrit=0;
+  let forgeLevel=0;
   for(const building of buildings){
     if(!building.ready||building.type!=='forge'||building.botSlot!==tower.botSlot)continue;
-    forgeBonus+=.15*building.level;
-    extraCrit+=5*Math.max(0,building.level-1);
+    forgeLevel=Math.max(forgeLevel,Math.min(building.level,3));
   }
+  const forgeBonus=1+.1*forgeLevel;
   const tierDamage=[0,1,2.2,4.6][tower.level];
   const advancedBonus=researchRequirements[tower.type]&&tower.level===3?1.25:1;
   const damageBoost=forgeBonus*tierDamage*advancedBonus*(1+effects.damage);
@@ -188,7 +197,7 @@ export function towerStats(tower,buildings,effects=towerAuras(tower,activeAuras(
     poisonDamage:tower.type==='poison'?Math.round(poisonStats(tower.level).power*forgeBonus*(1+effects.damage)):undefined,
     range:range(tower), attacksPerSecond:tower.upgrade?0:ticksPerSecond*fireRate(effects)/towerReload(tower),
     armorPenetration:physical?plan.penetration+5*(tower.level-1):0, magicPenetration:physical?0:plan.penetration,
-    critChance:Math.min(100,(tower.critChance??plan.critChance??0)+extraCrit+effects.precision),
+    critChance:Math.min(100,(tower.critChance??plan.critChance??0)+effects.precision),
     critMultiplier:tower.critMultiplier??plan.critMultiplier??1.5
   };
 }
