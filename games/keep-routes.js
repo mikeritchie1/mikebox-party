@@ -179,6 +179,7 @@ export function routes(buildings){
   const blockedEnemies=new WeakSet();
   return {
     waypoint,move,
+    openTile:(x,y)=>!blocked(x,y),
     hasRoute(enemy){
       if(blockedEnemies.has(enemy))return false;
       if(!targets.has(enemy)){

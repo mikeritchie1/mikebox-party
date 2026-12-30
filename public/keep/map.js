@@ -1,5 +1,5 @@
 import * as T from './three/three.module.js';
-import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildableTile,isTower,covers,center,width,height,cx,cy,gates,plans,terrain,elevation,foundationTile,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
+import {withinFoundation,buildTicks,constructionTicks,towerOperational,footprint,buildableTile,isTower,covers,center,width,height,cx,cy,gates,plans,terrain,elevation,range,key,auraTypes,activeAuras,towerAuras,fireRate,towerLimit,usedTowerSlots} from './rules.js';
 import {foundation,scaffolding,constructionClouds,smoke,castle,building,drawBow,character,walk,group,gem,box,drum,fadedMaterial,glaiveBlade} from './models.js';
 import {landscape} from './land.js';
 import {phone,resolutionCap} from './mobile.js';
@@ -657,11 +657,54 @@ function positionStructure(model,site){
   model.scale.setScalar(towerScale);
   return base;
 }
-function tileOutline(x,y,color){
-  const left=sx(x-.5),top=sy(y-.5,elevation(x,y));
+let placementGame;
+const occupiedPlots=new Set(),enemyPlots=new Set();
+function indexPlacement(game){
+  if(placementGame===game)return;
+  placementGame=game;
+  occupiedPlots.clear();
+  enemyPlots.clear();
+  for(const building of game.buildings){
+    for(const {x,y} of footprint(building))occupiedPlots.add(key(x,y));
+  }
+  for(const enemy of game.enemies){
+    const x=Math.round(enemy.x),y=Math.round(enemy.y);
+    for(let py=Math.max(0,y-1);py<=Math.min(height-1,y+1);py++){
+      for(let px=Math.max(0,x-1);px<=Math.min(width-1,x+1);px++){
+        if(withinFoundation({x:px,y:py},enemy,undefined,1))enemyPlots.add(key(px,py));
+      }
+    }
+  }
+}
+function blockedPlot(x,y,tower){
+  const id=key(x,y);
+  return occupiedPlots.has(id)||tower&&enemyPlots.has(id);
+}
+const placementColors=[
+  {fill:'#73ff702e',edge:'#8af5807a'},
+  {fill:'#ff424447',edge:'#ff666c90'},
+  {fill:'#ffb84932',edge:'#ffcf7888'}
+];
+function drawPlacementGrid(game,type,focus){
+  indexPlacement(game);
+  const tower=isTower(type);
+  const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
+  const paths=placementColors.map(()=>new Path2D());
+  for(let y=Math.max(0,Math.floor(view.y)-radiusY);y<=Math.min(height-1,Math.floor(view.y)+radiusY);y++){
+    for(let x=Math.max(0,Math.floor(view.x)-radiusX);x<=Math.min(width-1,Math.floor(view.x)+radiusX);x++){
+      if(focus&&covers(focus,x,y))continue;
+      const ground=terrain(x,y);
+      const state=blockedPlot(x,y,tower)?1:buildableTile(type,x,y,game)?0:ground!=='grass'?2:1;
+      paths[state].rect(sx(x-.5),sy(y-.5,elevation(x,y)),scale,scale*sin);
+    }
+  }
   hud.lineWidth=1;
-  hud.strokeStyle=color;
-  hud.strokeRect(left,top,scale,scale*sin);
+  for(const [index,{fill,edge}] of placementColors.entries()){
+    hud.fillStyle=fill;
+    hud.fill(paths[index]);
+    hud.strokeStyle=edge;
+    hud.stroke(paths[index]);
+  }
 }
 function plotOutline(site,color,size=2){
   const lift=size===1?elevation(site.x,site.y):baseHeight(site);
@@ -1009,14 +1052,7 @@ export function draw(world,selection,pointer,previous,fraction){
   if(selection.resource)plotOutline(selection.resource,'#ffec98',1);
   if(game.upgrade)upgradeBar(game.upgrade,tick,cx,cy,4.1);
   const structures=[keep],builderRays=[];
-  if(selection.type){
-    const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
-    for(let y=Math.floor(view.y)-radiusY;y<=view.y+radiusY;y++){
-      for(let x=Math.floor(view.x)-radiusX;x<=view.x+radiusX;x++){
-        if(foundationTile(selection.type,x,y)&&(!focus||x<focus.x||x>focus.x+1||y<focus.y||y>focus.y+1))tileOutline(x,y,'#21352242');
-      }
-    }
-  }
+  if(selection.type)drawPlacementGrid(game,selection.type,focus);
   if(focus){
     const {type}=focus;
     const {x,y}=center(focus);
@@ -1030,8 +1066,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const tower=isTower(type);
       const cells=footprint(focus).map(tile=>{
         const ground=buildableTile(type,tile.x,tile.y,game);
-        const free=ground&&!game.buildings.some(b=>covers(b,tile.x,tile.y))&&
-          !(tower&&game.enemies.some(e=>!e.flying&&withinFoundation(tile,e,undefined,1)));
+        const free=ground&&!blockedPlot(tile.x,tile.y,tower);
         const lift=elevation(tile.x,tile.y);
         return {...tile,ground,free,left:sx(tile.x-.5),right:sx(tile.x+.5),
           top:sy(tile.y-.5,lift),bottom:sy(tile.y+.5,lift)};

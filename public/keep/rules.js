@@ -247,12 +247,13 @@ export function waveRules(wave,gateCount=1){
   const flying=unit?.flying??wave%7===0;
   const immune=unit?unit.style==='Immune'||final:wave%10===5;
   const style=unit?.style==='Immune'?'Standard':unit?.style??['Standard','Standard','Swarm','Tank','Haste'][wave%5];
-  const tags=[name,final?'Final boss':boss?'Boss':style,flying&&'Flying',immune&&'Immune'].filter(Boolean);
+  const label=final?'Final boss':boss?'Boss':style==='Haste'?'Standard':style;
+  const tags=[name,label,flying&&'Flying',immune&&'Immune'].filter(Boolean);
   const group=Math.floor((wave-1)/5)%3;
   const counts={Swarm:[30,36,40],Tank:[8,10,12]};
   const perGate=boss?1:(counts[style]?.[group]??[18,20,16][(wave-1)%3]);
   const count=perGate*gateCount;
-  const spawnInterval=6;
+  const spawnInterval=boss?6:6+Math.min(8,Math.max(0,Math.ceil((24-perGate)/2)));
   return {theme,kind,boss,final,flying,flyer:flying?kind:null,immune,style,tags,
     count,perGate,spawnInterval};
 }
@@ -271,10 +272,12 @@ export function waveHealthBudget(wave){
   return 180+30*n+Math.round(1.3*n*n-.85*Math.max(0,n-24)**2);
 }
 export const waveShare=(budget,count,index)=>Math.floor(budget/count)+Number(index<budget%count);
+export const enemyMoveSpeed=.28;
+export const bossCastleDamage=10;
 export function enemyStats(enemy){
   return {
-    attackDamage:enemy.attackDamage??1,
-    speed:enemy.speed??({wolf:.36,hare:.35,bat:.32,hawk:.34,raven:.3,drake:.25,troll:.21,imp:.31,jackal:.34}[enemy.kind]??.28),
+    attackDamage:enemy.boss||enemy.kind==='satan'?bossCastleDamage:1,
+    speed:enemy.speed??(enemy.boss?enemyMoveSpeed*.86:enemyMoveSpeed),
     armor:Math.round((enemy.armor??0)*(1-(enemy.corroded??0))), magicResistance:enemy.magicResistance??0
   };
 }

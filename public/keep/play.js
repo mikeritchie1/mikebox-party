@@ -353,7 +353,7 @@ function buildButton(){
   button.disabled=researchTier(game)<(researchRequirements[type]??0)||selection.finishing||!buildable({...spot,type},game)||game.buildings.some(b=>overlaps(b,spot))||
     !isTower(type)&&hasBuilding(game,type,world.self)||
     playerGold(game,world.self)<goldPrice(game,plans[type].cost)||
-    (isTower(type)&&game.enemies.some(e=>!e.flying&&withinFoundation(spot,e)));
+    (isTower(type)&&game.enemies.some(e=>withinFoundation(spot,e)));
 }
 function confirmBuild(){
   if(selection.spot&&!$('confirm-build').disabled)placePlan(selection.spot,Boolean(selection.hold),true);
@@ -1009,7 +1009,7 @@ function battleUpdate(event){
   if(event.type==='waveComplete')cue('wave-complete');
   const log=$('battle-log');
   const messages={
-    lifeLost:'A life has been lost',
+    lifeLost:event.livesLost>1?event.livesLost+' lives lost':'A life has been lost',
     waveStart:'Wave '+event.wave+' started',
     waveComplete:'Wave '+event.wave+' complete · +'+(event.shares?(event.shares[world.self]??0):event.gold)+' gold',
     checkpoint:'Checkpoint reached · Wave '+event.wave,

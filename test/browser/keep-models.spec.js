@@ -226,7 +226,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   const game=newGame(),tower={x:cx+5,y:cy+3,type:'bolt',level:1,ready:true};
   game.phase='prepare';
   game.builders.push({id:0,x:cx-6,y:cy,name:'Builder'});
-  game.buildings.push(tower,{...tower,x:cx-6,ready:false});
+  game.buildings.push(tower,{...tower,x:cx-6,ready:false},{...tower,x:cx-9,owner:1});
   await page.evaluate(game=>{
     window.frameTime=performance.now();
     performance.now=()=>window.frameTime;
@@ -235,12 +235,20 @@ test('placement shades cells inside one perimeter and selection and orders use o
       const draw=hud[method].bind(hud);
       hud[method]=(...args)=>{record(...args);draw(...args);};
     };
+    const gridPaths=new WeakMap();
+    const rect=Path2D.prototype.rect;
+    Path2D.prototype.rect=function(x,y,w,h){
+      if(!gridPaths.has(this))gridPaths.set(this,[]);
+      gridPaths.get(this).push([x+w/2,y+h/2]);
+      return rect.call(this,x,y,w,h);
+    };
     let edges,tiles;
     trace('clearRect',()=>{
       window.outlines=[];
       window.plotFills=[];
       window.perimeters=[];
       window.moveArrows=[];
+      window.grid={};
     });
     trace('beginPath',()=>{edges=[];tiles=0;});
     trace('moveTo',(x,y)=>edges.push([x,y]));
@@ -256,7 +264,8 @@ test('placement shades cells inside one perimeter and selection and orders use o
         window.outlines.push({width,color:hud.strokeStyle,alpha:hud.globalAlpha});
       }
     });
-    trace('fill',()=>{
+    trace('fill',path=>{
+      if(gridPaths.has(path))window.grid[hud.fillStyle]=gridPaths.get(path);
       if(tiles&&/^rgba\((169, 255, 85|255, 64, 61),/.test(hud.fillStyle))window.plotFills.push(tiles);
       if(hud.fillStyle==='#a6ff6b'){
         const {e:x,f:y}=hud.getTransform();
@@ -291,6 +300,15 @@ test('placement shades cells inside one perimeter and selection and orders use o
   await page.mouse.click(ground.x,ground.y);
   await page.locator('#builder').click();
   await tools.getByRole('button',{name:/Ballista/}).click();
+  const previewPoint=screen(7,3);
+  await page.mouse.move(previewPoint.x,previewPoint.y);
+  await frame(0);
+  const grid=await page.evaluate(()=>window.grid);
+  for(const [color,point] of [['rgba(115, 255, 112,',screen(4,3)],
+    ['rgba(255, 66, 68,',screen(5,3)],['rgba(255, 66, 68,',screen(-9,3)]]){
+    const cells=Object.entries(grid).find(([fill])=>fill.startsWith(color))?.[1]??[];
+    expect(cells.some(([x,y])=>Math.hypot(x-(point.x-canvas.x),y-(point.y-canvas.y))<1)).toBe(true);
+  }
   for(const [x,fills,colors] of [
     [7,[4],['#b5ff62','#b5ff62','#b5ff62','#b5ff62']],
     [5,[4],['#ff5c54','#ff5c54','#ff5c54','#ff5c54']],
@@ -449,6 +467,19 @@ test('desktop and rotated phone HUDs keep their dimensions when the game state c
       await expect(waves).toBeVisible();
       await expect(page.locator('#wave-status')).toHaveText('Wave 2 · Hen');
       await waves.getByRole('button',{name:'Close'}).click();
+      if(phone){
+        const safeLayout=await page.evaluate(()=>{
+          const game=document.querySelector('#game'),header=document.querySelector('#hud-header');
+          game.style.setProperty('--safe-left','59px');
+          game.style.setProperty('--safe-right','34px');
+          const footer=game.querySelector('footer');
+          const padding=el=>[getComputedStyle(el).paddingLeft,getComputedStyle(el).paddingRight];
+          return {header:padding(header),footer:padding(footer),overflow:header.scrollWidth-header.clientWidth,
+            order:[...header.children].slice(0,6).map(el=>el.id)};
+        });
+        expect(safeLayout).toEqual({header:['59px','34px'],footer:['59px','34px'],overflow:0,
+          order:['exit','name','team','lives','coins','wood']});
+      }
       if(!phone){
         const field=await page.locator('#field').boundingBox();
         const builder=await page.locator('#builder').boundingBox();

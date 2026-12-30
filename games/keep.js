@@ -12,7 +12,10 @@ import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,
   poisonInterval,poisonStats,rootDuration,towerReload} from '../public/keep/rules.js';
 import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
 
+import {enemyMoveSpeed,bossCastleDamage} from '../public/keep/rules.js';
+
 const mapVersion=6;
+const maxBossSpeed=.27;
 const checkpointBefore=wave=>Math.floor((wave-1)/checkpointSize)*checkpointSize;
 
 export function newGame(){
@@ -117,6 +120,11 @@ export function expandMap(game){
     const {spawnInterval}=waveRules(stream.wave);
     stream.spawnIn=Math.min(stream.spawnIn??0,spawnInterval-1);
   }
+  for(const enemy of game.enemies){
+    const boss=enemy.boss||enemy.kind==='satan';
+    enemy.speed=boss?Math.min(enemy.speed??enemyMoveSpeed*.86,maxBossSpeed):enemyMoveSpeed;
+    enemy.attackDamage=boss?bossCastleDamage:1;
+  }
   for(const building of game.buildings){
     if(building.type!=='forge')continue;
     if(building.level>=3&&building.upgrade?.kind==='level')cancelUpgrade(game,building);
@@ -199,7 +207,7 @@ export function expandMap(game){
       enemy.waveId=game.waves[0].id;
       enemy.kind=game.lineup.kind;
     }
-    const passable=(x,y)=>terrain(x,y)!=='grass'&&(enemy.flying||!placed.some(b=>covers(b,x,y)));
+    const passable=(x,y)=>terrain(x,y)!=='grass'&&!placed.some(b=>covers(b,x,y));
     if(passable(Math.round(enemy.x),Math.round(enemy.y)))continue;
     Object.assign(enemy,nearest(enemy,passable));
     delete enemy.to;
@@ -337,7 +345,6 @@ function finishUpgrade(game,target,events,sounds){
   events?.push({type:'upgradeComplete',recipient:project.owner,name:name??(structure?structure+' · Level '+level:'Upgrade')});
 }
 const routeCache=new WeakMap();
-let airRoutes;
 function currentRoutes(game){
   if(!routeCache.has(game))routeCache.set(game,routes(game.buildings));
   return routeCache.get(game);
@@ -357,7 +364,7 @@ function place(g,builder,{type,x,y}){
   const site={x,y,type,level:1,ready:false,cooldown:0,owner:builder.id};
   if(tower){
     for(const enemy of g.enemies){
-      requireMove(enemy.flying||(!withinFoundation(site,enemy)),'Leave a route for passing enemies.');
+      requireMove(!withinFoundation(site,enemy),'Leave a route for passing enemies.');
     }
   }
   site.paid=purchase(g,plans[type].cost,builder.id);
@@ -695,6 +702,7 @@ function beginWave(g,wave=g.wave+1){
   const slots=activeSpawnSlots(g);
   g.lineup=waveRules(wave,slots.length);
   delete g.nextWaveTick;
+  delete g.bossLeaked;
   const gate=(wave-1)%slots.length;
   const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,perGate:g.lineup.perGate,spawnIn:0,gate,
     goldBudget:waveGoldBudget(wave),healthBudget:waveHealthBudget(wave)};
@@ -730,8 +738,9 @@ function spawn(g,stream){
   const slots=activeSpawnSlots(g);
   const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
   const tier=Math.floor((wave-1)/10);
-  // Give fast packs that bypass the maze and the final boss more time in range.
-  const pace=({4:.88,14:.9,24:.94,29:.91,74:.9,85:.94,94:.88,100:.8})[wave]??1;
+  // Keep the old boss pace where it fits below the standard wave speed.
+  const bossPace=enemyMoveSpeed*.86*(final ? .8 : 1)*(1+Math.min(wave-1,72)*.006);
+  const speed=boss?Math.min(maxBossSpeed,bossPace):enemyMoveSpeed;
   const count=Math.min(slots.length,stream.remaining);
   let spawned=0;
   stream.gate=(stream.gate??0)%slots.length;
@@ -748,8 +757,7 @@ function spawn(g,stream){
     row.spawned++;
     spawned++;
     g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,bounty,beneficiary,slow:0,
-      boss,flying,immune,attackDamage:final?maxCastleLives(g):1,
-      speed:enemyStats({kind}).speed*pace*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
+      boss,flying,immune,attackDamage:boss?bossCastleDamage:1,speed,
       armor:final?60:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
       magicResistance:final?52:Math.min(70,boss?35+tier*5:4+Math.floor((wave-1)/4)+tier*6)});
   }
@@ -1047,32 +1055,28 @@ export function step(g,sounds,events){
     const stats=enemyStats(enemy);
     const speed=stats.speed*(1-frostSlow(enemy,g.tick));
     let arrived=false;
-    if(enemy.flying){
-      airRoutes??=routes([]);
-      if(!airRoutes.hasRoute(enemy)){
-        // Older saves may have a flyer mid-flight above a raised bank.
-        Object.assign(enemy,nearest(enemy,(x,y)=>terrain(x,y)!=='grass'&&airRoutes.waypoint({x,y})));
-      }
-      arrived=airRoutes.move(enemy,speed);
-    }else{
-      const field=currentRoutes(g);
-      if(field.hasRoute(enemy))arrived=field.move(enemy,speed);
-      else{
-        const building=field.advanceBlocked(enemy,speed);
-        if(building){
-          removeBuilding(g,building);
-          events?.push({type:'collapse',...center(building)});
-        }
+    const field=currentRoutes(g);
+    if(enemy.flying&&!field.openTile(Math.round(enemy.x),Math.round(enemy.y))){
+      // Old saves can have flyers inside a tower footprint or above a bank.
+      Object.assign(enemy,nearest(enemy,field.openTile));
+    }
+    if(field.hasRoute(enemy))arrived=field.move(enemy,speed);
+    else{
+      const building=field.advanceBlocked(enemy,speed);
+      if(building){
+        removeBuilding(g,building);
+        events?.push({type:'collapse',...center(building)});
       }
     }
     if(enemy.slow>0)enemy.slow--;
     if(arrived){
       const before=g.lives;
       enemy.arrived=true;
-      if(!g.godMode)g.lives=enemy.kind==='satan'?0:Math.max(0,g.lives-stats.attackDamage);
+      if(!g.godMode)g.lives=Math.max(0,g.lives-stats.attackDamage);
+      if(stats.attackDamage===bossCastleDamage&&g.lives<before)g.bossLeaked=true;
       const row=branch(g,g.waves.find(s=>s.id===enemy.waveId),enemy.slot);
       if(row){row.leaks++;row.livesLost+=before-g.lives;row.remainingHP+=enemy.hp;}
-      events?.push({type:g.godMode?'escape':'lifeLost',x:enemy.x,y:enemy.y,flying:enemy.flying});
+      events?.push({type:g.godMode?'escape':'lifeLost',x:enemy.x,y:enemy.y,flying:enemy.flying,livesLost:before-g.lives});
       if(!g.lives){g.phase='lost';break;}
     }
   }
@@ -1098,7 +1102,8 @@ export function step(g,sounds,events){
   if(g.wave%checkpointSize===0){
     delete g.nextWaveTick;
     g.checkpoint=g.wave;
-    g.lives=maxCastleLives(g);
+    if(!g.bossLeaked)g.lives=maxCastleLives(g);
+    delete g.bossLeaked;
     g.phase=g.wave>=waveCount?'won':'prepare';
     g.shots=[];
     for(const tower of g.buildings)tower.cooldown=0;

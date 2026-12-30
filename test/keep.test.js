@@ -192,7 +192,8 @@ test('a sealed lane triggers one-hit breaches and castle contact emits a life ev
   const arrivals=events.filter(e=>e.type==='lifeLost');
   assert.equal(arrivals.length,1);
   for(const event of arrivals)assert.equal(Math.max(Math.abs(event.x-cx),Math.abs(event.y-cy)),1.5);
-  assert.equal(game.lives,castleLives);
+  assert.equal(game.lives,castleLives-10);
+  assert.equal(arrivals[0].livesLost,10);
   assert.deepEqual(events.at(-2),{type:'waveComplete',wave:10,gold:100});
   assert.deepEqual(events.at(-1),{type:'checkpoint',wave:10});
 });
@@ -346,7 +347,7 @@ test('a test run locks during battle and Satan spawns once per active gate on wa
   step(g);
   assert.equal(g.enemies.length,1);
   assert.equal(g.enemies[0].kind,'satan');
-  assert.equal(g.enemies[0].attackDamage,castleLives);
+  assert.equal(g.enemies[0].attackDamage,10);
   g.enemies[0].hp=0;
   step(g);
   assert.equal(g.checkpoint,100);
@@ -371,12 +372,13 @@ test('previous victors keep their defenses and resume at wave 31',()=>{
   assert.equal(game.lineup.kind,'tidecrab');
 });
 
-test('Satan reaching the castle causes defeat and preserves the last chapter checkpoint',()=>{
+test('Satan costs ten lives and defeat preserves the last chapter checkpoint',()=>{
   const game=prepare();
   Object.assign(game,{checkpoint:90,wave:99,phase:'prepare'});
   command(game,0,{op:'wave'});
   step(game);
   game.enemies=[{...game.enemies[0],x:cx+1.6,y:cy}];
+  game.lives=10;
   step(game);
   assert.equal(game.phase,'lost');
   assert.equal(game.lives,0);
@@ -729,9 +731,11 @@ test('Entanglement scales its target count, and a boss can only be rooted once a
   }
 });
 
-test('wave totals vary by type and every occupied gate follows the same fast cadence',()=>{
+test('wave totals set the spawn spacing at every gate and ordinary waves share a speed',()=>{
   for(const [wave,count] of [[1,18],[2,30],[3,8],[5,20],[8,10],[10,1],[12,40],[13,12],[100,1]]){
     assert.equal(waveRules(wave).count,count);
+    const interval=({8:14,10:13,12:12,18:9,20:8})[count]??6;
+    assert.equal(waveRules(wave).spawnInterval,interval);
     for(const slots of [[0],[0,5],[0,1,2,3,4,5,6,7]]){
       const game=prepare();
       configureWaveGates(game,slots);
@@ -748,7 +752,8 @@ test('wave totals vary by type and every occupied gate follows the same fast cad
       assert.equal(game.lineup.count,count*slots.length);
       assert.deepEqual(sizes,Array(count).fill(slots.length));
       assert.equal(spawnTicks.length,count);
-      assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*6));
+      assert.deepEqual(spawnTicks,spawnTicks.map((_,i)=>1+i*interval));
+      assert.ok(game.enemies.every(enemy=>enemy.boss?enemy.speed<.28:enemy.speed===.28));
       const rows=Object.values(game.waves[0].results);
       assert.deepEqual(rows.map(row=>row.slot),slots);
       assert.ok(rows.every(row=>row.spawned===count));
@@ -1452,7 +1457,7 @@ test('a flying wave spawns flyers at all eight gates with ordinary castle damage
   assert.deepEqual(last.to,field.waypoint({x,y}));
 });
 
-test('flyers follow the low lane through bends and pass over a sealed line of towers',()=>{
+test('flyers breach a sealed lane instead of passing through towers',()=>{
   const game=prepare();
   const [x,y]=gates[0];
   game.phase='battle';
@@ -1462,16 +1467,14 @@ test('flyers follow the low lane through bends and pass over a sealed line of to
   const enemy={id:99,x,y,kind:'hawk',flying:true,hp:100,slow:0};
   game.enemies=[enemy];
   const events=[];
-  let passedOver=false;
   while(game.phase==='battle'&&game.tick<1000){
     step(game,undefined,events);
     assert.notEqual(terrain(Math.round(enemy.x),Math.round(enemy.y)),'grass');
-    passedOver||=game.buildings.some(tower=>Math.abs(enemy.x-tower.x-.5)<1&&Math.abs(enemy.y-tower.y-.5)<1);
+    assert.ok(game.buildings.every(tower=>!withinFoundation(tower,enemy,0)));
   }
-  assert.ok(passedOver);
-  assert.equal(game.buildings.length,5);
+  assert.equal(game.buildings.length,4);
   assert.ok(events.some(event=>event.type==='lifeLost'&&event.flying));
-  assert.ok(events.every(event=>event.type!=='collapse'));
+  assert.equal(events.filter(event=>event.type==='collapse').length,1);
 });
 
 test('saved flyers over a bank rejoin a lane and keep flying on later ticks',()=>{

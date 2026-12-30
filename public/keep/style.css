@@ -147,14 +147,27 @@ output{position:fixed;bottom:20%;left:50%;transform:translateX(-50%);background:
  #tools .plan{font-size:11px}
  #tools .plan .portrait{width:23px}
 }
-body.phone-device #game{--hud-top:34px}
+body.phone-device #game{
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+  --hud-top:calc(34px + var(--safe-top));
+  grid-template-rows:var(--hud-top) minmax(0,1fr) calc(var(--hud-bottom) + var(--safe-bottom))
+}
 body.phone-device #hud-header{
-  gap:3px;padding:2px 4px;overflow:hidden;touch-action:manipulation;
+  gap:3px;padding:calc(2px + var(--safe-top)) max(8px,var(--safe-right)) 2px max(8px,var(--safe-left));
+  overflow:hidden;touch-action:manipulation;
   font-size:clamp(9px,1.7cqw,12px)
 }
+body.phone-device #game footer{
+  padding-inline:max(8px,var(--safe-left)) max(8px,var(--safe-right));
+  padding-bottom:calc(5px + var(--safe-bottom))
+}
 body.phone-device #hud-header button{height:25px;padding-inline:4px}
-body.phone-device #hud-header strong{flex:1 1 5em;min-width:0;padding-inline:2px}
-body.phone-device #hud-header #team{flex:0 1 auto;min-width:0}
+body.phone-device #hud-header strong{display:block;flex:0 1 auto;min-width:0;padding-inline:2px}
+body.phone-device #hud-header #team{display:block;flex:0 0 auto}
+body.phone-device #hud-header #lives{margin-left:auto}
 body.phone-device #hud-header :is(#speed,#lives,#coins,#wood){min-width:0}
 body.phone-device #hud-header :is(#speed,#invite)[hidden]{display:none!important}
 body.phone-device #wave,body.phone-device #wave-action{width:auto}
@@ -167,8 +180,10 @@ body:not(.phone-device) #mini{width:clamp(114px,24vmin,230px)}
 body.phone-device #map-controls:has(.expanded){z-index:3}
 body.phone-device #mini.expanded{
   height:calc(100cqh - 2 * var(--field-inset));width:auto;
-  max-width:calc(100cqw - 2 * var(--field-inset))
+  max-width:calc(100cqw - max(var(--field-inset),var(--safe-left)) - max(var(--field-inset),var(--safe-right)))
 }
+body.phone-device #map-controls{left:max(var(--field-inset),var(--safe-left))}
+body.phone-device #builder-controls{right:max(var(--field-inset),var(--safe-right))}
 #online-builders{display:grid;gap:6px;max-height:32vh;overflow:auto;margin-bottom:12px}
 #online-builders button{text-align:left}
 #tools .trade-player{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;white-space:nowrap}
@@ -176,6 +191,7 @@ body.phone-device #mini.expanded{
 #trade-form{display:grid;gap:8px}
 #trade-actions{display:flex;justify-content:flex-end;gap:8px}
 #stats{position:absolute;z-index:2;right:12px;top:calc(var(--hud-top) + 8px);max-width:48vw;padding:10px 14px;background:linear-gradient(#3d3023f5,#211a13f5);border:2px ridge #b99555;border-radius:3px;color:#ffe7b9;pointer-events:none}
+body.phone-device #stats{right:max(12px,var(--safe-right))}
 #stats dl{display:grid;grid-template-columns:auto auto;gap:3px 13px;margin:6px 0 0;font-size:.85em}
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .stats-title{display:flex;align-items:center;gap:8px}
@@ -236,6 +252,12 @@ body:not(.phone-device) #builder{width:56px}
 #battle-log .waveComplete,#battle-log .checkpoint{color:#a5efa4}
 @media (orientation:portrait) and (max-width:1100px){
   body.phone-device #stage{position:fixed;top:0;left:100vw;width:100dvh;height:100dvw;transform:rotate(90deg);transform-origin:0 0}
+  body.phone-device #game{
+    --safe-top:env(safe-area-inset-right,0px);
+    --safe-right:env(safe-area-inset-bottom,0px);
+    --safe-bottom:env(safe-area-inset-left,0px);
+    --safe-left:env(safe-area-inset-top,0px)
+  }
   body.phone-device .panel{width:min(430px,94dvh);max-height:96dvw}
   body.phone-device #lobby{max-height:96%}
   body.phone-device dialog{width:min(510px,calc(100dvh - 30px));max-width:none;max-height:calc(100dvw - 30px);transform:rotate(90deg)}
