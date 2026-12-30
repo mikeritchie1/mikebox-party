@@ -133,7 +133,7 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
   if(rank>=3&&g.wave>=10&&!forges.length)return build('forge');
   const coreTiers=rank===7?(g.wave<30?3:4):rank===6?3:rank===3?2:0;
   if(focus&&towers.filter(b=>b.level===3).length<coreTiers&&g.wave>=10)return level(focus);
-  const secondForgeWave=rank===7?28:rank===4?45:Infinity;
+  const secondForgeWave=rank===7?28:rank===5?37:rank===4?45:Infinity;
   if(g.wave>=secondForgeWave&&towers.length>=8&&forges.length<2)return build('forge');
   const forge=forges.find(b=>b.ready&&!b.upgrade&&b.level<maxLevel('forge'));
   if(forge){
@@ -143,6 +143,9 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
     return build(towers.length%2===0&&unlocked('glaive')?'glaive':'cannon');
   }
   if(advanced&&expandable&&g.wave>=12)return build(advanced);
+  if(rank===5&&tier>=3&&expandable&&towers.length<14){
+    return build(towers.length%2?'sniper':'bolt');
+  }
 
   const lab=owned.find(b=>b.type==='research');
   const researchWave=rank===7?18:rank===6?16:rank===3?24:22;

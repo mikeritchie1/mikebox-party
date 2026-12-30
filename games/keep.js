@@ -4,7 +4,7 @@ import {range,legacyWaveHealth,legacyKillGold,waveGoldBudget,waveHealthBudget,wa
   researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots,workPoint} from '../public/keep/rules.js';
-import {buildSpeed,buildSpeedCost,buildSpeedLevel,upgradeProgress} from '../public/keep/rules.js';
+import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks,upgradeProgress} from '../public/keep/rules.js';
 import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
@@ -200,8 +200,9 @@ function purchase(game,price,payer=game){
 function startUpgrade(game,target,kind,price,builder,aura){
   requireMove(!target.upgrade,'An upgrade is already in progress here.');
   const paid=purchase(game,price,builder.bot?builder:game);
-  const duration=Math.ceil(upgradeTicks/buildSpeed(game));
-  target.upgrade={id:game.nextId++,kind,paid,duration,endsAt:game.tick+duration,aura,owner:builder.id};
+  const baseDuration=kind==='level'?levelUpgradeTicks(target):upgradeTicks;
+  const duration=Math.ceil(baseDuration/buildSpeed(game));
+  target.upgrade={id:game.nextId++,kind,paid,baseDuration,duration,endsAt:game.tick+duration,aura,owner:builder.id};
   if(builder.bot)target.upgrade.botSlot=builder.spawnSlot;
 }
 
@@ -222,7 +223,6 @@ function cancelUpgrade(game,target){
 function increaseBuildSpeed(game){
   game.buildSpeedLevel=buildSpeedLevel(game)+1;
   const rate=buildSpeed(game);
-  const duration=Math.ceil(upgradeTicks/rate);
   for(const target of [game,...game.buildings]){
     if(target.startedAt!=null&&!target.ready){
       target.workDone=constructionTicks(target,game.tick);
@@ -232,6 +232,7 @@ function increaseBuildSpeed(game){
     const project=target.upgrade;
     if(project&&project.endsAt>game.tick){
       const remaining=1-upgradeProgress(project,game.tick);
+      const duration=Math.ceil((project.baseDuration??upgradeTicks)/rate);
       project.duration=duration;
       project.endsAt=game.tick+remaining*duration;
     }
@@ -554,6 +555,7 @@ export function command(g,id,action,events){
       const aura=tech==='auraRange';
       requireMove(b?.type===(aura?'research':'works')&&b.ready,aura?'Choose a completed Research Center.':'Choose a completed Town Hall.');
       requireMove(ownsBuilding(b,id),'You can only manage your own buildings.');
+      requireMove(!aura||b.level>=researchRequirements.aura,towerRequirement('aura'));
       const price=aura?auraRangeCost(g):tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):
         tech==='blink'?blinkCost(g):tech==='unitCapacity'?unitCapacityCost(g):tech==='buildSpeed'?buildSpeedCost(g):undefined;
       requireMove(price!=null,'This research is already complete.');

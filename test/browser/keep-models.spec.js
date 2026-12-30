@@ -51,8 +51,14 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await page.locator('#builder').click();
     const sniper=page.getByRole('button',{name:/Sniper tower.*Research Center at level 2/});
     await expect(sniper).toHaveText('SniperLocked');
-    await sniper.focus();
+    await sniper.hover();
     await expect(page.locator('#tip')).toContainText('Requires a completed Research Center at level 2');
+    const ballista=page.locator('#tools').getByRole('button',{name:/Ballista/});
+    await ballista.hover();
+    await expect(page.locator('#tip')).toHaveText('Fast single shots');
+    await expect(ballista).not.toHaveClass(/active/);
+    await page.locator('#builder').hover();
+    await expect(page.locator('#tip')).toContainText('Right-click to move');
     await expect(page.locator('#world-loading')).toBeHidden();
     await expect(page.locator('#hud-header').getByRole('button',{name:'Reports'})).toHaveCount(0);
     await page.getByRole('button',{name:'Options',exact:true}).click();
@@ -498,7 +504,10 @@ test('phone builder placement supports Hold and Deselect, and the minimap expand
     await palette.evaluate(el=>{el.scrollLeft=0;});
     await touch.detach();
     const ballista=palette.getByRole('button',{name:/Ballista/});
+    await ballista.dispatchEvent('mouseenter');
+    await expect(page.locator('#tip')).toHaveText('Tap to move or gather');
     await ballista.tap();
+    await expect(page.locator('#tip')).toContainText('Fast single shots');
     await expect(hold).toHaveAttribute('aria-pressed','false');
     await expect(build).toBeDisabled();
     expect((await build.boundingBox()).x).toBeGreaterThan((await footer.boundingBox()).x+(await footer.boundingBox()).width);
@@ -726,6 +735,7 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     for(const name of ['Town Hall','Bank','Research Center']){
       await expect(palette.getByRole('button',{name:new RegExp(name)})).toBeVisible();
     }
+    await expect(palette.getByRole('button',{name:/Research Center/})).toContainText('600');
     const angle=Math.PI*.303;
     const pick=async(x,y,lift=0,dx=0)=>{
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -796,13 +806,20 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await expect(palette.getByRole('button',{name:/Sell for 108 gold \(60%/})).toBeVisible();
     await selectSite(sites[2]);
     await expect(page.locator('#stats')).toContainText('Research Center');
-    await palette.getByRole('button',{name:/Aura range · Lv 1/}).click();
-    await expect(progress).toBeVisible();
-    await expect(page.locator('#stats')).toContainText('8.75 tiles',{timeout:10000});
+    const auraRange=palette.getByRole('button',{name:/Aura range · Lv 1/});
+    await expect(auraRange).toHaveCount(0);
+    await expect(page.locator('#stats')).not.toContainText('Aura range');
     const centerUpgrade=palette.getByRole('button',{name:/Research Center level 2/});
+    await expect(centerUpgrade).toContainText('1200 gold');
     await expect.poll(()=>centerUpgrade.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
     await centerUpgrade.click();
     await expect(page.locator('#stats')).toContainText('2 / 4',{timeout:10000});
+    const levelThree=palette.getByRole('button',{name:/Research Center level 3/});
+    await expect(levelThree).toContainText('2500 gold');
+    await expect(levelThree).toHaveAttribute('title',/Upgrade time 20s/);
+    await auraRange.click();
+    await expect(progress).toBeVisible();
+    await expect(page.locator('#stats')).toContainText('8.75 tiles',{timeout:10000});
     await page.locator('#wave').click();
     await page.locator('#wave-options').getByText('91–100 · The Infernal Dominion').click();
     const finale=page.locator('#wave-options').getByRole('button',{name:/Wave 100.*Satan/});

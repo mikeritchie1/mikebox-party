@@ -3,7 +3,7 @@ import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeProgress} from './rules.js';
-import {buildSpeed,buildSpeedCost,buildSpeedLevel} from './rules.js';
+import {buildSpeed,buildSpeedCost,buildSpeedLevel,levelUpgradeTicks} from './rules.js';
 import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
@@ -452,13 +452,13 @@ function tools(){
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
   const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,readOnly,
-    selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,townHallPlaced(g),
+    selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,townHallPlaced(g),buildSpeedLevel(g),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
     inspecting?null:Object.values(plans).map(plan=>affordable(plan.cost)),pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
     auras,b&&resale,bank&&[affordable(bankPrice),sharedUpgrade(g,'resale')?.id,
       waveGoldTier,affordable(waveGoldPrice),sharedUpgrade(g,'waveGold')?.id],
     research&&[researchLevel,affordable(researchPrice),sharedUpgrade(g,'auraRange')?.id],
-    b?.type==='works'&&[capacity,speedLevel,buildSpeedLevel(g),affordable(buildSpeedCost(g)),
+    b?.type==='works'&&[capacity,speedLevel,affordable(buildSpeedCost(g)),
       affordable(towerLimitCost(g)),affordable(builderSpeedCost(g)),
       unitCapacity(g),affordable(unitCapacityCost(g)),affordable(blinkCost(g)),
       sharedUpgrade(g,'capacity')?.id,sharedUpgrade(g,'builderSpeed')?.id]]);
@@ -534,6 +534,10 @@ function tools(){
     const upgrading=pending?.kind===kind&&pending.aura===aura;
     const shared=['capacity','builderSpeed','buildSpeed','resale','waveGold','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
     const enabled=!readOnly&&!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
+    if(kind==='level'&&b&&!isTower(b.type)){
+      const seconds=Math.ceil(levelUpgradeTicks(b)/buildSpeed(g))/ticksPerSecond;
+      description='Upgrade time '+seconds+'s. '+description;
+    }
     if(upgrading)description='Upgrading '+name+'. Cancel to get back '+pending.paid+' gold.';
     else if(shared)description='This upgrade is already in progress.';
     else if(!affordable(price))description='Not enough gold. '+description;
@@ -672,10 +676,11 @@ function tools(){
         if(b.level<maxLevel(b.type)){
           const next=b.level+1;
           const unlocks=Object.keys(researchRequirements).filter(type=>researchRequirements[type]===next).map(type=>plans[type].name);
+          if(next===researchRequirements.aura)unlocks.push('aura range research');
           upgradeCard('level',towerPortrait(b,next),'Research Center level '+next,upgradeCost(b),
             'Unlocks '+unlocks.join(', ')+'.',()=>order('upgrade',pos));
         }
-        if(researchPrice!=null){
+        if(b.level>=researchRequirements.aura&&researchPrice!=null){
           const next=auraRange({auraRangeLevel:researchLevel+1});
           upgradeCard('auraRange','upgrade-aura-range','Aura range · Lv '+(researchLevel+1),researchPrice,
             'Permanently increases all support aura radii to '+next+' tiles.',()=>order('research',{...pos,tech:'auraRange'}));
@@ -732,43 +737,51 @@ function tools(){
       b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Right-click this plot to build.');
     return;
   }
+  const defaultTip=selection.type&&isTower(selection.type)&&atCapacity?'Tower limit reached. Upgrade capacity at the Town Hall.':
+    selection.type?plans[selection.type].info+' · 2×2 on '+
+    (isTower(selection.type)?'dirt paths':'raised grass')+(phone?' · Tap or drag to position':' · Shift-click to keep placing'):
+    selection.blink?'Select a destination on the map.':
+    phone?'Tap to move or gather':'Right-click to move · Left-drag or WASD to pan · Space for castle';
   for(const [type,plan] of Object.entries(plans)){
     if(isTower(type)!==(tab==='Towers'))continue;
     const requirement=tier<(researchRequirements[type]??0)?towerRequirement(type):'';
     const locked=Boolean(requirement);
     const shortOfGold=!affordable(plan.cost);
-    const unavailableDescription=requirement||(shortOfGold?'Not enough gold. '+plan.info:'');
+    const unavailableDescription=requirement||(type==='works'&&townHallPlaced(g)?'A Town Hall is already placed.':
+      shortOfGold?'Not enough gold. '+plan.info:'');
+    const info=unavailableDescription||plan.info;
     const item=button('',()=>{
       if(unavailableDescription)return describe(unavailableDescription);
       selection=selection.type===type?{builder:world.self}:{builder:world.self,type,hold:selection.hold};
       if(selection.type)cue(buildingCue(type));
       tools();
       details();
+      if(phone&&!selection.type)describe(info);
     });
     item.classList.add('plan');
+    item.dataset.plan=type;
     item.classList.toggle('locked-plan',locked);
     item.classList.toggle('unaffordable',shortOfGold);
     if(unavailableDescription){
       item.setAttribute('aria-disabled','true');
       if(locked)item.setAttribute('aria-label',plan.name+'. '+requirement);
-      item.onmouseenter=item.onfocus=()=>describe(unavailableDescription);
     }
-    item.disabled=type==='works'&&townHallPlaced(g);
+    if(!phone){
+      item.onmouseenter=item.onfocus=()=>describe(info);
+      item.onmouseleave=item.onblur=()=>describe(defaultTip);
+    }
     item.classList.toggle('active',selection.type===type);
     const icon=portrait(type);
     const price=document.createElement('small');
     price.textContent=g.infiniteGold?'Free':'● '+plan.cost;
     item.append(icon,plan.name.replace(/ tower$/i,''),price);
     if(locked)price.textContent='Locked';
-    item.title=unavailableDescription||plan.info;
+    item.title=info;
   }
   bar.dataset.palette=tab;
   bar.scrollLeft=paletteScroll[tab];
-  $('tip').textContent=selection.type&&isTower(selection.type)&&atCapacity?'Tower limit reached. Upgrade capacity at the Town Hall.':
-    selection.type?plans[selection.type].info+' · 2×2 on '+
-    (isTower(selection.type)?'dirt paths':'raised grass')+(phone?' · Tap or drag to position':' · Shift-click to keep placing'):
-    selection.blink?'Select a destination on the map.':
-    phone?'Tap to move or gather':'Right-click to move · Left-drag or WASD to pan · Space for castle';
+  const hovered=phone?null:bar.querySelector('[data-plan]:hover');
+  describe(hovered?.title||defaultTip);
   showProgress();
 }
 const buildingCue=type=>['bank','research','lumber','academy'].includes(type)?'select':'select-'+type;
@@ -852,7 +865,8 @@ function details(){
     rows=[['Wave reward',waveCompletionGold(game)+' gold'],['Wave reward level',waveGoldLevel(game)+' / 4'],
       ['Refund level',resaleLevel(game)+' / 5'],['Sale refund',resalePercent(game)+'%']];
   }else if(tower?.type==='research'){
-    rows=[['Research Center level',tower.level+' / 4'],['Aura range level',auraRangeLevel(game)+' / 3'],['Aura radius',auraRange(game)+' tiles']];
+    rows=[['Research Center level',tower.level+' / 4']];
+    if(tower.level>=researchRequirements.aura)rows.push(['Aura range level',auraRangeLevel(game)+' / 3'],['Aura radius',auraRange(game)+' tiles']);
   }else if(tower){
     rows=[['Level',tower.level]];
   }else{

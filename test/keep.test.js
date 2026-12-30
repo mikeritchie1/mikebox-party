@@ -598,6 +598,10 @@ test('specialized auras gain two tiers and Research Center expands their shared 
   game.buildings=[research,aura,other,tower];
   const order=(target,op,extra)=>command(game,0,{op,x:target.x,y:target.y,...extra});
   const effects=()=>towerAuras(tower,activeAuras(game.buildings),auraRange(game));
+  assert.throws(()=>order(research,'research',{tech:'auraRange'}),/level 2/);
+  order(research,'upgrade');
+  assert.throws(()=>order(research,'research',{tech:'auraRange'}),/level 2/);
+  ticks(game,upgradeTicks);
   order(aura,'upgrade',{aura:'precision'});
   ticks(game,upgradeTicks);
   assert.equal(aura.level,2);
@@ -812,18 +816,26 @@ test('an old boss stream fills the remaining active gates without duplicating it
 
 test('advanced tower construction requires a completed Research Center of the correct tier',()=>{
   const game=prepare();
-  game.infiniteGold=true;
+  game.gold=30000;
   const site={x:cx+15,y:cy+11};
   const build=type=>command(game,0,{op:'build',type,x:cx+4,y:cy});
   assert.throws(()=>build('glaive'),/level 1/);
   command(game,0,{op:'build',type:'research',...site});
+  assert.equal(game.gold,29400);
   assert.throws(()=>build('glaive'),/level 1/);
   ticks(game,140);
   for(const [index,types] of [['glaive'],['sniper','aura','poison'],['flame','beam'],['roots','corrosion']].entries()){
     if(index){
+      const balance=game.gold;
       command(game,0,{op:'upgrade',...site});
+      const research=game.buildings[0];
+      assert.equal(balance-game.gold,[1200,2500,4000][index-1]);
+      const duration=[50,200,450][index-1];
+      assert.equal(research.upgrade.duration,duration);
+      ticks(game,duration-1);
       assert.throws(()=>build(types[0]),new RegExp('level '+(index+1)));
-      ticks(game,upgradeTicks);
+      step(game);
+      assert.equal(research.level,index+1);
     }
     for(const type of types){
       build(type);
@@ -1071,13 +1083,15 @@ test('Town Hall build speed preserves active progress and speeds up construction
   game.gold=10000;
   const hall={type:'works',x:cx+15,y:cy+11,level:1,ready:true};
   const tower={type:'bolt',x:cx+4,y:cy,level:1,ready:true};
-  game.buildings.push(hall,tower);
+  const lab={type:'research',x:cx+17,y:cy+11,level:2,ready:true};
+  game.buildings.push(hall,tower,lab);
   const research=()=>command(game,0,{op:'research',...hall,tech:'buildSpeed'});
   const firstPrice=buildSpeedCost(game);
   research();
   assert.equal(game.gold,10000-firstPrice);
   ticks(game,upgradeTicks-10);
   command(game,0,{op:'upgrade',...tower});
+  command(game,0,{op:'upgrade',...lab});
   const plot={type:'bolt',x:cx+6,y:cy};
   Object.assign(game.builders[0],workPoint(plot));
   command(game,0,{op:'build',...plot});
@@ -1086,6 +1100,8 @@ test('Town Hall build speed preserves active progress and speeds up construction
   assert.equal(buildSpeed(game),1.5);
   assert.equal(constructionTicks(site,game.tick),9);
   assert.ok(Math.abs(upgradeProgress(tower.upgrade,game.tick)-.2)<1e-8);
+  assert.equal(lab.upgrade.duration,134);
+  assert.ok(Math.abs(upgradeProgress(lab.upgrade,game.tick)-.05)<1e-8);
   ticks(game,14);
   assert.equal(site.ready,true);
   assert.equal(tower.level,1);
@@ -1097,6 +1113,10 @@ test('Town Hall build speed preserves active progress and speeds up construction
     ticks(game,duration);
     assert.equal(buildSpeed(game),rate);
   }
+  ticks(game,Math.ceil(lab.upgrade.endsAt-game.tick)-1);
+  assert.equal(lab.level,2);
+  step(game);
+  assert.equal(lab.level,3);
   assert.throws(research,/already complete/);
 });
 

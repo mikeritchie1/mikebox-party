@@ -80,7 +80,7 @@ export const plans={
   mine:{name:'Gold mine',cost:100,info:'Accepts gold deliveries. Earns +1 gold per level for each enemy defeated.'},
   forge:{name:'Forge',cost:400,info:'+15% damage per level. Levels 2 and 3 add 5% crit chance each.'},
   works:{name:'Town Hall',cost:450,info:'One per world. Accepts wood and gold, and researches Blink and capacity upgrades.'},
-  research:{name:'Research Center',cost:600,info:'Unlocks advanced towers. Upgrade to unlock more designs and research aura range here.'},
+  research:{name:'Research Center',cost:600,info:'Unlocks advanced towers. Each level unlocks more tower designs.'},
   bank:{name:'Bank',cost:180,info:'Upgrade wave completion gold and the refund for selling buildings.'},
   academy:{name:'Academy',cost:150,info:'Train builders and workers.'},
   lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'}
@@ -143,7 +143,7 @@ export const withinFoundation=(site,point,margin=.24,size=2)=>point.x>site.x-.5-
   point.y>site.y-.5-margin&&point.y<site.y+size-.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const structureUpgradePrices={research:[0,700,1100,1700],forge:[0,550,900],works:[0,750,1250]};
+const structureUpgradePrices={research:[0,1200,2500,4000],forge:[0,550,900],works:[0,750,1250]};
 const towerUpgradeMultipliers=[0,2.1,3.35,7.1];
 const structureUpgradeMultipliers=[0,1.25,1.9,2.6];
 export const upgradeCost=b=>structureUpgradePrices[b.type]?.[b.level]??
@@ -213,6 +213,9 @@ export const ticksPerSecond=10;
 export const blinkCooldownTicks=5*ticksPerSecond;
 export const blinkRemaining=(builder,game)=>Math.max(0,(builder.blinkReadyAt??0)-game.tick);
 export const upgradeTicks=5*ticksPerSecond;
+const structureUpgradeSeconds=[5,20,45];
+export const levelUpgradeTicks=building=>isTower(building.type)?upgradeTicks:
+  (structureUpgradeSeconds[building.level-1]??structureUpgradeSeconds[0])*ticksPerSecond;
 export const upgradeProgress=(project,tick)=>Math.max(0,Math.min(1,1-(project.endsAt-tick)/(project.duration??upgradeTicks)));
 export const sharedUpgrade=(game,kind)=>game.buildings.find(b=>b.upgrade?.kind===kind)?.upgrade;
 export const unitNames=Object.fromEntries(roster);
