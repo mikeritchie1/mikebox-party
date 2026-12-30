@@ -196,7 +196,8 @@ body.phone-device #stats{right:max(12px,var(--safe-right))}
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .stats-title{display:flex;align-items:center;gap:8px}
 .stats-title .portrait{width:clamp(34px,7vmin,56px)}
-#stats .resource-description{margin:4px 0 0;color:var(--hud-ink)}
+#stats .stat-boosted{color:#b5ff80}
+#stats .stat-reduced{color:#ff9087}
 
 #waves{width:min(680px,94vw);max-height:90dvh;overflow:auto;padding-top:0}
 .wave-heading{

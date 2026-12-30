@@ -1252,6 +1252,22 @@ export function building(type,level=1,aura){
       ring(root,brass,side*.371,.856,.399,.074);
     }
     jewel(root,0xb194ff,0,1.36,0,.081,.19);
+    if(level>=2){
+      for(const side of [-1,1]){
+        const x=side*.48,h=level===3?1.15:.92;
+        box(root,stone,x,h*.5,-.22,.30,h,.40);
+        part(root,roof,0x635092,x,h,-.22,.25,.40,.30,shingles);
+        jewel(root,gold,x,h+.43,-.22,.048,.105);
+        box(root,level===3?blue:0x5445a1,x,h-.24,-.005,.16,.28,.02);
+        jewel(root,gold,x,h-.24,.015,.044,.072,.025);
+      }
+    }
+    if(level===3){
+      drum(root,stone,0,1.25,-.08,.24,.60);
+      part(root,roof,0x635092,0,1.55,-.08,.34,.53,.34,shingles);
+      jewel(root,gold,0,2.09,-.08,.073,.20);
+      arch(root,.26,.35,.49);
+    }
   }else if(type==='lumber'){
     box(root,slate,0,.066,0,1.14,.132,1.08);
     box(root,walnut,-.14,.389,0,.79,.59,.87);

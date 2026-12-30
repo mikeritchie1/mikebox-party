@@ -175,7 +175,29 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   await page.mouse.click(point.x,point.y,{button:'right'});
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',world:'test',unit:undefined});
   await page.mouse.click(tree.x,tree.y);
-  await expect(page.locator('#stats')).toHaveText('TreeUsed to gather wood.');
+  await expect(page.locator('#stats')).toHaveText('TreeWood remaining20');
+
+  const academy={x:cx+8,y:cy+4,type:'academy',level:1,ready:true};
+  game.buildings.push(academy);
+  await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Economy',self:0,online:[0]}),game);
+  const academyPoint=await page.evaluate(async game=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const {pickTarget}=await import('/keep/map.js');
+    const box=document.querySelector('#map').getBoundingClientRect();
+    for(let y=box.top+12;y<box.bottom;y+=12)for(let x=box.left+12;x<box.right;x+=12){
+      if(pickTarget({clientX:x,clientY:y},game)?.structure?.type==='academy')return {x,y};
+    }
+  },game);
+  expect(academyPoint).toBeTruthy();
+  await page.mouse.click(academyPoint.x,academyPoint.y);
+  const academyUpgrade=page.locator('#tools').getByRole('button',{name:/Academy level 2/});
+  await expect(academyUpgrade.locator('img')).toHaveAttribute('src','portraits/upgrade-academy-2.webp');
+  await expect.poll(()=>academyUpgrade.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+  await page.mouse.click(tree.x,tree.y,{button:'right'});
+  expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({
+    op:'academyRally',x:academy.x,y:academy.y,target:{x:expect.any(Number),y:expect.any(Number)}
+  });
+  await expect(page.locator('#stats')).toContainText('Academy');
 
   game.gold=100;
   game.buildings.push({x:cx+4,y:cy,type:'bolt',level:1,ready:false,workDone:10});
@@ -376,7 +398,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
     expect(outline.outlines[0].width).toBeCloseTo(scale);
     if(x===-12){
       await page.mouse.click(resourcePoint.x,resourcePoint.y);
-      await expect(page.locator('#stats')).toHaveText('Gold depositUsed to gather gold.');
+      await expect(page.locator('#stats')).toHaveText('Gold depositGold remaining250');
     }
   }
   await page.locator('#builder').click();
@@ -710,6 +732,7 @@ test('Siegefall selection shows ability cooldowns and currently received auras',
     const ability=palette.getByRole('button',{name:'Entanglement',exact:true});
     await expect(ability).toBeVisible();
     await expect(page.locator('#stats img')).toHaveAttribute('src','portraits/upgrade-roots-2.webp');
+    await expect(page.locator('#stats dd.stat-boosted')).toHaveCount(1);
     await expect(palette.locator('.upgrade-card img')).toHaveAttribute('src','portraits/upgrade-roots-3.webp');
     await expect.poll(()=>ability.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
     const received=palette.getByRole('group',{name:'Auras received'});
@@ -753,7 +776,7 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
   const corrosion={type:'corrosion',owner:0,ready:true,level:1,x:cx+4,y:cy-5};
   const aura={type:'aura',owner:1,ready:true,level:2,aura:'precision',x:cx-6,y:cy+4};
   game.buildings=[trade,corrosion,aura];
-  game.enemies=[{id:10,kind:'sheep',x:cx+8,y:cy-2,hp:25,max:50,corroded:.2}];
+  game.enemies=[{id:10,kind:'sheep',x:cx+8,y:cy-2,hp:25,max:50,armor:50,corroded:.2}];
   await page.evaluate(async game=>{
     const {Object3D}=await import('/keep/three/three.module.js');
     const add=Object3D.prototype.add;
@@ -811,6 +834,7 @@ test('Siegefall shows corrosion only on selection, marks ownership, and opens go
   await select({x:game.enemies[0].x-.5,y:game.enemies[0].y-.5});
   await expect(page.locator('#stats')).toContainText('Sheep');
   await expect(page.locator('#stats')).not.toContainText('Attack damage');
+  await expect(page.locator('#stats dd.stat-reduced')).toHaveText('40%');
   await expect.poll(()=>page.evaluate(()=>window.strokes.some(([color])=>color==='#ff5c54'))).toBe(true);
   await select(corrosion);
   await expect(page.locator('#stats')).toContainText('Corrosion');
@@ -926,9 +950,10 @@ test('Siegefall tower tiers have distinct models and all rigs have finite transf
         throw new Error('Tower tiers must differ visually '+type);
       }
     }
-    for(const [type,max] of [['research',4],['forge',3],['works',3],['trade',1]]){
+    for(const [type,max] of [['research',4],['forge',3],['works',3],['academy',3],['trade',1]]){
       const tiers=Array.from({length:max},(_,i)=>building(type,i+1));
       if(new Set(tiers.map(signature)).size!==max)throw new Error('Building tiers must differ visually '+type);
+      tiers.forEach((model,index)=>{models[type+(index+1)]=model;});
     }
     models.damageAura=building('aura',2,'damage');
     models.speedAura=building('aura',2,'speed');
@@ -1002,7 +1027,8 @@ test('Siegefall swaps Sell for Cancel during upgrades and restores the descripti
     for(const name of ['Town Hall','Bank','Research Center']){
       await expect(palette.getByRole('button',{name:new RegExp(name)})).toBeVisible();
     }
-    await expect(palette.getByRole('button',{name:/Research Center/})).toContainText('600');
+    await expect(palette.getByRole('button',{name:/Research Center/})).toBeDisabled();
+    await expect(palette.getByRole('button',{name:/Research Center/})).toContainText('Built');
     const angle=Math.PI*.303;
     const pick=async(x,y,lift=0,dx=0)=>{
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -1075,7 +1101,7 @@ test('Siegefall swaps Sell for Cancel during upgrades and restores the descripti
     await expect(progress).toBeVisible();
     await expect(page.locator('#stats')).toContainText('60%',{timeout:10000});
     await expect(cancel).toHaveCount(0);
-    await expect(palette.getByRole('button',{name:/Sell for 108 gold \(60%/})).toBeVisible();
+    await expect(palette.getByRole('button',{name:/Sell for 120 gold \(60%/})).toBeVisible();
     await selectSite(sites[2]);
     await expect(page.locator('#stats')).toContainText('Research Center');
     const auraRange=palette.getByRole('button',{name:/Aura range · Lv 1/});

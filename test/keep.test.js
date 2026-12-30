@@ -12,7 +12,7 @@ import {newGame,command,advanceFrame,step,expandMap,configureWaveGates} from '..
 import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,waveGoldUpgradeCost,waveCompletionGold,upgradeTicks,waveCount} from '../public/keep/rules.js';
 import {activeAuras,auraRange,auraRangeCost,cannonBlastRadius,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
-import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
+import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,cargoCapacity,gatheringTicks,resourceRemaining,rootTargets,towerReload} from '../public/keep/rules.js';
 import {blinkCooldownTicks,buildTicks,constructionTicks,buildSpeed,buildSpeedCost,upgradeProgress,workPoint} from '../public/keep/rules.js';
 import {center,footprint,buildable,overlaps,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
 
@@ -79,18 +79,27 @@ test('the Academy queues owned units within the shared cap and the Town Hall unl
   assert.throws(()=>command(game,0,blink),/recharging/);
   ticks(game,blinkCooldownTicks);
   command(game,0,blink);
-  for(const cap of [10,15,20]){
-    const gold=game.gold,price=unitCapacityCost(game);
-    command(game,0,{op:'research',tech:'unitCapacity',x:hall.x,y:hall.y});
-    ticks(game,upgradeTicks);
+  for(const cap of [10,15]){
+    const gold=game.gold,price=upgradeCost(academy);
+    command(game,0,{op:'upgrade',x:academy.x,y:academy.y});
+    ticks(game,academy.upgrade.duration);
     assert.equal(unitCapacity(game),cap);
     assert.equal(game.gold,gold-price);
   }
+  for(const [tech,measure,levels] of [['gathering',gatheringTicks,[6,4]],['cargo',cargoCapacity,[10,15]]]){
+    for(const value of levels){
+      command(game,0,{op:'research',tech,x:academy.x,y:academy.y});
+      ticks(game,upgradeTicks);
+      assert.equal(measure(game),value);
+    }
+  }
+  command(game,0,{op:'sell',x:hall.x,y:hall.y});
+  assert.ok(!game.buildings.includes(hall));
 });
 
 test('named construction and upgrade notifications are published once, and old builders load as workers',()=>{
   const game=prepare();
-  game.gold=2000;
+  game.gold=4000;
   const site={type:'poison',x:cx+5,y:cy+2,level:1,ready:false,startedAt:0};
   game.buildings.push(site);
   game.builders[0].job=key(site.x,site.y);
@@ -107,6 +116,51 @@ test('named construction and upgrade notifications are published once, and old b
   for(let i=0;i<upgradeTicks+2;i++)step(game,sounds,events);
   assert.deepEqual(events.at(-1),{type:'upgradeComplete',recipient:0,name:'Poison tower · Level 2'});
   assert.equal(events.length,2);
+});
+
+test('Academy rallies follow depleted resources and workers can redirect or deposit partial loads',()=>{
+  const game=prepare();
+  const gold={x:cx+12,y:cy+12};
+  const tree=Array.from({length:12},(_,i)=>({x:cx+13+i,y:cy+13}))
+    .find(({x,y})=>naturalResource(x,y)==='wood');
+  assert.ok(tree);
+  const academy={type:'academy',x:cx+18,y:cy+11,ready:true,level:1};
+  const bank={type:'bank',x:cx+13,y:cy+10,ready:true,level:1};
+  game.buildings.push(academy,bank);
+  const pos={x:academy.x,y:academy.y};
+  command(game,0,{op:'academyRally',...pos,target:gold});
+  command(game,0,{op:'train',...pos,role:'worker'});
+  ticks(game,trainingTicks);
+  const [worker]=game.workers;
+  const unit=worker.id;
+  assert.deepEqual(worker.gather,{...gold,kind:'gold'});
+  const balance=game.gold;
+  worker.cargo={kind:'gold',amount:3};
+  command(game,0,{op:'move',unit,x:bank.x-1,y:bank.y});
+  command(game,0,{op:'deposit',unit,x:bank.x,y:bank.y});
+  for(let i=0;i<40&&worker.delivery;i++)step(game);
+  assert.equal(game.gold,balance+3);
+  assert.equal(worker.cargo,undefined);
+  assert.equal(worker.gather.kind,'gold');
+  worker.cargo={kind:'gold',amount:2};
+  command(game,0,{op:'gather',unit,...tree});
+  assert.equal(worker.cargo,undefined);
+  assert.equal(worker.gather.kind,'wood');
+  assert.equal(game.gold,balance+3);
+
+  game.trees={[key(tree.x,tree.y)]:1};
+  command(game,0,{op:'academyRally',...pos,target:tree});
+  Object.assign(worker,workPoint(tree,undefined,1));
+  const events=[];
+  step(game,[],events);
+  assert.equal(resourceRemaining(game,tree.x,tree.y),0);
+  assert.ok(events.some(event=>event.type==='treeFall'));
+  assert.equal(academy.rally.kind,'wood');
+  assert.notDeepEqual(academy.rally,{...tree,kind:'wood'});
+  step(game);
+  assert.deepEqual(worker.gather,academy.rally);
+  command(game,0,{op:'academyRally',...pos});
+  assert.equal(academy.rally,undefined);
 });
 
 test('workers carry one resource, deliver to the nearest matching building and clear trees for construction',()=>{
@@ -140,14 +194,7 @@ test('workers carry one resource, deliver to the nearest matching building and c
   assert.deepEqual(worker.cargo,{kind:'wood',amount:1});
   assert.equal(game.wood,0);
   const events=[];
-  for(let i=0;i<120;i++){
-    const woodBefore=game.wood;
-    step(game,[],events);
-    if(game.wood>woodBefore){
-      assert.equal(worker.y,mill.y-.85);
-      assert.equal(worker.x,mill.x-.5);
-    }
-  }
+  for(let i=0;i<120&&game.wood<7;i++)step(game,[],events);
   assert.deepEqual(events.filter(e=>e.type==='delivery').map(e=>[e.kind,e.amount,e.x,e.y]),
     [['wood',5,mill.x+.5,mill.y+.5],['wood',2,mill.x+.5,mill.y+.5]]);
   assert.equal(events.filter(e=>e.type==='treeFall').length,1);
@@ -572,7 +619,7 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   assert.throws(()=>upgrade(speed,'damage'),/already has an aura specialization/);
   const inRange=towerStats(sniper,game.buildings);
   assert.equal(inRange.damage,Math.round(base.damage*1.2));
-  assert.equal(inRange.attacksPerSecond,base.attacksPerSecond*1.25);
+  assert.ok(Math.abs(inRange.attacksPerSecond-base.attacksPerSecond*1.25)<1e-12);
   const anotherAura={...damage,x:damage.x+2};
   assert.deepEqual(towerStats(sniper,[...game.buildings,anotherAura]),inRange);
   assert.deepEqual(towerStats(distant,game.buildings),base);
@@ -586,12 +633,14 @@ test('aura branches apply their own in-range buff, without stacking copies',()=>
   const firstShot=sniper.firedAt;
   assert.equal(game.shots[0].type,'sniper');
   assert.equal(game.shots[0].power,inRange.damage);
-  for(let i=0;i<38;i++)step(game,sounds);
+  const firstInterval=Math.ceil(towerReload(sniper)/1.25);
+  const secondShot=Math.ceil(towerReload(sniper)*2/1.25);
+  for(let i=1;i<firstInterval;i++)step(game,sounds);
   assert.equal(sounds.filter(sound=>sound.name==='sniper').length,0);
   step(game,sounds);
-  assert.equal(sniper.firedAt,firstShot+39);
-  ticks(game,38);
-  assert.equal(sniper.firedAt,firstShot+77);
+  assert.equal(sniper.firedAt,firstShot+firstInterval);
+  ticks(game,secondShot-firstInterval);
+  assert.equal(sniper.firedAt,firstShot+secondShot);
   assert.equal(sounds.some(sound=>sound.name==='aura'),false);
 });
 
@@ -656,13 +705,14 @@ test('poison darts inflict a small hit followed by persistent stronger damage',(
   const target=enemy(101,2,0);
   game.enemies=[target];
   ticks(game,3);
-  assert.equal(target.hp,997);
+  assert.equal(target.hp,986);
   assert.ok(target.poison);
+  const expires=target.poison.endsAt;
   game.buildings=[];
   ticks(game,poisonInterval);
-  assert.equal(target.hp,990);
-  ticks(game,25);
-  assert.equal(target.hp,955);
+  assert.equal(target.hp,971);
+  ticks(game,expires-game.tick);
+  assert.equal(target.hp,881);
   assert.equal(target.poison,undefined);
 });
 
@@ -671,7 +721,7 @@ test('flame damages multiple enemies in its facing cone and misses those behind 
   const targets=[enemy(101,2,0),enemy(102,2,.5),enemy(103,-2,0),enemy(104,1,2)];
   game.enemies=targets;
   ticks(game,3);
-  assert.deepEqual(targets.map(e=>e.hp),[994,994,1000,1000]);
+  assert.deepEqual(targets.map(e=>e.hp),[974,974,1000,1000]);
 });
 
 test('a beam retains its original target, ramps damage, and resets on a switch',()=>{
@@ -679,16 +729,16 @@ test('a beam retains its original target, ramps damage, and resets on a switch',
   const target=enemy(101,2,0),next=enemy(102,2,1);
   game.enemies=[target];
   step(game);
-  assert.equal(target.hp,997);
+  assert.equal(target.hp,983);
   game.enemies.unshift(next);
   ticks(game,16);
   assert.equal(tower.targetId,target.id);
   assert.equal(next.hp,1000);
-  assert.equal(target.hp,955);
+  assert.equal(target.hp,745);
   target.hp=0;
   ticks(game,2);
   assert.equal(tower.targetId,next.id);
-  assert.equal(next.hp,997);
+  assert.equal(next.hp,983);
 });
 
 test('entanglement holds a ground unit in place and corrosion applies only within its radius',()=>{
@@ -698,7 +748,7 @@ test('entanglement holds a ground unit in place and corrosion applies only withi
   game.enemies=[flying,target];
   step(game);
   const position={x:target.x,y:target.y};
-  assert.equal(tower.cooldown,45);
+  assert.equal(tower.cooldown,towerReload(tower));
   assert.equal(target.rootedAt,game.tick);
   assert.equal(target.rootedUntil,game.tick+rootDuration(tower.level)+1);
   assert.equal(flying.rootedUntil,undefined);
@@ -708,7 +758,7 @@ test('entanglement holds a ground unit in place and corrosion applies only withi
   assert.notDeepEqual({x:target.x,y:target.y},position);
   game.buildings=[{...tower,type:'corrosion'},{...tower,type:'corrosion',level:1}];
   step(game);
-  assert.equal(enemyStats(target).armor,20);
+  assert.equal(enemyStats(target).armor,12);
   game.buildings=[];
   step(game);
   assert.equal(enemyStats(target).armor,80);
@@ -720,8 +770,8 @@ test('Entanglement scales its target count, and a boss can only be rooted once a
     const boss=enemy(100,2,0,{boss:true});
     game.enemies=[boss,...[101,102,103].map(id=>enemy(id,2,0))];
     step(game);
-    assert.equal(game.enemies.filter(e=>e.rootedAt===game.tick).length,level);
-    assert.equal(tower.cooldown,45);
+    assert.equal(game.enemies.filter(e=>e.rootedAt===game.tick).length,rootTargets(level));
+    assert.equal(tower.cooldown,towerReload(tower));
     const firstRoot=boss.rootedAt;
     ticks(game,45);
     game.buildings.push({...tower,cooldown:0});

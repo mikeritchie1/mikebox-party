@@ -27,10 +27,14 @@ export const auraRangeLevel=game=>game.auraRangeLevel??0;
 export const auraRangeCost=game=>[250,550,1100][auraRangeLevel(game)];
 export const auraRange=game=>plans.aura.auraRadius+[0,1.25,2.75,4.5][auraRangeLevel(game)];
 export const goldPrice=(game,price)=>game.infiniteGold?0:price;
-export const cargoCapacity=5;
-export const treeYield=15;
-export const unitCapacity=game=>5+5*(game.unitCapacityLevel??0);
-export const unitCapacityCost=game=>[500,1000,1800][game.unitCapacityLevel??0];
+export const treeYield=20;
+export const goldDepositYield=250;
+export const cargoCapacity=game=>5+5*(game.cargoLevel??0);
+export const cargoUpgradeCost=game=>[300,650][game.cargoLevel??0];
+export const gatheringTicks=game=>[8,6,4][game.gatheringLevel??0];
+export const gatheringUpgradeCost=game=>[350,750][game.gatheringLevel??0];
+export const unitCapacity=game=>5*Math.max(1,Math.min(3,1+(game.unitCapacityLevel??0)),
+  ...game.buildings.filter(b=>b.type==='academy'&&b.ready).map(b=>b.level));
 export const blinkCost=game=>game.blinkUnlocked?undefined:350;
 export const trainingCost={worker:50};
 export const trainingTicks=40;
@@ -71,29 +75,29 @@ export function builderStart(id){
 export const plans={
   bolt:{name:'Ballista',cost:120,range:6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
   cannon:{name:'Cannon',cost:200,range:5.2,power:32,reload:17,damageType:'Physical',penetration:5,info:'Ground only · Shells explode at the aim point'},
-  frost:{name:'Frostspire',cost:350,range:5,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows nearby enemies on impact. Upgrades widen and strengthen the slow.'},
-  glaive:{name:'Glaive tower',cost:450,range:5.6,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
-    info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
-  sniper:{name:'Sniper tower',cost:650,range:16.5,power:78,reload:48,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
+  frost:{name:'Frostspire',cost:350,range:5,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows nearby enemies on impact.'},
+  glaive:{name:'Glaive tower',cost:600,range:6.2,power:28,reload:10,damageType:'Physical',penetration:10,critChance:10,
+    info:'Throws a glaive that ricochets between nearby enemies.'},
+  sniper:{name:'Sniper tower',cost:1000,range:18,power:155,reload:38,damageType:'Physical',penetration:30,critChance:5,critMultiplier:3,
     info:'Very long range, slow reload, and triple-damage critical hits.'},
-  aura:{name:'Aura tower',cost:700,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
-  poison:{name:'Poison tower',cost:750,range:6.7,power:3,reload:12,damageType:'Magic',penetration:8,
+  aura:{name:'Aura tower',cost:100,auraRadius:7.5,info:'Upgrade to choose a damage, speed, or precision aura.'},
+  poison:{name:'Poison tower',cost:1500,range:7.6,power:14,reload:9,damageType:'Magic',penetration:8,
     info:'Low-impact darts apply a stronger poison that deals damage over time.'},
-  flame:{name:'Flamethrower tower',cost:950,range:5,power:3,reload:2,damageType:'Magic',penetration:6,
+  flame:{name:'Flamethrower tower',cost:2250,range:6.6,power:13,reload:2,damageType:'Magic',penetration:6,
     info:'Scorches all enemies in a continuous cone of fire.'},
-  beam:{name:'Beam tower',cost:1050,range:8.8,power:3,reload:2,damageType:'Magic',penetration:9,
+  beam:{name:'Beam tower',cost:3200,range:10,power:17,reload:2,damageType:'Magic',penetration:9,
     info:'Locks onto one enemy. Damage rises the longer the beam stays on it.'},
-  roots:{name:'Entanglement tower',cost:1350,range:7,power:0,reload:45,damageType:'Magic',penetration:0,
-    info:'Roots one ground enemy per level. Each boss can be rooted once.'},
-  corrosion:{name:'Corrosion tower',cost:1450,auraRadius:7.4,
-    info:'Weakens the armor of nearby enemies. Upgrades increase the reduction.'},
-  works:{name:'Town Hall',cost:450,info:'Accepts wood and gold, and researches Blink and capacity upgrades.'},
+  roots:{name:'Entanglement tower',cost:4400,range:9,power:0,reload:34,damageType:'Magic',penetration:0,
+    info:'Pins multiple ground enemies in place. Each boss can be rooted once.'},
+  corrosion:{name:'Corrosion tower',cost:5600,auraRadius:9,
+    info:'Weakens the armor of nearby enemies.'},
+  works:{name:'Town Hall',cost:400,info:'Accepts wood and gold, and researches Blink and capacity upgrades.'},
   research:{name:'Research Center',cost:600,info:'Unlocks advanced towers. Each level unlocks more tower designs.'},
-  forge:{name:'Forge',cost:400,info:'Increases tower damage by 10% per level.'},
-  academy:{name:'Academy',cost:150,info:'Train builders and workers.'},
-  lumber:{name:'Lumber mill',cost:100,info:'Workers can drop off wood here.'},
-  bank:{name:'Bank',cost:180,info:'Upgrade wave completion gold and the refund for selling buildings.'},
-  trade:{name:'Trade Center',cost:350,info:'Send gold to another player.'}
+  forge:{name:'Forge',cost:800,info:'Increases tower damage by 10% per level.'},
+  academy:{name:'Academy',cost:200,info:'Trains workers and researches gathering speed and carrying capacity.'},
+  lumber:{name:'Lumber mill',cost:200,info:'Workers can drop off wood here.'},
+  bank:{name:'Bank',cost:200,info:'Accepts gold from workers and researches wave rewards and sale refunds.'},
+  trade:{name:'Trade Center',cost:650,info:'Send gold to another player.'}
 };
 export const auraTypes={
   damage:{name:'Damage aura',stat:'damage',bonuses:[.20,.30,.45],color:0x54baff},
@@ -105,13 +109,14 @@ export const auraEffectDescription=(kind,bonus)=>kind==='precision'?
   '+'+bonus+' percentage points critical hit chance':
   '+'+Math.round(bonus*100)+'% '+auraTypes[kind].stat;
 export const auraDescription=(kind,level)=>auraEffectDescription(kind,auraBonus(kind,level));
-export const poisonStats=level=>({power:[7,15,29][level-1],duration:[30,35,40][level-1]});
+export const poisonStats=level=>({power:[15,32,60][level-1],duration:[35,40,45][level-1]});
 export const poisonInterval=5;
 export const flameHalfAngle=Math.PI/7;
 export const beamMultiplier=ticks=>1+Math.min(8,Math.floor(ticks/8));
-export const rootDuration=level=>[10,15,20][level-1];
+export const rootDuration=level=>[18,24,30][level-1];
+export const rootTargets=level=>level+1;
 export const towerReload=tower=>plans[tower.type].reload;
-export const corrosionReduction=level=>[.35,.55,.75][level-1];
+export const corrosionReduction=level=>[.55,.7,.85][level-1];
 export const corrosionRadius=tower=>plans.corrosion.auraRadius+(tower.level-1)*.4;
 export const glaiveBounceRadius=3;
 export const glaiveBounces=tower=>tower.level+1;
@@ -163,7 +168,7 @@ export const withinFoundation=(site,point,margin=.24,size=2)=>point.x>site.x-.5-
   point.y>site.y-.5-margin&&point.y<site.y+size-.5+margin;
 export const overlaps=(a,b)=>Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const structureUpgradePrices={research:[0,1200,2500,4000],forge:[0,850,1500],works:[0,750,1250]};
+const structureUpgradePrices={research:[0,1200,2500,4000],forge:[0,850,1500],works:[0,750,1250],academy:[0,450,950],aura:[0,1100,1650,2450]};
 const towerUpgradeMultipliers=[0,2.1,3.35,7.1];
 const structureUpgradeMultipliers=[0,1.25,1.9,2.6];
 export const upgradeCost=b=>structureUpgradePrices[b.type]?.[b.level]??
@@ -176,7 +181,7 @@ export function towerRequirement(type){
   const tier=researchRequirements[type];
   return tier?'Requires a completed Research Center at level '+tier+' or higher.':'';
 }
-export const maxLevel=type=>['aura','research'].includes(type)?4:isTower(type)||['forge','works'].includes(type)?3:1;
+export const maxLevel=type=>['aura','research'].includes(type)?4:isTower(type)||['forge','works','academy'].includes(type)?3:1;
 export function buildingInvestment(building){
   if(building.paid!=null)return building.paid;
   // Older saves can have a level without a record of the gold spent.
@@ -336,10 +341,19 @@ export function naturalResource(x,y){
   const roll=(Math.imul(x+433,92837111)^Math.imul(y+613,689287499))>>>0;
   if(roll%100<(forest>.7?38:7))return 'wood';
 }
+export function resourceRemaining(game,x,y,kind=naturalResource(x,y)){
+  const tile=key(x,y);
+  if(kind==='wood')return game.trees?.[tile]??treeYield;
+  if(kind==='gold')return game.deposits?.[tile]??goldDepositYield;
+  return 0;
+}
 export function resourceAt(game,x,y){
   const kind=naturalResource(x,y);
-  if(kind==='wood'&&game.trees?.[key(x,y)]===0)return;
-  return kind;
+  if(kind&&resourceRemaining(game,x,y,kind)>0)return kind;
+}
+export function acceptsResource(building,kind){
+  return building?.ready&&(building.type==='works'||kind==='wood'&&building.type==='lumber'||
+    kind==='gold'&&building.type==='bank');
 }
 export function foundationTile(type,x,y){
   return isMapTile(x,y)&&terrain(x,y)===(isTower(type)?'road':'grass');

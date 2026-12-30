@@ -252,10 +252,12 @@ export function landscape(scene){
     },
     sync(game){
       const occupied=new Set(game.buildings.flatMap(footprint).map(p=>sceneryKey(p.x,p.y)));
-      for(const [id,wood] of Object.entries(game.trees??{})){
-        if(wood!==0)continue;
-        const x=Number(id)%width,y=Math.floor(Number(id)/width);
-        occupied.add(sceneryKey(x,y));
+      for(const stock of [game.trees,game.deposits]){
+        for(const [id,remaining] of Object.entries(stock??{})){
+          if(remaining!==0)continue;
+          const x=Number(id)%width,y=Math.floor(Number(id)/width);
+          occupied.add(sceneryKey(x,y));
+        }
       }
       for(const tile of falling.keys())occupied.delete(tile);
       for(const tile of occupied)if(!cleared.has(tile)&&!faded.has(tile))toggle(tile,true);

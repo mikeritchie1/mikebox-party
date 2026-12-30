@@ -1049,6 +1049,8 @@ export function draw(world,selection,pointer,previous,fraction){
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
   if(selection.castle)circle(cx,cy,.025,1.9,'#ffec98');
   if(selection.resource)plotOutline(selection.resource,'#ffec98',1);
+  const rally=selection.structure?.type==='academy'&&selection.structure.rally;
+  if(rally)plotOutline(rally,'#b5ff62',1);
   if(game.upgrade)upgradeBar(game.upgrade,tick,cx,cy,4.1);
   const structures=[keep],builderRays=[];
   if(selection.type)drawPlacementGrid(game,selection.type,focus);

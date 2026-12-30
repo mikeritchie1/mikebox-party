@@ -176,7 +176,7 @@ export function playBot(g,bot,command){
   if(action.op==='build'){
     if(bot.job!=null)return;
     const type=action.type;
-    const spot=isTower(type)?sites.find(p=>!g.enemies.some(e=>!e.flying&&withinFoundation(p,e))&&
+    const spot=isTower(type)?sites.find(p=>!g.enemies.some(e=>withinFoundation(p,e))&&
       (profile.rank===1||openMazeSite(g,p,type))):
       supportSite(g,bot,type);
     if(!spot){
