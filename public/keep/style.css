@@ -1,7 +1,11 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;height:100dvh;overflow:hidden;color:#fff3d6;font:600 15px system-ui}
-#stage{width:100%;height:100%;position:relative;display:grid;place-items:center;container-type:inline-size;background:linear-gradient(90deg,#081b28b5,#14233126),url(/images/games/siegefall.webp) center 45%/cover}
+#stage{width:100%;height:100%;position:relative;display:grid;place-items:center;container-type:inline-size;background:#241e29}
+#stage:has(#home:not([hidden])){background:linear-gradient(90deg,#081b28b5,#14233126),url(/images/games/siegefall.webp) center 45%/cover}
+#world-loading{text-align:center;padding:1rem}
+#world-status{color:#fff2de}
+#loading-back{color:#ffd48b;text-decoration:underline}
 button,input,a{font:inherit;color:inherit}
 button,a{cursor:pointer;text-decoration:none}
 button,input{border:1px solid #a88951;border-radius:9px;padding:.7em .9em;background:linear-gradient(#394357,#1e2939);box-shadow:inset 0 1px #ffffff26,0 2px 3px #060c1670}
@@ -159,6 +163,7 @@ body:not(.phone-device) #mini{width:clamp(100px,21vmin,206px)}
 #stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .stats-title{display:flex;align-items:center;gap:8px}
 .stats-title .portrait{width:clamp(34px,7vmin,56px)}
+#stats .resource-description{margin:4px 0 0;color:var(--hud-ink)}
 
 #waves{width:min(680px,94vw);max-height:90dvh;overflow:auto;padding-top:0}
 .wave-heading{

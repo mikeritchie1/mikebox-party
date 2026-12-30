@@ -55,7 +55,7 @@ export function builderStart(id){
 }
 export const plans={
   bolt:{name:'Ballista',cost:120,range:6,power:12,reload:6,damageType:'Physical',penetration:15,info:'Fast single shots'},
-  cannon:{name:'Cannon',cost:200,range:5.2,power:32,reload:17,damageType:'Physical',penetration:5,info:'Blast nearby foes'},
+  cannon:{name:'Cannon',cost:200,range:5.2,power:32,reload:17,damageType:'Physical',penetration:5,info:'Ground only · Shells explode at the aim point'},
   frost:{name:'Frostspire',cost:350,range:5,power:7,reload:9,damageType:'Magic',penetration:12,info:'Slows enemies by half. Upgrades widen the slow.'},
   glaive:{name:'Glaive tower',cost:450,range:5.6,power:16,reload:13,damageType:'Physical',penetration:10,critChance:10,
     info:'Ricochets to nearby enemies. Each upgrade adds a bounce.'},
@@ -101,6 +101,7 @@ export const corrosionRadius=tower=>plans.corrosion.auraRadius+(tower.level-1)*.
 export const glaiveBounceRadius=3;
 export const glaiveBounces=tower=>tower.level+1;
 export const frostSlowRadius=level=>[0,1.45,2.55][level-1]??0;
+export const cannonBlastRadius=level=>[1.85,2.4,2.95][level-1]??1.85;
 export const key=(x,y)=>y*width+x;
 // A building is addressed by its north-west tile. Combat uses its center.
 export const footprint=({x,y})=>[{x,y},{x:x+1,y},{x,y:y+1},{x:x+1,y:y+1}];

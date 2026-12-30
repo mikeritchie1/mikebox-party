@@ -11,7 +11,11 @@
 </head>
 <body>
 <div id="stage">
-<main id="home" class="panel">
+<div id="world-loading">
+  <p id="world-status" role="status">Loading battlefield…</p>
+  <a id="loading-back" href="/?game=siegefall" hidden>Return to Siegefall</a>
+</div>
+<main id="home" class="panel" hidden>
   <a href="/">‹ Mikebox</a>
   <h1>Siegefall</h1>
   <label>Builder name<input id="player" maxlength="18" autocomplete="nickname" placeholder="Your name"></label>
@@ -36,7 +40,6 @@
     <button id="speed" hidden>▶▶ 1×</button>
     <span id="team"></span>
     <button id="invite">Invite</button>
-    <button id="reports">Reports</button>
     <button id="options" aria-haspopup="dialog">Options</button>
   </header>
   <div id="field">
@@ -87,6 +90,7 @@
   <h2 id="options-title">World options</h2>
   <div id="options-controls">
     <button id="music"></button><button id="effects"></button>
+    <button id="reports" aria-haspopup="dialog">Reports</button>
     <button id="god-mode" aria-pressed="false" title="Prevent the castle from losing lives">God mode</button>
     <button id="infinite-gold" aria-pressed="false" title="Make construction and upgrades free">Infinite gold</button>
   </div>

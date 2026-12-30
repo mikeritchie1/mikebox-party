@@ -7,7 +7,7 @@ import {buildSpeed,buildSpeedCost,buildSpeedLevel,upgradeProgress} from '../publ
 import {resaleCost,resaleLevel,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeTicks} from '../public/keep/rules.js';
 import {resourceAt,cargoCapacity,treeYield,townHallPlaced,unitCapacity,unitCapacityCost,blinkCost,
   blinkCooldownTicks,blinkRemaining,trainingCost,trainingTicks,trainedCount} from '../public/keep/rules.js';
-import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,flameHalfAngle,
+import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,corrosionRadius,corrosionReduction,flameHalfAngle,
   poisonInterval,poisonStats,rootDuration,towerReload} from '../public/keep/rules.js';
 import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
 
@@ -106,6 +106,7 @@ export function expandMap(game){
       shift(item);
       if(item.to)shift(item.to);
       if(item.origin)shift(item.origin);
+      if(item.aim)shift(item.aim);
       if(item.job!=null)item.job=rekey(item.job);
       if(item.queue)item.queue=item.queue.map(rekey);
     }
@@ -730,6 +731,7 @@ function fight(g,sounds,events,auras,auraRadius){
     const radius=range(tower);
     const origin=center(tower);
     const eligible=e=>e.hp>0&&distance(e,origin)<=radius&&
+      (tower.type!=='cannon'||!e.flying)&&
       (tower.type!=='roots'||(!e.immune&&!e.flying&&(e.rootedUntil??0)<=g.tick&&
         (!e.boss||e.rootedAt==null&&(e.rootedUntil??0)===0)));
     const beam=tower.type==='beam',flame=tower.type==='flame';
@@ -774,6 +776,10 @@ function fight(g,sounds,events,auras,auraRadius){
     }
     sounds?.push({name:tower.type,...origin,lift:.9});
     Object.assign(shot,origin,{id:g.nextId++});
+    if(tower.type==='cannon'){
+      shot.aim={x:target.x,y:target.y};
+      shot.blastRadius=cannonBlastRadius(tower.level);
+    }
     if(tower.type==='poison')shot.poison={power:stats.poisonDamage,duration:poisonStats(tower.level).duration};
     if(tower.type==='glaive'){
       shot.bounces=glaiveBounces(tower);
@@ -785,13 +791,29 @@ function fight(g,sounds,events,auras,auraRadius){
   const enemiesById=new Map(g.enemies.map(enemy=>[enemy.id,enemy])),ricochets=[];
   g.shots=g.shots.filter(shot=>{
     const target=enemiesById.get(shot.target);
-    if(!target||target.hp<=0)return false;
+    const cannon=shot.type==='cannon';
+    if(cannon&&!shot.aim&&target&&!target.flying){
+      // Saved shells from before fixed-point aiming still have a target ID.
+      shot.aim={x:target.x,y:target.y};
+    }
+    const destination=cannon?shot.aim:target;
+    if(!destination||!cannon&&target.hp<=0)return false;
     const speed=shot.type==='sniper'?3.6:shot.type==='glaive'?1.15:.85;
-    const d=distance(shot,target);
+    const d=distance(shot,destination);
     if(d>speed){
-      shot.x+=(target.x-shot.x)*speed/d;
-      shot.y+=(target.y-shot.y)*speed/d;
+      shot.x+=(destination.x-shot.x)*speed/d;
+      shot.y+=(destination.y-shot.y)*speed/d;
       return true;
+    }
+    if(cannon){
+      const blastRadius=shot.blastRadius??cannonBlastRadius(1);
+      sounds?.push({name:'cannon-hit',...destination,blastRadius});
+      for(const enemy of g.enemies){
+        if(enemy.hp>0&&!enemy.flying&&distance(destination,enemy)<=blastRadius){
+          hit(g,enemy,shot,events,enemy.id===shot.target?1:.75);
+        }
+      }
+      return false;
     }
     const impact={name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying};
     if(shot.slowRadius)impact.slowRadius=shot.slowRadius;
@@ -807,9 +829,6 @@ function fight(g,sounds,events,auras,auraRadius){
     if(shot.type==='frost'){
       const affected=shot.slowRadius?g.enemies.filter(e=>distance(target,e)<=shot.slowRadius):[target];
       for(const enemy of affected)if(!enemy.immune)enemy.slow=Math.max(enemy.slow??0,22);
-    }
-    if(shot.type==='cannon'){
-      for(const e of g.enemies)if(e!==target&&e.flying===target.flying&&distance(target,e)<1.85)hit(g,e,shot,events,.75);
     }
     if(shot.bounces>0){
       const hits=[...shot.hits,target.id];
@@ -963,7 +982,7 @@ export function step(g,sounds,events){
     events?.push({type:'waveComplete',wave:stream.wave,gold});
     return false;
   });
-  if(!waveFieldClear(g))return;
+  if(!waveFieldClear(g)||g.shots.some(shot=>shot.type==='cannon'))return;
   if(g.wave%checkpointSize===0){
     delete g.nextWaveTick;
     g.checkpoint=g.wave;

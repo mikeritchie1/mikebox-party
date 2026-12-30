@@ -4,7 +4,7 @@ import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
 import {resaleCost,resaleLevel,resalePercent,waveGoldLevel,waveGoldUpgradeCost,waveCompletionGold,sharedUpgrade,upgradeProgress} from './rules.js';
 import {buildSpeed,buildSpeedCost,buildSpeedLevel} from './rules.js';
-import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,corrosionRadius,corrosionReduction,
+import {auraDescription,auraEffectDescription,auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,corrosionRadius,corrosionReduction,
   poisonInterval,poisonStats,rootDuration,towerReload} from './rules.js';
 import {campaignEnemies} from './campaign.js';
 import {resourceAt,townHallPlaced,blinkCost,blinkCooldownTicks,blinkRemaining,unitCapacity,unitCapacityCost,
@@ -57,6 +57,17 @@ let world,previous,received,hover,tab='Towers',selection={},toolsKey='',noticeTi
 let resume=new URLSearchParams(location.search).get('world');
 const invite=new URLSearchParams(location.search).get('invite');
 if(invite)$('code').value=invite;
+let battlefieldReady=false;
+if(!resume)showWorldPicker();
+
+function showWorldPicker(){
+  $('world-loading').hidden=true;
+  $('home').hidden=false;
+}
+function showLoadError(message){
+  $('world-status').textContent=message;
+  $('loading-back').hidden=false;
+}
 
 function notice(message){
   const output=document.querySelector('output');
@@ -71,12 +82,12 @@ function cueAt(name,point){
 }
 function order(op,data={},done,failed){
   if(!socket.connected){
-    failed?.();
+    failed?.('Reconnecting…');
     return notice('Reconnecting…');
   }
   socket.emit('order',{op,world:world?.id,...data},result=>{
     if(result.error){
-      failed?.();
+      failed?.(result.error);
       return notice(result.error);
     }
     done?.(result);
@@ -104,13 +115,24 @@ function enter(id){
   order(id?'join':'create',{id,player,name:$('title').value},result=>{
     resume=result.id;
     history.replaceState(null,'','?world='+resume);
+  },error=>{
+    if($('world-loading').hidden)return;
+    if(location.pathname.startsWith('/siegefall'))showLoadError(error);
+    else{showWorldPicker();list();}
   });
 }
 socket.on('connect',()=>{
-  list();
-  if(resume)enter(resume);
+  if(battlefieldReady&&!$('world-loading').hidden){
+    $('world-status').textContent='Loading battlefield…';
+    $('loading-back').hidden=true;
+  }
+  if(!$('home').hidden)list();
+  if(resume&&battlefieldReady)enter(resume);
 });
-setInterval(()=>{if(!world&&!document.hidden)list();},5000);
+socket.on('connect_error',()=>{
+  if(battlefieldReady&&!$('world-loading').hidden)showLoadError('Connecting to Siegefall…');
+});
+setInterval(()=>{if(!world&&!$('home').hidden&&!document.hidden)list();},5000);
 socket.on('disconnect',()=>notice('Disconnected. Reconnecting…'));
 socket.on('notice',notice);
 $('new').onclick=()=>{
@@ -258,6 +280,7 @@ $('reports').onclick=()=>order('report',{},data=>{
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   };
+  $('hud-options').close();
   $('report').showModal();
 });
 $('speed').onclick=()=>order('speed');
@@ -355,7 +378,7 @@ function towerPortrait(tower,level=tower.level){
 }
 
 const towerAbilities={
-  cannon:{name:'Splash damage',description:'Damages enemies near the impact.',cooldown:true},
+  cannon:{name:'Splash damage',description:'Fires at a fixed point and damages ground enemies within the blast radius.',cooldown:true},
   frost:{name:'Slow',cooldown:true},
   glaive:{name:'Ricochet',cooldown:true},
   sniper:{name:'Triple-damage critical hits'},
@@ -647,6 +670,7 @@ function tools(){
         }else{
           const next=b.level+1;
           const effects={
+            cannon:'Increases damage and range, and widens the blast to '+cannonBlastRadius(next).toFixed(2)+' tiles.',
             frost:'Increases damage and range, and widens the splash slow to '+frostSlowRadius(next).toFixed(2)+' tiles.',
             glaive:'Increases damage and range, and adds a ricochet.',
             mine:'Adds one more gold per enemy defeated.',
@@ -725,13 +749,29 @@ function details(){
   const tower=game.buildings.find(b=>b.x===selection.structure?.x&&b.y===selection.structure?.y);
   const enemy=game.enemies.find(e=>e.id===selection.enemy);
   const builder=game.builders.find(unit=>unit.id===selection.builder)??game.workers?.find(unit=>unit.id===selection.worker);
-  const kind=tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
-  const name=selection.castle?'Castle':tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
+  const resource=selection.resource;
+  const material=resource&&resourceAt(game,resource.x,resource.y);
+  if(resource&&!material)selection={};
+  const kind=material??tower?.type??(builder?'builder':selection.castle?'castle':enemy?.kind);
+  const name=material?(material==='wood'?'Tree':'Gold mine'):selection.castle?'Castle':
+    tower?auraTypes[tower.aura]?.name??plans[tower.type].name:builder?.name??unitNames[enemy?.kind];
   const panel=$('stats');
   panel.hidden=!kind;
   if(panel.hidden)return;
   let rows;
-  if(selection.castle){
+  if(material){
+    const description=document.createElement('p');
+    description.className='resource-description';
+    description.textContent='Used to gather '+material+'.';
+    const signature=material;
+    if(panel.dataset.content!==signature){
+      panel.dataset.content=signature;
+      const heading=document.createElement('strong');
+      heading.textContent=name;
+      panel.replaceChildren(heading,description);
+    }
+    return;
+  }else if(selection.castle){
     rows=[['Lives remaining',game.lives+' / '+maxCastleLives(game)],['Next life upgrade',costLabel(game,castleLifeCost(game))]];
   }else if(tower&&plans[tower.type].range){
     const effects=towerAuras(tower,activeAuras(game.buildings),auraRange(game));
@@ -747,6 +787,7 @@ function details(){
       ['Targets per cast',tower.level],['Entanglement',rootDuration(tower.level)/ticksPerSecond+'s'],
       ['Time between casts',(1/s.attacksPerSecond).toFixed(2)+'s']];
     if(tower.type==='glaive')rows.push(['Bounces',glaiveBounces(tower)]);
+    if(tower.type==='cannon')rows.push(['Targets','Ground only'],['Blast radius',cannonBlastRadius(tower.level).toFixed(2)+' tiles']);
     if(tower.type==='frost'){
       const radius=frostSlowRadius(tower.level);
       rows.push(['Slow radius',radius?radius.toFixed(2)+' tiles':'Single target']);
@@ -850,6 +891,7 @@ function battleUpdate(event){
   setTimeout(()=>row.remove(),4700);
 }
 socket.on('world',message=>{
+  if(!battlefieldReady)return;
   previous=world?.id===message.id?world.game:null;
   if(!previous)clearBattleEffects();
   world=message;
@@ -863,6 +905,7 @@ socket.on('world',message=>{
   received=performance.now();
   const {game:g,online}=world;
   $('home').hidden=true;
+  $('world-loading').hidden=true;
   $('game').hidden=false;
   $('name').textContent=world.name;
   const builder=g.builders.find(unit=>unit.id===world.self);
@@ -1016,10 +1059,12 @@ canvas.onpointerup=e=>{
     return placePlan(point,e.shiftKey);
   }
   const target=pickTarget(e,world.game);
+  const pickedResource=pickResource(e);
   if(e.pointerType==='touch'&&(selection.builder===world.self||selection.worker!=null)&&
-    (!target||pickResource(e)))return unitOrder(e);
+    (!target||pickedResource))return unitOrder(e);
   const structure=world.game.buildings.find(b=>covers(b,point.x,point.y));
-  selection=target||(structure?{structure}:terrain(point.x,point.y)==='keep'?{castle:true}:{});
+  const resource=pickedResource??(resourceAt(world.game,point.x,point.y)?point:null);
+  selection=target||(structure?{structure}:resource?{resource}:terrain(point.x,point.y)==='keep'?{castle:true}:{});
   const enemy=world.game.enemies.find(unit=>unit.id===selection.enemy);
   if(selection.structure)cueAt(selection.structure.aura==='precision'?'precision':buildingCue(selection.structure.type),
     {...center(selection.structure),lift:.85});
@@ -1056,8 +1101,11 @@ function frame(now){
 }
 try{
   loadArt();
+  battlefieldReady=true;
   requestAnimationFrame(frame);
 }catch(error){
   console.error(error);
-  notice('Siegefall requires WebGL 2. Check hardware acceleration in your browser.');
+  const message='Siegefall requires WebGL 2. Check hardware acceleration in your browser.';
+  if(resume)showLoadError(message);
+  else notice(message);
 }

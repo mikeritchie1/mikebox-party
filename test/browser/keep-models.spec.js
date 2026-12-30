@@ -21,6 +21,8 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await page.getByRole('button',{name:'Host game'}).click();
     const start=page.getByRole('button',{name:'Start game'});
     await expect(start).toBeDisabled();
+    await expect(page.locator('body')).toHaveCSS('background-color','rgb(36, 30, 41)');
+    await expect(start).toHaveCSS('border-top-width','1px');
     await page.getByLabel('World',{exact:true}).selectOption({label:'Browser Keep · New world'});
     await expect(page.locator('.siege-preview')).toBeVisible();
     await expect.poll(()=>page.locator('.siege-preview').evaluate(canvas=>canvas.width)).toBe(211);
@@ -32,6 +34,15 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(north.locator('.avatar')).toHaveCount(1);
     await page.getByRole('button',{name:'Ready',exact:true}).click();
     await expect(start).toBeEnabled();
+    const battlefieldScript='**/siegefall/play.js';
+    await page.route(battlefieldScript,async route=>{
+      try{
+        await expect(page.getByRole('status')).toHaveText('Loading battlefield…');
+        await expect(page.locator('#home')).toBeHidden();
+      }finally{
+        await route.continue();
+      }
+    });
     await start.click();
     await expect(page).toHaveURL(/\/siegefall\/\?world=/);
     await expect(page.locator('#team')).toContainText('North B');
@@ -40,6 +51,9 @@ test('Siegefall uses Mikebox room discovery and launches from a ready lobby with
     await expect(sniper).toHaveText('SniperLocked');
     await sniper.focus();
     await expect(page.locator('#tip')).toContainText('Requires a completed Research Center at level 2');
+    await expect(page.locator('#world-loading')).toBeHidden();
+    await expect(page.locator('#hud-header').getByRole('button',{name:'Reports'})).toHaveCount(0);
+    await page.getByRole('button',{name:'Options',exact:true}).click();
     await page.getByRole('button',{name:'Reports'}).click();
     const download=page.waitForEvent('download');
     await page.getByRole('button',{name:'Download JSON'}).click();
@@ -149,6 +163,8 @@ test('workers can move, gather and deselect, while the builder has a Blink coold
   await expect(page.locator('#stats')).toBeHidden();
   await page.mouse.click(point.x,point.y,{button:'right'});
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',world:'test',unit:undefined});
+  await page.mouse.click(tree.x,tree.y);
+  await expect(page.locator('#stats')).toHaveText('TreeUsed to gather wood.');
 
   game.gold=100;
   game.buildings.push({x:cx+4,y:cy,type:'bolt',level:1,ready:false,workDone:10});
@@ -253,6 +269,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   const click=({x,y})=>page.mouse.click(x,y,{button:'right'});
   const tools=page.locator('#tools');
   const towerPoint=screen(5,3);
+  await frame(0);
   await page.mouse.click(towerPoint.x,towerPoint.y);
   const selection=await frame(0);
   expect(selection.fills).toEqual([]);
@@ -306,11 +323,16 @@ test('placement shades cells inside one perimeter and selection and orders use o
     },{dx,dy});
     await frame(0);
     const point=screen(x,y);
-    await click({x:point.x-dx,y:point.y-dy});
+    const resourcePoint={x:point.x-dx,y:point.y-dy};
+    await click(resourcePoint);
     expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'gather',x:cx+x,y:cy+y});
     const outline=await frame(0);
     expect(outline.fills).toEqual([]);
     expect(outline.outlines[0].width).toBeCloseTo(scale);
+    if(x===-12){
+      await page.mouse.click(resourcePoint.x,resourcePoint.y);
+      await expect(page.locator('#stats')).toHaveText('Gold mineUsed to gather gold.');
+    }
   }
   await page.evaluate(async()=>{(await import('/keep/map.js')).resetView();});
   await frame(0);
@@ -327,6 +349,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   expect(averageY(peak)).toBeLessThan(averageY(initial));
   expect(averageY(landing)).toBeGreaterThan(averageY(peak));
   const spread=arrows=>arrows[1].x-arrows[0].x;
+  expect(spread(initial)).toBeCloseTo(1.64*scale);
   expect(spread(landing)).toBeLessThan(spread(peak));
   expect((await frame(41)).arrows).toEqual([]);
   await page.evaluate(game=>window.pushWorld({game,id:'test',name:'Placement and orders',self:0,online:[0],

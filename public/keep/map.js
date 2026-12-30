@@ -96,45 +96,60 @@ const strikeLines=new T.BufferGeometry().setFromPoints(Array.from({length:16},(_
   return new T.Vector3(Math.cos(a)*r,.22*Math.sin(a*2)*r,Math.sin(a)*r);
 }));
 const strikeMaterials=new Map();
-const frostRipple=new T.RingGeometry(.87,1,48);
+const impactRing=new T.RingGeometry(.87,1,48);
 const frostRippleMaterial=new T.MeshBasicMaterial({
   color:0x89efff,transparent:true,opacity:.72,depthWrite:false,blending:T.AdditiveBlending
 });
+function removeImpact({root,ripple,blast}){
+  scene.remove(root);
+  if(blast)ripple.material.dispose();
+}
 export function playImpact(sound){
   if(!Object.hasOwn(impactColors,sound.name)||!soundInView(sound))return;
   const color=impactColors[sound.name];
+  const blast=Boolean(sound.blastRadius);
+  const radius=sound.blastRadius??sound.slowRadius;
   if(!strikeMaterials.has(color))strikeMaterials.set(color,new T.LineBasicMaterial({
     color,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending
   }));
-  const root=group(scene,sound.x,(sound.flying?flightHeight:0)+.48,sound.y);
+  const ground=blast?elevation(sound.x,sound.y):0;
+  const root=group(scene,sound.x,ground+(sound.flying?flightHeight:0)+.48,sound.y);
   const spark=new T.LineSegments(strikeLines,strikeMaterials.get(color));
   spark.rotation.set(.68,Math.random()*Math.PI,0);
   root.add(spark);
   const flash=glow(root,color,.8,0);
   let ripple;
-  if(sound.slowRadius){
-    ripple=new T.Mesh(frostRipple,frostRippleMaterial);
+  if(radius){
+    const material=blast?frostRippleMaterial.clone():frostRippleMaterial;
+    if(blast)material.color.setHex(0xffa347);
+    ripple=new T.Mesh(impactRing,material);
     ripple.rotation.x=-Math.PI/2;
     ripple.position.y=(sound.flying?-flightHeight:0)-.45;
     ripple.scale.setScalar(.1);
     root.add(ripple);
   }
-  impacts.push({root,spark,flash,ripple,radius:sound.slowRadius,start:performance.now()});
-  if(impacts.length>64)scene.remove(impacts.shift().root);
+  impacts.push({root,spark,flash,ripple,radius,blast,start:performance.now()});
+  if(impacts.length>64)removeImpact(impacts.shift());
 }
 function animateImpacts(now){
   for(let i=impacts.length-1;i>=0;i--){
-    const {root,spark,flash,ripple,radius,start}=impacts[i],elapsed=now-start;
-    if(elapsed>=(ripple?420:210)){
-      scene.remove(root);
+    const impact=impacts[i];
+    const {spark,flash,ripple,radius,blast,start}=impact,elapsed=now-start;
+    const duration=blast?460:ripple?420:210;
+    if(elapsed>=duration){
+      removeImpact(impact);
       impacts.splice(i,1);
       continue;
     }
     const t=Math.min(1,elapsed/210);
     spark.visible=t<1;
-    spark.scale.setScalar((.4+t*1.25)*(1-t));
-    flash.scale.setScalar(.85*(1-t)**2);
-    if(ripple)ripple.scale.setScalar(radius*(1-(1-elapsed/420)**2));
+    spark.scale.setScalar((blast?radius*1.4:1)*(.4+t*1.25)*(1-t));
+    flash.scale.setScalar((blast?radius*1.9:.85)*(1-t)**2);
+    if(ripple){
+      const expansion=Math.min(1,elapsed/(blast?180:duration));
+      ripple.scale.setScalar(radius*(1-(1-expansion)**2));
+      if(blast)ripple.material.opacity=.9*(1-elapsed/duration);
+    }
   }
 }
 const bloodBursts=[];
@@ -265,7 +280,7 @@ export function clearBattleEffects(){
   effects.length=0;
   for(const burst of bloodBursts)disposeBlood(burst);
   bloodBursts.length=0;
-  for(const {root} of impacts)scene.remove(root);
+  for(const impact of impacts)removeImpact(impact);
   impacts.length=0;
   floatingText.length=0;
   orderTarget=null;
@@ -611,10 +626,11 @@ function drawMoveTarget(now){
   hud.lineWidth=1.5;
   hud.lineJoin='round';
   hud.globalAlpha=Math.min(1,(1-t)*8);
+  const spread=.82;
   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
-    const offset=1.15*(1-t);
+    const offset=spread*(1-t);
     const lift=.94*Math.sin(Math.PI*t);
-    const vx=-dx*1.15,vy=-dy*1.15*sin-.94*Math.PI*Math.cos(Math.PI*t)*cos;
+    const vx=-dx*spread,vy=-dy*spread*sin-.94*Math.PI*Math.cos(Math.PI*t)*cos;
     hud.save();
     hud.translate(sx(x+dx*offset),sy(y+dy*offset,ground+lift));
     hud.rotate(Math.atan2(vy,vx));
@@ -855,6 +871,7 @@ export function draw(world,selection,pointer,previous,fraction){
   const hover=selection.spot??(pointer&&cell(pointer));
   const focus=selection.structure||(selection.type&&hover?{...hover,type:selection.type,level:1}:null);
   if(selection.castle)circle(cx,cy,.025,1.9,'#ffec98');
+  if(selection.resource)plotOutline(selection.resource,'#ffec98',1);
   if(game.upgrade)upgradeBar(game.upgrade,tick,cx,cy,4.1);
   const structures=[keep],builderRays=[];
   if(selection.type){
@@ -1009,7 +1026,7 @@ export function draw(world,selection,pointer,previous,fraction){
       const {x,y}=rooted||item.blinkSequence!==old?.blinkSequence?item:movingPosition(item,old,fraction);
       if(collection==='shots'){
         const model=object('shot'+item.id,()=>projectile(item.type));
-        const target=game.enemies.find(e=>e.id===item.target);
+        const target=item.aim??game.enemies.find(e=>e.id===item.target);
         const distance=target?Math.hypot(target.x-x,target.y-y):0;
         const from=item.origin??item;
         const travel=Math.hypot(x-from.x,y-from.y);
@@ -1018,7 +1035,7 @@ export function draw(world,selection,pointer,previous,fraction){
         const siteHeight=baseHeight({x:Math.floor(from.x),y:Math.floor(from.y)});
         const initial=ricochet?(item.originFlying?flightHeight+.5:.44):
           .077+siteHeight+towerScale*(item.type==='glaive'||item.type==='sniper'?1.22:1.08);
-        const destination=target?.flying?flightHeight+.5:.44;
+        const destination=item.aim?elevation(item.aim.x,item.aim.y)+.44:target?.flying?flightHeight+.5:.44;
         model.position.set(x,T.MathUtils.lerp(initial,destination,progress)+Math.sin(progress*Math.PI)*.25,y);
         if(target)model.rotation.y=-Math.atan2(target.y-y,target.x-x);
         if(model.userData.blade)model.userData.blade.rotation.y=time*25;

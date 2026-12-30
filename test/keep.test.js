@@ -11,7 +11,7 @@ import {createPartyServer} from '../server.js';
 import {newGame,command,advanceFrame,step,expandMap,configureWaveGates} from '../games/keep.js';
 import {routes} from '../games/keep-routes.js';
 import {resaleCost,resalePercent,waveGoldUpgradeCost,waveCompletionGold,upgradeTicks,waveCount} from '../public/keep/rules.js';
-import {activeAuras,auraRange,auraRangeCost,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
+import {activeAuras,auraRange,auraRangeCost,cannonBlastRadius,enemyStats,poisonInterval,rootDuration,towerAuras} from '../public/keep/rules.js';
 import {naturalResource,resourceAt,trainingTicks,trainedCount,unitCapacity,unitCapacityCost} from '../public/keep/rules.js';
 import {blinkCooldownTicks,buildTicks,constructionTicks,buildSpeed,buildSpeedCost,upgradeProgress,workPoint} from '../public/keep/rules.js';
 import {center,footprint,buildable,overlaps,levelFoundation,cx,cy,gates,key,terrain,waveRules,towerStats,startingGold,upgradeCost,builderStart,plans,width,height,castleLives,castleLifeCost,frostSlowRadius,towerLimitCost,builderSpeedCost,builderSpeed,usedTowerSlots} from '../public/keep/rules.js';
@@ -387,19 +387,54 @@ test('fast frames preserve firing, impact and splatter positions for instant kil
     g.speed=3;
     g.wave=1;
     g.buildings=[{type,ready:true,x:cx+5,y:cy,level:1,cooldown:0}];
-    g.enemies=[{id:99,x:cx+5.5,y:cy+.5,kind:'bat',flying:true,hp:1}];
+    const flying=type!=='cannon';
+    g.enemies=[{id:99,x:cx+5.5,y:cy+.5,kind:flying?'bat':undefined,flying,hp:1}];
     const enemy=g.enemies[0],events=[];
     assert.deepEqual(advanceFrame(g,events),[
       {name:type,x:cx+5.5,y:cy+.5,lift:.9},
-      {name:type+'-hit',x:enemy.x,y:enemy.y,flying:true}
+      {name:type+'-hit',x:enemy.x,y:enemy.y,...(flying?{flying}:{blastRadius:cannonBlastRadius(1)})}
     ]);
     assert.deepEqual(events.find(event=>event.type==='death'),{
-      type:'death',x:enemy.x,y:enemy.y,flying:true,boss:undefined,gold:5
+      type:'death',x:enemy.x,y:enemy.y,flying,boss:undefined,gold:5
     });
     assert.deepEqual(events.find(event=>event.type==='damage'),{
       type:'damage',x:cx+5.5,y:cy+.5,tower:type,amount:1,critical:false
     });
     assert.deepEqual(advanceFrame(g),[]);
+  }
+});
+
+test('cannons fire at a fixed point and damage only ground enemies within the level-specific blast',()=>{
+  for(const level of [1,2,3]){
+    const game=prepare();
+    game.phase='battle';
+    game.wave=1;
+    const tower={type:'cannon',ready:true,x:cx+2,y:cy,level,cooldown:0};
+    game.buildings=[tower];
+    const aim={x:cx+7,y:cy+.5};
+    const target={id:99,...aim,hp:1000,speed:0};
+    const flyer={...target,id:100,flying:true};
+    game.enemies=[flyer];
+    step(game);
+    assert.equal(game.shots.length,0);
+    game.enemies.push(target);
+    const sounds=[];
+    step(game,sounds);
+    assert.deepEqual(game.shots[0].aim,aim);
+    assert.equal(game.shots[0].target,target.id);
+    // The original target moves away and another ground enemy enters the impact point.
+    target.x+=4;
+    if(level===3)game.enemies=game.enemies.filter(enemy=>enemy!==target);
+    const distances=[0,2.1,2.7,3.2];
+    const bystanders=distances.map((offset,index)=>({...target,id:101+index,x:aim.x+offset}));
+    game.enemies.push(...bystanders);
+    for(let i=0;i<6;i++)step(game,sounds);
+    assert.deepEqual(sounds.find(sound=>sound.name==='cannon-hit'),{
+      name:'cannon-hit',...aim,blastRadius:cannonBlastRadius(level)
+    });
+    assert.equal(target.hp,1000);
+    assert.equal(flyer.hp,1000);
+    assert.deepEqual(bystanders.map(enemy=>enemy.hp<1000),distances.map((_,index)=>index<level));
   }
 });
 

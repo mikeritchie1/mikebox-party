@@ -220,3 +220,44 @@ body.in-game .game-page.ll-game {
 }
 
 .siege-bot-rank{display:block;font-size:.65rem;opacity:.75}
+
+body.in-lobby:has(.siege-lobby){
+  --felt-ink:#fff2de;
+  --felt-muted:#dfcfba;
+  --felt-gold:#ffd48b;
+  --felt-edge:#bc9766;
+  --siege-surface:#39303a;
+  --siege-raised:#53434e;
+  color:var(--felt-ink);
+  background:#241e29 radial-gradient(ellipse at 50% 12%,#4a3541,transparent 75%);
+}
+body.in-lobby:has(.siege-lobby) .lobby-decor{display:none}
+body.in-lobby:has(.siege-lobby) #app{display:flow-root}
+body.in-lobby .siege-lobby{color:var(--felt-ink)}
+body.in-lobby .siege-lobby h1{color:var(--felt-gold);text-shadow:0 2px #241e29}
+body.in-lobby .siege-lobby :is(.visibility-options,.lobby-player-range){color:var(--felt-muted)}
+body.in-lobby .siege-lobby .seat{background:var(--siege-surface)}
+body.in-lobby .siege-lobby .seat .siege-bot-rank{color:var(--felt-muted);opacity:1}
+body.in-lobby .siege-lobby .seat-ready.is-ready{color:#b6eabc}
+body.in-lobby .siege-lobby .siege-world-select select,
+body.in-lobby .siege-lobby :is(.button,.room-invite .icon-button){
+  background:var(--siege-surface);
+  color:var(--felt-ink);
+  border:1px solid var(--felt-edge);
+}
+body.in-lobby .siege-lobby :is(.button,.room-invite .icon-button):hover:enabled{
+  background:var(--siege-raised);border-color:var(--felt-gold)
+}
+body.in-lobby .siege-lobby .lobby-controls .ready-button.is-ready{background:#365747;border-color:#a4d2ae}
+body.in-lobby .siege-lobby .lobby-controls .lobby-play:enabled{background:var(--felt-gold);color:#302230}
+body.in-lobby .siege-lobby .lobby-controls .lobby-play:enabled:hover{background:#ffe6b8}
+body.in-lobby .siege-lobby .lobby-controls button:disabled{background:#302932;color:#d0c3c9;border-color:#8c7886}
+body.in-lobby:has(.siege-lobby) :is(.site-header,.siege-lobby) :focus-visible{
+  outline:2px solid var(--felt-gold);outline-offset:3px
+}
+body.in-lobby:has(.siege-lobby) :is(.lobby-header-controls .voice-toggle,.site-header .customization-toggle,#toast){
+  background:var(--siege-surface);color:var(--felt-ink);border-color:var(--felt-edge)
+}
+.room-browser>.siegefall-room{background:#39303a;color:#fff2de;border-color:#bc9766}
+.room-browser>.siegefall-room:hover{background:#53434e}
+.room-browser>.siegefall-room :is(.room-host,.room-player-name,.room-tile-footer){color:#dfcfba}
