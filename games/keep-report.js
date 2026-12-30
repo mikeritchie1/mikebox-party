@@ -1,4 +1,4 @@
-import {waveHealth,killGold,waveRules} from '../public/keep/rules.js';
+import {legacyWaveHealth,legacyKillGold,waveRules,waveShare} from '../public/keep/rules.js';
 
 export function branch(g,stream,slot){
   if(!stream)return;
@@ -11,6 +11,8 @@ export function branch(g,stream,slot){
 export function recordWave(g,stream,{partial=false,completionGold=0}={}){
   const {wave,id}=stream;
   const rows=Object.values(stream.results??{});
+  const hp=stream.healthBudget==null?legacyWaveHealth(wave):waveShare(stream.healthBudget,stream.perGate,0);
+  const reward=stream.goldBudget==null?legacyKillGold(wave):waveShare(stream.goldBudget,stream.perGate,0);
   for(const row of rows){
     const bot=g.builders.find(b=>b.bot&&b.spawnSlot===row.slot&&b.name===row.style);
     const towers=g.buildings.filter(b=>bot?b.botSlot===row.slot:b.botSlot==null);
@@ -25,12 +27,13 @@ export function recordWave(g,stream,{partial=false,completionGold=0}={}){
     row.advice=!row.spawned?'No enemies':partial&&row.spawned>row.kills+row.leaks?'Interrupted':
       !row.leaks?'Clear':bot&&!row.nextCost?'At capacity - review damage and coverage':
       row.gold>=row.nextCost?'Check construction and coverage':
-      row.remainingHP>row.leaks*waveHealth(wave)*.4?'Large damage gap - compare HP and tower output':
+      row.remainingHP>row.leaks*hp*.4?'Large damage gap - compare HP and tower output':
       'Near miss - compare upgrade prices and income';
   }
   const {kind,style,boss,flying,immune}=waveRules(wave);
   const livesLost=rows.reduce((sum,r)=>sum+r.livesLost,0);
   const leaks=rows.reduce((sum,r)=>sum+r.leaks,0);
-  (g.completed??=[]).push({wave,id,kind,style,boss,flying,immune,livesLost,leaks,hp:waveHealth(wave),reward:killGold(wave),
+  (g.completed??=[]).push({wave,id,kind,style,boss,flying,immune,livesLost,leaks,hp,reward,
+    goldPerGate:stream.goldBudget,hpPerGate:stream.healthBudget,
     tick:g.tick,partial,completionGold,godMode:g.godMode,infiniteGold:g.infiniteGold,rows});
 }

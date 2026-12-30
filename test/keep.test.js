@@ -1,5 +1,5 @@
 import {styles,seatBots,mazeSites} from '../games/keep-bots.js';
-import {killGold,waveHealth} from '../public/keep/rules.js';
+import {approachFoundation,waveGoldBudget,waveHealthBudget,waveShare} from '../public/keep/rules.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
@@ -418,8 +418,8 @@ test('cannons fire at a fixed point and damage only ground enemies within the le
     step(game);
     assert.equal(game.shots.length,0);
     game.enemies.push(target);
-    const sounds=[];
-    step(game,sounds);
+    const sounds=[],events=[];
+    step(game,sounds,events);
     assert.deepEqual(game.shots[0].aim,aim);
     assert.equal(game.shots[0].target,target.id);
     // The original target moves away and another ground enemy enters the impact point.
@@ -428,13 +428,16 @@ test('cannons fire at a fixed point and damage only ground enemies within the le
     const distances=[0,2.1,2.7,3.2];
     const bystanders=distances.map((offset,index)=>({...target,id:101+index,x:aim.x+offset}));
     game.enemies.push(...bystanders);
-    for(let i=0;i<6;i++)step(game,sounds);
+    for(let i=0;i<6;i++)step(game,sounds,events);
     assert.deepEqual(sounds.find(sound=>sound.name==='cannon-hit'),{
       name:'cannon-hit',...aim,blastRadius:cannonBlastRadius(level)
     });
     assert.equal(target.hp,1000);
     assert.equal(flyer.hp,1000);
     assert.deepEqual(bystanders.map(enemy=>enemy.hp<1000),distances.map((_,index)=>index<level));
+    assert.deepEqual(events.filter(event=>event.type==='damage'),[{
+      type:'damage',...center(tower),tower:'cannon',amount:bystanders.reduce((total,enemy)=>total+1000-enemy.hp,0),critical:false
+    }]);
   }
 });
 
@@ -924,7 +927,7 @@ test('the final spawn starts the countdown and the next wave can overlap',()=>{
   const events=[];
   step(g,undefined,events);
   assert.deepEqual(events.filter(event=>event.type==='waveComplete'),[{type:'waveComplete',wave:1,gold:100}]);
-  assert.equal(g.gold,startingGold+killGold(1)*sheep.length+100);
+  assert.equal(g.gold,startingGold+waveGoldBudget(1)+100);
   assert.equal(g.nextWaveTick,undefined);
 
   const legacy=prepare();
@@ -1142,7 +1145,7 @@ test('the Bank raises the shared wave payout from 100 to 500 in four upgrades',(
     game.enemies[0].hp=0;
     step(game,undefined,events);
     ticks(game,10);
-    assert.equal(game.gold,before+killGold(10)+gold);
+    assert.equal(game.gold,before+waveGoldBudget(10)+gold);
     assert.deepEqual(events.filter(e=>e.type==='waveComplete'),[{type:'waveComplete',wave:10,gold}]);
     assert.equal(game.completed.at(-1).completionGold,gold);
     if(gold===500)break;
@@ -1557,23 +1560,30 @@ test('Siegefall pairs eight builders by approach and restores their frozen world
   assert.equal(restored.self,1);
 });
 
-test('the crossed maze keeps a route and lengthens it compared with straight rows',()=>{
+test('bot mazes use the same rotated foundations and keep both branches open',()=>{
+  function travel(slot,walls){
+    const field=routes(walls);
+    const [x,y]=gates[slot];
+    const enemy={x,y};
+    assert.ok(field.hasRoute(enemy));
+    for(let ticks=1;ticks<320;ticks++)if(field.move(enemy,1))return ticks;
+    assert.fail('Enemy failed to reach the castle');
+  }
   for(const slot of [0,1,2,3]){
-    function travel(layout){
-      const walls=[];
-      for(const point of mazeSites(slot,layout)){
-        if(!buildable({...point,type:'bolt'})||walls.some(wall=>overlaps(point,wall)))continue;
-        walls.push(point);
-        if(walls.length===9)break;
-      }
-      const field=routes(walls);
-      const [x,y]=gates[slot];
-      const enemy={x,y};
-      assert.ok(field.hasRoute(enemy));
-      for(let ticks=1;ticks<250;ticks++)if(field.move(enemy,1))return ticks;
-      assert.fail('Enemy failed to reach the castle');
+    const vanilla=travel(slot,[]);
+    const rookie=mazeSites(slot,'scattered');
+    const basic=mazeSites(slot,'rows');
+    assert.deepEqual(basic.slice(0,8),[...[-4,-2,0,2].map(offset=>approachFoundation(slot,16,offset)),
+      ...[4,2,0,-2].map(offset=>approachFoundation(slot,24,offset))]);
+    assert.ok(travel(slot,basic)>Math.max(vanilla,travel(slot,rookie)));
+    assert.ok(travel(slot,mazeSites(slot,'cross'))>travel(slot,basic));
+    for(const {layout} of styles){
+      const a=mazeSites(slot,layout,true),b=mazeSites(slot+4,layout,true);
+      for(const site of [...a,...b])assert.ok(buildable({...site,type:'bolt'}));
+      assert.ok(!a.some(site=>b.some(other=>overlaps(site,other))));
+      travel(slot,[...a,...b]);
+      travel(slot+4,[...a,...b]);
     }
-    assert.ok(travel('cross')>travel('rows'));
   }
 });
 
@@ -1597,7 +1607,7 @@ test('all strategies spend independently and completed waves report by spawn bra
   for(const row of wave.rows){
     assert.equal(row.spawned,18);
     assert.equal(row.kills+row.leaks,row.spawned);
-    assert.equal(row.earned,row.kills*killGold(1));
+    assert.equal(row.earned,row.kills*waveShare(waveGoldBudget(1),18,0));
     assert.equal(row.livesLost,row.leaks);
   }
   assert.ok(wave.rows.some(r=>Object.keys(r.damage).length));
@@ -1608,7 +1618,7 @@ test('all strategies spend independently and completed waves report by spawn bra
   assert.deepEqual(g.builders.filter(b=>b.bot).map(b=>b.gold),funds);
 });
 
-test('prices rise by tier and wave health stays rounded',()=>{
+test('prices rise by tier, and every wave increases the gold and health budgets',()=>{
   assert.deepEqual([1,2].map(level=>upgradeCost({type:'bolt',level})),[250,400]);
   for(const [type,plan] of Object.entries(plans)){
     assert.equal(plan.cost%10,0);
@@ -1618,9 +1628,36 @@ test('prices rise by tier and wave health stays rounded',()=>{
     assert.ok(tiers.every(price=>price%10===0));
   }
   for(let wave=1;wave<=waveCount;wave++){
-    assert.equal(waveHealth(wave)%10,0);
-    if(wave>1)assert.ok(killGold(wave)>=killGold(wave-1));
+    if(wave>1){
+      assert.ok(waveGoldBudget(wave)>waveGoldBudget(wave-1));
+      assert.ok(waveHealthBudget(wave)>waveHealthBudget(wave-1));
+    }
   }
+});
+
+test('swarm and tank waves distribute their entire budgets independently at each gate',()=>{
+  const averages=[];
+  for(const wave of [2,3]){
+    const game=prepare();
+    configureWaveGates(game,[0,2]);
+    command(game,0,{op:'jumpWave',wave});
+    const stream=game.waves[0];
+    const health=[0,0],count=[0,0];
+    while(stream.remaining){
+      step(game);
+      for(const enemy of game.enemies){
+        health[enemy.slot/2]+=enemy.max;
+        count[enemy.slot/2]++;
+        enemy.hp=0;
+      }
+    }
+    step(game);
+    assert.deepEqual(health,[waveHealthBudget(wave),waveHealthBudget(wave)]);
+    assert.deepEqual(count,[stream.perGate,stream.perGate]);
+    assert.deepEqual(game.completed[0].rows.map(row=>row.earned),[waveGoldBudget(wave),waveGoldBudget(wave)]);
+    averages.push(health[0]/count[0]);
+  }
+  assert.ok(averages[1]>averages[0]*3);
 });
 
 test('a wave report is saved immediately and survives leaving and rejoining',async t=>{
@@ -1665,12 +1702,15 @@ test('canceling and selling bot purchases refunds the branch budget',()=>{
   const pos={x:b.x,y:b.y};
   const paid=upgradeCost(b);
   bot.gold=paid;
+  assert.throws(()=>command(g,0,{op:'upgrade',...pos}),/your own buildings/);
   command(g,bot.id,{op:'upgrade',...pos});
   assert.equal(bot.gold,0);
-  command(g,0,{op:'cancelUpgrade',id:b.upgrade.id,...pos});
+  assert.throws(()=>command(g,0,{op:'cancelUpgrade',id:b.upgrade.id,...pos}),/your own buildings/);
+  command(g,bot.id,{op:'cancelUpgrade',id:b.upgrade.id,...pos});
   const before=bot.gold;
   assert.equal(before,paid);
-  command(g,0,{op:'sell',...pos});
+  assert.throws(()=>command(g,0,{op:'sell',...pos}),/your own buildings/);
+  command(g,bot.id,{op:'sell',...pos});
   assert.equal(bot.gold,before+plans.bolt.cost/2);
   assert.equal(g.gold,startingGold);
 });
@@ -1713,9 +1753,11 @@ test('construction and upgrade notices only reach the player who placed the orde
   const built=clients.map(client=>waitFor(client,frame=>frame.game.buildings.some(b=>b.ready)));
   assert.equal((await order(owner,'build',site)).error,undefined);
   await Promise.all(built);
+  assert.match((await order(guest,'upgrade',site)).error,/your own buildings/);
+  assert.match((await order(guest,'sell',site)).error,/your own buildings/);
   const upgraded=clients.map(client=>waitFor(client,frame=>frame.game.buildings.some(b=>b.level===2)));
-  assert.equal((await order(guest,'upgrade',site)).error,undefined);
+  assert.equal((await order(owner,'upgrade',site)).error,undefined);
   await Promise.all(upgraded);
-  assert.deepEqual(record[0].map(e=>e.type),['buildComplete']);
-  assert.deepEqual(record[1].map(e=>e.type),['upgradeComplete']);
+  assert.deepEqual(record[0].map(e=>e.type),['buildComplete','upgradeComplete']);
+  assert.deepEqual(record[1].map(e=>e.type),[]);
 });

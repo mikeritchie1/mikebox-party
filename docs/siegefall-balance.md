@@ -7,16 +7,20 @@ Bots get their own 500 gold and 20 tower slots. Each branch pays its kill reward
 | Rank | Strategy | Approach |
 | --- | --- | --- |
 | 1 | Rookie | Scattered placement and basic towers |
-| 2 | Rows | Straight lines and basic upgrades |
-| 3 | Sharpshooter | Offset rows with long-range coverage |
-| 4 | Venom | Staggered lines with poison and sniper support |
-| 5 | Barrage | Switchbacks with fire and ricochets |
-| 6 | Lockdown | Diagonal builds with beam and sniper coverage |
-| 7 | Architect | Crossed diagonals and alternating openings with combined damage |
+| 2 | Rows | Straight walls with alternating openings and basic upgrades |
+| 3 | Sharpshooter | A longer zigzag with sniper coverage |
+| 4 | Venom | Closer zigzag turns with poison and sniper coverage |
+| 5 | Barrage | Five walls with fire and ricochets |
+| 6 | Lockdown | Tighter switchbacks with beam and sniper coverage |
+| 7 | Architect | Closely spaced walls with overlapping tower coverage |
+
+Bots rotate the same layout for each of the four approaches. When both branches of an approach are occupied, they use different stretches of the shared road.
 
 ## Reviewing a game
 
-Each wave saves automatically. Open **Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. The next regular wave starts 15 seconds after the last enemy spawns, even if earlier enemies are still on the map. Boss waves still end the set. Each boss wave sends one boss. Each occupied gate receives the full regular-wave quota and spawns one enemy every 0.6 seconds. Eight occupied gates with a swarm quota of 40 spawn 320 enemies in total.
+Each wave saves automatically. Open **Options → Reports** and select **Download JSON**. The file contains the world's history including retries. Enemy kills and leaks follow the spawn branch. Damage follows the bot that built the tower, even on a shared road. Lives lost are counted before checkpoint healing. The next regular wave starts 15 seconds after the last enemy spawns, even if earlier enemies are still on the map. Boss waves still end the set. Each occupied gate spawns one enemy every 0.6 seconds, with one enemy per gate on a boss wave. Eight occupied gates with a swarm quota of 40 spawn 320 enemies in total.
+
+Each wave raises the base bounty and starting HP budgets per gate. The spawn quota determines each enemy's share, so a swarm has smaller bounties and less HP per enemy than a comparable tank wave. Gold mine bonuses and the team's wave completion reward are paid separately.
 
 Run the following from the project root. Replace the filename with your download.
 

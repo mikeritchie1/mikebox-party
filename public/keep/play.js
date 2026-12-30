@@ -1,4 +1,4 @@
-import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots} from './rules.js';
+import {researchTier,researchRequirements,towerRequirement,activeSpawnSlots,ownsBuilding} from './rules.js';
 import {cue,inWorld,setConstructionAudible} from './audio.js';
 import {withinFoundation,buildable,isTower,overlaps,covers,center,terrain,cx,cy,waveCount,unitNames,plans,upgradeCost,maxLevel,towerStats,enemyStats,builderStats,waveRules,maxCastleLives,castleLifeCost,approachNames,maxBuilders,checkpointSize,ticksPerSecond,auraTypes,activeAuras,towerAuras,glaiveBounces,frostSlowRadius,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedCost,builderSpeedLevel,goldPrice,sellRefund} from './rules.js';
 import {loadArt,draw,pan,zoom,cell,mapPoint,rotatedLayout,resetView,jump,pickTarget,pickPreview,pickResource,playBattleEffect,playImpact,clearBattleEffects,soundInView,flashOrderTarget,showMoveTarget} from './map.js';
@@ -398,6 +398,7 @@ function tools(){
   const b=selected&&g.buildings.find(item=>item.x===selected.x&&item.y===selected.y);
   if(selected&&!b)selection={};
   if(b)selection.structure=b;
+  const readOnly=Boolean(b&&!ownsBuilding(b,world.self));
   const worker=g.workers?.find(unit=>unit.id===selection.worker);
   const ownWorker=worker?.owner===world.self?worker:null;
   const selectedBuilder=g.builders.find(unit=>unit.id===selection.builder);
@@ -421,7 +422,7 @@ function tools(){
   const resale=resalePercent(g);
   const bar=$('tools');
   const auras=b?.ready?Object.entries(towerAuras(b,activeAuras(g.buildings),auraRange(g))).filter(([,bonus])=>bonus):[];
-  const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,
+  const key=JSON.stringify([world.id,tab,selection.type,b?.x,b?.y,b?.type,b?.level,b?.aura,b?.ready,b?.startedAt,g.phase,castle,readOnly,
     selection.builder,selection.worker,selection.blink,tier,g.blinkUnlocked,townHallPlaced(g),
     b?.type==='academy'&&[trainedCount(g),unitCapacity(g),b.training?.[0]?.endsAt,affordable(trainingCost.worker)],
     inspecting?null:Object.values(plans).map(plan=>affordable(plan.cost)),pending?.id,castle&&lifeCost,castle&&affordable(lifeCost),b&&affordable(upgradeCost(b)),atCapacity,g.infiniteGold,
@@ -486,6 +487,7 @@ function tools(){
     card.className='ability-card';
     const info=document.createElement('button');
     info.title=description;
+    info.disabled=readOnly;
     info.onclick=info.onmouseenter=info.onfocus=()=>describe(description);
     info.append(portrait(icon),name);
     card.append(info);
@@ -501,7 +503,7 @@ function tools(){
   function upgradeCard(kind,icon,name,price,description,action,aura){
     const upgrading=pending?.kind===kind&&pending.aura===aura;
     const shared=['capacity','builderSpeed','buildSpeed','resale','waveGold','auraRange'].includes(kind)&&sharedUpgrade(g,kind);
-    const enabled=!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
+    const enabled=!readOnly&&!pending&&!shared&&['prepare','battle'].includes(g.phase)&&affordable(price);
     if(upgrading)description='Upgrading '+name+'. Cancel to get back '+pending.paid+' gold.';
     else if(shared)description='This upgrade is already in progress.';
     else if(!affordable(price))description='Not enough gold. '+description;
@@ -513,6 +515,7 @@ function tools(){
     card.classList.toggle('is-upgrading',upgrading);
     card.classList.toggle('unaffordable',!upgrading&&!affordable(price));
     card.title=description;
+    card.disabled=readOnly;
     card.setAttribute('aria-disabled',!enabled);
     card.onmouseenter=card.onfocus=()=>describe(description);
     const cost=document.createElement('small');
@@ -527,7 +530,7 @@ function tools(){
     if(canUpgrade){
       const cancel=button('',()=>order('cancelUpgrade',{...pos,id:pending.id}));
       cancel.className='cancel-upgrade';
-      cancel.disabled=!pending;
+      cancel.disabled=readOnly||!pending;
       cancel.title=pending?'Cancel upgrade and refund '+pending.paid+' gold':'Cancel upgrade';
       cancel.setAttribute('aria-label','Cancel upgrade');
       const x=document.createElement('span');
@@ -627,7 +630,7 @@ function tools(){
         const cost=document.createElement('small');
         cost.textContent=costLabel(g,trainingCost.worker);
         train.append(cost);
-        train.disabled=!affordable(trainingCost.worker)||trainedCount(g)>=unitCapacity(g)||!['prepare','battle'].includes(g.phase);
+        train.disabled=readOnly||!affordable(trainingCost.worker)||trainedCount(g)>=unitCapacity(g)||!['prepare','battle'].includes(g.phase);
         if(b.training?.length){
           toolTitle('Training '+b.training[0].role+' · '+b.training.length+' queued');
           const progress=document.createElement('progress');
@@ -684,18 +687,19 @@ function tools(){
         }
       }
       const refund=sellRefund(g,b);
-      const canSell=b.type!=='works'&&!pending&&['prepare','battle'].includes(g.phase);
+      const canSell=!readOnly&&b.type!=='works'&&!pending&&['prepare','battle'].includes(g.phase);
       const sell=button('',()=>{if(canSell)order('sell',pos);});
       sell.className='refund-card';
       sell.title=b.type==='works'?'The Town Hall cannot be sold.':
         'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(b.botSlot!=null?' Bot funds return to the branch.':'')+(pending?' Cancel the upgrade first.':'');
       sell.setAttribute('aria-label',sell.title);
+      sell.disabled=readOnly;
       sell.setAttribute('aria-disabled',!canSell);
       sell.append(portrait('upgrade-sale'));
       sell.onmouseenter=sell.onfocus=()=>describe(sell.title);
     }
     closeControls(pos,b.ready&&(b.type==='works'||research||bank||maxLevel(b.type)>1));
-    describe(pending?'Upgrade in progress.':
+    describe(readOnly?'Only the owner can manage this building.':pending?'Upgrade in progress.':
       b.ready?plans[b.type].info:b.startedAt!=null?'Under construction':'Right-click this plot to build.');
     return;
   }
@@ -1026,6 +1030,7 @@ function unitOrder(event){
   cue('select');
   if(target){
     if(target.ready)order('move',workPoint(target),flash(target,2));
+    else if(!ownsBuilding(target,self))notice('Only the owner can build on this plot.');
     else order('resumeBuild',{x:target.x,y:target.y},flash(target,2));
   }else if(resource&&!game.buildings.some(b=>covers(b,resource.x,resource.y))){
     order('gather',{...resource,unit},selected?undefined:flash(resource,1));

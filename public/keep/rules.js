@@ -42,6 +42,11 @@ const approaches=[
 function approachPoint({side,vertical},depth,offset){
   return [cx+side*(vertical?-offset:depth),cy+side*(vertical?depth:offset)];
 }
+export function approachFoundation(slot,depth,offset){
+  const [x,y]=approachPoint(approaches[slot%approaches.length],depth+.5,offset+.5);
+  return {x:Math.floor(x),y:Math.floor(y)};
+}
+export const ownsBuilding=(building,id)=>(building.owner??(building.botSlot==null?0:8+building.botSlot))===id;
 const approachEnd=({vertical})=>vertical?cy:cx;
 const forkOffset=-24;
 export const gates=[32,-32].flatMap(branch=>approaches.map(approach=>
@@ -209,13 +214,19 @@ export function waveRules(wave,gateCount=1){
 }
 // Local adjustments for fast packs that bypass most of the maze.
 const waveModifiers={19:.9,23:.85,24:.85,27:.85,69:.9,85:.9,94:.85,99:.92};
-export function waveHealth(wave){
+export function legacyWaveHealth(wave){
   const {style,boss,final,flying,immune}=waveRules(wave);
   const base=10+wave*2+wave**2*.12-Math.max(0,wave-25)**2*.065;
   const factor=final?8:boss?7:({Swarm:.75,Tank:1.9,Haste:1.05}[style]??1);
   return 10*Math.round(base*(waveModifiers[wave]??1)*factor*(flying ? (style==='Haste' ? .64 : .8) : 1)*(immune ? .9 : 1)/10);
 }
-export const killGold=wave=>wave===1?5:wave<6?7:10+8*Math.floor((wave-6)/10);
+export const legacyKillGold=wave=>wave===1?5:wave<6?7:10+8*Math.floor((wave-6)/10);
+export const waveGoldBudget=wave=>90+12*(wave-1)+Math.floor((wave-1)**2/25);
+export function waveHealthBudget(wave){
+  const n=wave-1;
+  return 180+30*n+Math.round(1.3*n*n-.85*Math.max(0,n-24)**2);
+}
+export const waveShare=(budget,count,index)=>Math.floor(budget/count)+Number(index<budget%count);
 export function enemyStats(enemy){
   return {
     attackDamage:enemy.attackDamage??1,

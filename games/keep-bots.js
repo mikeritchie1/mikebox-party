@@ -1,6 +1,6 @@
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots,constructionTicks,gates,key,workPoint} from '../public/keep/rules.js';
-import {cx,cy,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
+import {approachFoundation,builderStart,startingGold,startingTowerLimit,buildable,overlaps,withinFoundation,
   plans,upgradeCost,maxLevel,isTower,researchTier,researchRequirements} from '../public/keep/rules.js';
 
 // Array positions are saved with worlds. Rank is independent of the saved style ID.
@@ -23,7 +23,7 @@ export function seatBots(g,players){
     const bot=previous.find(b=>b.spawnSlot===slot)??{
       id:8+slot,bot:true,spawnSlot:slot,lane:slot%4,...builderStart(slot),gold:g.botFunds[slot]??startingGold
     };
-    g.builders.push(Object.assign(bot,{style,name,outer:players.some(p=>p.slot===slot-4)}));
+    g.builders.push(Object.assign(bot,{style,name}));
   }
   // Keep abandoned construction moving when the bot leaves a saved world.
   for(const old of previous)if(!g.builders.includes(old)&&old.job!=null){
@@ -42,31 +42,27 @@ export function seatBots(g,players){
   }
 }
 
-// Each pair is depth along the lane and offset across it. The crossed diagonals
-// leave the center open, and the later shoulders send creeps through it again.
-const layouts={
-  scattered:[[0,0],[12,8],[3,7],[9,2],[6,5]],
-  rows:[[0,3],[3,3],[6,3],[9,3],[12,3]],
-  offset:[[0,2],[3,2],[6,5],[9,5],[12,2]],
-  staggered:[[0,1],[3,4],[6,7],[9,4],[12,1],[3,0],[9,8]],
-  switchback:[[3,4],[6,1],[0,7],[6,3],[6,5],[0,3],[0,5],[12,4],[12,6],[12,8]],
-  diagonal:[[6,4],[9,6],[3,2],[12,8],[0,0],[12,6],[3,0],[9,8],[0,2],[6,2],[6,0],[6,6]],
-  cross:[[6,4],[3,4],[9,4],[3,2],[9,6],[3,6],[9,2],[3,0],[9,8],[0,0],[0,8],[12,0],[12,8],[6,0],[6,8]]
+const mazeRows={
+  rows:[16,24,33],
+  offset:[16,22,28,34],
+  staggered:[16,20,25,30],
+  switchback:[16,20,25,30,35],
+  diagonal:[16,19,23,27,32],
+  cross:[16,19,22,25,28]
 };
 
-export function mazeSites(slot,layout,outer=false){
-  const points=[...layouts[layout]];
-  for(let offset=0;offset<=8;offset+=2){
-    for(let depth=0;depth<=12;depth+=3)points.push([depth,offset]);
+export function mazeSites(slot,layout,paired=false){
+  const outer=paired&&slot>=4;
+  const start=outer?27:15;
+  if(layout==='scattered'){
+    const points=[[0,-4],[9,4],[3,2],[6,-2],[0,0],[9,-4],[3,-4],[6,4],[0,4],[9,0],[3,0],[6,0]];
+    return points.map(([depth,offset])=>approachFoundation(slot,start+depth,offset));
   }
-  if(layout==='cross'||layout==='diagonal')for(const depth of [15,18,21,24]){
-    for(const offset of [2,6,4,0,8])points.push([depth,offset]);
-  }
-  return points.map(([depth,offset])=>{
-    const sign=slot%2?1:-1;
-    const along=sign*((outer?31:16)+depth)-(sign<0?1:0);
-    const across=offset-4-Number([0,3].includes(slot%4));
-    return slot%4<2?{x:cx+along,y:cy+across}:{x:cx+across,y:cy+along};
+  const depths=paired?[0,3,6,9].slice(0,Math.min(4,mazeRows[layout].length-1)).map(d=>start+d):mazeRows[layout];
+  // Keep the open end of each wall clear even after the bot reaches its tower limit.
+  return depths.flatMap((depth,index)=>{
+    const offsets=(index+Number(outer))%2?[4,2,0,-2]:[-4,-2,0,2];
+    return offsets.map(offset=>approachFoundation(slot,depth,offset));
   });
 }
 
@@ -95,12 +91,11 @@ function openMazeSite(g,site,type){
 }
 
 function supportSite(g,bot,type){
-  const origin=builderStart(bot.spawnSlot);
   for(let radius=4;radius<=28;radius+=2){
-    for(let dx=-radius;dx<=radius;dx+=2)for(let dy=-radius;dy<=radius;dy+=2){
-      if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;
-      const point={x:origin.x+dx,y:origin.y+dy,type};
-      if(buildable(point,g)&&!g.buildings.some(b=>overlaps(b,point)))return point;
+    for(let depth=15;depth<=15+radius;depth+=2)for(const offset of [-radius,radius]){
+      const point={...approachFoundation(bot.spawnSlot,depth,offset),type};
+      if([0,1,2,3].every(slot=>buildable({...approachFoundation(slot,depth,offset),type},g))&&
+        !g.buildings.some(b=>overlaps(b,point)))return point;
     }
   }
 }
@@ -126,6 +121,7 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
   const reinforcement=rank===6&&g.wave>=24?2:0;
   const baseline=Math.min(12,earlyDepth+Math.floor(g.wave/12)+reinforcement);
   if(rank===1&&expandable&&towers.length<baseline)return build(nextType(mix));
+  if(rank>1&&expandable&&towers.length<(rank>=3?8:6))return build(towers.length%4===0?'cannon':'bolt');
   if(focus&&towers.length>=3&&towers.filter(b=>b.level>=2||b.upgrade).length<(rank>=4?2:1))return level(focus);
   if(expandable&&towers.length<baseline){
     const type=nextType(staple);
@@ -135,9 +131,10 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
 
   const forges=owned.filter(b=>b.type==='forge');
   if(rank>=3&&g.wave>=10&&!forges.length)return build('forge');
-  const coreTiers=rank===7?(g.wave<30?3:4):rank===6?3:0;
+  const coreTiers=rank===7?(g.wave<30?3:4):rank===6?3:rank===3?2:0;
   if(focus&&towers.filter(b=>b.level===3).length<coreTiers&&g.wave>=10)return level(focus);
-  if(rank===7&&g.wave>=28&&towers.length>=8&&forges.length<2)return build('forge');
+  const secondForgeWave=rank===7?28:rank===4?45:Infinity;
+  if(g.wave>=secondForgeWave&&towers.length>=8&&forges.length<2)return build('forge');
   const forge=forges.find(b=>b.ready&&!b.upgrade&&b.level<maxLevel('forge'));
   if(forge){
     if(!expandable||affordable(upgradeCost(forge)))return level(forge);
@@ -148,7 +145,7 @@ function selectInvestment(g,bot,profile,owned,towers,sites){
   if(advanced&&expandable&&g.wave>=12)return build(advanced);
 
   const lab=owned.find(b=>b.type==='research');
-  const researchWave=rank===7?18:rank===6?16:rank===3?18:22;
+  const researchWave=rank===7?18:rank===6?16:rank===3?24:22;
   if(tier<goal&&g.wave>=researchWave){
     if(!lab)return build('research');
     if(lab.ready&&!lab.upgrade)return level(lab);
@@ -167,7 +164,8 @@ export function playBot(g,bot,command){
   const profile=styles[bot.style];
   const owned=g.buildings.filter(b=>b.botSlot===bot.spawnSlot);
   const towers=owned.filter(b=>isTower(b.type));
-  const sites=mazeSites(bot.spawnSlot,profile.layout,bot.outer).filter(site=>buildable({...site,type:'bolt'},g)&&
+  const paired=activeSpawnSlots(g).includes((bot.spawnSlot+4)%8);
+  const sites=mazeSites(bot.spawnSlot,profile.layout,paired).filter(site=>buildable({...site,type:'bolt'},g)&&
     !g.buildings.some(b=>overlaps(b,site)));
   const action=selectInvestment(g,bot,profile,owned,towers,sites);
   const target=action?.op==='upgrade'?owned.find(b=>b.x===action.x&&b.y===action.y):null;
@@ -179,7 +177,7 @@ export function playBot(g,bot,command){
     if(bot.job!=null)return;
     const type=action.type;
     const spot=isTower(type)?sites.find(p=>!g.enemies.some(e=>!e.flying&&withinFoundation(p,e))&&
-      (profile.rank<3||openMazeSite(g,p,type))):
+      (profile.rank===1||openMazeSite(g,p,type))):
       supportSite(g,bot,type);
     if(!spot){
       const fallback=towers.filter(b=>b.ready&&!b.upgrade&&b.level<maxLevel(b.type)&&

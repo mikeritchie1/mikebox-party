@@ -1,6 +1,7 @@
 import {playBot} from './keep-bots.js';
 import {branch,recordWave} from './keep-report.js';
-import {range,waveHealth,killGold,researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
+import {range,legacyWaveHealth,legacyKillGold,waveGoldBudget,waveHealthBudget,waveShare,ownsBuilding,
+  researchTier,researchRequirements,towerRequirement,baseTowerLimit,constructionTicks,towerOperational} from '../public/keep/rules.js';
 import {routes} from './keep-routes.js';
 import {activeSpawnSlots,workPoint} from '../public/keep/rules.js';
 import {buildSpeed,buildSpeedCost,buildSpeedLevel,upgradeProgress} from '../public/keep/rules.js';
@@ -465,6 +466,7 @@ export function command(g,id,action,events){
   if(action.op==='cancelUpgrade'){
     const target=action.castle?g:g.buildings.find(b=>b.x===x&&b.y===y);
     requireMove(target?.upgrade&&target.upgrade.id===action.id,'That upgrade is no longer in progress.');
+    requireMove(target===g||ownsBuilding(target,id),'You can only manage your own buildings.');
     cancelUpgrade(g,target);
     return;
   }
@@ -510,6 +512,7 @@ export function command(g,id,action,events){
     case 'train': {
       const academy=g.buildings.find(b=>b.x===x&&b.y===y);
       requireMove(academy?.type==='academy'&&academy.ready,'Choose a completed Academy.');
+      requireMove(ownsBuilding(academy,id),'You can only manage your own buildings.');
       requireMove(action.role==='worker','The Academy only trains workers.');
       requireMove(trainedCount(g)<unitCapacity(g),'Unit capacity reached. Upgrade it at the Town Hall.');
       const paid=purchase(g,trainingCost[action.role]);
@@ -521,6 +524,7 @@ export function command(g,id,action,events){
       requireMove(unit===builder,'Use your starting builder to construct buildings.');
       const site=g.buildings.find(b=>b.x===x&&b.y===y&&!b.ready);
       requireMove(site,'Choose an unfinished construction plot.');
+      requireMove(ownsBuilding(site,id),'You can only manage your own buildings.');
       const siteKey=key(site.x,site.y);
       if(builder.job===siteKey)break;
       requireMove(!g.builders.some(other=>other.job===siteKey),'A builder is already assigned to this plot.');
@@ -542,6 +546,7 @@ export function command(g,id,action,events){
       const tech=action.tech;
       const aura=tech==='auraRange';
       requireMove(b?.type===(aura?'research':'works')&&b.ready,aura?'Choose a completed Research Center.':'Choose a completed Town Hall.');
+      requireMove(ownsBuilding(b,id),'You can only manage your own buildings.');
       const price=aura?auraRangeCost(g):tech==='capacity'?towerLimitCost(g):tech==='builderSpeed'?builderSpeedCost(g):
         tech==='blink'?blinkCost(g):tech==='unitCapacity'?unitCapacityCost(g):tech==='buildSpeed'?buildSpeedCost(g):undefined;
       requireMove(price!=null,'This research is already complete.');
@@ -553,6 +558,7 @@ export function command(g,id,action,events){
     case 'upgradeWaveGold': {
       const b=g.buildings.find(b=>b.x===x&&b.y===y);
       requireMove(b?.type==='bank'&&b.ready,'Choose a completed Bank.');
+      requireMove(ownsBuilding(b,id),'You can only manage your own buildings.');
       const resale=action.op==='upgradeResale';
       const kind=resale?'resale':'waveGold';
       const price=resale?resaleCost(g):waveGoldUpgradeCost(g);
@@ -565,6 +571,7 @@ export function command(g,id,action,events){
     case 'sell': {
       const b=g.buildings.find(item=>item.x===x&&item.y===y);
       requireMove(b?.ready,'Choose a completed structure.');
+      requireMove(ownsBuilding(b,id),'You can only manage your own buildings.');
       if(action.op==='sell'){
         requireMove(b.type!=='works','The Town Hall cannot be sold.');
         requireMove(!b.upgrade,'Cancel the current upgrade before selling.');
@@ -606,7 +613,8 @@ function beginWave(g,wave=g.wave+1){
   g.lineup=waveRules(wave,slots.length);
   delete g.nextWaveTick;
   const gate=(wave-1)%slots.length;
-  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,perGate:g.lineup.perGate,spawnIn:0,gate};
+  const stream={id:g.nextId++,wave,remaining:g.lineup.count,total:g.lineup.count,perGate:g.lineup.perGate,spawnIn:0,gate,
+    goldBudget:waveGoldBudget(wave),healthBudget:waveHealthBudget(wave)};
   for(const slot of slots)branch(g,stream,slot);
   g.waves.push(stream);
 }
@@ -639,7 +647,6 @@ function spawn(g,stream){
   const slots=activeSpawnSlots(g);
   const {kind,boss,final,style,flying,immune,spawnInterval}=waveRules(wave);
   const tier=Math.floor((wave-1)/10);
-  const hp=waveHealth(wave);
   // Give fast packs that bypass the maze and the final boss more time in range.
   const pace=({4:.88,14:.9,24:.94,29:.91,74:.9,85:.94,94:.88,100:.8})[wave]??1;
   const count=Math.min(slots.length,stream.remaining);
@@ -651,9 +658,12 @@ function spawn(g,stream){
     const row=branch(g,stream,slot);
     if(stream.perGate!=null&&row.spawned>=stream.perGate)continue;
     const [x,y]=gates[slot];
+    // Use each gate's spawn index so out-of-order kills still pay the exact total.
+    const hp=stream.healthBudget==null?legacyWaveHealth(wave):waveShare(stream.healthBudget,stream.perGate,row.spawned);
+    const bounty=stream.goldBudget==null?legacyKillGold(wave):waveShare(stream.goldBudget,stream.perGate,row.spawned);
     row.spawned++;
     spawned++;
-    g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,slow:0,
+    g.enemies.push({id:g.nextId++,waveId:stream.id,slot,kind,x,y,to:{x,y},hp,max:hp,bounty,slow:0,
       boss,flying,immune,attackDamage:final?maxCastleLives(g):1,
       speed:enemyStats({kind}).speed*pace*(boss ? .86 : ({Swarm:1.15,Tank:.84,Haste:1.25}[style]??1))*(1+Math.min(wave-1,72)*.006),
       armor:final?60:Math.min(78,boss?40+tier*5:5+Math.floor((wave-1)/3)+tier*8+(style==='Tank'?9:0)),
@@ -674,6 +684,11 @@ function advance(unit,speed){
   return false;
 }
 
+function damageEvent(events,shot,amount){
+  const source=shot.towerOrigin??shot.origin;
+  if(amount>0&&source)events?.push({type:'damage',x:source.x,y:source.y,tower:shot.type,amount,critical:shot.critical===true});
+}
+
 function hit(g,enemy,shot,events,scale=1){
   const stats=enemyStats(enemy);
   const resistance=shot.damageType==='Magic'?stats.magicResistance:stats.armor;
@@ -681,15 +696,13 @@ function hit(g,enemy,shot,events,scale=1){
   const damage=Math.round(shot.power*scale*(1-reduction));
   const amount=Math.min(enemy.hp,damage);
   enemy.hp-=damage;
-  const source=shot.towerOrigin??shot.origin;
   if(amount>0&&shot.botSlot!=null){
     const stream=g.waves.find(s=>s.id===enemy.waveId);
     const row=branch(g,stream,shot.botSlot);
     if(row)row.damage[shot.type]=(row.damage[shot.type]??0)+amount;
   }
-  if(amount>0&&source){
-    events?.push({type:'damage',x:source.x,y:source.y,tower:shot.type,amount,critical:shot.critical===true});
-  }
+  damageEvent(events,shot,amount);
+  return amount;
 }
 
 function applyCorrosion(g,sounds){
@@ -808,11 +821,13 @@ function fight(g,sounds,events,auras,auraRadius){
     if(cannon){
       const blastRadius=shot.blastRadius??cannonBlastRadius(1);
       sounds?.push({name:'cannon-hit',...destination,blastRadius});
+      let totalDamage=0;
       for(const enemy of g.enemies){
         if(enemy.hp>0&&!enemy.flying&&distance(destination,enemy)<=blastRadius){
-          hit(g,enemy,shot,events,enemy.id===shot.target?1:.75);
+          totalDamage+=hit(g,enemy,shot,undefined,enemy.id===shot.target?1:.75);
         }
       }
+      damageEvent(events,shot,totalDamage);
       return false;
     }
     const impact={name:shot.type+'-hit',x:target.x,y:target.y,flying:target.flying};
@@ -853,7 +868,7 @@ function fight(g,sounds,events,auras,auraRadius){
   g.enemies=g.enemies.filter(enemy=>{
     if(enemy.hp>0)return true;
     const stream=g.waves.find(s=>s.id===enemy.waveId);
-    const gold=killGold(stream?.wave||1)+bonus;
+    const gold=(enemy.bounty??legacyKillGold(stream?.wave||1))+bonus;
     const row=branch(g,stream,enemy.slot);
     if(row){row.kills++;row.earned+=gold;}
     const bot=g.builders.find(b=>b.bot&&b.spawnSlot===enemy.slot);

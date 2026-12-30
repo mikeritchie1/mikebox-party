@@ -569,8 +569,9 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
   const game=newGame();
   Object.assign(game,{phase:'prepare',gold:3000});
   game.builders.push({id:0,x:cx-6,y:cy-2,name:'Builder'});
-  const sites=[['works',12,-7],['bank',14,6],['research',-13,7],['bolt',5,3]];
+  const sites=[['works',12,-7],['bank',14,6],['research',-13,7],['bolt',5,3],['cannon',5,-4]];
   game.buildings=sites.map(([type,x,y])=>({type,x:cx+x,y:cy+y,ready:true,level:1}));
+  game.buildings.at(-1).owner=1;
   game.enemies.push({id:100,kind:'sheep',x:cx-6,y:cy+4,hp:20,max:20});
   writeFileSync(join(directory,id+'.json'),JSON.stringify({id,name:'Upgrade test',members:[member],game}));
   const server=createPartyServer({worldDirectory:directory});
@@ -601,6 +602,15 @@ test('Siegefall upgrade cards show live progress, and Close and Cancel act indep
     await expect(buildSpeed).toHaveAttribute('aria-disabled','false');
     await expect.poll(()=>buildSpeed.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
     expect(await footer.boundingBox()).toEqual(footerBefore);
+    await selectSite(sites[4]);
+    await expect(page.locator('#stats')).toContainText('Cannon');
+    for(const name of [/Level 2/,/Sell for/,/Splash damage/,/Cancel upgrade/]){
+      const control=palette.getByRole('button',{name});
+      await expect(control).toBeVisible();
+      await expect(control).toBeDisabled();
+    }
+    await palette.getByRole('button',{name:'Close'}).click();
+    await expect(coins).toContainText('3000');
     await pick(-6,4,1.46*.72,10);
     await expect(page.locator('#stats')).toContainText('Sheep');
     await selectSite(sites[3]);
