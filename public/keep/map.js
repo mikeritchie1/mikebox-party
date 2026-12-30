@@ -687,14 +687,13 @@ const placementColors=[
 ];
 function drawPlacementGrid(game,type,focus){
   indexPlacement(game);
-  const tower=isTower(type);
   const radiusX=Math.ceil(camera.right)+1,radiusY=Math.ceil(camera.top/sin)+2;
   const paths=placementColors.map(()=>new Path2D());
   for(let y=Math.max(0,Math.floor(view.y)-radiusY);y<=Math.min(height-1,Math.floor(view.y)+radiusY);y++){
     for(let x=Math.max(0,Math.floor(view.x)-radiusX);x<=Math.min(width-1,Math.floor(view.x)+radiusX);x++){
       if(focus&&covers(focus,x,y))continue;
       const ground=terrain(x,y);
-      const state=blockedPlot(x,y,tower)?1:buildableTile(type,x,y,game)?0:ground!=='grass'?2:1;
+      const state=occupiedPlots.has(key(x,y))?1:buildableTile(type,x,y,game)?0:ground!=='grass'?2:1;
       paths[state].rect(sx(x-.5),sy(y-.5,elevation(x,y)),scale,scale*sin);
     }
   }

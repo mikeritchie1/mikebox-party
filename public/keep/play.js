@@ -808,7 +808,8 @@ function tools(){
     }else{
       const refund=sellRefund(g,b);
       const description=b.type==='works'?'The Town Hall cannot be sold.':
-        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+(b.botSlot!=null?' Bot funds return to the branch.':'');
+        'Sell for '+refund+' gold ('+resale+'% of gold invested).'+
+        (b.paid===0?' No gold was spent on this building.':b.botSlot!=null?' Bot funds return to the branch.':'');
       refundControl('upgrade-sale',description,description,canManage&&b.type!=='works',()=>order('sell',pos));
     }
     describe(structureTip);
@@ -1109,7 +1110,10 @@ function pinch(){
 }
 canvas.onpointerdown=e=>{
   if(e.button===2){
-    if(world&&$('lobby').hidden)unitOrder(e);
+    if(world&&$('lobby').hidden){
+      if(selection.type)cancelPlacement();
+      else unitOrder(e);
+    }
     return;
   }
   if(e.button!==0)return;
@@ -1166,7 +1170,7 @@ function unitOrder(event){
   const flash=(tile,size)=>()=>{
     if(world?.id===id)flashOrderTarget(tile,size);
   };
-  if(selection.type||selection.blink)cancelPlacement();
+  if(selection.blink)cancelPlacement();
   cue('select');
   if(target){
     if(target.ready)order('move',workPoint(target,game.builders.find(builder=>builder.id===self)),flash(target,2));

@@ -227,6 +227,7 @@ test('placement shades cells inside one perimeter and selection and orders use o
   game.phase='prepare';
   game.builders.push({id:0,x:cx-6,y:cy,name:'Builder'});
   game.buildings.push(tower,{...tower,x:cx-6,ready:false},{...tower,x:cx-9,owner:1});
+  game.enemies.push({id:90,x:cx+3,y:cy+3,kind:'sheep',hp:50,max:50});
   await page.evaluate(game=>{
     window.frameTime=performance.now();
     performance.now=()=>window.frameTime;
@@ -304,12 +305,13 @@ test('placement shades cells inside one perimeter and selection and orders use o
   await page.mouse.move(previewPoint.x,previewPoint.y);
   await frame(0);
   const grid=await page.evaluate(()=>window.grid);
-  for(const [color,point] of [['rgba(115, 255, 112,',screen(4,3)],
+  for(const [color,point] of [['rgba(115, 255, 112,',screen(3,3)],['rgba(115, 255, 112,',screen(4,3)],
     ['rgba(255, 66, 68,',screen(5,3)],['rgba(255, 66, 68,',screen(-9,3)]]){
     const cells=Object.entries(grid).find(([fill])=>fill.startsWith(color))?.[1]??[];
     expect(cells.some(([x,y])=>Math.hypot(x-(point.x-canvas.x),y-(point.y-canvas.y))<1)).toBe(true);
   }
   for(const [x,fills,colors] of [
+    [3,[3,1],['#ff5c54','#b5ff62','#b5ff62','#b5ff62']],
     [7,[4],['#b5ff62','#b5ff62','#b5ff62','#b5ff62']],
     [5,[4],['#ff5c54','#ff5c54','#ff5c54','#ff5c54']],
     [4,[2,2],['#b5ff62','#ff5c54','#b5ff62','#ff5c54']]
@@ -336,8 +338,10 @@ test('placement shades cells inside one perimeter and selection and orders use o
   await page.keyboard.up('Shift');
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'build',x:cx+7,y:cy+3});
   await expect(tools.getByRole('button',{name:/Ballista/})).toHaveClass(/active/);
-  await page.mouse.click(openPlot.x,openPlot.y);
+  const orderCount=await page.evaluate(()=>window.orders.length);
+  await click(openPlot);
   await expect(tools.getByRole('button',{name:/Ballista/})).not.toHaveClass(/active/);
+  expect(await page.evaluate(()=>window.orders.length)).toBe(orderCount);
 
   await click(screen(5,3));
   expect(await page.evaluate(()=>window.orders.at(-1))).toMatchObject({op:'move',x:tower.x-.85,y:tower.y-.5});

@@ -177,7 +177,16 @@ export function towerRequirement(type){
   return tier?'Requires a completed Research Center at level '+tier+' or higher.':'';
 }
 export const maxLevel=type=>['aura','research'].includes(type)?4:isTower(type)||['forge','works'].includes(type)?3:1;
-export const sellRefund=(game,b)=>Math.floor((b.paid??plans[b.type].cost)*resalePercent(game)/100);
+export function buildingInvestment(building){
+  if(building.paid!=null)return building.paid;
+  // Older saves can have a level without a record of the gold spent.
+  let invested=plans[building.type].cost;
+  for(let level=1;level<building.level;level++){
+    invested+=upgradeCost({type:building.type,level});
+  }
+  return invested;
+}
+export const sellRefund=(game,b)=>Math.floor(buildingInvestment(b)*resalePercent(game)/100);
 export const range=b=>plans[b.type].range+(b.level-1)*.4;
 export const towerOperational=tower=>tower.ready&&!tower.upgrade;
 export const activeAuras=buildings=>buildings.filter(b=>b.type==='aura'&&towerOperational(b)&&Object.hasOwn(auraTypes,b.aura));

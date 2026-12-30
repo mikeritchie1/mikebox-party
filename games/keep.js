@@ -12,7 +12,7 @@ import {auraRange,auraRangeCost,auraRangeLevel,beamMultiplier,cannonBlastRadius,
   poisonInterval,poisonStats,rootDuration,towerReload} from '../public/keep/rules.js';
 import {withinFoundation,covers,buildTicks,center,buildable,isTower,levelFoundation,overlaps,waveCount,width,height,cx,cy,gates,plans,terrain,key,distance,upgradeCost,maxLevel,waveRules,towerStats,enemyStats,castleLives,maxCastleLives,castleLifeCost,startingGold,checkpointSize,waveGapSeconds,ticksPerSecond,auraTypes,activeAuras,towerAuras,fireRate,glaiveBounces,glaiveBounceRadius,frostSlowRadius,startingTowerLimit,towerLimit,towerLimitCost,usedTowerSlots,builderSpeed,builderSpeedLevel,builderSpeedCost,goldPrice,sellRefund} from '../public/keep/rules.js';
 
-import {enemyMoveSpeed,bossCastleDamage} from '../public/keep/rules.js';
+import {enemyMoveSpeed,bossCastleDamage,buildingInvestment} from '../public/keep/rules.js';
 
 const mapVersion=6;
 const maxBossSpeed=.27;
@@ -328,7 +328,7 @@ function finishUpgrade(game,target,events,sounds){
         const bot=goldWallet(game,project.owner);
         if(bot?.bot)bot.waiting=false;
       }
-      target.paid=(target.paid??plans[target.type].cost)+project.paid;
+      target.paid=buildingInvestment(target)+project.paid;
       if(project.aura){
         target.aura=project.aura;
         sounds?.push({name:project.aura==='precision'?'precision':'select-aura',...center(target),lift:.9});

@@ -1046,6 +1046,28 @@ test('infinite gold makes purchases free and selling returns only paid gold',()=
   assert.equal(game.gold,startingGold-plans.bolt.cost/2);
 });
 
+test('selling a Ballista refunds the owner for construction and completed upgrades',()=>{
+  const game=prepare();
+  const owner={id:1,x:cx+4,y:cy+2,gold:3000};
+  game.builders.push(owner);
+  const site={x:cx+4,y:cy};
+  for(const legacy of [false,true]){
+    command(game,owner.id,{op:'build',type:'bolt',...site});
+    ticks(game,100);
+    const [tower]=game.buildings;
+    command(game,owner.id,{op:'upgrade',...site});
+    ticks(game,upgradeTicks+1);
+    if(legacy)delete tower.paid;
+    command(game,owner.id,{op:'upgrade',...site});
+    ticks(game,upgradeTicks+1);
+    assert.equal(tower.level,3);
+    const before=owner.gold;
+    command(game,owner.id,{op:'sell',...site});
+    assert.equal(owner.gold-before,385);
+    assert.equal(game.gold,startingGold);
+  }
+});
+
 test('canceling construction removes the plot and returns the amount paid',()=>{
   const game=prepare(),events=[];
   const site={x:cx+4,y:cy};
