@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as rw from '../games/rewind.js';
+
+const game = count => rw.createGame(Array.from({length:count},(_,i)=>({id:'p'+i})), n => n-1);
+const move = (g,id,type,data={}) => rw.act(g,id,{gameId:g.id,activity:g.activity,turn:g.index+1,type,...data});
+function listen(g) {
+  move(g,'p1','play',{service:'youtube'});
+  assert.equal(rw.turnClock(g).duration,17000);
+  rw.expireTurn(g);
+  assert.equal(g.phase,'pause');
+  move(g,'p1','stopped');
+}
+
+test('Rewind rejects stale, spectator, out-of-turn and invalid placements',()=>{
+  const g=game(2);
+  assert.equal(rw.gameView(g,'spectator').links,null);
+  assert.throws(()=>move(g,'spectator','play',{service:'spotify'}));
+  assert.throws(()=>move(g,'p0','play',{service:'invalid'}));
+  move(g,'p0','play',{service:'spotify'});
+  assert.throws(()=>move(g,'p1','play',{service:'youtube'}));
+  move(g,'p1','sync');
+  move(g,'p0','cancel');
+  listen(g);
+  assert.throws(()=>move(g,'p1','place',{slot:0}));
+  assert.throws(()=>move(g,'p0','place',{slot:99}));
+  assert.throws(()=>move(g,'p0','bonus',{both:true}));
+  move(g,'p0','place',{slot:2});
+  assert.equal(rw.gameView(g,'p1').answer.year,1978);
+  move(g,'p0','bonus',{both:true});
+  assert.equal(g.players[0].score,1);
+  assert.equal(g.players[0].cards.length,2);
+  assert.throws(()=>move(g,'p0','bonus',{both:true}));
+  assert.throws(()=>move(g,'p0','next',{activity:0}));
+});
+
+for (const count of [2,3,4,5]) test('fair five-song match for '+count+' players',()=>{
+  const g=game(count);
+  for (let i=0;i<5;i++) {
+    const view=rw.gameView(g,'p0');
+    assert.equal(view.answer,null);
+    assert.equal(view.deck,undefined);
+    assert.equal(view.turn,i+1);
+    listen(g);
+    const activity=g.activity;
+    for (const id of view.guessing) {
+      const p=g.players.find(p=>p.id===id);
+      const slot=p.cards.filter(c=>c.year<=g.deck[i].year).length;
+      assert.deepEqual(rw.gameView(g,id).entries,{});
+      move(g,id,'place',{slot,activity});
+    }
+    const reveal=g.activity;
+    for (const id of view.guessing) move(g,id,'bonus',{both:false,activity:reveal});
+    assert.equal(g.finished,i===4);
+    if (!g.finished) move(g,'p0','next');
+  }
+  for (const p of g.players) {
+    assert.equal(p.score,2*(Math.floor(5/count)+5%count));
+    assert.equal(p.cards.length,2+p.score/2);
+    assert.deepEqual(p.cards,p.cards.slice().sort((a,b)=>a.year-b.year));
+  }
+  assert.equal(g.winners.length,count);
+  assert.throws(()=>move(g,'p1','next'));
+});

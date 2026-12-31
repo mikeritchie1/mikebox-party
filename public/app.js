@@ -282,7 +282,7 @@ function openInvitePlayers(){
 function showInvitation(){
   if(!pendingInvitation)return;
   const invite=pendingInvitation;
-  const game=gameDefinition(invite.gameId),title=invite.worldName||game?.title||'Game',cover=game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
+  const game=gameDefinition(invite.gameId),title=invite.worldName||game?.title||'Game',cover=game?.id==='rewind'?'/rewind/cover.svg':game?`/images/games/${encodeURIComponent(game.id)}.webp`:'';
   openModal(`<div class="online-dialog"><h2 id="modal-title">Game invitation</h2><div class="invitation-route">${onlinePerson(invite)}<span class="invitation-arrow" aria-hidden="true">&#8594;</span><div class="online-person"><img class="invitation-game-image" src="${cover}" alt=""><strong>${esc(title)}</strong></div></div>${state?'<p>Joining will leave your current room.</p>':''}<div class="dialog-actions"><button class="button outline" data-action="decline-invitation">Cancel</button><button class="button dark" data-action="accept-invitation">Join game</button></div></div>`);
 }
 function renderInvitation(){
@@ -813,8 +813,7 @@ function renderHome() {
     app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div>
       <div class="game-library-frame">
         <section class="simple-home game-library" aria-label="Choose a game">
-          <a class="game-tile rewind-tile" href="/rewind/"><img class="game-cover" src="/rewind/cover.svg" alt=""><h2>Rewind</h2></a>
-          ${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${g.comingSoon?'<small aria-hidden="true">Coming Soon</small>':''}${esc(g.title)}</h2></button>`).join('')}</section>
+          ${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="${g.id==='rewind'?'/rewind/cover.svg':'/images/games/'+g.id+'.webp'}?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${g.comingSoon?'<small aria-hidden="true">Coming Soon</small>':''}${esc(g.title)}</h2></button>`).join('')}</section>
         <button class="game-scroll previous" data-action="games-previous" aria-label="Previous games">${icon('arrow',17)}</button>
         <button class="game-scroll next" data-action="games-next" aria-label="Next games">${icon('arrow',17)}</button>
       </div>`;
@@ -844,7 +843,7 @@ function renderHome() {
   const pages=Math.max(1,Math.ceil(rooms.length/7));roomPage=Math.max(0,Math.min(roomPage,pages-1));
   const pageRooms=rooms.slice(roomPage*7,roomPage*7+7);
   const pager=pages>1?`<div class="room-pagination"><button data-action="rooms-previous" aria-label="Previous rooms" ${roomPage===0?'disabled':''}>${icon('arrow',17)}</button><span>${roomPage+1}/${pages}</span><button data-action="rooms-next" aria-label="Next rooms" ${roomPage===pages-1?'disabled':''}>${icon('arrow',17)}</button></div>`:'';
-  app.innerHTML = `<div class="game-picker-top"><button class="back-games-button" data-action="game-library" aria-label="Back to games">${icon('arrow')}<span>Back</span></button><h1 class="game-script">${gameDefinition(selectedGame).title}</h1>${pager}</div><section class="simple-home room-browser"><button class="host-tile" data-action="host">${icon('plus',36)}<span>Host game</span></button>${selectedGame==='siegefall'?'<div class="siege-world-tools"><button class="button" data-action="siege-create">Create world</button><button class="button" data-action="siege-worlds">Your worlds</button></div>':''}${pageRooms.map(r=>`<button class="room-tile ${selectedGame}-room ${r.code===lastRoom?.code?'last-room':''}" data-action="join-listed" data-code="${r.code}" data-spectator="${r.status==='playing'||r.players>=r.maxPlayers}" aria-label="Join ${esc(r.host)} room ${r.code}"><span class="room-tile-top"><span class="room-tile-code">${r.code}</span><span class="room-status">${r.status==='playing'?'In game':'In lobby'}</span></span><span class="room-host">Host: <strong>${esc(r.host)}</strong>${r.code===lastRoom?.code?'<span class="last-room-label">Last joined</span>':''}</span><span class="room-players">${(r.roster||[]).map((p,i)=>`<span class="room-player"><span class="avatar avatar-${i%8} room-player-avatar">${avatarContent(p.bot?'robot':p.avatar,p.avatarImage)}</span><span class="room-player-name">${esc(p.name)}</span></span>`).join('')}</span><span class="room-tile-footer"><span>${r.players}/${r.maxPlayers} players</span><span class="room-join-label">Join game ${icon('arrow',16)}</span></span></button>`).join('')}</section>`;
+  app.innerHTML = `<div class="game-picker-top"><button class="back-games-button" data-action="game-library" aria-label="Back to games">${icon('arrow')}<span>Back</span></button><h1 class="game-script">${gameDefinition(selectedGame).title}</h1>${pager}</div><section class="simple-home room-browser"><button class="host-tile" data-action="host">${icon('plus',36)}<span>Host game</span></button>${selectedGame==='rewind'?'<a class="host-tile rw-solo" href="/rewind/">Solo player</a>':''}${selectedGame==='siegefall'?'<div class="siege-world-tools"><button class="button" data-action="siege-create">Create world</button><button class="button" data-action="siege-worlds">Your worlds</button></div>':''}${pageRooms.map(r=>`<button class="room-tile ${selectedGame}-room ${r.code===lastRoom?.code?'last-room':''}" data-action="join-listed" data-code="${r.code}" data-spectator="${r.status==='playing'||r.players>=r.maxPlayers}" aria-label="Join ${esc(r.host)} room ${r.code}"><span class="room-tile-top"><span class="room-tile-code">${r.code}</span><span class="room-status">${r.status==='playing'?'In game':'In lobby'}</span></span><span class="room-host">Host: <strong>${esc(r.host)}</strong>${r.code===lastRoom?.code?'<span class="last-room-label">Last joined</span>':''}</span><span class="room-players">${(r.roster||[]).map((p,i)=>`<span class="room-player"><span class="avatar avatar-${i%8} room-player-avatar">${avatarContent(p.bot?'robot':p.avatar,p.avatarImage)}</span><span class="room-player-name">${esc(p.name)}</span></span>`).join('')}</span><span class="room-tile-footer"><span>${r.players}/${r.maxPlayers} players</span><span class="room-join-label">Join game ${icon('arrow',16)}</span></span></button>`).join('')}</section>`;
   if(entering)animateDashboardTiles();
 }
 function openJoin(code = '', error = '') {
@@ -911,7 +910,7 @@ function renderLobby() {
       <button class="button lobby-help" data-action="rules">How to play</button>
       ${state.gameId==='siegefall'?'':`<button class="button role-button ${state.spectating?'is-spectating':'is-playing'}" data-action="toggle-role" aria-pressed="${!state.spectating}" ${!state.selfMemberId?'disabled':''}>${state.spectating?'Spectating':'Playing'}</button>`}
       <button class="button ready-button ${me?.ready?'is-ready':''}" data-action="ready" aria-pressed="${!!me?.ready}" ${!me?'disabled':''}>Ready</button>
-      ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>${state.gameId==='siegefall'?'Start game':'Play game'}</button>`:''}
+      ${host()?`<button class="button dark lobby-play" data-action="start" ${!state.canStart?'disabled':''}>${siegefall||state.gameId==='rewind'?'Start game':'Play game'}</button>`:''}
       <button class="button add-player" data-action="invite-players">+ Add player</button>
     </div>
     <div class="seats">${(siegefall?state.players.map(player=>lobbySeat(player,player.slot)):
@@ -1934,6 +1933,10 @@ async function drawSiegePreview(canvas){
   });
 }
 const gameScreens={
+  rewind:{
+    lobbyOptions:()=>'<div class="rw-intro"><b>5 songs</b> &nbsp; / &nbsp; 17 seconds each &nbsp; / &nbsp; Spotify or YouTube</div>',
+    render:()=>renderRewindGame(), rules:()=>openModal(window.RewindGame.help()), unmount:()=>window.RewindGame.unmount()
+  },
   siegefall:{lobbyOptions:siegeLobbyOptions,rules:()=>openModal('<h2 id="modal-title">How to play Siegefall</h2><p>Pick a lane, ready up, and defend the castle against 100 waves. Build on the dirt paths and gather resources from the high ground.</p>')},
   calendar:{lobbyOptions:()=>`<div class="starting-hand"><span>Number of rounds</span><button data-action="colander-rounds" data-delta="-1" aria-label="Decrease rounds" ${!host()||state.options.rounds===1?'disabled':''}>-</button><output aria-label="Number of rounds">${state.options.rounds}</output><button data-action="colander-rounds" data-delta="1" aria-label="Increase rounds" ${!host()||state.options.rounds===3?'disabled':''}>+</button></div>${cardTurnOptions()}`,render:()=>renderColanderGame(),rules:()=>openModal(window.ColanderGame.help()),unmount:()=>window.ColanderGame.unmount()},
   corridor:{lobbyOptions:()=>cardTurnOptions()+window.CorridorGame.lobbyOptions(state,host()),render:()=>renderCorridorGame(),rules:()=>openModal(window.CorridorGame.help())},
@@ -1952,7 +1955,11 @@ function gameScreen(id='durak'){return gameScreens[id];}
 let activeScreen=null;
 function leaveGameButton(){return `<button class="icon-button" data-action="leave" aria-label="Leave game" title="Leave game"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5m5-12 4 4-4 4m-6-4h14"/></svg></button>`;}
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
-function renderColanderGame(){
+function renderRewindGame(){
+  renderSharedGameHeader();
+  window.RewindGame.render({app,state,esc,avatar,request,toast,offset:serverClockOffset});
+}
+function renderSharedGameHeader(){
   document.body.classList.add('in-game');
   document.body.classList.toggle('tv-mode',!state.selfId);
   document.body.classList.remove('hand-only');
@@ -1964,6 +1971,9 @@ function renderColanderGame(){
     siteHeader.insertBefore(controls,document.querySelector('.dashboard-profile'));
   }
   controls.innerHTML=gameHeaderActions();
+}
+function renderColanderGame(){
+  renderSharedGameHeader();
   const team=state.game.players.find(player=>player.id===state.selfId)?.team;
   if(team!==undefined){
     const profile=siteHeader.querySelector('.profile-avatar');
@@ -2172,6 +2182,7 @@ function syncOpeningReveal(){
 }
 function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
+  document.body.classList.toggle('rewind-theme',state?.gameId==='rewind');
   document.body.classList.toggle('colander-theme',state?.gameId==='calendar');
   document.body.classList.toggle('corridor-theme',state?.gameId==='corridor');
   document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');

@@ -75,6 +75,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   clientAssets.push('games/corridor.js','games/corridor.css','images/games/corridor.webp');
   clientAssets.push('images/games/werewolf.webp');
   clientAssets.push('games/calendar.js','games/calendar.css','images/games/calendar.webp');
+  clientAssets.push('games/rewind.js','games/rewind.css','rewind/records.json','rewind/cover.svg');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
   clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3','sounds/reaction.mp3','sounds/corridor-advance.mp3','sounds/corridor-wall.mp3');
@@ -226,6 +227,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if(alarmPlayed||!clock.playerIds.length){expire();return;}
       clearTimeout(room.botTimer);
       for(const socket of io.sockets.sockets.values())if(socket.data.code===room.code)socket.emit('time-up');
+      if(clock.kind==='rewind'){expire();return;}
       room.alarmEndsAt=Date.now()+1000;
       room.turnTimer=setTimeout(expire,1000);room.turnTimer.unref();
     },remaining);

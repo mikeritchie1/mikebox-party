@@ -45,6 +45,16 @@ For automatic server restart while developing, use `npm run dev`. Restarting cle
 
 The same tab can reconnect and recover its seat or spectator-host controls. Offline player seats can be replaced by bots using the host's bot control. Explicitly leaving a running game hands your seat to a bot. If a host disconnects, controls can move to another connected human after 15 seconds. Bots play while someone is connected, including a spectator.
 
+## Rewind
+
+Choose **Rewind → Host game** for 2–5 players. Everyone marks themselves ready, then the host starts. **Solo player** keeps the standalone record buttons and local music library available.
+
+One person taps Spotify or YouTube on the shared mystery record. Keep that screen out of sight. YouTube gets a start timestamp. On Spotify, seek to the displayed cue. If the player takes time to open, another player can tap **Restart timer** when the song begins. Leave at least one game screen open with sound on for the 17-second signal. Pause the music manually, return to the room and tap **Music stopped**.
+
+Say the title and artist aloud before choosing a gap. A correct placement earns the card and two points. Either side of a matching year counts. A miss discards the card. Naming both the artist and title earns one point independently. Everyone gets equal solo turns, then everyone guesses on any remaining records. The highest score wins, including ties.
+
+The shared catalog is [public/rewind/records.json](public/rewind/records.json). Each row stores the answer, both external links and the cue range in seconds. Restart the server after changing it. The multiplayer timer runs for 17 seconds independently of the external player. The catalog is public, so keep the game on the honor system.
+
 ## Drawing Game
 
 Everyone starts a booklet with an untimed word or phrase. Once everyone clicks **Ready**, booklets pass one seat left each round: draw the previous phrase, then describe the previous drawing, alternating until every player has contributed once to each booklet. The host chooses one limit for all later turns: 30 seconds, 1 minute (default), 1.5 minutes, 2 minutes, or no time limit. Everyone ready advances early; otherwise a timed turn advances automatically and saves unfinished drafts.
