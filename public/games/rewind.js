@@ -37,6 +37,40 @@ window.RewindGame = (() => {
     return `<div${key} class="rw-card ${song.earned?'earned':''}" title="${esc(song.title + ' · ' + song.artist)}" style="--rw-card-color:rgb(${color.join(',')})"><b>${esc(song.title)}</b><strong>${song.year}</strong><span>${esc(song.artist)}</span></div>`;
   }
 
+  function hand(cards, esc, range, probe = false) {
+    return `<div class="rw-hand${probe?' rw-card-probe':''}" ${probe?'aria-hidden="true"':''} style="--rw-card-count:${cards.length}">${cards.map(song=>card(song,esc,range)).join('')}</div>`;
+  }
+
+  function matchCardFace(source, destination) {
+    // Resolve container-dependent typography and dimensions before the card leaves its row.
+    const font = ['fontFamily','fontSize','fontWeight','letterSpacing','textAlign'];
+    const styles = (node, properties) => {
+      const computed = getComputedStyle(node);
+      return Object.fromEntries(properties.map(property=>[property,computed[property]]));
+    };
+    const face = styles(source,[...font,'width','height','boxShadow','aspectRatio']);
+    const text = Array.from(source.children, child =>
+      styles(child,[...font,'display','whiteSpace','textOverflow','maxWidth','webkitLineClamp']));
+    Object.assign(destination.style,face);
+    text.forEach((style,index)=>Object.assign(destination.children[index].style,style));
+  }
+
+  function matchRevealedCard(table, game, player, esc) {
+    const entry = game.entries[player.id];
+    if (!game.answer || !entry?.correct) return;
+    const face = table.querySelector('.rw-console .rw-card');
+    const timeline = table.querySelector(`[data-player-id="${CSS.escape(player.id)}"] .rw-timeline`);
+    if (game.phase === 'result') {
+      matchCardFace(timeline.querySelector('.rw-hand').children[entry.slot],face);
+      return;
+    }
+    const cards = player.cards.toSpliced(entry.slot,0,{...game.answer,earned:true});
+    timeline.insertAdjacentHTML('beforeend',hand(cards,esc,game.yearRange,true));
+    const probe = timeline.lastElementChild;
+    matchCardFace(probe.children[entry.slot],face);
+    probe.remove();
+  }
+
   function gap(before,after) {
     if (before == null) return 'Before ' + after;
     if (after == null) return 'After ' + before;
@@ -82,9 +116,8 @@ window.RewindGame = (() => {
     });
   }
 
-  function animateAwards(previous, game, before, table, app) {
+  function animateAwards(previous, game, before, table, app, sideways) {
     if (!previous || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const sideways = document.body.classList.contains('phone-device') && innerHeight > innerWidth;
     const song = center(table.querySelector('.rw-console :is(.rw-card,.rw-disc)'));
     const rows = new Map(Array.from(table.querySelectorAll('.rw-line'), row => [row.dataset.playerId,row]));
     for (const player of game.players) {
@@ -97,9 +130,8 @@ window.RewindGame = (() => {
           const key = target.dataset.cardKey;
           const clone = target.cloneNode(true);
           clone.removeAttribute('data-card-key');
-          clone.style.width = target.offsetWidth + 'px';
-          clone.style.height = target.offsetHeight + 'px';
-          const flight = fly(clone, before.song, center(target), {sideways,startScale:1.18});
+          matchCardFace(target,clone);
+          const flight = fly(clone, before.song, center(target), {sideways});
           landings.set(key,flight);
           flight.then(()=>{
             if (landings.get(key) !== flight) return;
@@ -121,7 +153,7 @@ window.RewindGame = (() => {
     }
   }
 
-  function render({app,state,esc,avatar,request,toast,offset,rect,reflow}) {
+  function render({app,state,esc,avatar,request,toast,offset,rect,reflow,sideways}) {
     clearInterval(clock);
     const g = state.game;
     const previousGame = lastGame?.id === g.id ? lastGame : null;
@@ -131,7 +163,8 @@ window.RewindGame = (() => {
     const seat = id => state.players.find(p => p.id === id) || state.spectators.find(p => p.id === id);
     const name = id => esc(seat(id)?.name || 'Player');
     const can = type => g.legal.some(m => m.type === type);
-    const guesser = g.guessing[0];
+    const guessingPlayer = g.players.find(p=>p.id===g.guessing[0]);
+    const guesser = guessingPlayer.id;
     const turn = guesser === me ? 'Your turn' : name(guesser) + '’s turn';
     const button = (type,label,side=false) => can(type)
       ? `<button data-rw="${type}" class="${side?'rw-secondary':''}">${label}</button>` : '';
@@ -194,9 +227,9 @@ window.RewindGame = (() => {
       return `<article data-player-id="${esc(p.id)}" class="rw-line ${active?'rw-active':''}">
         <div class="rw-person">${avatar(seat(p.id),seat(p.id).slot)}<b>${name(p.id)}${p.id===me?' (you)':''}</b>
         <strong aria-label="${p.cards.length} of ${g.cardTarget} cards">${p.cards.length}/${g.cardTarget} cards</strong>${tokens}</div>
-        <div class="rw-timeline"><div class="rw-hand" style="--rw-card-count:${p.cards.length}">${p.cards.map(song=>card(song,esc,g.yearRange)).join('')}</div></div></article>`;
+        <div class="rw-timeline">${hand(p.cards,esc,g.yearRange)}</div></article>`;
     }).join('');
-    const face = g.answer ? card(g.answer,esc,g.yearRange) : `<div class="rw-disc"><span>${g.phase==='listening'?g.clipSeconds:g.phase==='pause'?'Ⅱ':'?'}</span></div>`;
+    const face = g.answer ? card({...g.answer,earned:g.entries[guesser]?.correct},esc,g.yearRange) : `<div class="rw-disc"><span>${g.phase==='listening'?g.clipSeconds:g.phase==='pause'?'Ⅱ':'?'}</span></div>`;
     const previous = app.querySelector('.rw-table');
     const before = capture(previousGame ? previous : null, rect);
     const consoleScroll = previousGame?.phase === g.phase ? previous?.querySelector('.rw-console').scrollTop : 0;
@@ -215,13 +248,14 @@ window.RewindGame = (() => {
     for (const row of table.querySelectorAll('.rw-line')) {
       row.querySelector('.rw-hand').scrollLeft = handScroll.get(row.dataset.playerId) ?? 0;
     }
+    matchRevealedCard(table,g,guessingPlayer,esc);
     lastGame = g;
     if (previousGame && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const node of table.querySelectorAll('[data-card-key]')) {
         const from = before.cards.get(node.dataset.cardKey);
         if (from) reflow(node, from, 400);
       }
-      animateAwards(previousGame,g,before,table,app);
+      animateAwards(previousGame,g,before,table,app,sideways);
       for (const node of table.querySelectorAll('[data-card-key]')) {
         node.classList.toggle('rw-landing',landings.has(node.dataset.cardKey));
       }

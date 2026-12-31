@@ -47,7 +47,7 @@ The same tab can reconnect and recover its seat or spectator-host controls. Offl
 
 ## Hitster
 
-Choose **Hitster → Host game** for 2–5 players. Everyone marks themselves ready, then the host starts. **Solo player** keeps the standalone record buttons and local music library available.
+Choose **Hitster → Host game** for 2–5 players, then share the room code or invite link. Everyone marks themselves ready, then the host starts.
 
 The lobby defaults to **General**. The host can also choose **Rock Playlist**, **Pop Punk**, or **All Songs**, which includes the full catalog. Set the winning timeline size from 3 to 10 cards (default 10) and the clip length to 1, 5, 10, 15, 20, 25, or 30 seconds (default 15). Playlist membership is defined in [public/rewind/packs.json](public/rewind/packs.json).
 
@@ -55,7 +55,7 @@ A player whose turn it is to guess needs another human player or a spectator to 
 
 Everyone starts with one random face-up card and two tokens. Players take turns from top to bottom in a shuffled order. Choose Before, After, or Between to check the placement, then guess the year, artist, and title aloud. A correct placement adds the card to the timeline. Either side of a matching year counts. Naming both the artist and title earns one token, up to five. Spend one to swap the song before a guess is locked in, or three to add a random card before a clip starts. The first player to reach the card target wins.
 
-The shared catalog is [public/rewind/records.json](public/rewind/records.json). Each row stores the title, artist, release year, both external links, `startTime` and `duration` in seconds, and a `genre` label. The standalone player uses the catalog durations. Multiplayer uses the lobby clip length. Restart the server after changing the catalog.
+The shared catalog is [public/rewind/records.json](public/rewind/records.json). Each row stores the title, artist, release year, both external links, `startTime` and `duration` in seconds, and a `genre` label. Games use the lobby clip length. Restart the server after changing the catalog.
 
 Multiplayer rooms on the server share a song rotation. Starting a mystery song marks it played in every playlist that contains it. Alternate versions of the same song share a history entry. A playlist opens a new rotation once all its songs have played. The server saves the rotation to `hitster-data/song-rotation.json`. Set `HITSTER_HISTORY_FILE` to a path on a persistent volume when deploying to a host with ephemeral storage.
 

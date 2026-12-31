@@ -107,6 +107,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     res.type('html').send(html);
   });
   const staticOptions={cacheControl:false,etag:false,lastModified:false};
+  app.get(['/rewind','/rewind/index.html'],(_req,res)=>res.redirect('/?game=rewind'));
   app.get('/siegefall/',(req,res,next)=>req.query.world||req.query.invite?next():res.redirect('/?game=siegefall'));
   app.use('/siegefall',express.static(resolve(publicDirectory,'keep'),staticOptions));
   app.use(express.static(publicDirectory,staticOptions));

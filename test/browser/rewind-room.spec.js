@@ -4,6 +4,18 @@ import {readFileSync} from 'node:fs';
 
 const records = JSON.parse(readFileSync(new URL('../../public/rewind/records.json',import.meta.url)));
 
+function cardAppearance(card) {
+  const style = getComputedStyle(card);
+  return {
+    face:[style.width,style.height,style.backgroundColor,style.outline,style.boxShadow],
+    text:Array.from(card.children, child=>{
+      const text=getComputedStyle(child);
+      return [text.font,text.letterSpacing,text.display,text.whiteSpace,text.textOverflow,text.maxWidth,
+        child.offsetWidth,child.offsetHeight];
+    })
+  };
+}
+
 test('lobby settings, opening order, and stacked years fit a five-player Hitster table', async ({browser}) => {
   const party = createPartyServer({timerScale:.3});
   await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
@@ -152,17 +164,18 @@ test('two phones share a Hitster song, countdown, reveal and timeline animation'
     await expect(dj.locator('.rw-console .rw-card')).toHaveCount(0);
     await guesser.locator('[data-rw=year-next]').click();
     await guesser.locator('[data-rw=verbal-next]').click();
-    const reveal = dj.locator('.rw-console .rw-card');
-    await expect(reveal).toBeVisible();
-    const cardColor = await reveal.evaluate(card=>getComputedStyle(card).backgroundColor);
+    const devices = [dj,guesser];
+    const revealed = await Promise.all(devices.map(p=>p.locator('.rw-console .rw-card').evaluate(cardAppearance)));
     await guesser.locator('#rw-both').check();
     await guesser.locator('[data-rw=bonus]').click();
     await expect(dj.locator('.rw-copy')).toHaveText('Round complete');
     await expect(dj.locator('.rw-active .rw-person strong')).toHaveText('2/10 cards');
-    await expect(dj.locator('.rw-active .rw-hand .earned')).toHaveCSS('background-color',cardColor);
-    await expect(dj.locator('.rw-flight.rw-card')).toBeVisible();
+    const moving = await Promise.all(devices.map(p=>p.locator('.rw-flight.rw-card').evaluate(cardAppearance)));
+    expect(moving).toEqual(revealed);
     await expect(dj.locator('.rw-flight.rw-flying-token')).toBeVisible();
     await expect(dj.locator('.rw-flight')).toHaveCount(0,{timeout:3000});
+    const landed = await Promise.all(devices.map(p=>p.locator('.rw-active .rw-hand .earned').evaluate(cardAppearance)));
+    expect(landed).toEqual(revealed);
     await dj.getByRole('button',{name:'Next song'}).click();
     await expect(dj.locator('.rw-copy h2')).toHaveText('Your turn');
     expect(errors).toEqual([]);
