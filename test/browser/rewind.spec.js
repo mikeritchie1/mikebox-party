@@ -1,4 +1,35 @@
 import {test, expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+
+test('Rewind remembers five local files only when saved and can clear them', async ({page}) => {
+  await page.goto('/rewind/');
+  const files = Array.from({length:5}, (_, i) => ({
+    name: 'Private title ' + i + '.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: readFileSync('public/rewind/' + (1 + i % 3) + '.mp3')
+  }));
+  const picker = page.locator('input');
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles(files);
+  await page.reload();
+  await expect(picker).toBeEnabled();
+  await expect(page.locator('strong')).toHaveText('3 demo instrumentals');
+  await picker.setInputFiles(files);
+  await page.getByText('Save on this device').click();
+  await expect(page.getByText('Saved in this browser')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('strong')).toHaveText('5 local files');
+  for (const button of await page.locator('section button').all()) {
+    await button.click();
+    await expect(page.locator('output')).toContainText('Playing record');
+    await expect(page.locator('body')).not.toContainText('Private title');
+  }
+  await page.getByText('Remove saved files').click();
+  await expect(page.locator('strong')).toHaveText('3 demo instrumentals');
+  await page.reload();
+  await expect(picker).toBeEnabled();
+  await expect(page.locator('strong')).toHaveText('3 demo instrumentals');
+});
 
 test('Rewind draws hidden clips and replaces the playing record', async ({page}) => {
   await page.addInitScript(() => {

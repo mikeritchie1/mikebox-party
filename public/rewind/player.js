@@ -3,7 +3,8 @@ const statusLine = document.querySelector('output');
 const meter = document.querySelector('.meter div');
 const stopButton = document.querySelector('#stop');
 const picker = document.querySelector('input');
-let tracks = ['1.mp3', '2.mp3', '3.mp3'];
+const demos = ['1.mp3', '2.mp3', '3.mp3'];
+let tracks = demos;
 let lastTrack;
 let active;
 
@@ -36,6 +37,7 @@ function draw(button) {
   function failed() {
     if (active !== clip) return;
     tracks = tracks.filter(item => item !== track);
+    if (!tracks.length) saveButton.hidden = true;
     document.querySelector('strong').textContent = sourceLabel();
     stop(tracks.length ? 'Unsupported file skipped. Pick again.' : 'Choose playable audio or video files.');
   }
@@ -89,14 +91,71 @@ for (let n = 1; n <= 5; n++) {
   deck.append(button);
 }
 
+const saveButton = document.querySelector('#save');
+const forgetButton = document.querySelector('#forget');
+const storageStatus = document.querySelector('#storage-status');
+
+function useTracks(files) {
+  stop('Ready to play');
+  tracks = files;
+  lastTrack = null;
+  document.querySelector('strong').textContent = sourceLabel();
+}
+
 picker.onchange = () => {
   if (!picker.files.length) return;
-  stop('Ready to play');
-  tracks = Array.from(picker.files);
-  lastTrack = null;
+  useTracks(Array.from(picker.files));
   picker.value = '';
-  document.querySelector('strong').textContent = sourceLabel();
+  saveButton.hidden = false;
+  storageStatus.textContent = '';
 };
+
+// Store the selection as one atomic playlist, scoped to this browser.
+function playlist(operation, files) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('rewind', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('music');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction('music', operation === 'get' ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('music');
+        const request = operation === 'put' ? store.put(files, 'deck') : store[operation]('deck');
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
+async function updateLibrary(operation) {
+  picker.disabled = saveButton.disabled = forgetButton.disabled = true;
+  try {
+    const saved = await playlist(operation, tracks);
+    if (operation === 'get' && saved?.length) useTracks(saved);
+    if (operation === 'delete' && saveButton.hidden) useTracks(demos);
+    const hasSaved = operation === 'put' || Boolean(saved?.length);
+    forgetButton.hidden = !hasSaved;
+    saveButton.textContent = hasSaved ? 'Replace saved files' : 'Save on this device';
+    if (operation === 'put') saveButton.hidden = true;
+    storageStatus.textContent = hasSaved ? 'Saved in this browser' : '';
+  } catch {
+    storageStatus.textContent = operation === 'delete'
+      ? 'Could not remove saved files.'
+      : 'Browser storage unavailable. You can still play selected files.';
+  } finally {
+    picker.disabled = saveButton.disabled = forgetButton.disabled = false;
+  }
+}
+saveButton.onclick = () => updateLibrary('put');
+forgetButton.onclick = () => updateLibrary('delete');
+deck.inert = true;
+updateLibrary('get').finally(() => { deck.inert = false; });
 stopButton.onclick = () => stop('Ready to play');
 window.addEventListener('pagehide', () => stop('Ready to play'));
 document.addEventListener('visibilitychange', () => {
