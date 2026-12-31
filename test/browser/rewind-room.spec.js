@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
+import {readFileSync} from 'node:fs';
 
 test('a five-seat Rewind match runs through the last record and returns to the lobby', async ({page,context})=>{
   const party = createPartyServer({timerScale:0.04,botDelay:80});
@@ -23,10 +24,16 @@ test('a five-seat Rewind match runs through the last record and returns to the l
       const popup = page.waitForEvent('popup');
       await page.locator('[data-service=spotify]').click();
       await (await popup).close();
-      await page.locator('[data-rw=stopped]').click();
       if (i===0) {
-        await page.locator('[data-rw=place]').first().click();
-        await page.locator('[data-both=yes]').click();
+        const replay = page.waitForEvent('popup');
+        await page.getByRole('link',{name:'Replay song'}).click();
+        await (await replay).close();
+        await page.locator('[name=rw-position][value=before]').check();
+        await page.locator('[data-rw=place]').click();
+        await page.locator('[data-rw=year-next]').click();
+        await page.locator('[data-rw=verbal-next]').click();
+        await page.locator('#rw-both').check();
+        await page.locator('[data-rw=bonus]').click();
       }
       if (i<4) await page.locator('[data-rw=next]').click();
     }
@@ -72,18 +79,47 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
     await guest.screenshot({path:testInfo.outputPath('guest.png')});
     const popup = guest.waitForEvent('popup');
     await guest.locator('[data-service=youtube]').click();
-    await (await popup).close();
+    const player = await popup;
+    const id = new URL(player.url()).searchParams.get('v');
+    const song = JSON.parse(readFileSync('public/rewind/records.json','utf8')).find(record=>record.youtubeId===id);
+    await player.close();
     await expect(host.locator('.rw-table')).toHaveAttribute('data-phase','listening');
     await expect(host.locator('[data-rw=sync]')).toBeVisible();
     await host.locator('[data-rw=sync]').click();
-    await expect(guest.locator('[data-rw=stopped]')).toBeVisible({timeout:21000});
+    await expect(guest.locator('.rw-table')).toHaveAttribute('data-phase','pause',{timeout:24000});
     expect(beeps).toBe(1);
-    await guest.locator('[data-rw=stopped]').click();
+    await expect(guest.getByText('Replay song')).toBeVisible();
     await expect(guest.locator('[data-rw=place]')).toHaveCount(0);
-    await host.locator('[data-rw=place]').first().click();
+    await expect(host.locator('[data-rw=place]')).toBeDisabled();
+    await expect(host.locator('[name=rw-position][value=between]')).toBeDisabled();
+    await host.locator('[name=rw-position][value=before]').check();
+    await host.locator('[name=rw-position][value=after]').check();
+    const starter = Number(await host.locator('.rw-active .rw-hand strong').innerText());
+    if (song.year < starter) await host.locator('[name=rw-position][value=before]').check();
+    await host.locator('[data-rw=place]').click();
+    await expect(host.locator('.rw-table')).toHaveAttribute('data-phase','year');
+    await expect(host.locator('.rw-copy h2')).toHaveText('Correct placement!');
+    await expect(guest.locator('.rw-console .rw-card')).toHaveCount(0);
+    await host.locator('[data-rw=year-next]').click();
+    await host.locator('[data-rw=verbal-next]').click();
     await expect(guest.locator('.rw-console .rw-card')).toBeVisible();
-    await host.locator('[data-both=yes]').click();
+    await guest.evaluate(()=>{
+      window.rewindFlights = [];
+      new MutationObserver(records=>{
+        for (const record of records) for (const node of record.addedNodes) {
+          if (node.classList?.contains('rw-flight')) window.rewindFlights.push(node.className);
+        }
+      }).observe(document.body,{childList:true});
+    });
+    await host.locator('#rw-both').check();
+    await host.locator('#rw-exact').check();
+    await host.locator('[data-rw=bonus]').click();
     await expect(guest.locator('.rw-outcome')).toContainText('+1 token');
+    await expect(guest.locator('.rw-outcome')).toContainText('Exact year +1');
+    await expect(guest.locator('.rw-active .rw-hand .rw-card')).toHaveCount(2);
+    const flights = await guest.evaluate(()=>window.rewindFlights);
+    expect(flights.some(classes=>classes.includes('rw-card'))).toBe(true);
+    expect(flights.some(classes=>classes.includes('rw-flying-token'))).toBe(true);
     await host.locator('[data-rw=next]').click();
     await expect(guest.locator('.rw-copy h2')).toHaveText('Your turn');
     expect(errors).toEqual([]);

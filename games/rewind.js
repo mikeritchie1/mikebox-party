@@ -42,22 +42,27 @@ export function legalActions(g, id, {botIds = []} = {}) {
       ...(player.tokens >= 3 && g.reserve.length ? [{type:'buy'}] : [])
     ] : [];
     case 'listening': return human ? [{type:'sync'}, {type:'cancel'}] : [];
-    case 'pause': return human ? [{type:'stopped'}, {type:'cancel'}] : [];
-    case 'place': {
-      if (entry || !guessing(g).includes(player)) return [];
-      const choices = Array.from({length:player.cards.length + 1}, (_,slot) => ({type:'place',slot}));
-      if (human && !Object.keys(g.entries).length && player.tokens && g.reserve.length) choices.push({type:'skip'});
+    case 'pause': {
+      const unlocked = !Object.keys(g.entries).length;
+      const choices = human && unlocked ? [{type:'play',service:g.service}] : [];
+      if (entry || !guessing(g).includes(player)) return choices;
+      choices.push(...Array.from({length:player.cards.length + 1}, (_,slot) => ({type:'place',slot})));
+      if (human && unlocked && player.tokens && g.reserve.length) choices.push({type:'skip'});
       return choices;
     }
+    case 'year': return entry && !entry.yearSeen ? [{type:'year-next'}] : [];
+    case 'verbal': return entry && !entry.verbalDone ? [{type:'verbal-next'}] : [];
     case 'reveal': return entry && entry.bonus === undefined
-      ? [{type:'bonus',both:true}, {type:'bonus',both:false}] : [];
+      ? [false,true].flatMap(exact => [false,true].map(both=>({type:'bonus',exact,both}))) : [];
     case 'result': return human ? [{type:'next'}] : [];
     default: return [];
   }
 }
 
 export function turnClock(g) {
-  return g.phase === 'listening' ? {kind:'rewind', duration:17000, playerIds:[g.dj]} : null;
+  if (g.phase !== 'listening') return null;
+  const {startTime,endTime} = g.deck[g.index];
+  return {kind:'rewind',duration:(endTime-startTime)*1000,playerIds:[g.dj]};
 }
 export function expireTurn(g) {
   if (g.phase !== 'listening') return;
@@ -66,7 +71,7 @@ export function expireTurn(g) {
 }
 
 export function act(g, id, move, context) {
-  const simultaneous = ['place','bonus'].includes(move?.type) && move.turn === g.index + 1;
+  const simultaneous = ['place','year-next','verbal-next','bonus'].includes(move?.type) && move.turn === g.index + 1;
   if (move?.gameId !== g.id || (!simultaneous && move.activity !== g.activity) ||
       !legalActions(g,id,context).some(action => Object.entries(action).every(([key,value]) => move[key] === value))) {
     throw Error('That choice is no longer available.');
@@ -84,9 +89,6 @@ export function act(g, id, move, context) {
     case 'cancel':
       g.phase = 'ready';
       g.dj = g.service = null;
-      break;
-    case 'stopped':
-      g.phase = 'place';
       break;
     case 'skip':
       player.tokens--;
@@ -109,19 +111,25 @@ export function act(g, id, move, context) {
       const correct = (before === undefined || before <= record.year) &&
         (after === undefined || record.year <= after);
       g.entries[id] = {slot, before, after, correct};
-      if (participants.every(p => g.entries[p.id])) {
-        for (const p of participants) {
-          const entry = g.entries[p.id];
-          if (!entry.correct) continue;
-          p.cards.splice(entry.slot, 0, {...cardFace(record),earned:true});
-          p.score += 2;
-        }
-        g.phase = 'reveal';
-      }
+      if (participants.every(p => g.entries[p.id])) g.phase = 'year';
       break;
     }
+    case 'year-next':
+      g.entries[id].yearSeen = true;
+      if (participants.every(p => g.entries[p.id].yearSeen)) g.phase = 'verbal';
+      break;
+    case 'verbal-next':
+      g.entries[id].verbalDone = true;
+      if (participants.every(p => g.entries[p.id].verbalDone)) g.phase = 'reveal';
+      break;
     case 'bonus':
       g.entries[id].bonus = move.both;
+      g.entries[id].exact = move.exact;
+      if (g.entries[id].correct) {
+        player.cards.splice(g.entries[id].slot,0,{...cardFace(record),earned:true});
+        player.score += 2;
+      }
+      if (move.exact) player.score++;
       if (move.both && player.tokens < MAX_TOKENS) {
         player.tokens++;
         g.entries[id].tokenEarned = true;
@@ -148,20 +156,22 @@ export function act(g, id, move, context) {
 
 export function botAction(g,id,context) {
   const moves = legalActions(g,id,context);
-  const move = g.phase === 'reveal' ? moves.find(m => !m.both) : moves[randomInt(moves.length)];
+  const move = g.phase === 'reveal' ? moves.find(m => !m.both && !m.exact) : moves[randomInt(moves.length)];
   return {...move, gameId:g.id, activity:g.activity};
 }
 
 export function gameView(g,id,context) {
-  const {title,artist,year,spotifyUrl,youtubeUrl,startTime} = g.deck[g.index];
+  const {title,artist,year,spotifyUrl,youtubeUrl,startTime,endTime} = g.deck[g.index];
   const reveal = ['reveal','result'].includes(g.phase);
+  const legal = legalActions(g,id,context);
   return {
     id:g.id, activity:g.activity, phase:g.phase, players:g.players, finished:g.finished,
     winners:g.winners, turn:g.index+1, total:g.deck.length, dj:g.dj, service:g.service,
     guessing:guessing(g).map(p => p.id), submitted:Object.keys(g.entries),
-    entries:reveal ? g.entries : {}, answer:reveal ? {title,artist,year} : null,
-    startTime, links:g.phase === 'ready' && g.players.some(p => p.id === id)
+    entries:['year','verbal','reveal','result'].includes(g.phase) ? g.entries : {},
+    answer:reveal ? {title,artist,year} : null,
+    startTime, clipSeconds:endTime-startTime, links:legal.some(action=>action.type==='play')
       ? {spotify:spotifyUrl, youtube:youtubeUrl + '&t=' + startTime + 's'} : null,
-    legal:legalActions(g,id,context)
+    legal
   };
 }

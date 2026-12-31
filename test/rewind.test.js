@@ -6,10 +6,10 @@ const game = count => rw.createGame(Array.from({length:count},(_,i)=>({id:'p'+i}
 const move = (g,id,type,data={}) => rw.act(g,id,{gameId:g.id,activity:g.activity,turn:g.index+1,type,...data});
 function listen(g) {
   move(g,'p1','play',{service:'youtube'});
-  assert.equal(rw.turnClock(g).duration,17000);
+  assert.equal(rw.turnClock(g).duration,(g.deck[g.index].endTime-g.deck[g.index].startTime)*1000);
   rw.expireTurn(g);
   assert.equal(g.phase,'pause');
-  move(g,'p1','stopped');
+
 }
 
 test('Rewind rejects stale, spectator, out-of-turn and invalid placements',()=>{
@@ -24,15 +24,19 @@ test('Rewind rejects stale, spectator, out-of-turn and invalid placements',()=>{
   listen(g);
   assert.throws(()=>move(g,'p1','place',{slot:0}));
   assert.throws(()=>move(g,'p0','place',{slot:99}));
-  assert.throws(()=>move(g,'p0','bonus',{both:true}));
+  assert.throws(()=>move(g,'p0','bonus',{both:true,exact:true}));
   assert.throws(()=>move(g,'p0','place',{slot:2}));
   move(g,'p0','place',{slot:0});
+  assert.equal(rw.gameView(g,'p1').answer,null);
+  move(g,'p0','year-next');
+  assert.equal(rw.gameView(g,'p1').answer,null);
+  move(g,'p0','verbal-next');
   assert.equal(rw.gameView(g,'p1').answer.year,g.deck[0].year);
-  move(g,'p0','bonus',{both:true});
-  assert.equal(g.players[0].score,0);
+  move(g,'p0','bonus',{both:true,exact:true});
+  assert.equal(g.players[0].score,1);
   assert.equal(g.players[0].tokens,3);
   assert.equal(g.players[0].cards.length,1);
-  assert.throws(()=>move(g,'p0','bonus',{both:true}));
+  assert.throws(()=>move(g,'p0','bonus',{both:true,exact:true}));
   assert.throws(()=>move(g,'p0','next',{activity:0}));
 });
 
@@ -53,8 +57,10 @@ for (const count of [2,3,4,5]) test('fair five-song match for '+count+' players'
       assert.deepEqual(rw.gameView(g,id).entries,{});
       move(g,id,'place',{slot,activity});
     }
+    for (const id of view.guessing) move(g,id,'year-next');
+    for (const id of view.guessing) move(g,id,'verbal-next');
     const reveal=g.activity;
-    for (const id of view.guessing) move(g,id,'bonus',{both:false,activity:reveal});
+    for (const id of view.guessing) move(g,id,'bonus',{both:false,exact:false,activity:reveal});
     assert.equal(g.finished,i===4);
     if (!g.finished) move(g,'p0','next');
   }
