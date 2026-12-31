@@ -49,7 +49,7 @@ The same tab can reconnect and recover its seat or spectator-host controls. Offl
 
 Choose **Rewind → Host game** for 2–5 players. Everyone marks themselves ready, then the host starts. **Solo player** keeps the standalone record buttons and local music library available.
 
-The host picks **Custom Playlist**, **Original Mix**, or **Rock Mix** from the lobby. Custom Playlist includes every song in the catalog. The two mixes draw from the song IDs listed in [public/rewind/packs.json](public/rewind/packs.json). Five mystery songs and the starting cards are drawn from the selected pack. Add future custom songs to the catalog with new IDs.
+The lobby defaults to **Original Playlist** (335 songs). The host can also choose **Rock Playlist** (308 songs) or **Custom Playlist**, which includes the full catalog. Five mystery songs and the starting cards are drawn from the selected pack. The two named playlists use the song IDs in [public/rewind/packs.json](public/rewind/packs.json). Add future custom songs to the catalog with new IDs.
 
 One person taps Spotify or YouTube on the shared mystery record. Keep that screen out of sight. YouTube gets a start timestamp. On Spotify, seek to the displayed cue. If the player takes time to open, another player can tap **Restart timer** when the song begins. Leave at least one game screen open with sound on. At the signal, pause the music manually and return to the room. The DJ can replay the clip before anyone locks in a placement.
 

@@ -11,10 +11,11 @@ test('a five-seat Rewind match runs through the last record and returns to the l
     await page.goto('http://127.0.0.1:'+party.http.address().port+'/?game=rewind');
     await page.locator('[data-action=host]').click();
     const pack = page.getByLabel('Song pack');
-    await expect(pack).toHaveValue('custom');
+    await expect(pack).toHaveValue('original');
+    await expect(pack.locator('option:checked')).toHaveText('Original Playlist (335 songs)');
     await pack.selectOption('rock');
     await expect(pack).toBeEnabled();
-    await expect(pack.locator('option:checked')).toHaveText('Rock Mix (37 songs)');
+    await expect(pack.locator('option:checked')).toHaveText('Rock Playlist (308 songs)');
     for (let i=0;i<4;i++) {
       await page.locator('[data-action=bot]').first().click();
       await expect(page.locator('.seat')).toHaveCount(i+2);
@@ -91,7 +92,9 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
     await guest.screenshot({path:testInfo.outputPath('guest.png')});
     const youtube = guest.locator('[data-service=youtube]');
     const link = new URL(await youtube.getAttribute('href'));
-    const song = JSON.parse(readFileSync('public/rewind/records.json','utf8')).find(record=>record.youtubeId===link.searchParams.get('v'));
+    const originalIds = JSON.parse(readFileSync('public/rewind/packs.json','utf8')).find(pack=>pack.id==='original').songIds;
+    const song = JSON.parse(readFileSync('public/rewind/records.json','utf8'))
+      .find(record=>originalIds.includes(record.id) && record.youtubeId===link.searchParams.get('v'));
     expect(link.searchParams.get('t')).toBe(song.startTime+'s');
     await expect(host.locator('.rw-copy')).toContainText(song.duration+'-second clip');
     const popup = guest.waitForEvent('popup');

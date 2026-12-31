@@ -8,12 +8,14 @@ test('five records open external YouTube or Spotify pages directly', async ({pag
   const records = JSON.parse(readFileSync('public/rewind/records.json','utf8'));
   const links = page.locator('section a');
   await expect(links).toHaveCount(5);
-  const selected = await links.evaluateAll(items => items.map(link => new URL(link.href).searchParams.get('v')));
+  const selected = await links.evaluateAll(items => items.map(link => link.href));
   for (const mode of ['youtube','spotify']) {
     if (mode === 'spotify') await page.selectOption('#source',mode);
-    for (const [i,id] of selected.entries()) {
-      const record = records.find(song=>song.youtubeId===id);
-      const href = mode === 'spotify' ? record.spotifyUrl : record.youtubeUrl + '&t=' + record.startTime + 's';
+    for (const [i,youtubeHref] of selected.entries()) {
+      const href = await links.nth(i).getAttribute('href');
+      const matching = records.filter(song=>song.youtubeUrl + '&t=' + song.startTime + 's' === youtubeHref &&
+        (mode === 'youtube' ? href === youtubeHref : song.spotifyUrl === href));
+      expect(matching.length).toBeGreaterThan(0);
       const opened = page.waitForEvent('popup');
       await links.nth(i).click();
       const popup = await opened;
@@ -21,7 +23,8 @@ test('five records open external YouTube or Spotify pages directly', async ({pag
       await popup.close();
       await expect(page.locator('#answer p')).toBeHidden();
       await page.locator('#answer summary').click();
-      await expect(page.locator('#answer p')).toContainText(record.title);
+      const answer = await page.locator('#answer p').innerText();
+      expect(matching.some(record=>answer.includes(record.title))).toBe(true);
     }
   }
   await page.reload();

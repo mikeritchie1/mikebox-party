@@ -19,7 +19,7 @@ export const songPacks = [...packs.values()].map(({id,label,songs}) => ({id,labe
 const MATCH_RECORDS = 5;
 const MAX_TOKENS = 5;
 const cardFace = ({title,artist,year}) => ({title,artist,year});
-export const DEFAULT_OPTIONS = Object.freeze({pack:'custom'});
+export const DEFAULT_OPTIONS = Object.freeze({pack:'original'});
 export function validateOptions({pack = DEFAULT_OPTIONS.pack} = {}) {
   if (!packs.has(pack)) throw Error('Choose an available Rewind song pack.');
   return {pack};
