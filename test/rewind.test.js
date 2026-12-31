@@ -167,3 +167,30 @@ test('alternate versions of a song count across overlapping playlists', () => {
     rotation.release(song);
   }
 });
+
+test('All Songs includes every pack and finishes a rotation without repeating a song', () => {
+  const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json',import.meta.url)));
+  const packs = JSON.parse(readFileSync(new URL('../public/rewind/packs.json',import.meta.url)));
+  const rotation = rw.createSongRotation();
+  const random = () => 0;
+  const seen = new Set();
+  const uniqueCount = rw.deckSizeFor(2,{pack:'custom'});
+  assert.equal(packs.find(pack => pack.id === 'custom').label,'All Songs');
+  const popPunk = packs.find(pack => pack.id === 'pop-punk');
+  assert.equal(popPunk.label,'Pop Punk');
+  assert.equal(popPunk.songIds.length,100);
+  assert.ok(uniqueCount < records.length);
+  for (let i=0; i<uniqueCount; i++) {
+    const song = rotation.reserve('custom',random);
+    const title = song.title.replace(/\s*[-–]\s*(?:(?:\d{4}\s+)?remaster(?:ed)?.*|main version.*)$/i,'');
+    const labels = [song.youtubeId,[song.artist,title].join(' ').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')];
+    if (song.spotifyUrl?.includes('/track/')) labels.push(song.spotifyUrl);
+    for (const label of labels) {
+      assert.ok(!seen.has(label),`Repeated ${song.title}`);
+      seen.add(label);
+    }
+    rotation.play(song);
+    rotation.release(song);
+  }
+  assert.ok(seen.has(rotation.reserve('custom',random).youtubeId));
+});

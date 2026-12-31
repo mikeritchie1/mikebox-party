@@ -16,13 +16,16 @@ test('lobby settings, opening order, and stacked years fit a five-player Hitster
     const target = page.getByLabel('Cards to win',{exact:true});
     const duration = page.getByLabel('Song duration',{exact:true});
     await expect(pack).toHaveValue('original');
-    await expect(pack.locator('option:checked')).toHaveText('Original Playlist (335 songs)');
+    await expect(pack.locator('option:checked')).toHaveText('General (335 songs)');
+    await expect(pack.locator('option[value="pop-punk"]')).toHaveText('Pop Punk (100 songs)');
+    await expect(pack.locator('option[value="rock"]')).toHaveText('Rock Playlist (308 songs)');
+    await expect(pack.locator('option[value="custom"]')).toHaveText(/^All Songs \(\d+ songs\)$/);
     await expect(target).toHaveText('10');
     await expect(duration).toHaveText('15s');
     await expect(page.getByRole('button',{name:'Increase cards to win'})).toBeDisabled();
     await page.getByRole('button',{name:'Decrease cards to win'}).click();
     await page.getByRole('button',{name:'Increase song duration'}).click();
-    await pack.selectOption('rock');
+    await pack.selectOption('pop-punk');
     await expect(target).toHaveText('9');
     await expect(duration).toHaveText('20s');
     await page.getByRole('button',{name:'Increase cards to win'}).click();
@@ -52,7 +55,8 @@ test('lobby settings, opening order, and stacked years fit a five-player Hitster
     expect(consoleDelay).toBeDefined();
     expect(opening.filter(entry=>entry.id).slice(0,5).map(entry=>entry.id)).toEqual(g.players.map(p=>p.id));
     expect(opening.find(entry=>entry.id).delay).toBeGreaterThan(consoleDelay);
-    await expect(page.locator('.rw-console')).toContainText('Rock Playlist');
+    await expect(page.locator('.rw-console')).toContainText('Pop Punk');
+    expect(g.pack).toBe('pop-punk');
 
     const row = page.locator('.rw-line').first();
     g.players[0].cards = records.slice(0,10).map(song=>({...song,key:'test-' + song.id}));
@@ -118,7 +122,7 @@ test('two phones share a Hitster song, countdown, reveal and timeline animation'
     const [guesser,dj] = hostGuesses ? [host,guest] : [guest,host];
     await expect(guesser.locator('.rw-copy h2')).toHaveText('Your turn');
     await expect(guesser.locator('[data-rw=play]')).toHaveCount(0);
-    await expect(guesser.locator('.rw-console')).toContainText('Original Playlist');
+    await expect(guesser.locator('.rw-console')).toContainText('General');
     await expect(guesser.locator('.rw-count')).not.toContainText('Record');
     await expect(dj.locator('[data-rw=play]')).toHaveText(['YouTube','Spotify']);
     await expect(dj.locator('.rw-tokens')).toHaveText(['2 tokens','2 tokens']);

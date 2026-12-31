@@ -11,8 +11,13 @@ const songAliases = new Map();
 const identityOf = id => songAliases.has(id) ? identityOf(songAliases.get(id)) : id;
 const identitiesByLabel = new Map();
 const normalize = value => value.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-for (const {id, title, artist, youtubeId} of records) {
-  for (const label of ['youtube:' + youtubeId, normalize(artist) + ':' + normalize(title)]) {
+for (const {id, title, artist, youtubeId, spotifyUrl} of records) {
+  const baseTitle = title.replace(/\s*[-–]\s*(?:(?:\d{4}\s+)?remaster(?:ed)?.*|main version.*)$/i, '');
+  const labels = [normalize(artist) + ':' + normalize(baseTitle)];
+  if (youtubeId) labels.push('youtube:' + youtubeId);
+  const track = spotifyUrl?.match(/^https:\/\/open\.spotify\.com\/track\/([A-Za-z0-9]{22})(?:[?#]|$)/);
+  if (track) labels.push('spotify:' + track[1]);
+  for (const label of labels) {
     const existing = identitiesByLabel.get(label);
     if (existing === undefined) {
       identitiesByLabel.set(label, id);

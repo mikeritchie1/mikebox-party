@@ -49,7 +49,7 @@ The same tab can reconnect and recover its seat or spectator-host controls. Offl
 
 Choose **Hitster → Host game** for 2–5 players. Everyone marks themselves ready, then the host starts. **Solo player** keeps the standalone record buttons and local music library available.
 
-The lobby defaults to **Original Playlist** (335 songs). The host can also choose **Rock Playlist** (308 songs) or **Custom Playlist**, which includes the full catalog. Set the winning timeline size from 3 to 10 cards (default 10) and the clip length to 1, 5, 10, 15, 20, 25, or 30 seconds (default 15). The two named playlists use the song IDs in [public/rewind/packs.json](public/rewind/packs.json). Add future custom songs to the catalog with new IDs.
+The lobby defaults to **General**. The host can also choose **Rock Playlist**, **Pop Punk**, or **All Songs**, which includes the full catalog. Set the winning timeline size from 3 to 10 cards (default 10) and the clip length to 1, 5, 10, 15, 20, 25, or 30 seconds (default 15). Playlist membership is defined in [public/rewind/packs.json](public/rewind/packs.json).
 
 A player whose turn it is to guess needs another human player or a spectator to open YouTube or Spotify. Keep the player screen out of sight. YouTube opens at the configured timestamp. For Spotify, use the cue shown when the timer starts. Tap **Restart timer** when the song begins if playback was delayed. Leave at least one game screen open with sound on. At the beep, pause the music manually and return to the room. The DJ can replay the clip before the placement is locked in.
 
