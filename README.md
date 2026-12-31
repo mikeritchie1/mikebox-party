@@ -45,9 +45,9 @@ For automatic server restart while developing, use `npm run dev`. Restarting cle
 
 The same tab can reconnect and recover its seat or spectator-host controls. Offline player seats can be replaced by bots using the host's bot control. Explicitly leaving a running game hands your seat to a bot. If a host disconnects, controls can move to another connected human after 15 seconds. Bots play while someone is connected, including a spectator.
 
-## Rewind
+## Hitster
 
-Choose **Rewind → Host game** for 2–5 players. Everyone marks themselves ready, then the host starts. **Solo player** keeps the standalone record buttons and local music library available.
+Choose **Hitster → Host game** for 2–5 players. Everyone marks themselves ready, then the host starts. **Solo player** keeps the standalone record buttons and local music library available.
 
 The lobby defaults to **Original Playlist** (335 songs). The host can also choose **Rock Playlist** (308 songs) or **Custom Playlist**, which includes the full catalog. Five mystery songs and the starting cards are drawn from the selected pack. The two named playlists use the song IDs in [public/rewind/packs.json](public/rewind/packs.json). Add future custom songs to the catalog with new IDs.
 

@@ -10,7 +10,7 @@ import * as rewind from './rewind.js';
 
 // Each game owns its engine. Rooms, sessions, profiles and the lobby stay shared.
 export const games = {
-  rewind:{id:'rewind',title:'Rewind',symbol:'♫',minimumPlayers:2,maxPlayers:5,...rewind,defaults:rewind.DEFAULT_OPTIONS},
+  rewind:{id:'rewind',title:'Hitster',symbol:'♫',minimumPlayers:2,maxPlayers:5,...rewind,defaults:rewind.DEFAULT_OPTIONS},
   durak: {id:'durak',title:'Durak',symbol:'♠',minimumPlayers:2,...durak,
     defaults:durak.DEFAULT_OPTIONS,
     canDeal:(players,options)=>options.startingHand*players.length<=durak.deckSizeFor(players.length,options),

@@ -74,7 +74,7 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
   }
   try {
     await host.goto('/');
-    await host.getByRole('button',{name:'Rewind',exact:true}).click();
+    await host.getByRole('button',{name:'Hitster',exact:true}).click();
     await host.locator('[data-action=host]').click();
     const code = await host.locator('.room-code').innerText();
     await guest.goto(`/?room=${code}`);

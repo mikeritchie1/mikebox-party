@@ -162,7 +162,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && active) stop('Ready to play');
 });
 if ('mediaSession' in navigator && 'MediaMetadata' in window) {
-  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mystery record', artist: 'Rewind' });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mystery record', artist: 'Hitster' });
 }
 
 const setup = document.querySelector('#setup');

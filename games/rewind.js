@@ -21,7 +21,7 @@ const MAX_TOKENS = 5;
 const cardFace = ({title,artist,year}) => ({title,artist,year});
 export const DEFAULT_OPTIONS = Object.freeze({pack:'original'});
 export function validateOptions({pack = DEFAULT_OPTIONS.pack} = {}) {
-  if (!packs.has(pack)) throw Error('Choose an available Rewind song pack.');
+  if (!packs.has(pack)) throw Error('Choose an available Hitster song pack.');
   return {pack};
 }
 const songsFor = options => packs.get(validateOptions(options).pack).songs;
@@ -30,7 +30,7 @@ export const canDeal = (seats,options) => seats.length >= 2 && seats.length <= 5
   seats.some(p=>!p.bot) && deckSizeFor(seats.length,options) >= seats.length+MATCH_RECORDS;
 
 export function createGame(seats, random = randomInt, options) {
-  if (!canDeal(seats,options)) throw Error('Rewind needs two to five players and enough songs for the match.');
+  if (!canDeal(seats,options)) throw Error('Hitster needs two to five players and enough songs for the match.');
   const deck = songsFor(options).slice();
   for (let i = deck.length - 1; i > 0; i--) {
     const j = random(i + 1);

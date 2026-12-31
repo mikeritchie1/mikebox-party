@@ -105,8 +105,9 @@ test('Rewind draws hidden clips and replaces the playing record', async ({page})
     };
   });
   await page.goto('/');
-  await page.getByRole('button',{name:'Rewind'}).click();
+  await page.getByRole('button',{name:'Hitster',exact:true}).click();
   await page.getByRole('link',{name:'Solo player'}).click();
+  await expect(page.getByRole('heading',{name:'Hitster',exact:true})).toBeVisible();
   await page.selectOption('#source','local');
   const buttons = page.locator('section button');
   await expect(buttons).toHaveCount(5);

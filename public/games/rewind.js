@@ -9,7 +9,7 @@ window.RewindGame = (() => {
     flights.clear();
   }
   function help() {
-    return `<h2 id="modal-title">Rewind</h2>
+    return `<h2 id="modal-title">Hitster</h2>
       <p>Everyone starts with one random face-up song and two tokens. Take turns placing mystery records in year order. Any songs left after the last complete round are an encore for everyone.</p>
       <p>One DJ taps Spotify or YouTube. Keep the player out of sight. Pick someone who isn’t guessing if possible. Seek to the cue on Spotify. Tap Restart timer when the music starts if it was delayed.</p>
       <p>At the beep, pause the music in the other app. Choose a gap and tap Next to check placement. Then say your year, title and artist guesses aloud before revealing the answer.</p>
@@ -182,7 +182,7 @@ window.RewindGame = (() => {
       [row.dataset.playerId,row.querySelector('.rw-hand').scrollLeft]));
     app.innerHTML = `<section class="rw-table" data-phase="${g.phase}">
       <div class="rw-console">
-        <div class="rw-count">REWIND &nbsp; / &nbsp; RECORD ${g.turn} OF ${g.total}</div>
+        <div class="rw-count">HITSTER &nbsp; / &nbsp; RECORD ${g.turn} OF ${g.total}</div>
         ${face}<div class="rw-copy" aria-live="polite"><h2>${title}</h2><p>${info}</p></div>
         <div class="rw-actions">${actions}</div>
       </div>
