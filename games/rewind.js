@@ -2,10 +2,9 @@ import {randomInt, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json', import.meta.url)));
-const anchors = [
-  {title:'Thriller', artist:'Michael Jackson', year:1982},
-  {title:'Yellow', artist:'Coldplay', year:2000}
-];
+const MATCH_RECORDS = 5;
+const MAX_TOKENS = 5;
+const cardFace = ({title,artist,year}) => ({title,artist,year});
 export const DEFAULT_OPTIONS = Object.freeze({});
 export const validateOptions = () => ({});
 export const deckSizeFor = () => records.length;
@@ -18,9 +17,10 @@ export function createGame(seats, random = randomInt) {
     const j = random(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
+  const players = seats.map(({id}) => ({id, cards:[cardFace(deck.shift())], score:0, tokens:2}));
   return {
-    id:randomUUID(), activity:0, phase:'ready', finished:false, deck, index:0, actor:0,
-    players:seats.map(({id}) => ({id, cards:anchors.slice(), score:0})),
+    id:randomUUID(), activity:0, phase:'ready', finished:false,
+    deck:deck.splice(0,MATCH_RECORDS), reserve:deck, index:0, actor:0, players,
     dj:null, service:null, entries:{}, winners:[]
   };
 }
@@ -37,11 +37,18 @@ export function legalActions(g, id, {botIds = []} = {}) {
   const human = !botIds.includes(id);
   const entry = g.entries[id];
   switch (g.phase) {
-    case 'ready': return human ? [{type:'play',service:'spotify'}, {type:'play',service:'youtube'}] : [];
+    case 'ready': return human ? [
+      {type:'play',service:'spotify'}, {type:'play',service:'youtube'},
+      ...(player.tokens >= 3 && g.reserve.length ? [{type:'buy'}] : [])
+    ] : [];
     case 'listening': return human ? [{type:'sync'}, {type:'cancel'}] : [];
     case 'pause': return human ? [{type:'stopped'}, {type:'cancel'}] : [];
-    case 'place': return !entry && guessing(g).includes(player)
-      ? Array.from({length:player.cards.length + 1}, (_,slot) => ({type:'place',slot})) : [];
+    case 'place': {
+      if (entry || !guessing(g).includes(player)) return [];
+      const choices = Array.from({length:player.cards.length + 1}, (_,slot) => ({type:'place',slot}));
+      if (human && !Object.keys(g.entries).length && player.tokens && g.reserve.length) choices.push({type:'skip'});
+      return choices;
+    }
     case 'reveal': return entry && entry.bonus === undefined
       ? [{type:'bonus',both:true}, {type:'bonus',both:false}] : [];
     case 'result': return human ? [{type:'next'}] : [];
@@ -81,6 +88,20 @@ export function act(g, id, move, context) {
     case 'stopped':
       g.phase = 'place';
       break;
+    case 'skip':
+      player.tokens--;
+      g.deck[g.index] = g.reserve.shift();
+      g.dj = g.service = null;
+      g.phase = 'ready';
+      break;
+    case 'buy': {
+      const card = cardFace(g.reserve.shift());
+      const slot = player.cards.findIndex(existing => existing.year > card.year);
+      player.cards.splice(slot < 0 ? player.cards.length : slot, 0, {...card,earned:true});
+      player.tokens -= 3;
+      player.score += 2;
+      break;
+    }
     case 'place': {
       const {slot} = move;
       const before = player.cards[slot-1]?.year;
@@ -88,18 +109,24 @@ export function act(g, id, move, context) {
       const correct = (before === undefined || before <= record.year) &&
         (after === undefined || record.year <= after);
       g.entries[id] = {slot, before, after, correct};
-      if (participants.every(p => g.entries[p.id])) g.phase = 'reveal';
+      if (participants.every(p => g.entries[p.id])) {
+        for (const p of participants) {
+          const entry = g.entries[p.id];
+          if (!entry.correct) continue;
+          p.cards.splice(entry.slot, 0, {...cardFace(record),earned:true});
+          p.score += 2;
+        }
+        g.phase = 'reveal';
+      }
       break;
     }
     case 'bonus':
       g.entries[id].bonus = move.both;
+      if (move.both && player.tokens < MAX_TOKENS) {
+        player.tokens++;
+        g.entries[id].tokenEarned = true;
+      }
       if (participants.every(p => g.entries[p.id].bonus !== undefined)) {
-        const {title,artist,year} = record;
-        for (const p of participants) {
-          const entry = g.entries[p.id];
-          if (entry.correct) p.cards.splice(entry.slot, 0, {title,artist,year,earned:true});
-          p.score += (entry.correct ? 2 : 0) + Number(entry.bonus);
-        }
         g.phase = 'result';
         if (g.index === g.deck.length - 1) {
           g.finished = true;

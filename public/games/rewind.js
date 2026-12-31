@@ -3,14 +3,15 @@ window.RewindGame = (() => {
   function unmount() { clearInterval(clock); }
   function help() {
     return `<h2 id="modal-title">Rewind</h2>
-      <p>Everyone starts with two reference songs. Take turns placing mystery records in year order. Any songs left after the last complete round are an encore for everyone.</p>
+      <p>Everyone starts with one random face-up song and two tokens. Take turns placing mystery records in year order. Any songs left after the last complete round are an encore for everyone.</p>
       <p>One DJ taps Spotify or YouTube. Keep the player out of sight. Pick someone who isn’t guessing if possible. Seek to the cue on Spotify. Tap Restart timer when the music starts if it was delayed.</p>
       <p>At the beep, pause the music in the other app and confirm here. Say your guess aloud, then choose a gap. In an encore, everyone locks in before the reveal.</p>
-      <p>Correct placement earns the card and 2 points. Either side of an equal year counts. Miss it and the card is discarded. Naming both title and artist aloud earns 1 extra point even on a miss. Don’t claim it if you saw the answer.</p>
+      <p>Correct placement earns the card and 2 points. Either side of an equal year counts. Miss it and the card is discarded.</p>
+      <p>Naming both the title and artist earns a token even on a miss. You can hold up to five. Spend one to swap a mystery song before anyone places it. Spend three to add a random card to your timeline for 2 points before a clip starts.</p>
       <p>Highest score wins. Equal scores share the win.</p>`;
   }
-  function card(song) {
-    return `<div class="rw-card ${song.earned?'earned':''}"><b>${song.title}</b><strong>${song.year}</strong><span>${song.artist}</span></div>`;
+  function card(song, esc) {
+    return `<div class="rw-card ${song.earned?'earned':''}"><b>${esc(song.title)}</b><strong>${song.year}</strong><span>${esc(song.artist)}</span></div>`;
   }
   function gap(before,after) {
     if (before == null) return 'Before ' + after;
@@ -37,6 +38,7 @@ window.RewindGame = (() => {
           ? `One DJ opens a song. Spotify? Seek to ${cue}.` : 'Waiting for a DJ';
         if (can('play')) actions = ['spotify','youtube'].map(service =>
           `<a href="${esc(g.links[service])}" target="_blank" rel="noopener noreferrer" data-rw="play" data-service="${service}">▶ ${service==='spotify'?'Spotify':'YouTube'}</a>`).join('');
+        actions += button('buy','Trade 3 tokens for a card',true);
         break;
       case 'listening':
         title = 'Listen for the year';
@@ -53,13 +55,15 @@ window.RewindGame = (() => {
           g.submitted.includes(me) ? 'Locked in. Waiting for the others.' : 'Waiting for a timeline choice';
         if (can('place')) {
           const cards = g.players.find(p=>p.id===me).cards;
-          actions = g.legal.map(({slot}) => `<button data-rw="place" data-slot="${slot}">${gap(cards[slot-1]?.year,cards[slot]?.year)}</button>`).join('');
+          actions = g.legal.filter(move=>move.type==='place').map(({slot}) =>
+            `<button data-rw="place" data-slot="${slot}">${gap(cards[slot-1]?.year,cards[slot]?.year)}</button>`).join('');
+          actions += button('skip','Swap song · 1 token',true);
         }
         break;
       case 'reveal':
         title = can('bonus') ? 'Artist and title?' : 'The reveal';
         info = can('bonus') ? 'Did you say both correctly before the reveal?' : 'Waiting for bonus claims';
-        if (can('bonus')) actions = '<button data-rw="bonus" data-both="yes">Yes · +1</button><button class="rw-secondary" data-rw="bonus">No</button>';
+        if (can('bonus')) actions = '<button data-rw="bonus" data-both="yes">Yes</button><button class="rw-secondary" data-rw="bonus">No</button>';
         break;
       case 'result':
         title = g.finished ? g.winners.map(name).join(' & ') + (g.winners.length>1?' tie!':' wins!') : 'Round complete';
@@ -70,12 +74,13 @@ window.RewindGame = (() => {
     const timelines = g.players.map(p => {
       const entry = g.entries[p.id];
       const active = !g.finished && g.guessing.includes(p.id);
-      const outcome = entry ? `<div class="rw-outcome">${gap(entry.before,entry.after)} · ${entry.correct?'Card won +2':'Missed · no card'}${entry.bonus?' · Bonus +1':''}</div>` : '';
+      const outcome = entry ? `<div class="rw-outcome">${gap(entry.before,entry.after)} · ${entry.correct?'Card won +2':'Missed · no card'}${entry.tokenEarned?' · +1 token':''}</div>` : '';
+      const tokens = `<div class="rw-tokens" aria-label="${p.tokens} tokens"><span aria-hidden="true">${'<i></i>'.repeat(p.tokens)}</span>${p.tokens} tokens</div>`;
       return `<article data-player-id="${esc(p.id)}" class="rw-line ${active?'rw-active':''}">
-        <div class="rw-person">${avatar(seat(p.id),seat(p.id).slot)}<b>${name(p.id)}${p.id===me?' (you)':''}</b><strong>${p.score} pts</strong></div>
-        <div class="rw-hand">${p.cards.map(card).join('')}</div>${outcome}</article>`;
+        <div class="rw-person">${avatar(seat(p.id),seat(p.id).slot)}<b>${name(p.id)}${p.id===me?' (you)':''}</b><strong>${p.score} pts</strong>${tokens}</div>
+        <div class="rw-hand">${p.cards.map(song=>card(song,esc)).join('')}</div>${outcome}</article>`;
     }).join('');
-    const face = g.answer ? card(g.answer) : `<div class="rw-disc"><span>${g.phase==='listening'?'17':g.phase==='pause'?'Ⅱ':'?'}</span></div>`;
+    const face = g.answer ? card(g.answer,esc) : `<div class="rw-disc"><span>${g.phase==='listening'?'17':g.phase==='pause'?'Ⅱ':'?'}</span></div>`;
     const previous = app.querySelector('.rw-table');
     const scroll = previous?.dataset.phase === g.phase ? previous.scrollTop : 0;
     app.innerHTML = `<section class="rw-table" data-phase="${g.phase}">

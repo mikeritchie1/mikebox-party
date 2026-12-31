@@ -66,6 +66,8 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
     await host.getByRole('button',{name:'Start game'}).click();
     await expect(guest.locator('[data-service=youtube]')).toBeVisible({timeout:8000});
     await expect(host.locator('.rw-line')).toHaveCount(2);
+    await expect(host.locator('.rw-hand .rw-card')).toHaveCount(2);
+    await expect(guest.locator('.rw-tokens')).toHaveText(['2 tokens','2 tokens']);
     await host.screenshot({path:testInfo.outputPath('board.png')});
     await guest.screenshot({path:testInfo.outputPath('guest.png')});
     const popup = guest.waitForEvent('popup');
@@ -81,7 +83,7 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
     await host.locator('[data-rw=place]').first().click();
     await expect(guest.locator('.rw-console .rw-card')).toBeVisible();
     await host.locator('[data-both=yes]').click();
-    await expect(guest.locator('.rw-outcome')).toContainText('Bonus +1');
+    await expect(guest.locator('.rw-outcome')).toContainText('+1 token');
     await host.locator('[data-rw=next]').click();
     await expect(guest.locator('.rw-copy h2')).toHaveText('Your turn');
     expect(errors).toEqual([]);

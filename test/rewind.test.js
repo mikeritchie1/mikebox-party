@@ -25,17 +25,21 @@ test('Rewind rejects stale, spectator, out-of-turn and invalid placements',()=>{
   assert.throws(()=>move(g,'p1','place',{slot:0}));
   assert.throws(()=>move(g,'p0','place',{slot:99}));
   assert.throws(()=>move(g,'p0','bonus',{both:true}));
-  move(g,'p0','place',{slot:2});
-  assert.equal(rw.gameView(g,'p1').answer.year,1978);
+  assert.throws(()=>move(g,'p0','place',{slot:2}));
+  move(g,'p0','place',{slot:0});
+  assert.equal(rw.gameView(g,'p1').answer.year,g.deck[0].year);
   move(g,'p0','bonus',{both:true});
-  assert.equal(g.players[0].score,1);
-  assert.equal(g.players[0].cards.length,2);
+  assert.equal(g.players[0].score,0);
+  assert.equal(g.players[0].tokens,3);
+  assert.equal(g.players[0].cards.length,1);
   assert.throws(()=>move(g,'p0','bonus',{both:true}));
   assert.throws(()=>move(g,'p0','next',{activity:0}));
 });
 
 for (const count of [2,3,4,5]) test('fair five-song match for '+count+' players',()=>{
   const g=game(count);
+  assert.ok(g.players.every(p=>p.cards.length===1 && p.tokens===2));
+  assert.equal(new Set(g.players.map(p=>p.cards[0].title)).size,count);
   for (let i=0;i<5;i++) {
     const view=rw.gameView(g,'p0');
     assert.equal(view.answer,null);
@@ -56,9 +60,25 @@ for (const count of [2,3,4,5]) test('fair five-song match for '+count+' players'
   }
   for (const p of g.players) {
     assert.equal(p.score,2*(Math.floor(5/count)+5%count));
-    assert.equal(p.cards.length,2+p.score/2);
+    assert.equal(p.cards.length,1+p.score/2);
     assert.deepEqual(p.cards,p.cards.slice().sort((a,b)=>a.year-b.year));
   }
   assert.equal(g.winners.length,count);
   assert.throws(()=>move(g,'p1','next'));
+});
+
+test('Rewind spends tokens on a fresh record or a card in chronological order',()=>{
+  const g=game(2);
+  const skipped=g.deck[0];
+  listen(g);
+  move(g,'p0','skip');
+  assert.equal(g.phase,'ready');
+  assert.notEqual(g.deck[0],skipped);
+  assert.equal(g.players[0].tokens,1);
+  assert.throws(()=>move(g,'p0','buy'));
+  g.players[0].tokens=3;
+  move(g,'p0','buy');
+  assert.equal(g.players[0].tokens,0);
+  assert.equal(g.players[0].cards.length,2);
+  assert.ok(g.players[0].cards[0].year<=g.players[0].cards[1].year);
 });

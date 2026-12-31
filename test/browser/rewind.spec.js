@@ -8,9 +8,11 @@ test('five records open external YouTube or Spotify pages directly', async ({pag
   const records = JSON.parse(readFileSync('public/rewind/records.json','utf8'));
   const links = page.locator('section a');
   await expect(links).toHaveCount(5);
+  const selected = await links.evaluateAll(items => items.map(link => new URL(link.href).searchParams.get('v')));
   for (const mode of ['youtube','spotify']) {
     if (mode === 'spotify') await page.selectOption('#source',mode);
-    for (const [i,record] of records.entries()) {
+    for (const [i,id] of selected.entries()) {
+      const record = records.find(song=>song.youtubeId===id);
       const href = mode === 'spotify' ? record.spotifyUrl : record.youtubeUrl + '&t=' + record.startTime + 's';
       const opened = page.waitForEvent('popup');
       await links.nth(i).click();

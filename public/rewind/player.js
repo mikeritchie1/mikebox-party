@@ -345,7 +345,12 @@ fetch('records.json').then(response => {
   if (!response.ok) throw Error();
   return response.json();
 }).then(data => {
-  records = data;
+  records = data.slice();
+  for (let i = records.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [records[i], records[j]] = [records[j], records[i]];
+  }
+  records = records.slice(0, playerButtons.length);
   if (['youtube','spotify'].includes(source.value)) setMode(source.value);
 }).catch(() => {
   if (['youtube','spotify'].includes(source.value)) statusLine.textContent = 'Reload to retry loading records.';

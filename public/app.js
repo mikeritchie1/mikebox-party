@@ -1934,7 +1934,7 @@ async function drawSiegePreview(canvas){
 }
 const gameScreens={
   rewind:{
-    lobbyOptions:()=>'<div class="rw-intro"><b>5 songs</b> &nbsp; / &nbsp; 17 seconds each &nbsp; / &nbsp; Spotify or YouTube</div>',
+    lobbyOptions:()=>`<div class="rw-intro"><b>5 songs per match</b> &nbsp; / &nbsp; ${state.deckSize} in the catalog &nbsp; / &nbsp; 17-second clips</div>`,
     render:()=>renderRewindGame(), rules:()=>openModal(window.RewindGame.help()), unmount:()=>window.RewindGame.unmount()
   },
   siegefall:{lobbyOptions:siegeLobbyOptions,rules:()=>openModal('<h2 id="modal-title">How to play Siegefall</h2><p>Pick a lane, ready up, and defend the castle against 100 waves. Build on the dirt paths and gather resources from the high ground.</p>')},

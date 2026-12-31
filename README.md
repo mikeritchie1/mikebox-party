@@ -51,7 +51,7 @@ Choose **Rewind → Host game** for 2–5 players. Everyone marks themselves rea
 
 One person taps Spotify or YouTube on the shared mystery record. Keep that screen out of sight. YouTube gets a start timestamp. On Spotify, seek to the displayed cue. If the player takes time to open, another player can tap **Restart timer** when the song begins. Leave at least one game screen open with sound on for the 17-second signal. Pause the music manually, return to the room and tap **Music stopped**.
 
-Say the title and artist aloud before choosing a gap. A correct placement earns the card and two points. Either side of a matching year counts. A miss discards the card. Naming both the artist and title earns one point independently. Everyone gets equal solo turns, then everyone guesses on any remaining records. The highest score wins, including ties.
+Everyone starts with one random face-up card and two tokens. Say the title and artist aloud before choosing a gap. A correct placement adds the card to that slot and earns two points. Either side of a matching year counts. A miss discards the card. Naming both the artist and title earns one token, up to five. Spend one to swap the song before a guess is locked in or three to add a random card for two points before the next clip. Everyone gets equal solo turns, then everyone guesses on any remaining records. The highest score wins, including ties.
 
 The shared catalog is [public/rewind/records.json](public/rewind/records.json). Each row stores the answer, both external links and the cue range in seconds. Restart the server after changing it. The multiplayer timer runs for 17 seconds independently of the external player. The catalog is public, so keep the game on the honor system.
 
