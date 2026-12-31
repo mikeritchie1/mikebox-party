@@ -78,6 +78,37 @@ test('only a non-guesser can play or replay, and the selected duration drives th
   assert.throws(() => move(g,actor,'year-next',{activity:0}));
 });
 
+test('a bot DJs the human guesser on YouTube when no other human can DJ', () => {
+  const g = game(3,{clipSeconds:5});
+  const actor = guesser(g).id;
+  const bot = dj(g);
+  const other = g.players.find(player => player.id!==actor && player.id!==bot).id;
+  const context = {botIds:[bot],connectedIds:[actor]};
+  const view = rw.gameView(g,actor,context);
+  assert.equal(g.phase,'ready');
+  assert.equal(rw.turnClock(g),null);
+  assert.equal(view.links,null);
+  assert.equal(view.botYoutubeUrl,g.song.youtubeUrl + '&t=' + g.song.startTime + 's&autoplay=1');
+  assert.equal(rw.gameView(g,bot,context).botYoutubeUrl,null);
+  assert.equal(rw.gameView(g,actor,{...context,connectedIds:[actor,other]}).botYoutubeUrl,null);
+  assert.equal(rw.gameView(g,actor,{...context,spectatorIds:['watcher']}).botYoutubeUrl,null);
+  assert.throws(()=>move(g,actor,'play',{service:'youtube'},context));
+  assert.throws(()=>move(g,bot,'bot-play',{},context));
+  move(g,actor,'bot-play',{},context);
+  assert.equal(g.dj,bot);
+  assert.equal(g.service,'youtube');
+  assert.deepEqual(rw.turnClock(g),{kind:'rewind',duration:5000,playerIds:[bot]});
+  move(g,actor,'sync',{},context);
+  rw.expireTurn(g);
+  move(g,actor,'bot-play',{},context);
+  assert.equal(g.phase,'listening');
+  rw.expireTurn(g);
+  const slot = guesser(g).cards.filter(card => card.year <= g.song.year).length;
+  move(g,actor,'place',{slot},context);
+  assert.ok(g.entries[actor].correct);
+  assert.equal(rw.gameView(g,actor,context).botYoutubeUrl,null);
+});
+
 for (const count of [2,3,4,5]) {
   test('Hitster cycles in table order until someone reaches the card target with ' + count + ' players', () => {
     const g = game(count,{cardTarget:3});

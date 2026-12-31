@@ -47,6 +47,7 @@ test('lobby settings, opening order, and stacked years fit a five-player Hitster
     }
     const code = await page.locator('.room-code').innerText();
     await page.evaluate(()=>{
+      window.open=()=>null;
       window.hitsterOpening=[];
       const animate=Element.prototype.animate;
       Element.prototype.animate=function(frames,options) {
@@ -101,6 +102,74 @@ test('lobby settings, opening order, and stacked years fit a five-player Hitster
       expect(layout.visibleYears).toBe(true);
       expect(layout.panelHeight).toBeCloseTo(layout.tableHeight,0);
     }
+  } finally {
+    await page.close();
+    await party.close();
+  }
+});
+
+test('a bot opens YouTube for a human guesser and waits when pop-ups are blocked', async ({browser}) => {
+  const party = createPartyServer({timerScale:.14,botDelay:40});
+  await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
+  const page = await browser.newPage();
+  const origin = 'http://127.0.0.1:' + party.http.address().port;
+  await page.context().route('https://www.youtube.com/**',route=>route.fulfill({body:'External player'}));
+  await page.addInitScript(()=>{
+    const open = window.open;
+    window.blockHitsterPopup = true;
+    window.blockedHitsterPopups = 0;
+    window.open = (...args) => {
+      if (window.blockHitsterPopup && args[0] === 'about:blank') {
+        window.blockedHitsterPopups++;
+        return null;
+      }
+      return open.apply(window,args);
+    };
+  });
+  try {
+    await page.goto(origin + '/?game=rewind');
+    await page.getByRole('button',{name:'Host game',exact:true}).click();
+    await page.locator('[data-action=bot]').first().click();
+    await expect(page.locator('.seat')).toHaveCount(2);
+    const code = await page.locator('.room-code').innerText();
+    await page.locator('[data-action=ready]').click();
+    await page.locator('[data-action=start]').click();
+    await expect(page.locator('.rw-line')).toHaveCount(2);
+    const room = party.rooms.get(code);
+    const g = room.game;
+    if (room.players.find(p=>p.id===g.players[g.actor].id).bot) {
+      const preview = page.waitForEvent('popup');
+      await page.locator('[data-service=youtube]').click();
+      await (await preview).close();
+      await page.getByRole('button',{name:'Next song'}).click();
+    }
+    await expect(page.getByRole('heading',{name:'Your turn'})).toBeVisible();
+    const manual = page.getByRole('button',{name:'Open YouTube'});
+    await expect(manual).toBeVisible();
+    expect(await page.evaluate(()=>window.blockedHitsterPopups)).toBe(1);
+    expect(g.phase).toBe('ready');
+    expect(g.songPlayed).toBe(false);
+
+    await page.evaluate(()=>{ window.blockHitsterPopup=false; });
+    const opened = page.waitForEvent('popup');
+    await manual.click();
+    const firstTab = await opened;
+    const youtube = () => g.song.youtubeUrl + '&t=' + g.song.startTime + 's&autoplay=1';
+    await expect(firstTab).toHaveURL(youtube());
+    expect(room.players.find(p=>p.id===g.dj).bot).toBe(true);
+    await expect(page.locator('.rw-table')).toHaveAttribute('data-phase','pause');
+    await firstTab.close();
+
+    const automatic = page.waitForEvent('popup');
+    await page.getByRole('button',{name:'Swap song · 1 token'}).click();
+    const secondTab = await automatic;
+    await expect(secondTab).toHaveURL(youtube());
+    await secondTab.close();
+    await expect(page.locator('.rw-table')).toHaveAttribute('data-phase','pause');
+    const starter = g.players[g.actor].cards[0].year;
+    await page.locator(`[name=rw-position][value=${g.song.year < starter ? 'before' : 'after'}]`).check();
+    await page.locator('[data-rw=place]').click();
+    await expect(page.getByRole('heading',{name:'Correct placement!'})).toBeVisible();
   } finally {
     await page.close();
     await party.close();

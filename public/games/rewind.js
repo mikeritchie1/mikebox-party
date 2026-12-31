@@ -1,5 +1,5 @@
 window.RewindGame = (() => {
-  let clock, lastGame, draft = {};
+  let clock, lastGame, draft = {}, attemptedBotSong, pendingBotTab;
   const flights = new Set();
   const landings = new Map();
   const cardFlightMs = 1100;
@@ -16,12 +16,37 @@ window.RewindGame = (() => {
     clearFlights();
     lastGame = null;
     draft = {};
+    attemptedBotSong = null;
+    pendingBotTab?.close();
+    pendingBotTab = null;
+  }
+
+  function openBotSong(game, request, toast, manual = false) {
+    if (!game.botYoutubeUrl || pendingBotTab) return;
+    attemptedBotSong = `${game.id}:${game.turn}:${game.botYoutubeUrl}`;
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) {
+      if (manual) toast('Allow pop-ups for this site, then try again.');
+      return;
+    }
+    pendingBotTab = tab;
+    request('move',{gameId:game.id, activity:game.activity, type:'bot-play'}).then(()=>{
+      if (pendingBotTab !== tab || tab.closed) return;
+      tab.opener = null;
+      tab.location.replace(game.botYoutubeUrl);
+    }).catch(error=>{
+      tab.close();
+      toast(error.message);
+    }).finally(()=>{
+      if (pendingBotTab === tab) pendingBotTab = null;
+    });
   }
 
   function help() {
     return `<h2 id="modal-title">Hitster</h2>
       <p>Everyone starts with one song on their timeline and two tokens. Take turns going down the table. The first player to reach the lobby's card target wins.</p>
       <p>Another player or a spectator opens YouTube or Spotify for you. Keep the player screen out of sight. On Spotify, use the cue shown when the clip starts. Tap Restart timer if playback was delayed.</p>
+      <p>When you're the only human in a room with bots, a bot DJs your turns on YouTube. If the tab is blocked, tap Open YouTube.</p>
       <p>Pause the music at the beep. The guesser places the song before, after, or between the years on their timeline. A correct placement earns the card. Either side of an equal year counts.</p>
       <p>Guess both the artist and song title to earn a token, even if you miss the placement. You can hold up to five tokens. Spend one to swap the song before guessing, or three to add a random card to your timeline before a clip starts.</p>`;
   }
@@ -173,6 +198,7 @@ window.RewindGame = (() => {
       case 'ready':
         if (can('play')) actions = ['youtube','spotify'].map(service =>
           `<a href="${esc(g.links[service])}" target="_blank" rel="noopener noreferrer" data-rw="play" data-service="${service}">${service==='youtube'?'YouTube':'Spotify'}</a>`).join('');
+        actions += button('bot-play','Open YouTube');
         actions += button('buy','Trade 3 tokens for a card',true);
         break;
       case 'listening':
@@ -181,11 +207,12 @@ window.RewindGame = (() => {
           const cue = Math.floor(g.startTime/60) + ':' + String(g.startTime%60).padStart(2,'0');
           info = `Seek to ${cue} in Spotify.`;
         }
-        actions = button('sync','Restart timer') + button('cancel','Change DJ',true);
+        actions = button('sync','Restart timer') + button('cancel',seat(g.dj)?.bot?'Cancel timer':'Change DJ',true);
         break;
       case 'pause': {
         title = 'Pause the music!';
         if (can('play')) actions = `<a class="rw-secondary" href="${esc(g.links[g.service])}" target="_blank" rel="noopener noreferrer" data-rw="play" data-service="${g.service}">Replay song</a>`;
+        actions += button('bot-play','Replay on YouTube',true);
         if (can('place')) {
           const cards = g.players.find(p=>p.id===me).cards;
           const options = [['before','Before','←'],['between','Between','↔'],['after','After','→']];
@@ -275,6 +302,10 @@ window.RewindGame = (() => {
       if (!control) return;
       if (state.paused || state.opening) { event.preventDefault(); return; }
       const {rw,service} = control.dataset;
+      if (rw === 'bot-play') {
+        openBotSong(g,request,toast,true);
+        return;
+      }
       const move = {gameId:g.id, activity:g.activity, type:rw};
       if (service) move.service = service;
       if (rw === 'place') {
@@ -294,6 +325,10 @@ window.RewindGame = (() => {
       };
       tick();
       clock = setInterval(tick,100);
+    }
+    if (g.phase === 'ready' && !state.paused && !state.opening && !can('buy') && g.botYoutubeUrl &&
+        attemptedBotSong !== `${g.id}:${g.turn}:${g.botYoutubeUrl}`) {
+      openBotSong(g,request,toast);
     }
   }
 

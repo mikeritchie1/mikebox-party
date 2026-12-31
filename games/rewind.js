@@ -162,23 +162,32 @@ function checkWinner(g, player) {
 }
 
 const playChoices = [{type:'play', service:'youtube'}, {type:'play', service:'spotify'}];
-export function legalActions(g, id, {botIds = [], spectatorIds = []} = {}) {
+function botDJ(g, id, {botIds = [], connectedIds = [], spectatorIds = []} = {}) {
+  if (activePlayer(g).id !== id || botIds.includes(id) ||
+      connectedIds.some(other => other !== id) || spectatorIds.length) return;
+  return g.players.find(player => botIds.includes(player.id))?.id;
+}
+
+export function legalActions(g, id, context = {}) {
+  const {botIds = [], spectatorIds = []} = context;
   const player = g.players.find(p => p.id === id);
   if (g.finished || (!player && !spectatorIds.includes(id))) return [];
   const human = !botIds.includes(id);
   const guesser = player === activePlayer(g);
   const canDJ = human && !guesser;
+  const canUseBot = Boolean(botDJ(g, id, context));
   const entry = g.entries[id];
   switch (g.phase) {
     case 'ready': return [
-      ...(canDJ ? playChoices : []),
+      ...(canDJ ? playChoices : canUseBot ? [{type:'bot-play'}] : []),
       ...(human && player?.tokens >= 3 && availableCardIndex(g) >= 0 ? [{type:'buy'}] : [])
     ];
-    case 'listening': return canDJ ? [{type:'sync'}, {type:'cancel'}] : [];
+    case 'listening': return canDJ || (human && guesser && botIds.includes(g.dj)) ? [{type:'sync'}, {type:'cancel'}] : [];
     case 'pause':
       if (!guesser) return canDJ && !Object.keys(g.entries).length ? [{type:'play', service:g.service}] : [];
       return [
         ...Array.from({length:player.cards.length + 1}, (_,slot) => ({type:'place', slot})),
+        ...(canUseBot ? [{type:'bot-play'}] : []),
         ...(human && player.tokens ? [{type:'skip'}] : [])
       ];
     case 'year': return entry ? [{type:'year-next'}] : [];
@@ -208,6 +217,7 @@ export function act(g, id, move, context) {
   const player = g.players.find(p => p.id === id);
   switch (move.type) {
     case 'play':
+    case 'bot-play':
       if (!g.songPlayed) {
         g.rotation.play(g.song);
         g.songPlayed = true;
@@ -215,8 +225,8 @@ export function act(g, id, move, context) {
         const index = g.reserve.findIndex(song => songIdentity(song) === songIdentity(g.song));
         if (index >= 0) g.reserve.splice(index, 1);
       }
-      g.dj = id;
-      g.service = move.service;
+      g.dj = move.type === 'bot-play' ? botDJ(g, id, context) : id;
+      g.service = move.type === 'bot-play' ? 'youtube' : move.service;
       g.phase = 'listening';
       break;
     case 'sync': break; // The new activity restarts the server clock.
@@ -282,6 +292,7 @@ export function gameView(g, id, context) {
   const legal = legalActions(g, id, context);
   const {title, artist, year, spotifyUrl, youtubeUrl, startTime} = g.song;
   const canPlay = legal.some(action => action.type === 'play');
+  const youtube = youtubeUrl + '&t=' + startTime + 's';
   return {
     id:g.id, activity:g.activity, phase:g.phase, players:g.players, finished:g.finished,
     winners:g.winners, turn:g.index + 1, dj:g.dj, service:g.service,
@@ -289,7 +300,8 @@ export function gameView(g, id, context) {
     guessing:[activePlayer(g).id],
     entries:['year', 'verbal', 'reveal', 'result'].includes(g.phase) ? g.entries : {},
     answer:reveal ? {title, artist, year} : null,
-    yearRange, links:canPlay ? {spotify:spotifyUrl, youtube:youtubeUrl + '&t=' + startTime + 's'} : null,
+    yearRange, links:canPlay ? {spotify:spotifyUrl, youtube} : null,
+    botYoutubeUrl:legal.some(action => action.type === 'bot-play') ? youtube + '&autoplay=1' : null,
     startTime:canPlay || (g.service === 'spotify' && legal.some(action => action.type === 'sync')) ? startTime : null, legal
   };
 }

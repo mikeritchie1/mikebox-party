@@ -135,7 +135,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     const game=room.game&&engine(room).gameView(room.game,playerId,room.gameId==='rewind'?context(room):undefined);
     if(game&&(room.opening||cardFlightActive(room))){
       game.legal=[];
-      if(room.gameId==='rewind')game.links=game.startTime=null;
+      if(room.gameId==='rewind')game.links=game.startTime=game.botYoutubeUrl=null;
     }
     if(game&&room.gameId==='pandemic'){
       const staged=room.pandemicCard;
