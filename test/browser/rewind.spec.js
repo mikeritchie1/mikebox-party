@@ -1,6 +1,37 @@
 import {test, expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 
+test('host phone opens visible timed YouTube records and remembers them', async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  await page.route('https://www.youtube.com/**', route => route.fulfill({contentType:'text/html',body:'Test player'}));
+  await page.goto('/rewind/');
+  await page.getByText('Set up YouTube').click();
+  await page.getByLabel('Record 1 YouTube URL').fill('https://youtu.be/abcdefghijk?t=1m5s');
+  await page.getByLabel('Record 1 End').fill('0:45');
+  await page.getByText('Use YouTube').click();
+  await expect(page.locator('#problem')).toContainText('Check record 1');
+  await page.getByLabel('Record 1 End').fill('1:20');
+  await page.getByLabel('Record 5 YouTube URL').fill('https://www.youtube.com/watch?v=01234567890');
+  await page.getByLabel('Record 5 Start').fill('32');
+  await page.getByText('Use YouTube').click();
+  await page.reload();
+  await expect(page.locator('output')).toContainText('2 of 5 linked');
+  for (const [n,query] of [[1,'abcdefghijk?start=65&end=80'],[5,'01234567890?start=32&end=44']]) {
+    await page.getByLabel('Play mystery record '+n).click();
+    const frame = page.locator('iframe');
+    await expect(frame).toBeVisible();
+    await expect(frame).toHaveAttribute('src','https://www.youtube.com/embed/'+query+'&autoplay=1&playsinline=1');
+    await expect(page.frameLocator('iframe').getByText('Test player')).toBeVisible();
+    await page.getByText('Close video').click();
+    await expect(frame).toHaveCount(0);
+  }
+  await page.getByLabel('Play mystery record 3').click();
+  await expect(page.getByLabel('Record 3 YouTube URL')).toBeFocused();
+  await page.getByText('Cancel').click();
+  await page.getByText('Use local music').click();
+  await expect(page.locator('header label')).toBeVisible();
+});
+
 test('Rewind remembers five local files only when saved and can clear them', async ({page}) => {
   await page.goto('/rewind/');
   const files = Array.from({length:5}, (_, i) => ({
@@ -8,7 +39,7 @@ test('Rewind remembers five local files only when saved and can clear them', asy
     mimeType: 'audio/mpeg',
     buffer: readFileSync('public/rewind/' + (1 + i % 3) + '.mp3')
   }));
-  const picker = page.locator('input');
+  const picker = page.locator('input[type=file]');
   await expect(picker).toBeEnabled();
   await picker.setInputFiles(files);
   await page.reload();
@@ -51,7 +82,7 @@ test('Rewind draws hidden clips and replaces the playing record', async ({page})
     expect(await page.evaluate(() => clips.filter(audio => !audio.paused).length)).toBe(1);
     expect(await page.evaluate(() => clips.at(-1).currentTime)).toBeGreaterThan(0);
   }
-  await page.locator('input').setInputFiles(process.env.REWIND_FIXTURE || 'public/rewind/1.mp3');
+  await page.locator('input[type=file]').setInputFiles(process.env.REWIND_FIXTURE || 'public/rewind/1.mp3');
   await expect(page.locator('output')).toHaveText('Ready to play');
   await buttons.first().click();
   await expect(page.locator('output')).toHaveText('Playing record 01');

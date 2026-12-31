@@ -85,7 +85,8 @@ for (let n = 1; n <= 5; n++) {
   button.setAttribute('aria-label', 'Play mystery record ' + n);
   button.setAttribute('aria-pressed', 'false');
   button.onclick = () => {
-    if (tracks.length) draw(button);
+    if (youtubeMode) playVideo(n);
+    else if (tracks.length) draw(button);
     else picker.click();
   };
   deck.append(button);
@@ -96,7 +97,7 @@ const forgetButton = document.querySelector('#forget');
 const storageStatus = document.querySelector('#storage-status');
 
 function useTracks(files) {
-  stop('Ready to play');
+  if (!youtubeMode) stop('Ready to play');
   tracks = files;
   lastTrack = null;
   document.querySelector('strong').textContent = sourceLabel();
@@ -159,8 +160,145 @@ updateLibrary('get').finally(() => { deck.inert = false; });
 stopButton.onclick = () => stop('Ready to play');
 window.addEventListener('pagehide', () => stop('Ready to play'));
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stop('Ready to play');
+  if (document.hidden && active) stop('Ready to play');
 });
 if ('mediaSession' in navigator && 'MediaMetadata' in window) {
   navigator.mediaSession.metadata = new MediaMetadata({ title: 'Mystery record', artist: 'Rewind' });
 }
+
+const setup = document.querySelector('#setup');
+const watch = document.querySelector('#watch');
+const screenBox = document.querySelector('#screen');
+const configure = document.querySelector('#configure');
+const localButton = document.querySelector('#local');
+const problem = document.querySelector('#problem');
+const storageKey = 'rewind-youtube';
+let youtubeMode = false;
+let videos = [];
+
+function seconds(value) {
+  if (!/^\d+(:[0-5]?\d){0,2}$/.test(value)) return NaN;
+  return value.split(':').reduce((time, part) => time * 60 + Number(part), 0);
+}
+
+function videoClip(link, from, to) {
+  const url = new URL(link);
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  const parts = url.pathname.split('/');
+  let id;
+  if (host === 'youtu.be') id = parts[1];
+  if (host === 'youtube.com') {
+    if (parts[1] === 'watch') id = url.searchParams.get('v');
+    if (['shorts','embed','live'].includes(parts[1])) id = parts[2];
+  }
+  if (!/^https?:$/.test(url.protocol) || !/^[\w-]{11}$/.test(id || '')) throw Error();
+  const params = url.searchParams;
+  const offset = params.get('start') || params.get('t') || '0';
+  const units = offset.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  const start = from ? seconds(from) : units
+    ? Number(units[1] || 0)*3600 + Number(units[2] || 0)*60 + Number(units[3] || 0)
+    : seconds(offset);
+  const until = to || params.get('end');
+  const end = until ? seconds(until) : start + 12;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start) throw Error();
+  return {id,start,end};
+}
+
+function setMode(enabled) {
+  youtubeMode = enabled;
+  document.body.classList.toggle('youtube', enabled);
+  configure.textContent = enabled ? 'Edit YouTube clips' : 'Set up YouTube';
+  localButton.hidden = !enabled;
+  stop(enabled ? 'YouTube · ' + videos.filter(Boolean).length + ' of 5 linked' : 'Ready to play');
+}
+
+function persistMode() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({videos, youtubeMode}));
+  } catch {
+    statusLine.textContent = 'Settings apply to this session only.';
+  }
+}
+
+const rows = Array.from(deck.children, (_, index) => {
+  const row = document.createElement('div');
+  row.textContent = '0' + (index + 1);
+  document.querySelector('#rows').append(row);
+  return ['YouTube URL','Start','End'].map(name => {
+    const field = document.createElement('input');
+    field.placeholder = name;
+    field.setAttribute('aria-label', 'Record ' + (index + 1) + ' ' + name);
+    field.inputMode = name === 'YouTube URL' ? 'url' : 'text';
+    row.append(field);
+    return field;
+  });
+});
+
+function editVideos(index = 0) {
+  if (active) stop('Ready to play');
+  problem.textContent = '';
+  rows.forEach(([link, start, end], i) => {
+    const clip = videos[i];
+    link.value = clip ? 'https://youtu.be/' + clip.id : '';
+    start.value = clip?.start ?? '';
+    end.value = clip?.end ?? '';
+  });
+  setup.showModal();
+  rows[index][0].focus();
+}
+
+configure.onclick = () => editVideos();
+localButton.onclick = () => { setMode(false); persistMode(); };
+document.querySelector('#cancel').onclick = () => setup.close();
+setup.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  const clips = [];
+  for (const [i, row] of rows.entries()) {
+    const values = row.map(field => field.value.trim());
+    try {
+      clips.push(values[0] ? videoClip(...values) : null);
+    } catch {
+      problem.textContent = 'Check record ' + (i+1) + '. Use a YouTube video link and an end time after the start.';
+      row[0].focus();
+      return;
+    }
+  }
+  if (!clips.some(Boolean)) {
+    problem.textContent = 'Add at least one YouTube link.';
+    return;
+  }
+  videos = clips;
+  setup.close();
+  setMode(true);
+  persistMode();
+};
+
+function playVideo(n) {
+  const clip = videos[n-1];
+  if (!clip) return editVideos(n-1);
+  const frame = document.createElement('iframe');
+  frame.title = 'YouTube record ' + n;
+  frame.allow = 'autoplay; encrypted-media; fullscreen';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  const params = new URLSearchParams({start:clip.start, end:clip.end, autoplay:1, playsinline:1});
+  frame.src = 'https://www.youtube.com/embed/' + clip.id + '?' + params;
+  document.querySelector('#now').textContent = 'Record 0' + n;
+  screenBox.replaceChildren(frame);
+  watch.showModal();
+}
+
+document.querySelector('#close-video').onclick = () => watch.close();
+watch.onclose = () => screenBox.replaceChildren();
+window.addEventListener('pagehide', () => {
+  if (watch.open) watch.close();
+  screenBox.replaceChildren();
+});
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(saved?.videos)) {
+    videos = saved.videos.slice(0, 5).map(clip => clip &&
+      videoClip('https://youtu.be/' + clip.id, String(clip.start), String(clip.end)));
+    if (saved.youtubeMode && videos.some(Boolean)) setMode(true);
+  }
+} catch { /* Local playback still works without browser storage. */ }
