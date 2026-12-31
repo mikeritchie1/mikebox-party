@@ -2,147 +2,165 @@ import {test,expect} from '@playwright/test';
 import {createPartyServer} from '../../server.js';
 import {readFileSync} from 'node:fs';
 
-test('a five-seat Rewind match runs through the last record and returns to the lobby', async ({page,context})=>{
-  const party = createPartyServer({timerScale:0.04,botDelay:80});
+const records = JSON.parse(readFileSync(new URL('../../public/rewind/records.json',import.meta.url)));
+
+test('lobby settings, opening order, and stacked years fit a five-player Hitster table', async ({browser}) => {
+  const party = createPartyServer({timerScale:.3});
   await new Promise(resolve=>party.http.listen(0,'127.0.0.1',resolve));
+  const page = await browser.newPage({hasTouch:true});
   try {
     await page.setViewportSize({width:844,height:390});
-    await context.route('https://open.spotify.com/**', route=>route.fulfill({body:'External player'}));
     await page.goto('http://127.0.0.1:'+party.http.address().port+'/?game=rewind');
     await page.locator('[data-action=host]').click();
     const pack = page.getByLabel('Song pack');
+    const target = page.getByLabel('Cards to win',{exact:true});
+    const duration = page.getByLabel('Song duration',{exact:true});
     await expect(pack).toHaveValue('original');
     await expect(pack.locator('option:checked')).toHaveText('Original Playlist (335 songs)');
+    await expect(target).toHaveText('10');
+    await expect(duration).toHaveText('15s');
+    await expect(page.getByRole('button',{name:'Increase cards to win'})).toBeDisabled();
+    await page.getByRole('button',{name:'Decrease cards to win'}).click();
+    await page.getByRole('button',{name:'Increase song duration'}).click();
     await pack.selectOption('rock');
-    await expect(pack).toBeEnabled();
-    await expect(pack.locator('option:checked')).toHaveText('Rock Playlist (308 songs)');
+    await expect(target).toHaveText('9');
+    await expect(duration).toHaveText('20s');
+    await page.getByRole('button',{name:'Increase cards to win'}).click();
     for (let i=0;i<4;i++) {
       await page.locator('[data-action=bot]').first().click();
       await expect(page.locator('.seat')).toHaveCount(i+2);
     }
+    const code = await page.locator('.room-code').innerText();
+    await page.evaluate(()=>{
+      window.hitsterOpening=[];
+      const animate=Element.prototype.animate;
+      Element.prototype.animate=function(frames,options) {
+        if (this.matches('.rw-console,.rw-line') && options.delay !== undefined) {
+          window.hitsterOpening.push({panel:this.matches('.rw-console'),id:this.dataset.playerId,delay:options.delay});
+        }
+        return animate.call(this,frames,options);
+      };
+    });
     await page.locator('[data-action=ready]').click();
     await page.locator('[data-action=start]').click();
     await expect(page.locator('.rw-line')).toHaveCount(5);
-    await expect(page.locator('[data-service=spotify]')).toBeVisible();
+    const g = party.rooms.get(code).game;
+    await expect(page.locator('.rw-line').first()).toHaveAttribute('data-player-id',g.players[0].id);
+    await expect(page.locator('.rw-line').first()).toHaveClass(/rw-active/);
+    const opening = await page.evaluate(()=>window.hitsterOpening);
+    const consoleDelay = opening.find(entry=>entry.panel)?.delay;
+    expect(consoleDelay).toBeDefined();
+    expect(opening.filter(entry=>entry.id).slice(0,5).map(entry=>entry.id)).toEqual(g.players.map(p=>p.id));
+    expect(opening.find(entry=>entry.id).delay).toBeGreaterThan(consoleDelay);
+    await expect(page.locator('.rw-console')).toContainText('Rock Playlist');
+
+    const row = page.locator('.rw-line').first();
+    g.players[0].cards = records.slice(0,10).map(song=>({...song,key:'test-' + song.id}));
+    await page.evaluate(()=>request('update-profile',{name:savedName,avatar:savedAvatar}));
+    await expect(row.locator('strong[aria-label]')).toHaveText('10/10 cards');
     for (const viewport of [{width:1280,height:720},{width:844,height:390},{width:390,height:844}]) {
       await page.setViewportSize(viewport);
-      for (const row of await page.locator('.rw-line').all()) {
-        await expect(row).toBeInViewport({ratio:.99});
-        await expect(row.locator('.rw-card')).toBeInViewport({ratio:.95});
-      }
+      for (const line of await page.locator('.rw-line').all()) await expect(line).toBeInViewport({ratio:.99});
+      const layout = await row.evaluate(element=>{
+        const sideways = document.body.classList.contains('phone-device') && innerHeight > innerWidth;
+        const start = rect => sideways ? rect.top : rect.left;
+        const end = rect => sideways ? rect.bottom : rect.right;
+        const hand = element.querySelector('.rw-hand');
+        const handRect = hand.getBoundingClientRect();
+        const cards = [...hand.querySelectorAll('.rw-card')];
+        const years = cards.map(card=>{
+          const range = document.createRange();
+          range.selectNodeContents(card.querySelector('strong'));
+          return range.getBoundingClientRect();
+        });
+        return {
+          overlaps: end(cards[0].getBoundingClientRect()) > start(cards[1].getBoundingClientRect()),
+          visibleYears:years.every((year,index)=>
+            start(year) >= start(handRect) && end(year) <= (cards[index+1] ? start(cards[index+1].getBoundingClientRect()) : end(handRect))),
+          panelHeight: document.querySelector('.rw-console').getBoundingClientRect()[sideways?'width':'height'],
+          tableHeight: document.querySelector('.rw-lines').getBoundingClientRect()[sideways?'width':'height']
+        };
+      });
+      expect(layout.overlaps).toBe(true);
+      expect(layout.visibleYears).toBe(true);
+      expect(layout.panelHeight).toBeCloseTo(layout.tableHeight,0);
     }
-    await page.setViewportSize({width:844,height:390});
-    for (let i=0;i<5;i++) {
-      const popup = page.waitForEvent('popup');
-      await page.locator('[data-service=spotify]').click();
-      await (await popup).close();
-      if (i===0) {
-        const replay = page.waitForEvent('popup');
-        await page.getByRole('link',{name:'Replay song'}).click();
-        await (await replay).close();
-        await page.locator('[name=rw-position][value=before]').check();
-        await page.locator('[data-rw=place]').click();
-        await page.locator('[data-rw=year-next]').click();
-        await page.locator('[data-rw=verbal-next]').click();
-        await page.locator('#rw-both').check();
-        await page.locator('[data-rw=bonus]').click();
-      }
-      if (i<4) await page.locator('[data-rw=next]').click();
-    }
-    await expect(page.locator('.rw-copy')).toContainText('Final scores');
-    await page.locator('[data-action=rematch]').click();
-    await expect(page.locator('.seat')).toHaveCount(5);
-    await expect(pack).toHaveValue('rock');
   } finally {
     await page.close();
     await party.close();
   }
 });
 
-test('two phones share a Rewind record, countdown, reveal and score', async ({browser},testInfo)=>{
-  test.setTimeout(58000);
+test('two phones share a Hitster song, countdown, reveal and timeline animation', async ({browser},testInfo) => {
+  test.setTimeout(45000);
   const host = await browser.newPage({viewport:{width:1200,height:800}});
   const guest = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const errors = [];
-  let beeps = 0;
-  guest.on('websocket', ws => ws.on('framereceived', ({payload})=>{
-    if (String(payload).includes('"time-up"')) beeps++;
-  }));
   for (const p of [host,guest]) {
-    p.on('pageerror', e=>errors.push(e.message));
-    await p.context().route(/^https:\/\/(www.youtube.com|open.spotify.com)\//, route=>route.fulfill({body:'External player'}));
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.context().route(/^https:\/\/(www.youtube.com|open.spotify.com)\//,route=>route.fulfill({body:'External player'}));
   }
   try {
-    await host.goto('/');
-    await host.getByRole('button',{name:'Hitster',exact:true}).click();
+    await host.goto('/?game=rewind');
     await host.locator('[data-action=host]').click();
+    await host.getByRole('button',{name:'Decrease song duration'}).click();
+    await expect(host.getByLabel('Song duration',{exact:true})).toHaveText('10s');
+    await host.getByRole('button',{name:'Decrease song duration'}).click();
+    await expect(host.getByLabel('Song duration',{exact:true})).toHaveText('5s');
     const code = await host.locator('.room-code').innerText();
     await guest.goto(`/?room=${code}`);
     await guest.locator('#join-name').fill('Vinyl');
     await guest.getByRole('dialog').getByRole('button',{name:'Join',exact:true}).click();
     for (const p of [host,guest]) await p.locator('[data-action=ready]').click();
-    await host.screenshot({path:testInfo.outputPath('lobby.png')});
-    await guest.screenshot({path:testInfo.outputPath('phone.png')});
     await host.getByRole('button',{name:'Start game'}).click();
-    await expect(guest.locator('[data-service=youtube]')).toBeVisible({timeout:8000});
-    await expect(host.locator('.rw-line')).toHaveCount(2);
-    await expect(host.locator('.rw-hand .rw-card')).toHaveCount(2);
-    await expect(guest.locator('.rw-tokens')).toHaveText(['2 tokens','2 tokens']);
-    await host.screenshot({path:testInfo.outputPath('board.png')});
-    await guest.screenshot({path:testInfo.outputPath('guest.png')});
-    const youtube = guest.locator('[data-service=youtube]');
+    await expect(host.locator('.rw-line').first()).toBeVisible();
+    const hostGuesses = (await host.locator('.rw-line').first().innerText()).includes('(you)');
+    const [guesser,dj] = hostGuesses ? [host,guest] : [guest,host];
+    await expect(guesser.locator('.rw-copy h2')).toHaveText('Your turn');
+    await expect(guesser.locator('[data-rw=play]')).toHaveCount(0);
+    await expect(guesser.locator('.rw-console')).toContainText('Original Playlist');
+    await expect(guesser.locator('.rw-count')).not.toContainText('Record');
+    await expect(dj.locator('[data-rw=play]')).toHaveText(['YouTube','Spotify']);
+    await expect(dj.locator('.rw-tokens')).toHaveText(['2 tokens','2 tokens']);
+    await dj.screenshot({path:testInfo.outputPath('board.png')});
+    await dj.evaluate(()=>{ window.hitsterBeeps=0; socket.on('time-up',()=>window.hitsterBeeps++); });
+    const youtube = dj.locator('[data-service=youtube]');
     const link = new URL(await youtube.getAttribute('href'));
-    const originalIds = JSON.parse(readFileSync('public/rewind/packs.json','utf8')).find(pack=>pack.id==='original').songIds;
-    const song = JSON.parse(readFileSync('public/rewind/records.json','utf8'))
-      .find(record=>originalIds.includes(record.id) && record.youtubeId===link.searchParams.get('v'));
+    const originalIds = JSON.parse(readFileSync(new URL('../../public/rewind/packs.json',import.meta.url))).find(pack=>pack.id==='original').songIds;
+    const song = records.find(record=>originalIds.includes(record.id) && record.youtubeId===link.searchParams.get('v'));
     expect(link.searchParams.get('t')).toBe(song.startTime+'s');
-    await expect(host.locator('.rw-copy')).toContainText(song.duration+'-second clip');
-    const popup = guest.waitForEvent('popup');
+    const popup = dj.waitForEvent('popup');
     await youtube.click();
-    const player = await popup;
-    await player.close();
-    await expect(host.locator('.rw-table')).toHaveAttribute('data-phase','listening');
-    await expect(host.locator('[data-rw=sync]')).toBeVisible();
-    await host.locator('[data-rw=sync]').click();
-    await expect(guest.locator('.rw-table')).toHaveAttribute('data-phase','pause',{timeout:song.duration*1000+5000});
-    expect(beeps).toBe(1);
-    await expect(guest.getByText('Replay song')).toBeVisible();
-    await expect(guest.locator('[data-rw=place]')).toHaveCount(0);
-    await expect(host.locator('[data-rw=place]')).toBeDisabled();
-    await expect(host.locator('[name=rw-position][value=between]')).toBeDisabled();
-    await host.locator('[name=rw-position][value=before]').check();
-    await host.locator('[name=rw-position][value=after]').check();
-    const starter = Number(await host.locator('.rw-active .rw-hand strong').innerText());
-    if (song.year < starter) await host.locator('[name=rw-position][value=before]').check();
-    await host.locator('[data-rw=place]').click();
-    await expect(host.locator('.rw-table')).toHaveAttribute('data-phase','year');
-    await expect(host.locator('.rw-copy h2')).toHaveText('Correct placement!');
-    await expect(guest.locator('.rw-console .rw-card')).toHaveCount(0);
-    await host.locator('[data-rw=year-next]').click();
-    await host.locator('[data-rw=verbal-next]').click();
-    const reveal = guest.locator('.rw-console .rw-card');
+    await (await popup).close();
+    await expect(dj.locator('.rw-table')).toHaveAttribute('data-phase','listening');
+    await expect(guesser.locator('[data-rw=sync]')).toHaveCount(0);
+    await dj.locator('[data-rw=sync]').click();
+    await expect(dj.locator('.rw-table')).toHaveAttribute('data-phase','pause',{timeout:8000});
+    expect(await dj.evaluate(()=>window.hitsterBeeps)).toBe(1);
+    await expect(dj.getByText('Replay song')).toBeVisible();
+    await expect(guesser.getByText('Replay song')).toHaveCount(0);
+    await expect(guesser.locator('[data-rw=place]')).toBeDisabled();
+    await expect(guesser.locator('[name=rw-position][value=between]')).toBeDisabled();
+    const starter = Number(await guesser.locator('.rw-active .rw-hand strong').innerText());
+    await guesser.locator(`[name=rw-position][value=${song.year < starter ? 'before' : 'after'}]`).check();
+    await guesser.locator('[data-rw=place]').click();
+    await expect(guesser.locator('.rw-copy h2')).toHaveText('Correct placement!');
+    await expect(dj.locator('.rw-console .rw-card')).toHaveCount(0);
+    await guesser.locator('[data-rw=year-next]').click();
+    await guesser.locator('[data-rw=verbal-next]').click();
+    const reveal = dj.locator('.rw-console .rw-card');
     await expect(reveal).toBeVisible();
     const cardColor = await reveal.evaluate(card=>getComputedStyle(card).backgroundColor);
-    await guest.evaluate(()=>{
-      window.rewindFlights = [];
-      new MutationObserver(records=>{
-        for (const record of records) for (const node of record.addedNodes) {
-          if (node.classList?.contains('rw-flight')) window.rewindFlights.push(node.className);
-        }
-      }).observe(document.body,{childList:true});
-    });
-    await host.locator('#rw-both').check();
-    await host.locator('#rw-exact').check();
-    await host.locator('[data-rw=bonus]').click();
-    await expect(guest.locator('.rw-outcome')).toContainText('+1 token');
-    await expect(guest.locator('.rw-outcome')).toContainText('Exact year +1');
-    await expect(guest.locator('.rw-active .rw-hand .rw-card')).toHaveCount(2);
-    await expect(guest.locator('.rw-active .rw-hand .earned')).toHaveCSS('background-color',cardColor);
-    const flights = await guest.evaluate(()=>window.rewindFlights);
-    expect(flights.some(classes=>classes.includes('rw-card'))).toBe(true);
-    expect(flights.some(classes=>classes.includes('rw-flying-token'))).toBe(true);
-    await host.locator('[data-rw=next]').click();
-    await expect(guest.locator('.rw-copy h2')).toHaveText('Your turn');
+    await guesser.locator('#rw-both').check();
+    await guesser.locator('[data-rw=bonus]').click();
+    await expect(dj.locator('.rw-copy')).toHaveText('Round complete');
+    await expect(dj.locator('.rw-active .rw-person strong')).toHaveText('2/10 cards');
+    await expect(dj.locator('.rw-active .rw-hand .earned')).toHaveCSS('background-color',cardColor);
+    await expect(dj.locator('.rw-flight.rw-card')).toBeVisible();
+    await expect(dj.locator('.rw-flight.rw-flying-token')).toBeVisible();
+    await expect(dj.locator('.rw-flight')).toHaveCount(0,{timeout:3000});
+    await dj.getByRole('button',{name:'Next song'}).click();
+    await expect(dj.locator('.rw-copy h2')).toHaveText('Your turn');
     expect(errors).toEqual([]);
   } finally {
     await host.close();

@@ -10,12 +10,17 @@ import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { getGame, catalog } from './games/index.js';
 import { attachWorlds } from './games/keep-worlds.js';
+import { createSongRotation } from './games/rewind.js';
 import { CARD_MOTION_SCALE } from './game.js';
 const reactionsFile = new URL('./reactions.json', import.meta.url);
 const reactions = JSON.parse(readFileSync(reactionsFile, 'utf8'));
 const engine = room => getGame(room.gameId);
 const capacity = room => engine(room).maxPlayers || 8;
-const context = room => ({hostId:room.hostId,connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id),botIds:room.players.filter(p=>p.bot).map(p=>p.id)});
+const context = room => ({
+  hostId:room.hostId, connectedIds:room.players.filter(p=>p.socketId&&!p.bot).map(p=>p.id),
+  botIds:room.players.filter(p=>p.bot).map(p=>p.id),
+  spectatorIds:room.gameId==='rewind'?room.spectators.filter(p=>p.socketId).map(p=>p.id):[]
+});
 
 function openSlot(room, requested) {
   const occupied = new Set(room.players.map(p => p.slot));
@@ -34,7 +39,7 @@ function placePlayer(room, player, slot) {
   room.players.sort((a, b) => a.slot - b.slot);
 }
 
-export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirectory } = {}) {
+export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirectory, hitsterHistoryFile = process.env.HITSTER_HISTORY_FILE } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, {
@@ -45,6 +50,15 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     },
   });
   const rooms = new Map();
+  const hitsterRotation = createSongRotation(hitsterHistoryFile);
+  function dealRoomGame(room) {
+    const gameEngine = engine(room);
+    const game = room.gameId === 'rewind'
+      ? gameEngine.createGame(room.players, undefined, room.options, hitsterRotation)
+      : gameEngine.createGame(room.players, undefined, room.options);
+    gameEngine.releaseGame?.(room.game);
+    return game;
+  }
   const siegeWorlds=attachWorlds(io,worldDirectory,()=>publishRooms());
   app.get('/',(req,res,next)=>req.query.game==='wildkeep'?res.redirect('/?game=siegefall'):next());
   app.disable('x-powered-by');
@@ -117,15 +131,20 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ...(siegeStyles[p.style]?{strategyRank:siegeStyles[p.style].rank}:{}), ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
-    const game=room.game&&engine(room).gameView(room.game,playerId);
-    if(game&&(room.opening||cardFlightActive(room)))game.legal=[];
+    const game=room.game&&engine(room).gameView(room.game,playerId,room.gameId==='rewind'?context(room):undefined);
+    if(game&&(room.opening||cardFlightActive(room))){
+      game.legal=[];
+      if(room.gameId==='rewind')game.links=game.startTime=null;
+    }
     if(game&&room.gameId==='pandemic'){
       const staged=room.pandemicCard;
       game.stagedCard=staged?.game===room.game&&staged.activity===game.activity
         ? {id:staged.id,playerId:staged.playerId,card:staged.card}:null;
     }
     return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening,pausedAt:room.paused?room.pausedAt:null}:null, takingPlayerId:room.pendingTake?.id||null, cardFlightEndsAt:cardFlightActive(room)?room.botFlightEndsAt:null, playerChoice:room.playerChoice||null, choiceSettling:!!room.choiceHold, maxPlayers: capacity(room), serverNow:Date.now(),
-      options: room.options, ...(room.gameId==='rewind'?{songPacks:engine(room).songPacks}:{}), supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
+      options: room.options, ...(room.gameId==='rewind'?{
+        songPacks:engine(room).songPacks, cardTargets:engine(room).cardTargets, clipDurations:engine(room).clipDurations
+      }:{}), supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: game ? {...game,timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
   function socketState(room, socket) {
@@ -374,7 +393,8 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   function scheduleOpening(room,phase,remaining){
     clearTimeout(room.openingTimer);
     const reveal=phase==='dealing'?null:revealTiming(phase);
-    remaining??=reveal.lead+(room.players.length-1)*reveal.step+reveal.duration;
+    const revealCount=room.players.length+(room.gameId==='rewind'?1:0);
+    remaining??=reveal.lead+(revealCount-1)*reveal.step+reveal.duration;
     const startedAt=Date.now();room.opening={phase,startedAt,endsAt:startedAt+remaining,reveal};
     room.openingTimer=setTimeout(()=>{
       if(!room.game||room.status!=='playing'||room.paused)return;
@@ -601,7 +621,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       const { room } = current(true);
       if (room.status !== 'lobby') throw new Error('Change options in the lobby.');
       if(room.gameId==='siegefall')throw new Error('Use the world selector in the lobby.');
-      const options=engine(room).validateOptions(data);
+      const options=engine(room).validateOptions(room.gameId==='rewind'?{...room.options,...data}:data);
       if(room.gameId==='shithead'&&options.decks!==room.options.decks)options.startingHand=null;
       room.options = options;
       room.players.forEach(p => { p.ready = p.bot; });
@@ -809,7 +829,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
         broadcast(room);
         return {};
       }
-      room.game = engine(room).createGame(room.players, undefined, room.options);
+      room.game = dealRoomGame(room);
       room.status = 'playing';
       startOpening(room);
       broadcast(room);
@@ -890,7 +910,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
       if (room.status!=='playing'||!room.game) throw new Error('No game to restart.');
       if (room.players.some(p => !p.bot && !p.socketId)) throw new Error('Wait for offline players, or return to the lobby.');
       clearPlayerChoice(room);clearBotSequence(room);
-      room.game = engine(room).createGame(room.players, undefined, room.options);
+      room.game = dealRoomGame(room);
       startOpening(room);
       broadcast(room); return {};
     });
@@ -914,6 +934,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     on('back-to-lobby', () => {
       const { room, player } = current(true);
       if(!room.paused&&!room.game?.finished)drawingParticipant(room,player);
+      engine(room).releaseGame?.(room.game);
       room.game = null;
       clearTimeout(room.pendingTakeTimer);room.pendingTake=null;
       clearPlayerChoice(room);
@@ -931,6 +952,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
     for (const [code, room] of rooms) {
       if (![...io.sockets.sockets.values()].some(s => s.data.code === code) && Date.now() - room.touched > 2 * 60 * 60 * 1000) {
         clearTimeout(room.botTimer);clearTimeout(room.turnTimer);clearTimeout(room.openingTimer);clearTimeout(room.choiceTimer);clearTimeout(room.pendingTakeTimer);clearTimeout(room.cardFlightTimer);
+        engine(room).releaseGame?.(room.game);
         rooms.delete(code);
       }
     }
@@ -944,7 +966,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const party = createPartyServer();
+  const party = createPartyServer({hitsterHistoryFile:process.env.HITSTER_HISTORY_FILE || 'hitster-data/song-rotation.json'});
   const port = Number(process.env.PORT) || 3000;
   party.http.listen(port, '0.0.0.0', () => {
     console.log(`\nMikebox Party is ready!\n  Computer: http://localhost:${port}`);

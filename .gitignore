@@ -3,4 +3,5 @@ test-results/
 playwright-report/
 .env
 wildkeep-saves/
+hitster-data/
 *.log

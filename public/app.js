@@ -1932,12 +1932,21 @@ async function drawSiegePreview(canvas){
     brush.fillText(slot<4?'A':'B',labelX,labelY);
   });
 }
+function rewindOption(key, values, label, format = String) {
+  const index = values.indexOf(state.options[key]);
+  const arrow = delta => `<button data-action="rewind-option" data-option="${key}" data-delta="${delta}"
+    aria-label="${delta < 0 ? 'Decrease' : 'Increase'} ${label.toLowerCase()}"
+    ${!host() || values[index + delta] === undefined ? 'disabled' : ''}>${delta < 0 ? '&#8249;' : '&#8250;'}</button>`;
+  return `<div class="starting-hand"><span>${label}</span>${arrow(-1)}
+    <output aria-label="${label}">${format(values[index])}</output>${arrow(1)}</div>`;
+}
 const gameScreens={
   rewind:{
     lobbyOptions:()=>`<div class="rw-intro"><label for="rewind-pack">Song pack</label>
       <select id="rewind-pack" ${host()?'':'disabled'}>${state.songPacks.map(pack=>
         `<option value="${esc(pack.id)}" ${state.options.pack===pack.id?'selected':''}>${esc(pack.label)} (${pack.count} songs)</option>`).join('')}</select>
-      <span>5 songs per match</span></div>`,
+      </div>${rewindOption('cardTarget',state.cardTargets,'Cards to win')}
+      ${rewindOption('clipSeconds',state.clipDurations,'Song duration',seconds=>seconds+'s')}`,
     render:()=>renderRewindGame(), rules:()=>openModal(window.RewindGame.help()), unmount:()=>window.RewindGame.unmount()
   },
   siegefall:{lobbyOptions:siegeLobbyOptions,rules:()=>openModal('<h2 id="modal-title">How to play Siegefall</h2><p>Pick a lane, ready up, and defend the castle against 100 waves. Build on the dirt paths and gather resources from the high ground.</p>')},
@@ -1960,7 +1969,7 @@ function leaveGameButton(){return `<button class="icon-button" data-action="leav
 function gameHeaderActions(extra=''){return `<span class="header-room" title="Room code">${state.code}</span>${spectatorControl()}<button class="icon-button" data-action="rules" aria-label="How to play" title="How to play"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg></button>${extra}<button class="icon-button" data-action="fullscreen" aria-label="${document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen'}" title="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>${skinPicker()}${leaveGameButton()}`;}
 function renderRewindGame(){
   renderSharedGameHeader();
-  window.RewindGame.render({app,state,esc,avatar,request,toast,offset:serverClockOffset});
+  window.RewindGame.render({app,state,esc,avatar,request,toast,offset:serverClockOffset,rect:cardRect,reflow:animateCardReflow});
 }
 function renderSharedGameHeader(){
   document.body.classList.add('in-game');
@@ -2128,16 +2137,24 @@ function syncOpeningCues(opening){
   if(opening.pausedAt)return;
   if(pawn&&audioContext) loadSound('corridor-advance');
   const elapsed=Date.now()+serverClockOffset-opening.startedAt;
-  state.players.forEach((player,index)=>{
+  const order=openingRevealOrder();
+  for(const [id,index] of order){
     const delay=opening.reveal.lead+index*opening.reveal.step-elapsed;
-    if(delay < -50 || playedOpeningCues.has(player.id))return;
+    if(delay < -50 || playedOpeningCues.has(id))continue;
     openingCueTimers.push(setTimeout(()=>{
-      playedOpeningCues.add(player.id);
+      playedOpeningCues.add(id);
       if(booklet) drawingSound('booklet');
       else if(pawn) playSound('corridor-advance');
       else playOpeningCue();
     },Math.max(0,delay)));
-  });
+  }
+}
+
+function openingRevealOrder(){
+  const ids = state.gameId === 'rewind'
+    ? ['song-panel', ...state.game.players.map(player=>player.id)]
+    : state.players.map(player=>player.id);
+  return new Map(ids.map((id,index)=>[id,index]));
 }
 
 function syncOpeningReveal(){
@@ -2150,6 +2167,10 @@ function syncOpeningReveal(){
   if(reveal){
     if(waiting){
       for(const seat of app.querySelectorAll('[data-player-id]'))targets.set(seat,seat.dataset.playerId);
+      if(state.gameId==='rewind'){
+        const panel=app.querySelector('.rw-console');
+        if(panel)targets.set(panel,'song-panel');
+      }
       if(state.selfId){
         for(const identity of siteHeader.querySelectorAll('.dashboard-avatar-control,.profile-name'))targets.set(identity,state.selfId);
       }
@@ -2167,7 +2188,7 @@ function syncOpeningReveal(){
     openingReveals.delete(node);
   }
   if(!reveal)return;
-  const order=new Map(state.players.map((player,index)=>[player.id,index]));
+  const order=openingRevealOrder();
   const elapsed=Math.max(0,(opening.pausedAt??Date.now()+serverClockOffset)-opening.startedAt);
   for(const [node,id] of targets){
     if(openingReveals.has(node)||!order.has(id))continue;
@@ -2374,6 +2395,12 @@ document.addEventListener('click', async event => {
     if(action==='resume-game')await request('resume-game');
     if(action==='pause-lobby')await request('back-to-lobby');
     if(action==='card-time-minus'||action==='card-time-plus'){const choices=turnChoicesForGame(),index=Math.max(0,choices.indexOf(state.options.turnSeconds));await request('set-options',{...state.options,turnSeconds:choices[Math.max(0,Math.min(choices.length-1,index+(action==='card-time-plus'?1:-1)))]});}
+    if(action==='rewind-option'&&state.gameId==='rewind'){
+      const {option,delta}=button.dataset;
+      const choices=option==='cardTarget'?state.cardTargets:state.clipDurations;
+      const value=choices[choices.indexOf(state.options[option])+Number(delta)];
+      if(value!==undefined)await request('set-options',{[option]:value});
+    }
     if(action==='decks-minus'||action==='decks-plus'){const decks=(state.options.decks??1)+(action==='decks-plus'?1:-1);await request('set-options',{...state.options,decks,startingHand:state.gameId==='shithead'?null:Math.min(state.options.startingHand,54*decks)});}
     if(action==='colander-rounds')await request('set-options',{...state.options,rounds:state.options.rounds+Number(button.dataset.delta)});
     if(action==='corridor-walls')await request('set-options',{...state.options,startingWalls:state.options.startingWalls+Number(button.dataset.delta)});

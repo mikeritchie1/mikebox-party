@@ -1,105 +1,169 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import * as rw from '../games/rewind.js';
 
-const game = count => rw.createGame(Array.from({length:count},(_,i)=>({id:'p'+i})), n => n-1);
-const move = (g,id,type,data={}) => rw.act(g,id,{gameId:g.id,activity:g.activity,turn:g.index+1,type,...data});
+const seats = count => Array.from({length:count}, (_,i) => ({id:'p' + i}));
+const game = (count, options, rotation) => rw.createGame(seats(count), n => n - 1, options, rotation);
+const move = (g, id, type, data = {}, context) => rw.act(g, id, {gameId:g.id, activity:g.activity, type, ...data}, context);
+const guesser = g => g.players[g.actor];
+const dj = g => g.players.find(player => player !== guesser(g)).id;
+
 function listen(g) {
-  move(g,'p1','play',{service:'youtube'});
-  assert.equal(rw.turnClock(g).duration,g.deck[g.index].duration*1000);
+  move(g,dj(g),'play',{service:'youtube'});
+  assert.equal(rw.turnClock(g).duration,g.clipSeconds * 1000);
   rw.expireTurn(g);
   assert.equal(g.phase,'pause');
-
 }
 
-test('Rewind draws starters, mystery cards and reserves from the selected pack',()=>{
+function solve(g) {
+  listen(g);
+  const player = guesser(g);
+  const slot = player.cards.filter(card => card.year <= g.song.year).length;
+  move(g, player.id, 'place', {slot});
+  move(g, player.id, 'year-next');
+  move(g, player.id, 'verbal-next');
+  assert.equal(rw.gameView(g,player.id).answer.year, g.song.year);
+  move(g, player.id, 'bonus', {both:true});
+}
+
+test('Hitster deals starters and the mystery song from the selected pack and shuffles the turn order', () => {
   const packs = JSON.parse(readFileSync(new URL('../public/rewind/packs.json',import.meta.url)));
   const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json',import.meta.url)));
   for (const pack of packs) {
-    const game = rw.createGame([{id:'p0'},{id:'p1'}],n=>n-1,{pack:pack.id});
-    const expected = records.filter(record=>!pack.songIds || pack.songIds.includes(record.id));
-    assert.equal(rw.deckSizeFor(2,{pack:pack.id}),expected.length);
-    assert.deepEqual(new Set([...game.deck,...game.reserve].map(song=>song.id)),
-      new Set(expected.slice(2).map(song=>song.id)));
-    assert.deepEqual(game.players.map(player=>player.cards[0].title),expected.slice(0,2).map(song=>song.title));
+    const g = rw.createGame(seats(5), () => 0, {pack:pack.id});
+    const expected = new Set(pack.songIds ?? records.map(record => record.id));
+    if (pack.songIds) assert.equal(rw.deckSizeFor(5,{pack:pack.id}),expected.size);
+    else assert.ok(rw.deckSizeFor(5,{pack:pack.id}) < expected.size);
+    const ids = [g.song.id, ...g.players.flatMap(player => player.cards.map(card => card.id))];
+    assert.equal(new Set(ids).size, 6);
+    assert.ok(ids.every(id => expected.has(id)));
+    assert.deepEqual(g.players.map(player => player.id), ['p1','p2','p3','p4','p0']);
+    assert.deepEqual(rw.gameView(g,'p1').guessing, ['p1']);
+    assert.equal(rw.gameView(g,'p1').playlist, pack.label);
   }
-  assert.throws(()=>rw.validateOptions({pack:'unknown'}),/song pack/);
+  assert.deepEqual(rw.validateOptions(),{pack:'original',cardTarget:10,clipSeconds:15});
+  assert.throws(() => rw.validateOptions({pack:'unknown'}), /song pack/);
+  assert.throws(() => rw.validateOptions({clipSeconds:2}), /duration/);
+  assert.throws(() => rw.validateOptions({cardTarget:11}), /card target/);
 });
 
-test('Rewind rejects stale, spectator, out-of-turn and invalid placements',()=>{
-  const g=game(2);
-  assert.equal(rw.gameView(g,'spectator').links,null);
-  assert.throws(()=>move(g,'spectator','play',{service:'spotify'}));
-  assert.throws(()=>move(g,'p0','play',{service:'invalid'}));
-  move(g,'p0','play',{service:'spotify'});
-  assert.throws(()=>move(g,'p1','play',{service:'youtube'}));
-  move(g,'p1','sync');
-  move(g,'p0','cancel');
-  listen(g);
-  assert.throws(()=>move(g,'p1','place',{slot:0}));
-  assert.throws(()=>move(g,'p0','place',{slot:99}));
-  assert.throws(()=>move(g,'p0','bonus',{both:true,exact:true}));
-  assert.throws(()=>move(g,'p0','place',{slot:2}));
-  move(g,'p0','place',{slot:0});
-  assert.equal(rw.gameView(g,'p1').answer,null);
-  move(g,'p0','year-next');
-  assert.equal(rw.gameView(g,'p1').answer,null);
-  move(g,'p0','verbal-next');
-  assert.equal(rw.gameView(g,'p1').answer.year,g.deck[0].year);
-  move(g,'p0','bonus',{both:true,exact:true});
-  assert.equal(g.players[0].score,1);
-  assert.equal(g.players[0].tokens,3);
-  assert.equal(g.players[0].cards.length,1);
-  assert.throws(()=>move(g,'p0','bonus',{both:true,exact:true}));
-  assert.throws(()=>move(g,'p0','next',{activity:0}));
+test('only a non-guesser can play or replay, and the selected duration drives the timer', () => {
+  const g = game(2,{clipSeconds:5});
+  const actor = guesser(g).id;
+  const spectator = {spectatorIds:['watcher']};
+  assert.equal(rw.gameView(g,actor).links,null);
+  assert.equal(rw.gameView(g,actor).startTime,null);
+  assert.equal(rw.gameView(g,'stranger',spectator).links,null);
+  assert.ok(rw.gameView(g,'watcher',spectator).links.youtube.endsWith('&t=' + g.song.startTime + 's'));
+  assert.deepEqual(rw.gameView(g,dj(g)).legal.map(action => action.service),['youtube','spotify']);
+  assert.throws(() => move(g,actor,'play',{service:'youtube'}));
+  assert.throws(() => move(g,dj(g),'play',{service:'bogus'}));
+  move(g,'watcher','play',{service:'spotify'},spectator);
+  assert.equal(rw.turnClock(g).duration,5000);
+  assert.throws(() => move(g,actor,'sync'));
+  assert.throws(() => move(g,actor,'cancel'));
+  move(g,dj(g),'sync');
+  rw.expireTurn(g);
+  assert.throws(() => move(g,actor,'play',{service:'spotify'}));
+  assert.throws(() => move(g,dj(g),'place',{slot:0}));
+  assert.throws(() => move(g,actor,'place',{slot:99}));
+  move(g,'watcher','play',{service:'spotify'},spectator);
+  rw.expireTurn(g);
+  move(g,actor,'place',{slot:0});
+  assert.equal(rw.gameView(g,dj(g)).answer,null);
+  assert.equal(rw.gameView(g,dj(g)).links,null);
+  assert.throws(() => move(g,actor,'year-next',{activity:0}));
 });
 
-for (const count of [2,3,4,5]) test('fair five-song match for '+count+' players',()=>{
-  const g=game(count);
-  assert.ok(g.players.every(p=>p.cards.length===1 && p.tokens===2));
-  assert.equal(new Set(g.players.map(p=>p.cards[0].title)).size,count);
-  for (let i=0;i<5;i++) {
-    const view=rw.gameView(g,'p0');
-    assert.equal(view.answer,null);
-    assert.equal(view.deck,undefined);
-    assert.equal(view.turn,i+1);
-    listen(g);
-    const activity=g.activity;
-    for (const id of view.guessing) {
-      const p=g.players.find(p=>p.id===id);
-      const slot=p.cards.filter(c=>c.year<=g.deck[i].year).length;
-      assert.deepEqual(rw.gameView(g,id).entries,{});
-      move(g,id,'place',{slot,activity});
+for (const count of [2,3,4,5]) {
+  test('Hitster cycles in table order until someone reaches the card target with ' + count + ' players', () => {
+    const g = game(count,{cardTarget:3});
+    for (let i=0;i<=count;i++) {
+      assert.equal(guesser(g).id, 'p' + (i % count));
+      solve(g);
+      assert.equal(g.finished, i === count);
+      if (!g.finished) move(g,dj(g),'next');
     }
-    for (const id of view.guessing) move(g,id,'year-next');
-    for (const id of view.guessing) move(g,id,'verbal-next');
-    const reveal=g.activity;
-    for (const id of view.guessing) move(g,id,'bonus',{both:false,exact:false,activity:reveal});
-    assert.equal(g.finished,i===4);
-    if (!g.finished) move(g,'p0','next');
-  }
-  for (const p of g.players) {
-    assert.equal(p.score,2*(Math.floor(5/count)+5%count));
-    assert.equal(p.cards.length,1+p.score/2);
-    assert.deepEqual(p.cards,p.cards.slice().sort((a,b)=>a.year-b.year));
-  }
-  assert.equal(g.winners.length,count);
-  assert.throws(()=>move(g,'p1','next'));
+    assert.deepEqual(g.winners,['p0']);
+    assert.equal(g.players[0].cards.length,3);
+    for (const player of g.players) {
+      assert.deepEqual(player.cards,player.cards.slice().sort((a,b) => a.year-b.year));
+      assert.ok(!Object.hasOwn(player,'score'));
+    }
+    assert.throws(() => move(g,dj(g),'next'));
+  });
+}
+
+test('Hitster swaps a song for one token and allows a card purchase to win', () => {
+  const g = game(2,{cardTarget:3});
+  const actor = guesser(g);
+  const skipped = g.song;
+  listen(g);
+  move(g,actor.id,'skip');
+  assert.equal(g.phase,'ready');
+  assert.notEqual(g.song,skipped);
+  assert.equal(actor.tokens,1);
+  assert.throws(() => move(g,actor.id,'buy'));
+  solve(g);
+  move(g,dj(g),'next');
+  actor.tokens = 3;
+  move(g,actor.id,'buy');
+  assert.equal(actor.tokens,0);
+  assert.equal(actor.cards.length,3);
+  assert.deepEqual(g.winners,[actor.id]);
+  assert.ok(g.finished);
+  assert.equal(rw.gameView(g,actor.id).answer,null);
 });
 
-test('Rewind spends tokens on a fresh record or a card in chronological order',()=>{
-  const g=game(2);
-  const skipped=g.deck[0];
-  listen(g);
-  move(g,'p0','skip');
-  assert.equal(g.phase,'ready');
-  assert.notEqual(g.deck[0],skipped);
-  assert.equal(g.players[0].tokens,1);
-  assert.throws(()=>move(g,'p0','buy'));
-  g.players[0].tokens=3;
-  move(g,'p0','buy');
-  assert.equal(g.players[0].tokens,0);
-  assert.equal(g.players[0].cards.length,2);
-  assert.ok(g.players[0].cards[0].year<=g.players[0].cards[1].year);
+test('the shared song rotation reserves across rooms, persists only plays, and reshuffles on exhaustion', t => {
+  const directory = mkdtempSync(join(tmpdir(),'hitster-rotation-'));
+  t.after(() => rmSync(directory,{recursive:true,force:true}));
+  const file = join(directory,'rotation.json');
+  const original = {pack:'original'};
+  const rotation = rw.createSongRotation(file);
+  const firstRoom = game(2,original,rotation);
+  const secondRoom = game(2,original,rotation);
+  assert.notEqual(firstRoom.song.id,secondRoom.song.id);
+  assert.throws(() => readFileSync(file), {code:'ENOENT'});
+  rw.releaseGame(secondRoom);
+  listen(firstRoom);
+  rw.releaseGame(firstRoom);
+  const persisted = () => JSON.parse(readFileSync(file,'utf8'));
+  assert.equal(persisted().original.length,1);
+  assert.deepEqual(persisted().custom,persisted().original);
+
+  const restarted = rw.createSongRotation(file);
+  const played = new Set([firstRoom.song.id]);
+  while (played.size < rw.deckSizeFor(2,original)) {
+    const song = restarted.reserve('original',() => 0);
+    assert.ok(!played.has(song.id));
+    restarted.play(song);
+    restarted.release(song);
+    played.add(song.id);
+  }
+  const nextCycle = restarted.reserve('original',() => 0);
+  assert.ok(played.has(nextCycle.id));
+  assert.deepEqual(persisted().original,[]);
+  assert.equal(persisted().custom.length,played.size);
+  restarted.play(nextCycle);
+  assert.equal(persisted().original.length,1);
+});
+
+test('alternate versions of a song count across overlapping playlists', () => {
+  const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json',import.meta.url)));
+  const original = records.find(song => song.id === 129);
+  const rock = records.find(song => song.id === 623);
+  assert.equal(original.title, rock.title);
+  assert.notEqual(original.youtubeId, rock.youtubeId);
+  const rotation = rw.createSongRotation();
+  rotation.play(original);
+  for (let i=1; i<rw.deckSizeFor(2,{pack:'rock'}); i++) {
+    const song = rotation.reserve('rock',() => 0);
+    assert.notEqual(song.id,rock.id);
+    rotation.play(song);
+    rotation.release(song);
+  }
 });
