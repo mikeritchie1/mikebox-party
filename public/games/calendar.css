@@ -42,6 +42,7 @@ body.in-game #app .calendar-game {
 .calendar-stage .button.outline {background: #fff7e6; color: #49241f; border-color: #9e514b}
 .calendar-stage {
   --calendar-bowl-height: clamp(54px,14dvmin,125px);
+  --calendar-editor-height: clamp(168px,33dvmin,222px);
   position: relative;
   display: grid;
   grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);
@@ -60,9 +61,10 @@ body.in-game #app .calendar-game {
   width: 100%;
 }
 .calendar-stage-intro {align-self:start;grid-row:1}
+.calendar-setup {grid-template-rows:minmax(min-content,1fr) auto minmax(calc(var(--calendar-editor-height) + 18px),1fr)}
 .calendar-setup .calendar-bowl-area {grid-row:2}
-.calendar-setup .calendar-stage-content {grid-row:3}
-.calendar-play {grid-template-rows:auto auto minmax(0,1fr) auto;row-gap:clamp(6px,1.6dvmin,16px)}
+.calendar-setup .calendar-stage-content {grid-row:3;position:relative;z-index:1}
+.calendar-play {grid-template-rows:auto auto minmax(min-content,1fr) auto;row-gap:clamp(6px,1.6dvmin,16px)}
 .calendar-play .calendar-clue-giver {grid-row:2}
 .calendar-play .calendar-stage-content {grid-row:3;align-self:center}
 .calendar-play .calendar-bowl-area {grid-row:4;margin-bottom:8px}
@@ -71,14 +73,18 @@ body.in-game #app .calendar-game {
 .calendar-stage h1 {font-family:Georgia,serif;font-size:clamp(24px,5.3dvmin,52px)}
 .calendar-stage .calendar-round-rule {font-size:clamp(16px,2.8dvmin,30px);font-weight:700;line-height:1.18}
 @media (max-height: 540px), (orientation: portrait) and (max-width: 540px) {
-  .calendar-setup {grid-template-rows:minmax(0,.55fr) auto minmax(0,1.45fr)}
+  body.in-game #app .calendar-game {padding-block:10px 12px}
+  .calendar-stage {--calendar-bowl-height:clamp(32px,10dvmin,48px);--calendar-editor-height:clamp(128px,38dvmin,164px)}
+  .calendar-setup {grid-template-rows:minmax(min-content,.75fr) auto minmax(calc(var(--calendar-editor-height) + 18px),1.25fr);gap:6px}
+  .calendar-stage .calendar-bowl-area {width:min(66%,200px);padding-top:16px;margin-bottom:4px}
   .calendar-writing .calendar-paper-fields {gap:4px;padding:5px 10px 7px}
   .calendar-writing form :is(input,button) {min-height:32px;padding-block:4px}
   .calendar-play {gap:4px}
   .calendar-stage-intro,.calendar-turn-content {gap:3px}
-  .calendar-turn-content .calendar-clue:not(.calendar-clue-back) {padding:5px 10px 8px}
   .calendar-turn-controls .calendar-clock {font-size:20px}
-  .calendar-play .button.dark {min-height:30px;padding:4px 10px}
+  .calendar-play :is(.button.dark,.calendar-peek) {min-height:44px;padding:4px 14px}
+  .calendar-stage .calendar-clue-book {height:clamp(90px,24dvmin,116px)}
+  .calendar-stage .calendar-clue-text {font-size:clamp(13px,3.7dvmin,18px)}
   .calendar-game .calendar-roster {gap:6px;margin-top:8px}
   .calendar-game .calendar-team {padding-block:10px 4px}
   .calendar-game .calendar-scores :is(th,td) {padding:2px 5px}
@@ -189,7 +195,7 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   bottom:5px;
   left:50%;
   translate:-50%;
-  z-index:2;
+  z-index:0;
   display:flex;
   justify-content:center;
   gap:5px;
@@ -197,16 +203,13 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   pointer-events:none;
 }
 .calendar-local-hand > .calendar-paper {width:clamp(40px,8dvmin,67px);flex:0 1 auto;align-self:center}
-.calendar-local-hand > button.calendar-paper {min-height:0;padding:0;border:0;background:none;pointer-events:auto}
-.calendar-local-hand > button.calendar-paper:not(:disabled) {top:-3px;cursor:pointer}
-.calendar-local-hand > button.calendar-paper:not(:disabled):hover::before {filter:brightness(1.12)}
 .calendar-local-hand > .calendar-paper:nth-child(2) {order:-1}
 :is(.calendar-seat-paper,.calendar-local-hand)[data-papers="0"] {visibility:hidden}
 .calendar-local-hand[data-papers="1"] > :nth-child(n+2),
 .calendar-local-hand[data-papers="2"] > :nth-child(3) {visibility:hidden}
 .calendar-flight-layer {position:absolute;inset:0;z-index:90;pointer-events:none}
 .calendar-flying-slip {position:absolute;visibility:hidden}
-.calendar-bowl-area {transform-origin:top left;position: relative; margin: 0; width: min(82%,clamp(175px,28vw,360px)); isolation:isolate}
+.calendar-bowl-area {transform-origin:top left;position:relative;margin:0;width:min(82%,clamp(175px,28vw,360px));padding-top:clamp(18px,4dvmin,30px);isolation:isolate}
 .calendar-bowl-art {position:relative}
 .calendar-bowl-art::before {
   content:'';
@@ -276,8 +279,8 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
 }
 .calendar-editor {
   position:relative;
-  width:min(100%,clamp(148px,42dvmin,225px));
-  aspect-ratio:1.1;
+  width:min(100%,clamp(205px,58dvmin,304px));
+  height:var(--calendar-editor-height);
   display:block;
   padding:0;
   background:none;
@@ -286,19 +289,35 @@ body.in-game .calendar-seat.opponent strong {color: inherit; overflow-wrap: anyw
   filter:drop-shadow(0 1px 1px #4f361e77);
 }
 .calendar-paper-bottom, .calendar-paper-hinge {position:absolute;left:0;width:100%;height:50%}
-.calendar-paper-bottom {bottom:0;background:var(--calendar-paper-front);clip-path:var(--calendar-paper-shape)}
-.calendar-paper-hinge {top:0;transform-origin:bottom;transform-style:preserve-3d}
+.calendar-paper-bottom {bottom:0;z-index:0;background:var(--calendar-paper-front);clip-path:var(--calendar-paper-shape)}
+.calendar-paper-hinge {top:0;z-index:1;transform-origin:bottom;transform-style:preserve-3d}
 .calendar-paper-hinge::before {content:'';position:absolute;inset:0;background:var(--calendar-paper-front);backface-visibility:hidden}
 .calendar-paper-hinge::after {transform:rotateX(180deg);backface-visibility:hidden}
-.calendar-paper-fields, .calendar-written-phrase {position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:7px;padding:10px 14px}
-.calendar-paper-fields[hidden], .calendar-written-phrase[hidden], .calendar-winner[hidden] {display:none}
+.calendar-paper-fields {position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:5px;padding:7px 14px;backface-visibility:hidden}
+.calendar-winner[hidden] {display:none}
 .calendar-paper-fields input {min-width:0;width:100%}
 .calendar-paper-fields label {font-weight:700;line-height:1.15}
-.calendar-written-phrase {font:700 clamp(16px,3dvmin,24px)/1.12 Georgia,serif;overflow-wrap:anywhere}
-.calendar-writing .calendar-stage-content {padding-bottom:45px}
 .calendar-slip input {font-size: 16px}
-.calendar-controls {display: flex; justify-content: center; gap: 8px}
+.calendar-controls {display:flex;justify-content:center;align-items:center;gap:8px;padding-bottom:6px}
 .calendar-clue {font: 700 clamp(19px, 4vw, 31px) Georgia, serif; overflow-wrap: anywhere}
+.calendar-clue-book {
+  position:relative;width:min(100%,clamp(180px,56dvmin,355px));height:clamp(112px,29dvmin,190px);
+  perspective:650px;filter:drop-shadow(0 1px 1px #4f361e77);
+}
+.calendar-clue-book .calendar-paper-bottom {display:grid;place-items:center;padding:2px 10px 6px}
+.calendar-clue-book .calendar-paper-hinge {transform:rotateX(-180deg);transition:transform 160ms ease-in-out}
+.calendar-clue-book.calendar-peeking .calendar-paper-hinge {transform:rotateX(0deg)}
+.calendar-clue-text {
+  font:700 clamp(16px,4dvmin,31px)/1.06 Georgia,serif;
+  visibility:hidden;transition:visibility 0s linear 160ms;
+}
+.calendar-peeking .calendar-clue-text {visibility:visible;transition-delay:0s}
+.calendar-peek {min-height:44px;min-width:7.5em;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.calendar-peek[aria-pressed="true"] {background:#d4eee7;border-color:#194e43}
+.calendar-turn-controls [data-calendar="correct"] {min-height:44px;min-width:6em}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-clue-book .calendar-paper-hinge,.calendar-clue-text {transition:none}
+}
 .calendar-clue-back {width:min(25%,72px)}
 .calendar-clock {font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums}
 .calendar-scores {border-collapse: collapse; margin: 8px auto; font-size: 14px}
