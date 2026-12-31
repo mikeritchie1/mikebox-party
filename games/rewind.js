@@ -2,17 +2,34 @@ import {randomInt, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json', import.meta.url)));
+const packDefinitions = JSON.parse(readFileSync(new URL('../public/rewind/packs.json', import.meta.url)));
+const recordsById = new Map(records.map(record => [record.id,record]));
+const packs = new Map(packDefinitions.map(({id,label,songIds}) => {
+  const songs = songIds ? songIds.map(songId => {
+    const song = recordsById.get(songId);
+    if (!song) throw Error(`Unknown Rewind song ${songId} in pack ${id}.`);
+    return song;
+  }) : records;
+  if (new Set(songs).size !== songs.length) throw Error(`Duplicate songs in Rewind pack ${id}.`);
+  return [id,{id,label,songs}];
+}));
+export const songPacks = [...packs.values()].map(({id,label,songs}) => ({id,label,count:songs.length}));
 const MATCH_RECORDS = 5;
 const MAX_TOKENS = 5;
 const cardFace = ({title,artist,year}) => ({title,artist,year});
-export const DEFAULT_OPTIONS = Object.freeze({});
-export const validateOptions = () => ({});
-export const deckSizeFor = () => records.length;
-export const canDeal = seats => seats.length >= 2 && seats.length <= Math.min(5, records.length) && seats.some(p=>!p.bot);
+export const DEFAULT_OPTIONS = Object.freeze({pack:'custom'});
+export function validateOptions({pack = DEFAULT_OPTIONS.pack} = {}) {
+  if (!packs.has(pack)) throw Error('Choose an available Rewind song pack.');
+  return {pack};
+}
+const songsFor = options => packs.get(validateOptions(options).pack).songs;
+export const deckSizeFor = (_seatCount,options) => songsFor(options).length;
+export const canDeal = (seats,options) => seats.length >= 2 && seats.length <= 5 &&
+  seats.some(p=>!p.bot) && deckSizeFor(seats.length,options) >= seats.length+MATCH_RECORDS;
 
-export function createGame(seats, random = randomInt) {
-  if (!canDeal(seats)) throw Error('Rewind needs two to five players.');
-  const deck = records.slice();
+export function createGame(seats, random = randomInt, options) {
+  if (!canDeal(seats,options)) throw Error('Rewind needs two to five players and enough songs for the match.');
+  const deck = songsFor(options).slice();
   for (let i = deck.length - 1; i > 0; i--) {
     const j = random(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];

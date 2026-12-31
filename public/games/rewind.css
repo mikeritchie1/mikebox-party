@@ -20,7 +20,12 @@ body.rewind-theme .simple-lobby :is(.lobby-play,.ready-button.is-ready,.seat-rea
 body.rewind-theme .simple-lobby button:disabled {opacity:.65}
 body.rewind-theme .simple-lobby .seats {grid-template-columns:repeat(5,minmax(0,1fr))}
 body.rewind-theme :focus-visible {outline:3px solid #ffdf74!important;outline-offset:3px}
-.rw-intro {font-weight:700;color:var(--rw-mint);text-align:center}
+.rw-intro {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-weight:700;color:var(--rw-mint)}
+.rw-intro select {
+  min-height:44px;max-width:100%;padding:8px 12px;color:#fff9ec;background:#291b48;
+  border:1.5px solid #c5ade9;border-radius:10px;font:inherit;color-scheme:dark;
+}
+.rw-intro select:disabled {opacity:1;color:#e1d2fa}
 .rw-solo {text-decoration:none}
 body.rewind-theme.in-game #app .rw-table {
   display:grid; grid-template-columns:minmax(256px,32%) minmax(0,1fr);

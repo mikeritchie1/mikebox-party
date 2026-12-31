@@ -10,6 +10,11 @@ test('a five-seat Rewind match runs through the last record and returns to the l
     await context.route('https://open.spotify.com/**', route=>route.fulfill({body:'External player'}));
     await page.goto('http://127.0.0.1:'+party.http.address().port+'/?game=rewind');
     await page.locator('[data-action=host]').click();
+    const pack = page.getByLabel('Song pack');
+    await expect(pack).toHaveValue('custom');
+    await pack.selectOption('rock');
+    await expect(pack).toBeEnabled();
+    await expect(pack.locator('option:checked')).toHaveText('Rock Mix (37 songs)');
     for (let i=0;i<4;i++) {
       await page.locator('[data-action=bot]').first().click();
       await expect(page.locator('.seat')).toHaveCount(i+2);
@@ -40,6 +45,7 @@ test('a five-seat Rewind match runs through the last record and returns to the l
     await expect(page.locator('.rw-copy')).toContainText('Final scores');
     await page.locator('[data-action=rematch]').click();
     await expect(page.locator('.seat')).toHaveCount(5);
+    await expect(pack).toHaveValue('rock');
   } finally {
     await page.close();
     await party.close();

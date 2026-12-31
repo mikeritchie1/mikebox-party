@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as rw from '../games/rewind.js';
 
 const game = count => rw.createGame(Array.from({length:count},(_,i)=>({id:'p'+i})), n => n-1);
@@ -11,6 +12,20 @@ function listen(g) {
   assert.equal(g.phase,'pause');
 
 }
+
+test('Rewind draws starters, mystery cards and reserves from the selected pack',()=>{
+  const packs = JSON.parse(readFileSync(new URL('../public/rewind/packs.json',import.meta.url)));
+  const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json',import.meta.url)));
+  for (const pack of packs) {
+    const game = rw.createGame([{id:'p0'},{id:'p1'}],n=>n-1,{pack:pack.id});
+    const expected = records.filter(record=>!pack.songIds || pack.songIds.includes(record.id));
+    assert.equal(rw.deckSizeFor(2,{pack:pack.id}),expected.length);
+    assert.deepEqual(new Set([...game.deck,...game.reserve].map(song=>song.id)),
+      new Set(expected.slice(2).map(song=>song.id)));
+    assert.deepEqual(game.players.map(player=>player.cards[0].title),expected.slice(0,2).map(song=>song.title));
+  }
+  assert.throws(()=>rw.validateOptions({pack:'unknown'}),/song pack/);
+});
 
 test('Rewind rejects stale, spectator, out-of-turn and invalid placements',()=>{
   const g=game(2);

@@ -1934,7 +1934,10 @@ async function drawSiegePreview(canvas){
 }
 const gameScreens={
   rewind:{
-    lobbyOptions:()=>`<div class="rw-intro"><b>5 songs per match</b> &nbsp; / &nbsp; ${state.deckSize} in the catalog</div>`,
+    lobbyOptions:()=>`<div class="rw-intro"><label for="rewind-pack">Song pack</label>
+      <select id="rewind-pack" ${host()?'':'disabled'}>${state.songPacks.map(pack=>
+        `<option value="${esc(pack.id)}" ${state.options.pack===pack.id?'selected':''}>${esc(pack.label)} (${pack.count} songs)</option>`).join('')}</select>
+      <span>5 songs per match</span></div>`,
     render:()=>renderRewindGame(), rules:()=>openModal(window.RewindGame.help()), unmount:()=>window.RewindGame.unmount()
   },
   siegefall:{lobbyOptions:siegeLobbyOptions,rules:()=>openModal('<h2 id="modal-title">How to play Siegefall</h2><p>Pick a lane, ready up, and defend the castle against 100 waves. Build on the dirt paths and gather resources from the high ground.</p>')},
@@ -2432,6 +2435,12 @@ document.addEventListener('click', event => {
   openRoomPlayer(seat.dataset.playerId);
 });
 document.addEventListener('change', async event => {
+  if(event.target.id==='rewind-pack' && state?.gameId==='rewind'){
+    event.target.disabled=true;
+    try{await request('set-options',{pack:event.target.value});}
+    catch(error){toast(error.message);render();}
+    return;
+  }
   if(event.target.id==='siege-world'){
     try{await request('siege-select-world',{id:event.target.value});}
     catch(error){toast(error.message);render();}

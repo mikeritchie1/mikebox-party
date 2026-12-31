@@ -75,7 +75,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   clientAssets.push('games/corridor.js','games/corridor.css','images/games/corridor.webp');
   clientAssets.push('images/games/werewolf.webp');
   clientAssets.push('games/calendar.js','games/calendar.css','images/games/calendar.webp');
-  clientAssets.push('games/rewind.js','games/rewind.css','rewind/records.json','rewind/cover.svg');
+  clientAssets.push('games/rewind.js','games/rewind.css','rewind/records.json','rewind/packs.json','rewind/cover.svg');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
   clientAssets.push('sounds/ready.mp3','sounds/game-over.mp3','sounds/reaction.mp3','sounds/corridor-advance.mp3','sounds/corridor-wall.mp3');
@@ -125,7 +125,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
         ? {id:staged.id,playerId:staged.playerId,card:staged.card}:null;
     }
     return { gameId:room.gameId||'durak', code: room.code, hostId: room.hostId, isHost: room.hostId === playerId, status: room.status, paused:!!room.paused, opening:room.opening?{...room.opening,pausedAt:room.paused?room.pausedAt:null}:null, takingPlayerId:room.pendingTake?.id||null, cardFlightEndsAt:cardFlightActive(room)?room.botFlightEndsAt:null, playerChoice:room.playerChoice||null, choiceSettling:!!room.choiceHold, maxPlayers: capacity(room), serverNow:Date.now(),
-      options: room.options, supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
+      options: room.options, ...(room.gameId==='rewind'?{songPacks:engine(room).songPacks}:{}), supportsSetup: typeof engine(room).startPresentation==='function', isPublic: room.isPublic !== false, spectators: room.spectators.filter(p => p.socketId).map(publicSeat), deckSize: engine(room).deckSizeFor(room.players.length, room.options), minimumPlayers: engine(room).minimumPlayers,
       selfMemberId: playerId || null, spectating: !room.players.some(p => p.id === playerId), canStart: room.players.length >= engine(room).minimumPlayers && engine(room).canDeal(room.players,room.options) && room.players.every(p => p.ready && (p.bot || p.socketId)), players: room.players.map(publicSeat), game: game ? {...game,timer:clock&&(room.turnEndsAt||(room.paused&&room.resumeClock))?{...clock,duration:room.turnDuration,endsAt:room.turnEndsAt||Date.now()+room.resumeClock.remaining,paused:!!room.paused,remaining:room.paused?room.resumeClock.remaining:undefined}:null} : null };
   }
   function socketState(room, socket) {
