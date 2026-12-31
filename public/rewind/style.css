@@ -56,6 +56,12 @@ dialog { width:min(92vw,740px); max-width:none; padding:16px; background:#211537
 dialog::backdrop { background:#090616ed }
 dialog h2 { margin:0 0 12px }
 dialog p { margin:12px 0 }
+#song-list article { padding:14px 0; border-top:1px solid #ab94d3 }
+#song-list a { display:inline-block; color:#7affdf; border-color:currentColor }
+#song-list time { display:block; margin:6px 0 }
+#song-list summary { cursor:pointer; padding:8px; color:#ffdb72 }
+#song-list summary:focus-visible { outline:2px solid white }
+#host-list { margin-bottom:8px }
 #rows { display:grid; gap:10px }
 #rows div { display:grid; grid-template-columns:24px 1fr 20% 20%; align-items:center; gap:5px; color:#7affdf }
 #rows input { min-width:0; background:#120e26; color:white; border:1px solid #ab94d3; border-radius:8px; font-size:16px; padding:10px 4px }

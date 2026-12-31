@@ -302,3 +302,44 @@ try {
     if (saved.youtubeMode && videos.some(Boolean)) setMode(true);
   }
 } catch { /* Local playback still works without browser storage. */ }
+
+const songs = document.querySelector('#songs');
+const songList = document.querySelector('#song-list');
+function timestamp(value) {
+  return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
+}
+
+document.querySelector('#host-list').onclick = async () => {
+  if (active) stop('Ready to play');
+  songs.showModal();
+  if (songList.children.length) return;
+  songList.textContent = 'Loading records…';
+  try {
+    const response = await fetch('records.json');
+    if (!response.ok) throw Error();
+    const records = await response.json();
+    songList.replaceChildren(...records.map((record, index) => {
+      const row = document.createElement('article');
+      const link = document.createElement('a');
+      const url = new URL(record.youtubeUrl);
+      url.searchParams.set('t', record.startTime + 's');
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Record 0' + (index + 1) + ' ↗ YouTube';
+      const range = document.createElement('time');
+      range.textContent = timestamp(record.startTime) + ' – ' + timestamp(record.endTime);
+      const answer = document.createElement('details');
+      const reveal = document.createElement('summary');
+      reveal.textContent = 'Reveal answer';
+      answer.append(reveal, record.title + ' · ' + record.artist + ' · ' + record.year);
+      row.append(link, range, answer);
+      return row;
+    }));
+  } catch {
+    songList.textContent = 'Could not load the songs. Close and reopen to try again.';
+  }
+};
+songs.onclose = () => {
+  for (const answer of songList.querySelectorAll('details')) answer.open = false;
+};

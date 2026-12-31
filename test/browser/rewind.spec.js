@@ -1,6 +1,27 @@
 import {test, expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 
+test('host list shows five timed references and reveals one answer at a time on request', async ({page}) => {
+  await page.goto('/rewind/');
+  await page.locator('#host-list').click();
+  const songs = page.locator('#song-list article');
+  await expect(songs).toHaveCount(5);
+  const records = JSON.parse(readFileSync('public/rewind/records.json','utf8'));
+  const times = ['0:45 – 1:05','0:15 – 0:35','0:08 – 0:28','0:10 – 0:30','0:10 – 0:30'];
+  for (const [i, record] of records.entries()) {
+    const row = songs.nth(i);
+    await expect(row.locator('a')).toHaveAttribute('href',
+      'https://www.youtube.com/watch?v=' + record.youtubeId + '&t=' + record.startTime + 's');
+    await expect(row.locator('time')).toHaveText(times[i]);
+    await expect(row.locator('details')).toHaveJSProperty('open', false);
+    await row.locator('summary').click();
+    await expect(row.locator('details')).toContainText([record.title,record.artist,record.year].join(' · '));
+  }
+  await page.locator('#songs button').click();
+  await page.locator('#host-list').click();
+  await expect(page.locator('#songs details[open]')).toHaveCount(0);
+});
+
 test('host phone opens visible timed YouTube records and remembers them', async ({page}) => {
   await page.setViewportSize({width:375,height:812});
   await page.route('https://www.youtube.com/**', route => route.fulfill({contentType:'text/html',body:'Test player'}));

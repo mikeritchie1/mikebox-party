@@ -15,6 +15,7 @@
   <main>
     <h1>Rewind</h1>
     <p>Pick a record. Guess the song, artist and year.</p>
+    <button id="host-list">Host’s five songs</button>
     <button id="configure">Set up YouTube</button>
     <button id="local" hidden>Use local music</button>
     <section aria-label="Mystery records"></section>
@@ -31,6 +32,12 @@
       <p>Choose your own audio or video files to play with familiar songs.<br>Files stay on this device.</p>
     </footer>
   </main>
+  <dialog id="songs" aria-labelledby="songs-title">
+    <h2 id="songs-title">Host’s five songs</h2>
+    <p>Open a record on YouTube. Pause at the end time, then return to reveal the answer.</p>
+    <div id="song-list"></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
   <dialog id="setup" aria-labelledby="setup-title">
     <form>
       <h2 id="setup-title">YouTube records</h2>

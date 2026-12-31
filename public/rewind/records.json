@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Don't Stop Me Now",
+    "artist": "Queen",
+    "year": 1978,
+    "youtubeUrl": "https://www.youtube.com/watch?v=HgzGwKwLmgM",
+    "youtubeId": "HgzGwKwLmgM",
+    "startTime": 45,
+    "endTime": 65
+  },
+  {
+    "title": "Take On Me",
+    "artist": "a-ha",
+    "year": 1985,
+    "youtubeUrl": "https://www.youtube.com/watch?v=djV11Xbc914",
+    "youtubeId": "djV11Xbc914",
+    "startTime": 15,
+    "endTime": 35
+  },
+  {
+    "title": "Smells Like Teen Spirit",
+    "artist": "Nirvana",
+    "year": 1991,
+    "youtubeUrl": "https://www.youtube.com/watch?v=hTWKbfoikeg",
+    "youtubeId": "hTWKbfoikeg",
+    "startTime": 8,
+    "endTime": 28
+  },
+  {
+    "title": "Hey Ya!",
+    "artist": "Outkast",
+    "year": 2003,
+    "youtubeUrl": "https://www.youtube.com/watch?v=jyyt0T-4dc4",
+    "youtubeId": "jyyt0T-4dc4",
+    "startTime": 10,
+    "endTime": 30
+  },
+  {
+    "title": "Blinding Lights",
+    "artist": "The Weeknd",
+    "year": 2019,
+    "youtubeUrl": "https://www.youtube.com/watch?v=fHI8X4OXluQ",
+    "youtubeId": "fHI8X4OXluQ",
+    "startTime": 10,
+    "endTime": 30
+  }
+]
