@@ -1,31 +1,36 @@
 import {test, expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 
-test('host list shows five timed references and reveals one answer at a time on request', async ({page}) => {
+test('five records open external YouTube or Spotify pages directly', async ({page,context}) => {
+  await page.setViewportSize({width:375,height:812});
+  await context.route(/^https:\/\/(www.youtube.com|open.spotify.com)\//, route => route.fulfill({body:'External page'}));
   await page.goto('/rewind/');
-  await page.locator('#host-list').click();
-  const songs = page.locator('#song-list article');
-  await expect(songs).toHaveCount(5);
   const records = JSON.parse(readFileSync('public/rewind/records.json','utf8'));
-  const times = ['0:45 – 1:05','0:15 – 0:35','0:08 – 0:28','0:10 – 0:30','0:10 – 0:30'];
-  for (const [i, record] of records.entries()) {
-    const row = songs.nth(i);
-    await expect(row.locator('a')).toHaveAttribute('href',
-      'https://www.youtube.com/watch?v=' + record.youtubeId + '&t=' + record.startTime + 's');
-    await expect(row.locator('time')).toHaveText(times[i]);
-    await expect(row.locator('details')).toHaveJSProperty('open', false);
-    await row.locator('summary').click();
-    await expect(row.locator('details')).toContainText([record.title,record.artist,record.year].join(' · '));
+  const links = page.locator('section a');
+  await expect(links).toHaveCount(5);
+  for (const mode of ['youtube','spotify']) {
+    if (mode === 'spotify') await page.selectOption('#source',mode);
+    for (const [i,record] of records.entries()) {
+      const href = mode === 'spotify' ? record.spotifyUrl : record.youtubeUrl + '&t=' + record.startTime + 's';
+      const opened = page.waitForEvent('popup');
+      await links.nth(i).click();
+      const popup = await opened;
+      await expect(popup).toHaveURL(href);
+      await popup.close();
+      await expect(page.locator('#answer p')).toBeHidden();
+      await page.locator('#answer summary').click();
+      await expect(page.locator('#answer p')).toContainText(record.title);
+    }
   }
-  await page.locator('#songs button').click();
-  await page.locator('#host-list').click();
-  await expect(page.locator('#songs details[open]')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#source')).toHaveValue('spotify');
 });
 
 test('host phone opens visible timed YouTube records and remembers them', async ({page}) => {
   await page.setViewportSize({width:375,height:812});
   await page.route('https://www.youtube.com/**', route => route.fulfill({contentType:'text/html',body:'Test player'}));
   await page.goto('/rewind/');
+  await page.selectOption('#source','custom');
   await page.getByText('Set up YouTube').click();
   await page.getByLabel('Record 1 YouTube URL').fill('https://youtu.be/abcdefghijk?t=1m5s');
   await page.getByLabel('Record 1 End').fill('0:45');
@@ -49,7 +54,7 @@ test('host phone opens visible timed YouTube records and remembers them', async 
   await page.getByLabel('Play mystery record 3').click();
   await expect(page.getByLabel('Record 3 YouTube URL')).toBeFocused();
   await page.getByText('Cancel').click();
-  await page.getByText('Use local music').click();
+  await page.selectOption('#source','local');
   await expect(page.locator('header label')).toBeVisible();
 });
 
@@ -60,6 +65,7 @@ test('Rewind remembers five local files only when saved and can clear them', asy
     mimeType: 'audio/mpeg',
     buffer: readFileSync('public/rewind/' + (1 + i % 3) + '.mp3')
   }));
+  await page.selectOption('#source','local');
   const picker = page.locator('input[type=file]');
   await expect(picker).toBeEnabled();
   await picker.setInputFiles(files);
@@ -95,6 +101,7 @@ test('Rewind draws hidden clips and replaces the playing record', async ({page})
   });
   await page.goto('/');
   await page.getByRole('link',{name:'Rewind'}).click();
+  await page.selectOption('#source','local');
   const buttons = page.locator('section button');
   await expect(buttons).toHaveCount(5);
   for (let i=0; i<5; i++) {

@@ -23,24 +23,24 @@ h1 {
 h1::before { content:""; display:inline-block; width:.82em; height:.62em; margin-right:.12em;
   background:#7affdf; clip-path:polygon(0 50%,50% 0,50% 50%,100% 0,100% 100%,50% 50%,50% 100%) }
 section { display:flex; justify-content:center; flex-wrap:wrap; gap:2%; row-gap:18px; margin:5vh auto }
-section button {
+section :is(button,a) {
   --ink:#ff8095; width:18%; aspect-ratio: .8; padding:0; border-radius:12%;
   border:3px solid var(--ink); box-shadow:0 6px #080511;
   display:grid; place-items:center; background:linear-gradient(155deg,#ffffff12,transparent),#201538;
 }
-section button:nth-child(2) { --ink:#7affdf }
-section button:nth-child(3) { --ink:#ffdb72 }
-section button:nth-child(4) { --ink:#c1a1ff }
-section button:nth-child(5) { --ink:#83dfff }
-section button::before {
+section :is(button,a):nth-child(2) { --ink:#7affdf }
+section :is(button,a):nth-child(3) { --ink:#ffdb72 }
+section :is(button,a):nth-child(4) { --ink:#c1a1ff }
+section :is(button,a):nth-child(5) { --ink:#83dfff }
+section :is(button,a)::before {
   content:""; width:88%; aspect-ratio:1; border-radius:50%; border:1px solid #ffffff55;
   background:radial-gradient(circle,var(--ink) 34%,transparent 35%),
     conic-gradient(transparent,#ffffff40,transparent 30% 50%,#ffffff40,transparent 80%),
     repeating-radial-gradient(#0c0819 0 3px,#322946 4px);
 }
-section button::before,section span { grid-area:1/1 }
+section :is(button,a)::before,section span { grid-area:1/1 }
 section span { color:#100b20; font-size:clamp(17px,3vw,34px); font-weight:900 }
-section button[aria-pressed=true] { background:var(--ink); box-shadow:0 0 28px -6px var(--ink) }
+section :is(button,a)[aria-pressed=true] { background:var(--ink); box-shadow:0 0 28px -6px var(--ink) }
 @media(prefers-reduced-motion:no-preference) {
   button[aria-pressed=true]::before { animation:spin 2s linear infinite }
   @keyframes spin { to { transform:rotate(360deg) } }
@@ -56,12 +56,10 @@ dialog { width:min(92vw,740px); max-width:none; padding:16px; background:#211537
 dialog::backdrop { background:#090616ed }
 dialog h2 { margin:0 0 12px }
 dialog p { margin:12px 0 }
-#song-list article { padding:14px 0; border-top:1px solid #ab94d3 }
-#song-list a { display:inline-block; color:#7affdf; border-color:currentColor }
-#song-list time { display:block; margin:6px 0 }
-#song-list summary { cursor:pointer; padding:8px; color:#ffdb72 }
-#song-list summary:focus-visible { outline:2px solid white }
-#host-list { margin-bottom:8px }
+#source { border:2px solid #7affdf; background:#24163c; color:#fff8e6; padding:10px 15px; font:inherit; font-size:16px; border-radius:24px; cursor:pointer }
+#answer summary { color:#ffdb72; padding:10px; cursor:pointer }
+#answer p { margin:0 }
+#answer summary:focus-visible, #source:focus-visible { outline:3px solid white }
 #rows { display:grid; gap:10px }
 #rows div { display:grid; grid-template-columns:24px 1fr 20% 20%; align-items:center; gap:5px; color:#7affdf }
 #rows input { min-width:0; background:#120e26; color:white; border:1px solid #ab94d3; border-radius:8px; font-size:16px; padding:10px 4px }
@@ -69,16 +67,16 @@ dialog p { margin:12px 0 }
 #problem { color:#ffacbd }
 #configure,dialog button[type=submit] { background:#7affdf; color:#150f2a; border-color:#7affdf }
 #watch iframe { display:block; border:0; width:100%; aspect-ratio:16/9; min-height:200px }
-body.youtube :is(footer,.meter,header label) { display:none }
+body:not(.local) :is(footer,.meter,header label) { display:none }
 @media(max-width:500px) {
   #rows div { grid-template-columns:24px 1fr 1fr }
   #rows input:first-of-type { grid-column:2/4 }
   #rows input:nth-of-type(2) { grid-column:2 }
-  dialog button, #configure, #local { font-size:14px; padding:10px 12px }
+  dialog button, #configure { font-size:14px; padding:10px 12px }
 }
 footer button { margin:10px 4px; font-size:14px }
 @media(max-width:600px) {
-  section button { width:30% }
+  section :is(button,a) { width:30% }
   section { margin:28px auto; column-gap:3% }
 }
 @media(max-height:500px) and (orientation:landscape) {

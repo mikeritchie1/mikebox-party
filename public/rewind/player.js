@@ -85,7 +85,7 @@ for (let n = 1; n <= 5; n++) {
   button.setAttribute('aria-label', 'Play mystery record ' + n);
   button.setAttribute('aria-pressed', 'false');
   button.onclick = () => {
-    if (youtubeMode) playVideo(n);
+    if (source.value === 'custom') playVideo(n);
     else if (tracks.length) draw(button);
     else picker.click();
   };
@@ -97,7 +97,7 @@ const forgetButton = document.querySelector('#forget');
 const storageStatus = document.querySelector('#storage-status');
 
 function useTracks(files) {
-  if (!youtubeMode) stop('Ready to play');
+  if (source.value === 'local') stop('Ready to play');
   tracks = files;
   lastTrack = null;
   document.querySelector('strong').textContent = sourceLabel();
@@ -155,8 +155,7 @@ async function updateLibrary(operation) {
 }
 saveButton.onclick = () => updateLibrary('put');
 forgetButton.onclick = () => updateLibrary('delete');
-deck.inert = true;
-updateLibrary('get').finally(() => { deck.inert = false; });
+
 stopButton.onclick = () => stop('Ready to play');
 window.addEventListener('pagehide', () => stop('Ready to play'));
 document.addEventListener('visibilitychange', () => {
@@ -170,10 +169,14 @@ const setup = document.querySelector('#setup');
 const watch = document.querySelector('#watch');
 const screenBox = document.querySelector('#screen');
 const configure = document.querySelector('#configure');
-const localButton = document.querySelector('#local');
+const source = document.querySelector('#source');
+const answer = document.querySelector('#answer');
+const playerButtons = Array.from(deck.children);
+let records = [];
+let libraryReady = false;
 const problem = document.querySelector('#problem');
 const storageKey = 'rewind-youtube';
-let youtubeMode = false;
+
 let videos = [];
 
 function seconds(value) {
@@ -204,17 +207,46 @@ function videoClip(link, from, to) {
   return {id,start,end};
 }
 
-function setMode(enabled) {
-  youtubeMode = enabled;
-  document.body.classList.toggle('youtube', enabled);
-  configure.textContent = enabled ? 'Edit YouTube clips' : 'Set up YouTube';
-  localButton.hidden = !enabled;
-  stop(enabled ? 'YouTube · ' + videos.filter(Boolean).length + ' of 5 linked' : 'Ready to play');
+function setMode(mode) {
+  source.value = mode;
+  const external = mode === 'youtube' || mode === 'spotify';
+  document.body.classList.toggle('local', mode === 'local');
+  answer.hidden = true;
+  answer.open = false;
+  configure.hidden = mode !== 'custom';
+  configure.textContent = videos.some(Boolean) ? 'Edit YouTube clips' : 'Set up YouTube';
+  deck.inert = mode === 'local' && !libraryReady;
+  if (external) {
+    stop(records.length ? 'Open a record in ' + source.selectedOptions[0].text : 'Loading records...');
+    deck.replaceChildren(...records.map((record, index) => {
+      const link = document.createElement('a');
+      link.href = mode === 'spotify' ? record.spotifyUrl : record.youtubeUrl + '&t=' + record.startTime + 's';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', 'Open record ' + (index+1) + ' in ' + source.selectedOptions[0].text);
+      link.append(playerButtons[index].firstElementChild.cloneNode(true));
+      link.onclick = () => {
+        answer.open = false;
+        answer.hidden = false;
+        answer.querySelector('p').textContent = [record.title, record.artist, record.year].join(' · ');
+        statusLine.textContent = 'Record 0' + (index+1) + (mode === 'youtube'
+          ? ' · Pause at ' + timestamp(record.endTime) : ' · Opened in Spotify');
+      };
+      return link;
+    }));
+    return;
+  }
+  deck.replaceChildren(...playerButtons);
+  stop(mode === 'custom' ? 'YouTube · ' + videos.filter(Boolean).length + ' of 5 linked' : 'Ready to play');
+}
+
+function timestamp(value) {
+  return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
 }
 
 function persistMode() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({videos, youtubeMode}));
+    localStorage.setItem(storageKey, JSON.stringify({videos, mode:source.value}));
   } catch {
     statusLine.textContent = 'Settings apply to this session only.';
   }
@@ -248,7 +280,7 @@ function editVideos(index = 0) {
 }
 
 configure.onclick = () => editVideos();
-localButton.onclick = () => { setMode(false); persistMode(); };
+source.onchange = () => { setMode(source.value); persistMode(); };
 document.querySelector('#cancel').onclick = () => setup.close();
 setup.querySelector('form').onsubmit = event => {
   event.preventDefault();
@@ -269,7 +301,7 @@ setup.querySelector('form').onsubmit = event => {
   }
   videos = clips;
   setup.close();
-  setMode(true);
+  setMode('custom');
   persistMode();
 };
 
@@ -294,52 +326,27 @@ window.addEventListener('pagehide', () => {
   screenBox.replaceChildren();
 });
 
+let initialMode = 'youtube';
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (Array.isArray(saved?.videos)) {
     videos = saved.videos.slice(0, 5).map(clip => clip &&
       videoClip('https://youtu.be/' + clip.id, String(clip.start), String(clip.end)));
-    if (saved.youtubeMode && videos.some(Boolean)) setMode(true);
+    if (['youtube','spotify','local','custom'].includes(saved.mode)) initialMode = saved.mode;
   }
-} catch { /* Local playback still works without browser storage. */ }
+} catch { /* Use the default records if storage is unavailable. */ }
 
-const songs = document.querySelector('#songs');
-const songList = document.querySelector('#song-list');
-function timestamp(value) {
-  return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
-}
-
-document.querySelector('#host-list').onclick = async () => {
-  if (active) stop('Ready to play');
-  songs.showModal();
-  if (songList.children.length) return;
-  songList.textContent = 'Loading records…';
-  try {
-    const response = await fetch('records.json');
-    if (!response.ok) throw Error();
-    const records = await response.json();
-    songList.replaceChildren(...records.map((record, index) => {
-      const row = document.createElement('article');
-      const link = document.createElement('a');
-      const url = new URL(record.youtubeUrl);
-      url.searchParams.set('t', record.startTime + 's');
-      link.href = url.href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = 'Record 0' + (index + 1) + ' ↗ YouTube';
-      const range = document.createElement('time');
-      range.textContent = timestamp(record.startTime) + ' – ' + timestamp(record.endTime);
-      const answer = document.createElement('details');
-      const reveal = document.createElement('summary');
-      reveal.textContent = 'Reveal answer';
-      answer.append(reveal, record.title + ' · ' + record.artist + ' · ' + record.year);
-      row.append(link, range, answer);
-      return row;
-    }));
-  } catch {
-    songList.textContent = 'Could not load the songs. Close and reopen to try again.';
-  }
-};
-songs.onclose = () => {
-  for (const answer of songList.querySelectorAll('details')) answer.open = false;
-};
+setMode(initialMode);
+updateLibrary('get').finally(() => {
+  libraryReady = true;
+  deck.inert = false;
+});
+fetch('records.json').then(response => {
+  if (!response.ok) throw Error();
+  return response.json();
+}).then(data => {
+  records = data;
+  if (['youtube','spotify'].includes(source.value)) setMode(source.value);
+}).catch(() => {
+  if (['youtube','spotify'].includes(source.value)) statusLine.textContent = 'Reload to retry loading records.';
+});
