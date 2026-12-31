@@ -8,7 +8,7 @@
     "youtubeId": "T8JKM_BjuSY",
     "spotifyUrl": "https://open.spotify.com/track/6A7mfSUl8q4U0GXiXEgx7M",
     "startTime": 0,
-    "endTime": 14
+    "duration": 20
   },
   {
     "id": 2,
@@ -18,8 +18,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=PpsUOOfb-vE",
     "youtubeId": "PpsUOOfb-vE",
     "spotifyUrl": "https://open.spotify.com/track/0Ngb67521IcO65FhM74fA9",
-    "startTime": 5,
-    "endTime": 21
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 3,
@@ -30,7 +30,7 @@
     "youtubeId": "uFeZ_x--aRg",
     "spotifyUrl": "https://open.spotify.com/track/2QfiRTz5Yc8DdShCxG1tB2",
     "startTime": 0,
-    "endTime": 14
+    "duration": 20
   },
   {
     "id": 4,
@@ -41,7 +41,7 @@
     "youtubeId": "P8PYQvl5HP4",
     "spotifyUrl": "https://open.spotify.com/track/4YNb1fHG2rVNoUDZRSOu3D",
     "startTime": 0,
-    "endTime": 14
+    "duration": 15
   },
   {
     "id": 5,
@@ -52,7 +52,7 @@
     "youtubeId": "z5i9vT8wGY8",
     "spotifyUrl": "https://open.spotify.com/track/6IVh5BtUfPMSow7VwNZQA0",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 6,
@@ -62,8 +62,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=pu36zftvj6g",
     "youtubeId": "pu36zftvj6g",
     "spotifyUrl": "https://open.spotify.com/track/5zeYAREOZgDUR2l7cDvJ9H",
-    "startTime": 5,
-    "endTime": 21
+    "startTime": 8,
+    "duration": 25
   },
   {
     "id": 7,
@@ -74,7 +74,7 @@
     "youtubeId": "eepLY8J4E6c",
     "spotifyUrl": "https://open.spotify.com/track/3upF5r9dxvE77b2wKNC8kB",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 8,
@@ -84,8 +84,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=dLmreu9D7-0",
     "youtubeId": "dLmreu9D7-0",
     "spotifyUrl": "https://open.spotify.com/track/3BQHpFgAp4l80e1XslIjNI",
-    "startTime": 9,
-    "endTime": 25
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 9,
@@ -95,8 +95,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=apBWI6xrbLY",
     "youtubeId": "apBWI6xrbLY",
     "spotifyUrl": "https://open.spotify.com/track/2ee3jfbRyYo8hxVY8v4mu7",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 28,
+    "duration": 25
   },
   {
     "id": 10,
@@ -107,7 +107,7 @@
     "youtubeId": "U0yIf9Tkgu4",
     "spotifyUrl": "https://open.spotify.com/track/4PfG0U6B3rFL6qrQNcNsV7",
     "startTime": 0,
-    "endTime": 14
+    "duration": 20
   },
   {
     "id": 11,
@@ -117,8 +117,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=_g_tuOS-iZ4",
     "youtubeId": "_g_tuOS-iZ4",
     "spotifyUrl": "https://open.spotify.com/track/6lV8jbwvyeku5bgHikddrQ",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 10,
+    "duration": 25
   },
   {
     "id": 12,
@@ -128,8 +128,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=A_MjCqQoLLA",
     "youtubeId": "A_MjCqQoLLA",
     "spotifyUrl": "https://open.spotify.com/track/1eT2CjXwFXNx6oY5ydvzKU",
-    "startTime": 12,
-    "endTime": 30
+    "startTime": 5,
+    "duration": 25
   },
   {
     "id": 13,
@@ -139,8 +139,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=GmK5_lnQUbE",
     "youtubeId": "GmK5_lnQUbE",
     "spotifyUrl": "https://open.spotify.com/track/62AuGbAkt8Ox2IrFFb8GKV",
-    "startTime": 50,
-    "endTime": 68
+    "startTime": 40,
+    "duration": 25
   },
   {
     "id": 14,
@@ -151,7 +151,7 @@
     "youtubeId": "40JmEj0_aVM",
     "spotifyUrl": "https://open.spotify.com/track/5hPvueTv1SUCSqGWpNJclY",
     "startTime": 0,
-    "endTime": 14
+    "duration": 20
   },
   {
     "id": 15,
@@ -161,8 +161,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=CGj85pVzRJs",
     "youtubeId": "CGj85pVzRJs",
     "spotifyUrl": "https://open.spotify.com/track/4VYH8Q54MyPKei5ZyY6voi",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 40,
+    "duration": 25
   },
   {
     "id": 16,
@@ -173,7 +173,7 @@
     "youtubeId": "yRhq-yO1KN8",
     "spotifyUrl": "https://open.spotify.com/track/30gMMlN8oTjwd9MwVHaogZ",
     "startTime": 0,
-    "endTime": 16
+    "duration": 25
   },
   {
     "id": 17,
@@ -183,8 +183,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=PRpiBpDy7MQ",
     "youtubeId": "PRpiBpDy7MQ",
     "spotifyUrl": "https://open.spotify.com/track/3yUtPfJfnOI2zC1n8lPVmX",
-    "startTime": 0,
-    "endTime": 20
+    "startTime": 45,
+    "duration": 25
   },
   {
     "id": 18,
@@ -195,7 +195,7 @@
     "youtubeId": "ftdZ363R9kQ",
     "spotifyUrl": "https://open.spotify.com/track/3zt9gG8E10kBGUQtAh9ow0",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 19,
@@ -205,8 +205,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=89dGC8de0CA",
     "youtubeId": "89dGC8de0CA",
     "spotifyUrl": "https://open.spotify.com/track/2K2Ji4ca76JNgoO6xG2QKm",
-    "startTime": 13,
-    "endTime": 31
+    "startTime": 0,
+    "duration": 30
   },
   {
     "id": 20,
@@ -216,8 +216,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=gxEPV4kolz0",
     "youtubeId": "gxEPV4kolz0",
     "spotifyUrl": "https://open.spotify.com/track/70C4NyhjD5OZUMzvWZ3njJ",
-    "startTime": 14,
-    "endTime": 33
+    "startTime": 8,
+    "duration": 25
   },
   {
     "id": 21,
@@ -227,8 +227,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=Sj_9CiNkkn4",
     "youtubeId": "Sj_9CiNkkn4",
     "spotifyUrl": "https://open.spotify.com/track/1bav6HrRvJFfwtgic3mQro",
-    "startTime": 0,
-    "endTime": 16
+    "startTime": 25,
+    "duration": 20
   },
   {
     "id": 22,
@@ -239,7 +239,7 @@
     "youtubeId": "fJ9rUzIMcZQ",
     "spotifyUrl": "https://open.spotify.com/track/6AWe04n4zsYkGKb3Pf7LMk",
     "startTime": 0,
-    "endTime": 18
+    "duration": 30
   },
   {
     "id": 23,
@@ -249,8 +249,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=xFrGuyw1V8s",
     "youtubeId": "xFrGuyw1V8s",
     "spotifyUrl": "https://open.spotify.com/track/2fWV7pDHgALOW2wpOsIEcp",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 45,
+    "duration": 20
   },
   {
     "id": 24,
@@ -260,8 +260,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=dLl4PZtxia8",
     "youtubeId": "dLl4PZtxia8",
     "spotifyUrl": "https://open.spotify.com/track/3dTGR2oQA1XaC850o5oPdK",
-    "startTime": 0,
-    "endTime": 20
+    "startTime": 35,
+    "duration": 30
   },
   {
     "id": 25,
@@ -271,8 +271,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=fNFzfwLM72c",
     "youtubeId": "fNFzfwLM72c",
     "spotifyUrl": "https://open.spotify.com/track/3UFauR0DmnEybLjVC12muf",
-    "startTime": 16,
-    "endTime": 32
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 26,
@@ -283,7 +283,7 @@
     "youtubeId": "-tJYN-eG1zk",
     "spotifyUrl": "https://open.spotify.com/track/4pbJqGIASGPr0ZpGpnWkDn",
     "startTime": 0,
-    "endTime": 12
+    "duration": 20
   },
   {
     "id": 27,
@@ -294,7 +294,7 @@
     "youtubeId": "Gs069dndIYk",
     "spotifyUrl": "https://open.spotify.com/track/0eEncOnmSHqnm1sgXsjUSA",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 28,
@@ -304,8 +304,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=6dYWe1c3OyU",
     "youtubeId": "6dYWe1c3OyU",
     "spotifyUrl": "https://open.spotify.com/track/5tFFVCUV7XqIGUtGOam23y",
-    "startTime": 0,
-    "endTime": 18
+    "startTime": 45,
+    "duration": 25
   },
   {
     "id": 29,
@@ -315,8 +315,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=Ey8gm1W-e1Y",
     "youtubeId": "Ey8gm1W-e1Y",
     "spotifyUrl": "https://open.spotify.com/track/4gMgiXfqyzZLMhsksGmbQV",
-    "startTime": 50,
-    "endTime": 68
+    "startTime": 15,
+    "duration": 25
   },
   {
     "id": 30,
@@ -327,7 +327,7 @@
     "youtubeId": "pAgnJDJN4VA",
     "spotifyUrl": "https://open.spotify.com/track/08mG3Y1vljYA6bvDt4Wqkj",
     "startTime": 0,
-    "endTime": 15
+    "duration": 20
   },
   {
     "id": 31,
@@ -338,7 +338,7 @@
     "youtubeId": "1k8craCGpgs",
     "spotifyUrl": "https://open.spotify.com/track/13e0aFYNJy7bUrvCJOlYvc",
     "startTime": 0,
-    "endTime": 18
+    "duration": 30
   },
   {
     "id": 32,
@@ -349,7 +349,7 @@
     "youtubeId": "a01QQZyl-_I",
     "spotifyUrl": "https://open.spotify.com/track/5vjQ2rOnt6giGaLk5oeQID",
     "startTime": 0,
-    "endTime": 15
+    "duration": 20
   },
   {
     "id": 33,
@@ -359,8 +359,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=Zi_XLOBDo_Y",
     "youtubeId": "Zi_XLOBDo_Y",
     "spotifyUrl": "https://open.spotify.com/track/4jFvUXTx4s8qR8I7J88p9d",
-    "startTime": 0,
-    "endTime": 16
+    "startTime": 30,
+    "duration": 20
   },
   {
     "id": 34,
@@ -371,7 +371,7 @@
     "youtubeId": "btPJPFnesV4",
     "spotifyUrl": "https://open.spotify.com/track/7sZ5haLVwJM8ZQDZ4oe9Pg",
     "startTime": 0,
-    "endTime": 15
+    "duration": 25
   },
   {
     "id": 35,
@@ -382,7 +382,7 @@
     "youtubeId": "OMOGaugKpzs",
     "spotifyUrl": "https://open.spotify.com/track/1JSTJqkT5qHq8MDJnJbRE1",
     "startTime": 0,
-    "endTime": 17
+    "duration": 20
   },
   {
     "id": 36,
@@ -393,7 +393,7 @@
     "youtubeId": "qeMFqkcPYcg",
     "spotifyUrl": "https://open.spotify.com/track/6zIfdCmmhPCX0cMquBsC37",
     "startTime": 0,
-    "endTime": 17
+    "duration": 20
   },
   {
     "id": 37,
@@ -404,7 +404,7 @@
     "youtubeId": "pIgZ7gMze7A",
     "spotifyUrl": "https://open.spotify.com/track/72F4qmhbWjDvFDWIlZkjht",
     "startTime": 0,
-    "endTime": 17
+    "duration": 20
   },
   {
     "id": 38,
@@ -414,8 +414,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=s__rX_WL100",
     "youtubeId": "s__rX_WL100",
     "spotifyUrl": "https://open.spotify.com/track/1ZPlNanZsJSPK5h9YZZFbZ",
-    "startTime": 14,
-    "endTime": 31
+    "startTime": 35,
+    "duration": 20
   },
   {
     "id": 39,
@@ -426,7 +426,7 @@
     "youtubeId": "9f06QZCVUHg",
     "spotifyUrl": "https://open.spotify.com/track/0BbkDJnqu1jyGLKyCtDiqS",
     "startTime": 0,
-    "endTime": 16
+    "duration": 25
   },
   {
     "id": 40,
@@ -436,8 +436,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=djV11Xbc914",
     "youtubeId": "djV11Xbc914",
     "spotifyUrl": "https://open.spotify.com/track/3aNOawvuX2zhTue38CfItP",
-    "startTime": 15,
-    "endTime": 32
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 41,
@@ -448,7 +448,7 @@
     "youtubeId": "aGCdLKXNF3w",
     "spotifyUrl": "https://open.spotify.com/track/3bXGv2lWNvT6jIFs3oGXOk",
     "startTime": 0,
-    "endTime": 17
+    "duration": 25
   },
   {
     "id": 42,
@@ -458,8 +458,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=lDK9QqIzhwk",
     "youtubeId": "lDK9QqIzhwk",
     "spotifyUrl": "https://open.spotify.com/track/3uWJEizTMd8mnXo0Ddw7lq",
-    "startTime": 43,
-    "endTime": 61
+    "startTime": 25,
+    "duration": 25
   },
   {
     "id": 43,
@@ -469,8 +469,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=1w7OgIMMRc4",
     "youtubeId": "1w7OgIMMRc4",
     "spotifyUrl": "https://open.spotify.com/track/7snQQk1zcKl8gZ92AnueZW",
-    "startTime": 18,
-    "endTime": 35
+    "startTime": 0,
+    "duration": 25
   },
   {
     "id": 44,
@@ -480,8 +480,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     "youtubeId": "dQw4w9WgXcQ",
     "spotifyUrl": "https://open.spotify.com/track/4PTG3Z6ehGkBFwjybzWkR8",
-    "startTime": 0,
-    "endTime": 16
+    "startTime": 20,
+    "duration": 20
   },
   {
     "id": 45,
@@ -491,8 +491,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=79fzeNUqQbQ",
     "youtubeId": "79fzeNUqQbQ",
     "spotifyUrl": "https://open.spotify.com/track/2OugbRbnMxlLjbhWFXkk74",
-    "startTime": 0,
-    "endTime": 20
+    "startTime": 45,
+    "duration": 25
   },
   {
     "id": 46,
@@ -503,7 +503,7 @@
     "youtubeId": "rog8ou-ZepE",
     "spotifyUrl": "https://open.spotify.com/track/77QEtQV8i5inpwlKGpQVq2",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 47,
@@ -513,8 +513,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=hTWKbfoikeg",
     "youtubeId": "hTWKbfoikeg",
     "spotifyUrl": "https://open.spotify.com/track/4CeeEOM32jQcH3eN9Q2dGj",
-    "startTime": 8,
-    "endTime": 25
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 48,
@@ -525,7 +525,7 @@
     "youtubeId": "xwtdhWltSIg",
     "spotifyUrl": "https://open.spotify.com/track/0nm83uAQqOrVVi7N5FcUrC",
     "startTime": 0,
-    "endTime": 16
+    "duration": 25
   },
   {
     "id": 49,
@@ -535,8 +535,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=3JWTaaS7LdU",
     "youtubeId": "3JWTaaS7LdU",
     "spotifyUrl": "https://open.spotify.com/track/3HuSqs59Op3OnXmPCK9t5t",
-    "startTime": 40,
-    "endTime": 58
+    "startTime": 45,
+    "duration": 25
   },
   {
     "id": 50,
@@ -546,8 +546,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=XFkzRNyygfk",
     "youtubeId": "XFkzRNyygfk",
     "spotifyUrl": "https://open.spotify.com/track/70LcF31zb1H0PyJoS1Sx1r",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 45,
+    "duration": 25
   },
   {
     "id": 51,
@@ -558,7 +558,7 @@
     "youtubeId": "HEXWRTEbj1I",
     "spotifyUrl": "https://open.spotify.com/track/5edA0Eb6CBMw1Xc1PSA72X",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 52,
@@ -568,8 +568,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=6Ejga4kJUts",
     "youtubeId": "6Ejga4kJUts",
     "spotifyUrl": "https://open.spotify.com/track/0fyEffk9F1S94v3TR3XgDl",
-    "startTime": 20,
-    "endTime": 38
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 53,
@@ -580,7 +580,7 @@
     "youtubeId": "bx1Bh8ZvH84",
     "spotifyUrl": "https://open.spotify.com/track/1qPbGZqppFwLwcBC1JQ6Vr",
     "startTime": 0,
-    "endTime": 16
+    "duration": 25
   },
   {
     "id": 54,
@@ -590,8 +590,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=SQCSxqScSVQ",
     "youtubeId": "SQCSxqScSVQ",
     "spotifyUrl": "https://open.spotify.com/track/0GkDFOoLvK5CbN5pQLyJxx",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 20,
+    "duration": 25
   },
   {
     "id": 55,
@@ -602,7 +602,7 @@
     "youtubeId": "gJLIiF15wjQ",
     "spotifyUrl": "https://open.spotify.com/track/1Je1IMUlBXcx1Fz0WE7oPT",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 56,
@@ -613,7 +613,7 @@
     "youtubeId": "ZyhrYis509A",
     "spotifyUrl": "https://open.spotify.com/track/6bYX57ojbIfdrXAZd1sse8",
     "startTime": 0,
-    "endTime": 16
+    "duration": 15
   },
   {
     "id": 57,
@@ -623,8 +623,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=mNsm2P0l_7Y",
     "youtubeId": "mNsm2P0l_7Y",
     "spotifyUrl": "https://open.spotify.com/track/0TEezowtzLHiBng8eJfIbH",
-    "startTime": 0,
-    "endTime": 18
+    "startTime": 60,
+    "duration": 30
   },
   {
     "id": 58,
@@ -634,8 +634,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=C-u5WLJ9Yk4",
     "youtubeId": "C-u5WLJ9Yk4",
     "spotifyUrl": "https://open.spotify.com/track/5J0VJC4DbSBjvfm2pKUoXY",
-    "startTime": 6,
-    "endTime": 22
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 59,
@@ -646,7 +646,7 @@
     "youtubeId": "9Ht5RZpzPqw",
     "spotifyUrl": "https://open.spotify.com/track/2m1hi0nfMR9vdGC8UcrnwU",
     "startTime": 0,
-    "endTime": 15
+    "duration": 20
   },
   {
     "id": 60,
@@ -657,7 +657,7 @@
     "youtubeId": "4fndeDfaWCg",
     "spotifyUrl": "https://open.spotify.com/track/6tytf9nGNbpK6obWKkMCGL",
     "startTime": 0,
-    "endTime": 17
+    "duration": 20
   },
   {
     "id": 61,
@@ -667,8 +667,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=eVTXPUF4Oz4",
     "youtubeId": "eVTXPUF4Oz4",
     "spotifyUrl": "https://open.spotify.com/track/4PZTCD8XHUemjdPslfhvvb",
-    "startTime": 8,
-    "endTime": 24
+    "startTime": 10,
+    "duration": 20
   },
   {
     "id": 62,
@@ -679,7 +679,7 @@
     "youtubeId": "yKNxeF4KMsY",
     "spotifyUrl": "https://open.spotify.com/track/4TAwCPfffmcPf8imzdRXfu",
     "startTime": 0,
-    "endTime": 18
+    "duration": 25
   },
   {
     "id": 63,
@@ -690,7 +690,7 @@
     "youtubeId": "c18441Eh_WE",
     "spotifyUrl": "https://open.spotify.com/track/7dxiorC4Um7Ph0fAPsVn76",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 64,
@@ -700,8 +700,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=xFYQQPAOz7Y",
     "youtubeId": "xFYQQPAOz7Y",
     "spotifyUrl": "https://open.spotify.com/track/5Z01UMMf7V1o0MzF86s6WJ",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 45,
+    "duration": 25
   },
   {
     "id": 65,
@@ -711,8 +711,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=5NPBIwQyPWE",
     "youtubeId": "5NPBIwQyPWE",
     "spotifyUrl": "https://open.spotify.com/track/5xEM5hIgJ1jjgcEBfpkt2F",
-    "startTime": 12,
-    "endTime": 30
+    "startTime": 0,
+    "duration": 25
   },
   {
     "id": 66,
@@ -723,7 +723,7 @@
     "youtubeId": "0J2QdDbelmY",
     "spotifyUrl": "https://open.spotify.com/track/3dPQuX8Gs42Y7b454ybpMR",
     "startTime": 0,
-    "endTime": 15
+    "duration": 20
   },
   {
     "id": 67,
@@ -734,7 +734,7 @@
     "youtubeId": "gGdGFtwCNBE",
     "spotifyUrl": "https://open.spotify.com/track/4ZefAE6wZ6BEATniPk4DWI",
     "startTime": 0,
-    "endTime": 16
+    "duration": 25
   },
   {
     "id": 68,
@@ -744,8 +744,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=PWgvGjAhvIw",
     "youtubeId": "PWgvGjAhvIw",
     "spotifyUrl": "https://open.spotify.com/track/7FTQ9FQqeP3yzGQX78wlUQ",
-    "startTime": 10,
-    "endTime": 26
+    "startTime": 25,
+    "duration": 20
   },
   {
     "id": 69,
@@ -755,8 +755,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=GxBSyx85Kp8",
     "youtubeId": "GxBSyx85Kp8",
     "spotifyUrl": "https://open.spotify.com/track/04GJhlpfaL9FIRwIchAujN",
-    "startTime": 12,
-    "endTime": 28
+    "startTime": 15,
+    "duration": 20
   },
   {
     "id": 70,
@@ -767,7 +767,7 @@
     "youtubeId": "Ee_uujKuJMI",
     "spotifyUrl": "https://open.spotify.com/track/1po6K1JGmRzQMcPKwNp775",
     "startTime": 0,
-    "endTime": 15
+    "duration": 20
   },
   {
     "id": 71,
@@ -777,8 +777,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=HyHNuVaZJ-k",
     "youtubeId": "HyHNuVaZJ-k",
     "spotifyUrl": "https://open.spotify.com/track/7bFfaZa9z6XxWMhVPTyWP6",
-    "startTime": 8,
-    "endTime": 26
+    "startTime": 0,
+    "duration": 20
   },
   {
     "id": 72,
@@ -788,8 +788,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=uhG-vLZrb-g",
     "youtubeId": "uhG-vLZrb-g",
     "spotifyUrl": "https://open.spotify.com/track/6sazIfirtSvoRL8wCd8s6H",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 20,
+    "duration": 25
   },
   {
     "id": 73,
@@ -800,7 +800,7 @@
     "youtubeId": "-N4jf6rtyuw",
     "spotifyUrl": "https://open.spotify.com/track/6o1l9I0faXJN2iqulHrdCQ",
     "startTime": 0,
-    "endTime": 18
+    "duration": 20
   },
   {
     "id": 74,
@@ -810,8 +810,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=RRKJiM9Njr8",
     "youtubeId": "RRKJiM9Njr8",
     "spotifyUrl": "https://open.spotify.com/track/65qtDhZFIr5Y1xA23GdfSz",
-    "startTime": 8,
-    "endTime": 28
+    "startTime": 55,
+    "duration": 30
   },
   {
     "id": 75,
@@ -821,8 +821,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=CvBfHwUxHIk",
     "youtubeId": "CvBfHwUxHIk",
     "spotifyUrl": "https://open.spotify.com/track/2Y2ud3awMZHDxOCpDebiv3",
-    "startTime": 18,
-    "endTime": 36
+    "startTime": 15,
+    "duration": 25
   },
   {
     "id": 76,
@@ -833,7 +833,7 @@
     "youtubeId": "aCyGvGEtOwc",
     "spotifyUrl": "https://open.spotify.com/track/1KUBYZ6FnvsQOEonOK05S8",
     "startTime": 0,
-    "endTime": 17
+    "duration": 20
   },
   {
     "id": 77,
@@ -844,7 +844,7 @@
     "youtubeId": "dvgZkm1xWPE",
     "spotifyUrl": "https://open.spotify.com/track/7GQTpIxg91miWePErBKYds",
     "startTime": 0,
-    "endTime": 17
+    "duration": 25
   },
   {
     "id": 78,
@@ -854,8 +854,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=bESGLojNYSo",
     "youtubeId": "bESGLojNYSo",
     "spotifyUrl": "https://open.spotify.com/track/1ox0U0oJqDOiW7PnFZZxRE",
-    "startTime": 12,
-    "endTime": 28
+    "startTime": 25,
+    "duration": 20
   },
   {
     "id": 79,
@@ -865,8 +865,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=uSD4vsh1zDA",
     "youtubeId": "uSD4vsh1zDA",
     "spotifyUrl": "https://open.spotify.com/track/4kLLWz7srcuLKA7Et40PQR",
-    "startTime": 0,
-    "endTime": 18
+    "startTime": 25,
+    "duration": 20
   },
   {
     "id": 80,
@@ -876,8 +876,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=qrO4YZeyl0I",
     "youtubeId": "qrO4YZeyl0I",
     "spotifyUrl": "https://open.spotify.com/track/20GHRU0K3l4gBzAyPCOGLm",
-    "startTime": 10,
-    "endTime": 28
+    "startTime": 30,
+    "duration": 20
   },
   {
     "id": 81,
@@ -887,8 +887,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=rYEDA3JcQqw",
     "youtubeId": "rYEDA3JcQqw",
     "spotifyUrl": "https://open.spotify.com/track/1c8gk2PeTE04A1pIDH9YMk",
-    "startTime": 7,
-    "endTime": 24
+    "startTime": 0,
+    "duration": 25
   },
   {
     "id": 82,
@@ -899,7 +899,7 @@
     "youtubeId": "LjhCEhWiKXk",
     "spotifyUrl": "https://open.spotify.com/track/0OXDo54gJUe165x55edDWm",
     "startTime": 0,
-    "endTime": 18
+    "duration": 20
   },
   {
     "id": 83,
@@ -909,8 +909,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=8UVNT4wvIGY",
     "youtubeId": "8UVNT4wvIGY",
     "spotifyUrl": "https://open.spotify.com/track/1qDrWA6lyx8cLECdZE7TV7",
-    "startTime": 0,
-    "endTime": 18
+    "startTime": 70,
+    "duration": 25
   },
   {
     "id": 84,
@@ -920,8 +920,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=KQ6zr6kCPj8",
     "youtubeId": "KQ6zr6kCPj8",
     "spotifyUrl": "https://open.spotify.com/track/1ve0SgTZkv3wdggJLqtBYU",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 40,
+    "duration": 20
   },
   {
     "id": 85,
@@ -931,8 +931,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=CVxMTl6cUSE",
     "youtubeId": "CVxMTl6cUSE",
     "spotifyUrl": "https://open.spotify.com/track/2vFABMFmrb7tLRK6qnLlUy",
-    "startTime": 12,
-    "endTime": 29
+    "startTime": 20,
+    "duration": 20
   },
   {
     "id": 86,
@@ -942,8 +942,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=fWNaR-rxAic",
     "youtubeId": "fWNaR-rxAic",
     "spotifyUrl": "https://open.spotify.com/track/0S8OZAoXg9TGCxRsLpMcc6",
-    "startTime": 0,
-    "endTime": 17
+    "startTime": 35,
+    "duration": 20
   },
   {
     "id": 87,
@@ -954,7 +954,7 @@
     "youtubeId": "5NV6Rdv1a3I",
     "spotifyUrl": "https://open.spotify.com/track/69kOkLUCkxIZYexIgSG8rq",
     "startTime": 0,
-    "endTime": 17
+    "duration": 25
   },
   {
     "id": 88,
@@ -964,8 +964,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=y6Sxv-sUYtM",
     "youtubeId": "y6Sxv-sUYtM",
     "spotifyUrl": "https://open.spotify.com/track/6NPVjNh8Jhru9xOmyQigds",
-    "startTime": 9,
-    "endTime": 25
+    "startTime": 20,
+    "duration": 20
   },
   {
     "id": 89,
@@ -975,8 +975,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=nfWlot6h_JM",
     "youtubeId": "nfWlot6h_JM",
     "spotifyUrl": "https://open.spotify.com/track/0cqRj7pUJDkTCEsJkx8snD",
-    "startTime": 0,
-    "endTime": 18
+    "startTime": 30,
+    "duration": 20
   },
   {
     "id": 90,
@@ -987,7 +987,7 @@
     "youtubeId": "7Ya2U8XN_Zw",
     "spotifyUrl": "https://open.spotify.com/track/32OlwWuMpZ6b0aN2RZOeMS",
     "startTime": 0,
-    "endTime": 17
+    "duration": 20
   },
   {
     "id": 91,
@@ -997,8 +997,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=YQHsXMglC9A",
     "youtubeId": "YQHsXMglC9A",
     "spotifyUrl": "https://open.spotify.com/track/4aebBr4JAihzJQR0CiIZJv",
-    "startTime": 0,
-    "endTime": 19
+    "startTime": 50,
+    "duration": 25
   },
   {
     "id": 92,
@@ -1009,7 +1009,7 @@
     "youtubeId": "v16qZcBllUU",
     "spotifyUrl": "https://open.spotify.com/track/4IsL6M7SOOhKOAH01GMJYb",
     "startTime": 0,
-    "endTime": 16
+    "duration": 20
   },
   {
     "id": 93,
@@ -1019,8 +1019,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=_dK2tDK9grQ",
     "youtubeId": "_dK2tDK9grQ",
     "spotifyUrl": "https://open.spotify.com/track/0mfBtWf2BWuAjVD48TGrKQ",
-    "startTime": 8,
-    "endTime": 24
+    "startTime": 10,
+    "duration": 20
   },
   {
     "id": 94,
@@ -1030,8 +1030,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=0zGcUoRlhmw",
     "youtubeId": "0zGcUoRlhmw",
     "spotifyUrl": "https://open.spotify.com/track/7crMiinWx373rNBZBaVske",
-    "startTime": 0,
-    "endTime": 18
+    "startTime": 35,
+    "duration": 20
   },
   {
     "id": 95,
@@ -1041,8 +1041,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=FXovf5dsRTw",
     "youtubeId": "FXovf5dsRTw",
     "spotifyUrl": "https://open.spotify.com/track/413ZfvGTysRZx34w24CROx",
-    "startTime": 15,
-    "endTime": 33
+    "startTime": 10,
+    "duration": 20
   },
   {
     "id": 96,
@@ -1052,8 +1052,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=bo_efYhYU2A",
     "youtubeId": "bo_efYhYU2A",
     "spotifyUrl": "https://open.spotify.com/track/4qrBHFBSzGOjuhgDE9pV1n",
-    "startTime": 0,
-    "endTime": 20
+    "startTime": 80,
+    "duration": 25
   },
   {
     "id": 97,
@@ -1063,8 +1063,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=4NRXx6U8ABQ",
     "youtubeId": "4NRXx6U8ABQ",
     "spotifyUrl": "https://open.spotify.com/track/5s2wmSjCSk9MD2Yvh8v33r",
-    "startTime": 10,
-    "endTime": 27
+    "startTime": 35,
+    "duration": 20
   },
   {
     "id": 98,
@@ -1074,8 +1074,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=WHuBW3qKm9g",
     "youtubeId": "WHuBW3qKm9g",
     "spotifyUrl": "https://open.spotify.com/track/4IbX5pCJLCsl3U1ZGqfQ1x",
-    "startTime": 12,
-    "endTime": 28
+    "startTime": 15,
+    "duration": 20
   },
   {
     "id": 99,
@@ -1085,8 +1085,8 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=H5v3kku4y6Q",
     "youtubeId": "H5v3kku4y6Q",
     "spotifyUrl": "https://open.spotify.com/track/4Dvkj6JhhA12EX05fT7y2e",
-    "startTime": 0,
-    "endTime": 16
+    "startTime": 5,
+    "duration": 20
   },
   {
     "id": 100,
@@ -1096,7 +1096,7 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=G7KNmW9a75Y",
     "youtubeId": "G7KNmW9a75Y",
     "spotifyUrl": "https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn",
-    "startTime": 7,
-    "endTime": 24
+    "startTime": 35,
+    "duration": 20
   }
 ]

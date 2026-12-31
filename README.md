@@ -53,7 +53,7 @@ One person taps Spotify or YouTube on the shared mystery record. Keep that scree
 
 Everyone starts with one random face-up card and two tokens. Choose Before, After, or Between and tap **Next** to check the placement. Then guess the exact year, artist and title aloud. Tap **Next** again to see the answers and mark what you got right. A correct placement adds the card to that slot and earns two points. Either side of a matching year counts. An exact year earns one extra point. Naming both the artist and title earns one token, up to five. Spend one to swap the song before a guess is locked in or three to add a random card for two points before the next clip. Everyone gets equal solo turns, then everyone guesses on any remaining records. The highest score wins, including ties.
 
-The shared catalog is [public/rewind/records.json](public/rewind/records.json). Each row stores the answer, both external links and the cue range in seconds. Restart the server after changing it. The timer runs for the difference between the end and start times. It runs independently of the external player. The catalog is public, so keep the game on the honor system.
+The shared catalog is [public/rewind/records.json](public/rewind/records.json). Each row stores the answer, both external links, `startTime` and `duration` in seconds. Restart the server after changing it. The timer runs for the song's configured duration independently of the external player. The catalog is public, so keep the game on the honor system.
 
 ## Drawing Game
 

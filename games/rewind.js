@@ -61,8 +61,7 @@ export function legalActions(g, id, {botIds = []} = {}) {
 
 export function turnClock(g) {
   if (g.phase !== 'listening') return null;
-  const {startTime,endTime} = g.deck[g.index];
-  return {kind:'rewind',duration:(endTime-startTime)*1000,playerIds:[g.dj]};
+  return {kind:'rewind',duration:g.deck[g.index].duration*1000,playerIds:[g.dj]};
 }
 export function expireTurn(g) {
   if (g.phase !== 'listening') return;
@@ -161,7 +160,7 @@ export function botAction(g,id,context) {
 }
 
 export function gameView(g,id,context) {
-  const {title,artist,year,spotifyUrl,youtubeUrl,startTime,endTime} = g.deck[g.index];
+  const {title,artist,year,spotifyUrl,youtubeUrl,startTime,duration} = g.deck[g.index];
   const reveal = ['reveal','result'].includes(g.phase);
   const legal = legalActions(g,id,context);
   return {
@@ -170,7 +169,7 @@ export function gameView(g,id,context) {
     guessing:guessing(g).map(p => p.id), submitted:Object.keys(g.entries),
     entries:['year','verbal','reveal','result'].includes(g.phase) ? g.entries : {},
     answer:reveal ? {title,artist,year} : null,
-    startTime, clipSeconds:endTime-startTime, links:legal.some(action=>action.type==='play')
+    startTime, clipSeconds:duration, links:legal.some(action=>action.type==='play')
       ? {spotify:spotifyUrl, youtube:youtubeUrl + '&t=' + startTime + 's'} : null,
     legal
   };

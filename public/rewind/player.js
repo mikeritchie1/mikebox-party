@@ -230,7 +230,8 @@ function setMode(mode) {
         answer.hidden = false;
         answer.querySelector('p').textContent = [record.title, record.artist, record.year].join(' · ');
         statusLine.textContent = 'Record 0' + (index+1) + (mode === 'youtube'
-          ? ' · Pause at ' + timestamp(record.endTime) : ' · Opened in Spotify');
+          ? ' · Pause at ' + timestamp(record.startTime + record.duration)
+          : ' · Seek to ' + timestamp(record.startTime) + ' in Spotify');
       };
       return link;
     }));

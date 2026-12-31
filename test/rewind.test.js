@@ -6,7 +6,7 @@ const game = count => rw.createGame(Array.from({length:count},(_,i)=>({id:'p'+i}
 const move = (g,id,type,data={}) => rw.act(g,id,{gameId:g.id,activity:g.activity,turn:g.index+1,type,...data});
 function listen(g) {
   move(g,'p1','play',{service:'youtube'});
-  assert.equal(rw.turnClock(g).duration,(g.deck[g.index].endTime-g.deck[g.index].startTime)*1000);
+  assert.equal(rw.turnClock(g).duration,g.deck[g.index].duration*1000);
   rw.expireTurn(g);
   assert.equal(g.phase,'pause');
 
