@@ -1,6 +1,24 @@
 import { test, expect } from '@playwright/test';
 import { createPartyServer } from '../../server.js';
 
+function clueSlipLayout(page) {
+  return page.evaluate(() => {
+    const rect = selector => cardRect(document.querySelector(selector));
+    const folded = rect('.calendar-clue-book .calendar-paper-bottom');
+    const upper = rect('.calendar-clue-book .calendar-paper-hinge');
+    const name = rect('.calendar-clue-giver strong');
+    const avatar = rect('.calendar-clue-giver .avatar');
+    const rule = rect('.calendar-round-rule');
+    return {
+      width:folded.w,
+      height:folded.h,
+      nameGap:folded.y-name.y-name.h,
+      avatarCovered:upper.y<=avatar.y && upper.y+upper.h>=avatar.y+avatar.h,
+      ruleClear:upper.y>=rule.y+rule.h
+    };
+  });
+}
+
 test('Colander keeps clues private, rotates teams and scores the same slips across three rounds', async ({ browser }) => {
   test.setTimeout(60000);
   const party = createPartyServer({ timerScale: .15 });
@@ -202,16 +220,21 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await expect(peek.locator('.calendar-clue-prompt')).toHaveText('Hold to view');
     await expect(host.getByRole('button',{name:'Hold to peek'})).toHaveCount(0);
     await expect(phrase).toBeHidden();
+    const desktopSlip = await clueSlipLayout(host);
+    expect(desktopSlip.width).toBeGreaterThan(400);
+    expect(desktopSlip.nameGap).toBeGreaterThanOrEqual(0);
+    expect(desktopSlip.nameGap).toBeLessThanOrEqual(16);
     const peekRect = await peek.locator('.calendar-paper-bottom').boundingBox();
     await host.mouse.move(peekRect.x+peekRect.width/2,peekRect.y+peekRect.height/2);
     await host.mouse.down();
     await expect(peek).toHaveAttribute('aria-pressed','true');
     await expect(phrase).toBeVisible();
     await expect(phrase).toContainText('Secret');
+    await expect.poll(()=>clueSlipLayout(host)).toMatchObject({avatarCovered:true,ruleClear:true});
     const textOffset = await phrase.evaluate(node=>{
       const range = document.createRange();
       range.selectNodeContents(node);
-      const text = range.getBoundingClientRect(), note = node.parentElement.getBoundingClientRect();
+      const text = range.getBoundingClientRect(), note = node.getBoundingClientRect();
       return text.top + text.height / 2 - (note.top + note.height / 2);
     });
     expect(Math.abs(textOffset)).toBeLessThan(3);
@@ -254,10 +277,16 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
         expect(await clearOfBowl(page,'.calendar-turn-controls')).toBe(true);
         const touchPeek = page.getByRole('button',{name:'Hold to view'});
         await expect(touchPeek).toBeEnabled();
+        const phoneSlip = await clueSlipLayout(page);
+        expect(phoneSlip.width).toBeGreaterThan(280);
+        expect(phoneSlip.height).toBeGreaterThan(60);
+        expect(phoneSlip.nameGap).toBeGreaterThanOrEqual(0);
+        expect(phoneSlip.nameGap).toBeLessThanOrEqual(8);
         const {x,y,width,height} = await touchPeek.locator('.calendar-paper-bottom').boundingBox();
         const touch = await page.context().newCDPSession(page);
         await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
         await expect(page.locator('.calendar-clue-text')).toBeVisible();
+        expect(await clueSlipLayout(page)).toMatchObject({avatarCovered:true,ruleClear:true});
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         await expect(page.locator('.calendar-clue-text')).toBeHidden();
         await touch.detach();

@@ -398,6 +398,7 @@ window.ColanderGame = (() => {
     const filingPage = filing === page;
     const actor = state.players.find(player => player.id === game.actorId);
     const mine = actor?.id === me?.id && !!me;
+    const holdingClue = mine && !!game.clue;
     const submitted = game.submittedIds.includes(me?.id);
     const deposits = previous ? Object.entries(game.deposited)
       .map(([id,count])=>[id,count-previous.deposited[id]])
@@ -457,13 +458,13 @@ window.ColanderGame = (() => {
       content = `
         ${game.phase === 'ready'
           ? mine ? button('start', 'Start', state.paused) : state.isHost && !actor?.connected && !actor?.bot ? button('skip-offline', 'Pass to the next team', state.paused) : '<p>Waiting for the clue giver to start.</p>'
-          : `${mine && game.clue ? `<button type="button" class="calendar-clue calendar-clue-book" aria-label="Hold to view" aria-pressed="false" ${state.paused ? 'disabled' : ''}>
+          : `${holdingClue ? `<button type="button" class="calendar-clue calendar-clue-book" aria-label="Hold to view" aria-pressed="false" ${state.paused ? 'disabled' : ''}>
             <span class="calendar-paper-bottom" aria-hidden="true"></span>
             <span class="calendar-paper-hinge" aria-hidden="true"><span class="calendar-clue-prompt">Hold to view</span></span>
             <strong class="calendar-clue-text" aria-hidden="true">${esc(game.clue.text)}</strong>
             </button>` : '<div class="calendar-clue calendar-clue-back calendar-paper"></div>'}
             <div class="calendar-turn-controls"><output class="calendar-clock" aria-label="Seconds remaining"></output>
-            ${mine && game.clue ? button('correct', 'Correct', state.paused)
+            ${holdingClue ? button('correct', 'Correct', state.paused)
               : actor?.bot ? '' : `<p>${me?.team === game.team ? 'Guess out loud.' : 'Listen to the guessing team.'}</p>`}</div>`}`;
     }
     const bowlSlots = state.opening ? Array.from({length:game.players.length * 3},(_,slot)=>slot) : game.bowlSlots;
@@ -477,7 +478,7 @@ window.ColanderGame = (() => {
     const handCount = state.opening ? 0 : Math.max(0,2-page);
     app.innerHTML = `<section class="calendar-game game-page ${me ? 'calendar-player' : 'calendar-spectator'}">
       ${teamPanels[0]}
-      <div class="calendar-stage ${setup ? 'calendar-setup' : 'calendar-play'} ${game.phase === 'writing' ? 'calendar-writing' : ''}">
+      <div class="calendar-stage ${setup ? 'calendar-setup' : 'calendar-play'} ${game.phase === 'writing' ? 'calendar-writing' : ''} ${holdingClue ? 'calendar-clue-turn' : ''}">
         <div class="calendar-stage-intro">
           <h1>Round ${game.round + 1} of ${game.roundCount}</h1><p class="calendar-round-rule">${rules[game.round]}</p>
         </div>
