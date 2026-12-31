@@ -17,8 +17,14 @@ window.RewindGame = (() => {
       <p>Naming the exact year earns 1 point. Naming both the title and artist earns a token even on a miss. You can hold up to five. Spend one to swap a mystery song before anyone places it. Spend three to add a random card to your timeline for 2 points before a clip starts.</p>
       <p>Highest score wins. Equal scores share the win.</p>`;
   }
-  function card(song, esc) {
-    return `<div class="rw-card ${song.earned?'earned':''}"><b>${esc(song.title)}</b><strong>${song.year}</strong><span>${esc(song.artist)}</span></div>`;
+  const eraColors = [[167,203,255],[201,168,249],[155,226,196],[255,203,117]];
+  function card(song, esc, {oldest,newest}) {
+    const fraction = Math.max(0,Math.min(1,(song.year-oldest)/Math.max(1,newest-oldest)));
+    const position = fraction*(eraColors.length-1);
+    const index = Math.min(eraColors.length-2,Math.floor(position));
+    const color = eraColors[index].map((channel,i)=>
+      Math.round(channel+(eraColors[index+1][i]-channel)*(position-index)));
+    return `<div class="rw-card ${song.earned?'earned':''}" title="${esc(song.title + ' · ' + song.artist)}" style="--rw-card-color:rgb(${color.join(',')})"><b>${esc(song.title)}</b><strong>${song.year}</strong><span>${esc(song.artist)}</span></div>`;
   }
   function gap(before,after) {
     if (before == null) return 'Before ' + after;
@@ -71,6 +77,7 @@ window.RewindGame = (() => {
         if (target) {
           const clone = target.cloneNode(true);
           clone.style.width = target.offsetWidth + 'px';
+          clone.style.height = target.offsetHeight + 'px';
           fly(clone,before.record,center(target),1.18,1,sideways);
           target.animate([{opacity:0},{opacity:0,offset:.85},{opacity:1}],{duration:560});
         }
@@ -160,13 +167,14 @@ window.RewindGame = (() => {
     const timelines = g.players.map(p => {
       const entry = g.entries[p.id];
       const active = !g.finished && g.guessing.includes(p.id);
-      const outcome = entry ? `<div class="rw-outcome">${gap(entry.before,entry.after)} · ${entry.correct?(entry.bonus===undefined?'Correct placement':'Card won +2'):'Missed · no card'}${entry.exact?' · Exact year +1':''}${entry.tokenEarned?' · +1 token':''}</div>` : '';
+      const outcomeText = entry ? `${gap(entry.before,entry.after)} · ${entry.correct?(entry.bonus===undefined?'Correct placement':'Card won +2'):'Missed · no card'}${entry.exact?' · Exact year +1':''}${entry.tokenEarned?' · +1 token':''}` : '';
+      const outcome = outcomeText ? `<div class="rw-outcome" title="${esc(outcomeText)}">${esc(outcomeText)}</div>` : '';
       const tokens = `<div class="rw-tokens" aria-label="${p.tokens} tokens"><span aria-hidden="true">${'<i></i>'.repeat(p.tokens)}</span>${p.tokens} tokens</div>`;
       return `<article data-player-id="${esc(p.id)}" class="rw-line ${active?'rw-active':''}">
         <div class="rw-person">${avatar(seat(p.id),seat(p.id).slot)}<b>${name(p.id)}${p.id===me?' (you)':''}</b><strong>${p.score} pts</strong>${tokens}</div>
-        <div class="rw-hand">${p.cards.map(song=>card(song,esc)).join('')}</div>${outcome}</article>`;
+        <div class="rw-timeline"><div class="rw-hand">${p.cards.map(song=>card(song,esc,g.yearRange)).join('')}</div>${outcome}</div></article>`;
     }).join('');
-    const face = g.answer ? card(g.answer,esc) : `<div class="rw-disc"><span>${g.phase==='listening'?g.clipSeconds:g.phase==='pause'?'Ⅱ':'?'}</span></div>`;
+    const face = g.answer ? card(g.answer,esc,g.yearRange) : `<div class="rw-disc"><span>${g.phase==='listening'?g.clipSeconds:g.phase==='pause'?'Ⅱ':'?'}</span></div>`;
     const previous = app.querySelector('.rw-table');
     const scroll = previousGame ? (previous?.scrollTop ?? 0) : 0;
     const before = capture(previous);
@@ -178,7 +186,7 @@ window.RewindGame = (() => {
         ${face}<div class="rw-copy" aria-live="polite"><h2>${title}</h2><p>${info}</p></div>
         <div class="rw-actions">${actions}</div>
       </div>
-      <div class="rw-lines">${timelines}</div>
+      <div class="rw-lines" style="--rw-player-count:${g.players.length}">${timelines}</div>
     </section>`;
     const table = app.querySelector('.rw-table');
     table.scrollTop = scroll;

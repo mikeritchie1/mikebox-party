@@ -23,8 +23,14 @@ test('a five-seat Rewind match runs through the last record and returns to the l
     await page.locator('[data-action=start]').click();
     await expect(page.locator('.rw-line')).toHaveCount(5);
     await expect(page.locator('[data-service=spotify]')).toBeVisible();
-    await page.locator('.rw-line').last().scrollIntoViewIfNeeded();
-    await expect(page.locator('.rw-line').last()).toBeInViewport();
+    for (const viewport of [{width:1280,height:720},{width:844,height:390},{width:390,height:844}]) {
+      await page.setViewportSize(viewport);
+      for (const row of await page.locator('.rw-line').all()) {
+        await expect(row).toBeInViewport({ratio:.99});
+        await expect(row.locator('.rw-card')).toBeInViewport({ratio:.95});
+      }
+    }
+    await page.setViewportSize({width:844,height:390});
     for (let i=0;i<5;i++) {
       const popup = page.waitForEvent('popup');
       await page.locator('[data-service=spotify]').click();
@@ -111,7 +117,9 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
     await expect(guest.locator('.rw-console .rw-card')).toHaveCount(0);
     await host.locator('[data-rw=year-next]').click();
     await host.locator('[data-rw=verbal-next]').click();
-    await expect(guest.locator('.rw-console .rw-card')).toBeVisible();
+    const reveal = guest.locator('.rw-console .rw-card');
+    await expect(reveal).toBeVisible();
+    const cardColor = await reveal.evaluate(card=>getComputedStyle(card).backgroundColor);
     await guest.evaluate(()=>{
       window.rewindFlights = [];
       new MutationObserver(records=>{
@@ -126,6 +134,7 @@ test('two phones share a Rewind record, countdown, reveal and score', async ({br
     await expect(guest.locator('.rw-outcome')).toContainText('+1 token');
     await expect(guest.locator('.rw-outcome')).toContainText('Exact year +1');
     await expect(guest.locator('.rw-active .rw-hand .rw-card')).toHaveCount(2);
+    await expect(guest.locator('.rw-active .rw-hand .earned')).toHaveCSS('background-color',cardColor);
     const flights = await guest.evaluate(()=>window.rewindFlights);
     expect(flights.some(classes=>classes.includes('rw-card'))).toBe(true);
     expect(flights.some(classes=>classes.includes('rw-flying-token'))).toBe(true);

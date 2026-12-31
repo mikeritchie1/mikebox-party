@@ -2,6 +2,8 @@ import {randomInt, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 const records = JSON.parse(readFileSync(new URL('../public/rewind/records.json', import.meta.url)));
+const years = records.map(record=>record.year);
+const yearRange = {oldest:Math.min(...years),newest:Math.max(...years)};
 const packDefinitions = JSON.parse(readFileSync(new URL('../public/rewind/packs.json', import.meta.url)));
 const recordsById = new Map(records.map(record => [record.id,record]));
 const packs = new Map(packDefinitions.map(({id,label,songIds}) => {
@@ -186,7 +188,7 @@ export function gameView(g,id,context) {
     guessing:guessing(g).map(p => p.id), submitted:Object.keys(g.entries),
     entries:['year','verbal','reveal','result'].includes(g.phase) ? g.entries : {},
     answer:reveal ? {title,artist,year} : null,
-    startTime, clipSeconds:duration, links:legal.some(action=>action.type==='play')
+    startTime, clipSeconds:duration, yearRange, links:legal.some(action=>action.type==='play')
       ? {spotify:spotifyUrl, youtube:youtubeUrl + '&t=' + startTime + 's'} : null,
     legal
   };
