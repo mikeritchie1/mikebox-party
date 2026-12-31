@@ -812,7 +812,9 @@ function renderHome() {
   if (!selectedGame) {
     app.innerHTML = `<div class="game-picker-top"><h1 class="game-script">Pick a Game</h1></div>
       <div class="game-library-frame">
-        <section class="simple-home game-library" aria-label="Choose a game">${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${g.comingSoon?'<small aria-hidden="true">Coming Soon</small>':''}${esc(g.title)}</h2></button>`).join('')}</section>
+        <section class="simple-home game-library" aria-label="Choose a game">
+          <a class="game-tile rewind-tile" href="/rewind/"><img class="game-cover" src="/rewind/cover.svg" alt=""><h2>Rewind</h2></a>
+          ${gameCatalog.map(g=>`<button class="game-tile ${g.id}-tile" data-action="select-game" data-game="${g.id}" aria-label="${esc(g.title)}${g.comingSoon?' - Coming Soon':''}" ${g.comingSoon&&!g.entryOnly?'disabled':''}><img class="game-cover" src="/images/games/${g.id}.webp?v=${encodeURIComponent(loadedClientVersion||'')}" width="1254" height="1254" alt="" decoding="async" draggable="false"><h2>${g.comingSoon?'<small aria-hidden="true">Coming Soon</small>':''}${esc(g.title)}</h2></button>`).join('')}</section>
         <button class="game-scroll previous" data-action="games-previous" aria-label="Previous games">${icon('arrow',17)}</button>
         <button class="game-scroll next" data-action="games-next" aria-label="Next games">${icon('arrow',17)}</button>
       </div>`;

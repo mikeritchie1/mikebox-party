@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rewind · Mikebox Party</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/">← Games</a>
+    <label>Choose files<input type="file" accept="audio/*,video/*" multiple></label>
+  </header>
+  <main>
+    <h1>Rewind</h1>
+    <p>Pick a record. Guess the song, artist and year.</p>
+    <section aria-label="Mystery records"></section>
+    <div class="meter"><div></div></div>
+    <output>Ready to play</output>
+    <button hidden id="stop">Stop</button>
+    <footer>
+      <strong>3 demo instrumentals</strong>
+      <p>Choose your own audio or video files to play with familiar songs.<br>Files stay on this device.</p>
+    </footer>
+  </main>
+</body>
+</html>
