@@ -7,8 +7,8 @@ window.ColanderGame = (() => {
   const bowlPosition = (index) => `[data-bowl-slot="${index}"]`;
   const slotColumns = [0, 1, -1, 2, -2, 3, -3, 4];
   const foldDuration = 360;
-  const liftDuration = 320;
-  const unfoldDuration = 280;
+  const liftDuration = 460;
+  const unfoldDuration = 320;
   function bowlPaper(slot) {
     const row = Math.floor(slot / 8), column = slot % 8;
     const spread = slotColumns[column];
@@ -225,7 +225,7 @@ window.ColanderGame = (() => {
     const input = ctx.app.querySelector('#calendar-word');
     if (!input) return;
     const folding = filing === page;
-    input.form.inert = folding;
+    input.form.inert = folding || input.form.hasAttribute('data-slip-lifting');
     input.disabled = !folding && (busy || ctx.state.paused);
     input.form.querySelector('[type="submit"]').disabled = input.disabled || !input.value.trim();
   }
@@ -251,12 +251,18 @@ window.ColanderGame = (() => {
     const sheet = ctx.rect(form);
     const folded = ctx.rect(form.querySelector('.calendar-paper-bottom'));
     const scaleX = lift.from.w / folded.w, scaleY = lift.from.h / folded.h;
+    const dx = lift.from.x - sheet.x;
+    const dy = lift.from.y - sheet.y - (folded.y - sheet.y) * scaleY;
+    form.dataset.slipLifting = '';
     form.animate([
-      {transform:`translate(${lift.from.x-sheet.x}px,${lift.from.y-sheet.y-(folded.y-sheet.y)*scaleY}px) scale(${scaleX},${scaleY})`},
+      {transform:`translate(${dx}px,${dy}px) scale(${scaleX},${scaleY})`},
+      {transform:`translate(${dx * .32}px,${dy * .36 - 12}px) scale(${(scaleX + 1) / 2},${(scaleY + 1) / 2})`,offset:.55},
       {transform:'none'}
     ], {duration:liftDuration,easing:'cubic-bezier(.2,.75,.25,1)'}).currentTime = elapsed;
-    form.querySelector('.calendar-paper-hinge').animate([{transform:'rotateX(-180deg)'},{transform:'rotateX(0deg)'}],
-      {delay:liftDuration,duration:unfoldDuration,fill:'backwards',easing:'ease-in-out'}).currentTime = elapsed;
+    const unfold = form.querySelector('.calendar-paper-hinge').animate([{transform:'rotateX(-180deg)'},{transform:'rotateX(0deg)'}],
+      {delay:liftDuration,duration:unfoldDuration,fill:'backwards',easing:'ease-in-out'});
+    unfold.currentTime = elapsed;
+    return unfold;
   }
 
   function showFold(form, elapsed = 0) {
@@ -270,13 +276,12 @@ window.ColanderGame = (() => {
   }
 
   function bindPeek(board) {
-    const button = board.querySelector('.calendar-peek');
+    const button = board.querySelector('.calendar-clue-book');
     if (!button) return;
-    const sheet = board.querySelector('.calendar-clue-book');
-    const phrase = sheet.querySelector('.calendar-clue-text');
+    const phrase = button.querySelector('.calendar-clue-text');
     let pointer, key;
     const show = open => {
-      sheet.classList.toggle('calendar-peeking',open);
+      button.classList.toggle('calendar-peeking',open);
       phrase.setAttribute('aria-hidden',String(!open));
       button.setAttribute('aria-pressed',String(open));
     };
@@ -452,12 +457,13 @@ window.ColanderGame = (() => {
       content = `
         ${game.phase === 'ready'
           ? mine ? button('start', 'Start', state.paused) : state.isHost && !actor?.connected && !actor?.bot ? button('skip-offline', 'Pass to the next team', state.paused) : '<p>Waiting for the clue giver to start.</p>'
-          : `${mine && game.clue ? `<div class="calendar-clue calendar-clue-book">
-            <div class="calendar-paper-bottom"><strong class="calendar-clue-text" aria-hidden="true">${esc(game.clue.text)}</strong></div>
-            <div class="calendar-paper-hinge" aria-hidden="true"></div>
-            </div>` : '<div class="calendar-clue calendar-clue-back calendar-paper"></div>'}
+          : `${mine && game.clue ? `<button type="button" class="calendar-clue calendar-clue-book" aria-label="Hold to view" aria-pressed="false" ${state.paused ? 'disabled' : ''}>
+            <span class="calendar-paper-bottom" aria-hidden="true"></span>
+            <span class="calendar-paper-hinge" aria-hidden="true"><span class="calendar-clue-prompt">Hold to view</span></span>
+            <strong class="calendar-clue-text" aria-hidden="true">${esc(game.clue.text)}</strong>
+            </button>` : '<div class="calendar-clue calendar-clue-back calendar-paper"></div>'}
             <div class="calendar-turn-controls"><output class="calendar-clock" aria-label="Seconds remaining"></output>
-            ${mine && game.clue ? `<button type="button" class="button outline calendar-peek" aria-pressed="false" ${state.paused ? 'disabled' : ''}>Hold to peek</button>${button('correct', 'Correct', state.paused)}`
+            ${mine && game.clue ? button('correct', 'Correct', state.paused)
               : actor?.bot ? '' : `<p>${me?.team === game.team ? 'Guess out loud.' : 'Listen to the guessing team.'}</p>`}</div>`}`;
     }
     const bowlSlots = state.opening ? Array.from({length:game.players.length * 3},(_,slot)=>slot) : game.bowlSlots;
@@ -558,16 +564,25 @@ window.ColanderGame = (() => {
     animateShuffle(board, game, state.paused);
     const form = app.querySelector('.calendar-slip:is(form)');
     if (form) {
+      let unfold;
       if (filingPage) {
         if (localFiling.flying) form.style.visibility = 'hidden';
         else showFold(form, performance.now() - localFiling.started);
-      } else liftSlip(form,nextPaper,oldForm?.dataset.slipIndex !== form.dataset.slipIndex);
+      } else unfold = liftSlip(form,nextPaper,oldForm?.dataset.slipIndex !== form.dataset.slipIndex);
       const input = form.querySelector('input');
-      if (focusedInput && !filingPage) {
+      if (focusedInput && !filingPage && !unfold) {
         input.focus({ preventScroll: true });
         input.setSelectionRange(focusedInput.selectionStart, focusedInput.selectionEnd);
       }
       setEditorAvailability();
+      if (unfold) unfold.finished.then(()=>{
+        if (ctx?.app.querySelector('form.calendar-slip') !== form) return;
+        delete form.dataset.slipLifting;
+        setEditorAvailability();
+        if (Number(form.dataset.slipIndex)>0 && !input.disabled && document.activeElement===document.body) {
+          input.focus({preventScroll:true});
+        }
+      },()=>{});
       input.addEventListener('input', () => { words[page] = input.value; setEditorAvailability(); });
       form.addEventListener('submit', async event => {
         event.preventDefault();
@@ -596,7 +611,8 @@ window.ColanderGame = (() => {
         filing = null;
         localFiling = null;
         if (!ctx.state.game.bowlSlots.includes(slot)) render(ctx);
-        app.querySelector('#calendar-word')?.focus({preventScroll:true});
+        const editor = app.querySelector('form.calendar-slip:not([inert]) #calendar-word');
+        editor?.focus({preventScroll:true});
       });
     }
     bindPeek(board);
@@ -608,7 +624,7 @@ window.ColanderGame = (() => {
         output.value = Math.max(0, Math.ceil(ms / 1000));
         const correct = app.querySelector('[data-calendar="correct"]');
         if (correct) correct.disabled = state.paused || ms <= 0;
-        const peek = board.querySelector('.calendar-peek');
+        const peek = board.querySelector('.calendar-clue-book');
         if (peek) {
           peek.disabled = state.paused || ms <= 0 || drawFlight?.slot === game.heldSlot;
           if (peek.disabled) closePeek?.();
@@ -643,7 +659,7 @@ window.ColanderGame = (() => {
   });
 
   function help() {
-    return '<h2 id="modal-title">How to play Colander</h2><ol class="quick-rules"><li>Write three private words or phrases and put them in the colander.</li><li>Teams alternate timed turns and rotate clue givers. Press and hold Hold to peek to read your slip, then release to fold it. Tap Correct each time your team guesses the answer.</li><li>Use the same slips in each round. Describe freely in round one, give one word in round two, and act without talking in round three.</li><li>Each correct guess earns one point. The team with the most points across all rounds wins.</li></ol><button class="button dark full" data-action="close">Close</button>';
+    return '<h2 id="modal-title">How to play Colander</h2><ol class="quick-rules"><li>Write three private words or phrases and put them in the colander.</li><li>Teams alternate timed turns and rotate clue givers. Hold the folded slip to read it, then release to close it. Tap Correct each time your team guesses the answer.</li><li>Use the same slips in each round. Describe freely in round one, give one word in round two, and act without talking in round three.</li><li>Each correct guess earns one point. The team with the most points across all rounds wins.</li></ol><button class="button dark full" data-action="close">Close</button>';
   }
   return { render, unmount, help };
 })();

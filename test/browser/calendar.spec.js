@@ -45,14 +45,17 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     await host.evaluate(() => {
       window.setupBowl = null;
       window.shuffle = { cues: 0, papersMoving: false, position: null };
-      window.secondSlip = {lifts:false,unfolds:false};
+      window.secondSlip = {grows:false,unfoldsAfterLift:false};
       const animate = Element.prototype.animate;
       Element.prototype.animate = function(frames,options) {
         if (this.matches('form.calendar-slip[data-slip-index="1"]') && frames[0]?.transform?.startsWith('translate')) {
-          window.secondSlip.lifts = true;
+          const closed = new DOMMatrix(frames[0].transform);
+          window.secondSlip.grows = closed.a < 1 && closed.d < 1 && frames.at(-1).transform === 'none';
+          window.secondSlip.liftDuration = options.duration;
         }
         if (this.matches('form.calendar-slip[data-slip-index="1"] .calendar-paper-hinge') && frames[0]?.transform === 'rotateX(-180deg)') {
-          window.secondSlip.unfolds = true;
+          window.secondSlip.unfoldsAfterLift = options.delay === window.secondSlip.liftDuration &&
+            frames.at(-1).transform === 'rotateX(0deg)';
         }
         return animate.call(this,frames,options);
       };
@@ -96,9 +99,16 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
       const bowl = cardRect(board.querySelector('.calendar-bowl-area'));
       const editor = board.querySelector('.calendar-stage-content');
       const hand = board.querySelector('.calendar-local-hand');
-      return { ruleClear:rule.y+rule.h<=bowl.y, editorOnTop:Number(getComputedStyle(editor).zIndex)>Number(getComputedStyle(hand).zIndex) };
+      const rim = cardRect(board.querySelector('.calendar-bowl'));
+      return {
+        ruleClear:rule.y+rule.h<=bowl.y,
+        editorOnTop:Number(getComputedStyle(editor).zIndex)>Number(getComputedStyle(hand).zIndex),
+        width:rim.w,
+        height:rim.h
+      };
     });
-    expect(mobileWriting).toEqual({ruleClear:true,editorOnTop:true});
+    expect(mobileWriting).toMatchObject({ruleClear:true,editorOnTop:true,width:175});
+    expect(mobileWriting.height).toBeCloseTo(54.6,1);
     const hands = spectator.getByLabel('Slips in hand');
     await expect(hands).toHaveText(['3', '3', '3', '3']);
     await expect(spectator.locator('.calendar-team').nth(0).locator('.avatar').first()).toHaveCSS('background-color', 'rgb(237, 84, 84)');
@@ -108,7 +118,7 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
         await expect(page.locator('form.calendar-slip')).toHaveAttribute('data-slip-index', String(slip));
         await expect(page.getByRole('button', { name: 'Open next slip' })).toHaveCount(0);
         if (index === 0 && slip === 1) {
-          expect(await page.evaluate(()=>window.secondSlip)).toEqual({ lifts: true, unfolds: true });
+          expect(await page.evaluate(()=>window.secondSlip)).toMatchObject({grows:true,unfoldsAfterLift:true});
           const faces = await page.evaluate(() => [
             getComputedStyle(document.querySelector('.calendar-paper-hinge'), '::after'),
             getComputedStyle(document.querySelector('.calendar-local-hand .calendar-paper'), '::before'),
@@ -187,15 +197,24 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
     const clueGiver = spectator.locator('.calendar-clue-giver strong');
     await expect(clueGiver).toHaveText('Player');
     const phrase = host.locator('.calendar-clue-text');
-    const peek = host.getByRole('button',{name:'Hold to peek'});
+    const peek = host.getByRole('button',{name:'Hold to view'});
     await expect(peek).toBeEnabled();
+    await expect(peek.locator('.calendar-clue-prompt')).toHaveText('Hold to view');
+    await expect(host.getByRole('button',{name:'Hold to peek'})).toHaveCount(0);
     await expect(phrase).toBeHidden();
-    const peekRect = await peek.boundingBox();
+    const peekRect = await peek.locator('.calendar-paper-bottom').boundingBox();
     await host.mouse.move(peekRect.x+peekRect.width/2,peekRect.y+peekRect.height/2);
     await host.mouse.down();
     await expect(peek).toHaveAttribute('aria-pressed','true');
     await expect(phrase).toBeVisible();
     await expect(phrase).toContainText('Secret');
+    const textOffset = await phrase.evaluate(node=>{
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const text = range.getBoundingClientRect(), note = node.parentElement.getBoundingClientRect();
+      return text.top + text.height / 2 - (note.top + note.height / 2);
+    });
+    expect(Math.abs(textOffset)).toBeLessThan(3);
     await host.mouse.move(peekRect.x-12,peekRect.y+peekRect.height/2);
     await host.mouse.up();
     await expect(peek).toHaveAttribute('aria-pressed','false');
@@ -233,9 +252,9 @@ test('Colander keeps clues private, rotates teams and scores the same slips acro
       await expect(page.locator('.calendar-clue')).toBeVisible();
       if (page === guest) {
         expect(await clearOfBowl(page,'.calendar-turn-controls')).toBe(true);
-        const touchPeek = page.getByRole('button',{name:'Hold to peek'});
+        const touchPeek = page.getByRole('button',{name:'Hold to view'});
         await expect(touchPeek).toBeEnabled();
-        const {x,y,width,height} = await touchPeek.boundingBox();
+        const {x,y,width,height} = await touchPeek.locator('.calendar-paper-bottom').boundingBox();
         const touch = await page.context().newCDPSession(page);
         await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
         await expect(page.locator('.calendar-clue-text')).toBeVisible();
