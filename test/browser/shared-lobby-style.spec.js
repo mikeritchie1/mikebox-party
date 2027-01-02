@@ -16,7 +16,7 @@ function palette(locator) {
 test('game lobbies and shared dialogs use the same palette across games', async ({ browser, baseURL }) => {
   let reference;
   for (const { id, comingSoon, entryOnly } of catalog) {
-    if (comingSoon || entryOnly || id === 'calendar') continue;
+    if (comingSoon || entryOnly || id === 'calendar' || id === 'dead-drop') continue;
     const context = await browser.newContext({ baseURL, reducedMotion: 'reduce' });
     try {
       const page = await context.newPage();

@@ -758,7 +758,7 @@ function receiveRoomState(data) {
     playSound('corridor-' + action.type);
   }
   if(data.gameId!=='drawing'&&data.opening?.phase!=='waiting'&&after?.draw?.cards?.length&&matchMedia('(prefers-reduced-motion: reduce)').matches&&(!before||before.draw?.id!==after.draw.id||priorOpening==='waiting'))cardSound('deal');
-  if(!['drawing','card-table'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
+  if(!['drawing','card-table','dead-drop'].includes(data.gameId)&&data.opening?.phase!=='waiting'){
     const startingDeal=data.gameId==='love-letter'&&data.opening?.phase==='dealing'&&priorOpening!=='dealing';
     animateStateCards(startingDeal?null:before,after,geometry,startingDeal?'lobby':previousStatus);
   }
@@ -1941,6 +1941,15 @@ function rewindOption(key, values, label, format = String) {
     <output aria-label="${label}">${format(values[index])}</output>${arrow(1)}</div>`;
 }
 const gameScreens={
+  'dead-drop':{
+    lobbyOptions:()=>window.DeadDrop.lobbyOptions(),
+    render:()=>{
+      renderSharedGameHeader();
+      window.DeadDrop.render({app,state,esc,request,avatar,toast,reactionPicker,rect:cardRect,sound:cardSound});
+    },
+    rules:()=>openModal(window.DeadDrop.help()),
+    unmount:()=>window.DeadDrop.unmount()
+  },
   rewind:{
     lobbyOptions:()=>`<div class="rw-intro"><label for="rewind-pack">Song pack</label>
       <select id="rewind-pack" ${host()?'':'disabled'}>${state.songPacks.map(pack=>
@@ -2208,6 +2217,7 @@ function render() {
   if(state?.game?.finished&&modal.open&&modal.querySelector('.card-action-choices,.joker-targets'))modal.close();
   document.body.classList.toggle('rewind-theme',state?.gameId==='rewind');
   document.body.classList.toggle('colander-theme',state?.gameId==='calendar');
+  document.body.classList.toggle('dd-theme',state?.gameId==='dead-drop');
   document.body.classList.toggle('corridor-theme',state?.gameId==='corridor');
   document.body.classList.toggle('love-letter-theme',!!state&&state.gameId==='love-letter');
   document.body.classList.toggle('drawing-theme',!!state&&state.gameId==='drawing');

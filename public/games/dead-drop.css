@@ -1,0 +1,222 @@
+body.dd-theme {
+  --chrome-bg:#fff0cc;
+  --chrome-ink:#251e20;
+  --chrome-edge:#614120;
+  --felt-ink:#211d1d;
+  --felt-gold:#211d1d;
+  --felt-muted:#493213;
+  --felt-edge:#553414;
+  color:var(--felt-ink);
+  background:#eeb546 radial-gradient(ellipse at 45% 20%,#ffda7e,transparent 75%) !important;
+}
+body.dd-theme :is(.site-header,#app,.simple-lobby) {background:transparent!important;color:var(--felt-ink)}
+body.dd-theme :is(.brand,.brand-mikebox,.brand-party-word,.brand-game-title,.profile-name,.header-room,.room-code,.lobby-title h1,.lobby-player-range,.visibility-options,.seat strong) {
+  color:var(--felt-ink)!important;
+  text-shadow:none!important;
+}
+body.dd-theme .lobby-decor {display:none}
+body.dd-theme :is(.seat,.empty-seat-slot,.site-header .icon-button,.room-invite .icon-button,.header-join-room,.header-toggle,.dd-game .rail-button) {
+  color:#211d1d;
+  background:#fff0cc;
+  border:1.5px solid #433023;
+}
+body.dd-theme .seat-ready:not(.is-ready) {color:#644829}
+body.dd-theme .simple-lobby .button {border:1.5px solid #2b2221;box-shadow:0 2px #30221d}
+body.dd-theme .simple-lobby :is(.lobby-help,.add-player) {background:#fff1cf;color:#211d1d}
+body.dd-theme .simple-lobby :is(.lobby-help,.add-player):hover {background:white;color:#211d1d}
+body.dd-theme .simple-lobby :is(.ready-button:not(.is-ready),.lobby-play:disabled) {color:#4a3e34;background:#e6d3ac}
+body.dd-theme .simple-lobby .lobby-play:enabled {background:#252023;color:#fff2d1}
+body.dd-theme :is(.site-header,#app) :focus-visible {outline:3px solid #143fa0;outline-offset:2px}
+.dd-intro {font-size:clamp(12px,2.4dvmin,17px);color:#302219}
+.dd-intro b {text-transform:uppercase;letter-spacing:.07em}
+
+body.dd-theme.in-game {
+  --felt-ink:#fff1d4;
+  --felt-muted:#dbc9a7;
+  --felt-gold:#ffcc63;
+  background:#232124 radial-gradient(ellipse at 50% 40%,#473d35,transparent 74%)!important;
+}
+body.dd-theme.in-game .site-header .game-header-controls .icon-button:not([data-action=leave]) {color:#251e20!important}
+body.dd-theme.in-game .dd-game :focus-visible {outline-color:#ffcc63!important}
+body.dd-theme.in-game #app .dd-game {
+  --gap:clamp(6px,1.55dvmin,17px);
+  width:100%;
+  max-width:1620px;
+  margin:auto;
+  padding:var(--gap) clamp(55px,8dvmax,110px) calc(1.5 * var(--gap)) clamp(12px,2.8dvmax,45px);
+  display:grid;
+  grid-template:minmax(0,1fr) / 15% minmax(0,1fr) 15%;
+  gap:clamp(8px,2dvmax,34px);
+  color:#fff1d4;
+  background:transparent!important;
+}
+.dd-center {
+  min-height:0;
+  display:grid;
+  grid-template-rows:clamp(40px,10dvmin,90px) minmax(0,1fr) clamp(44px,11dvmin,90px);
+  gap:var(--gap);
+}
+.dd-status,.dd-controls {display:flex;align-items:center;justify-content:center;text-align:center}
+.dd-status {flex-direction:column;gap:3px;font-size:clamp(11px,2.2dvmin,17px);color:#efdbb5}
+.dd-status strong {color:#fff5dc;font-size:clamp(16px,4.3dvmin,36px);line-height:1.08}
+.dd-status .dd-tag {font-size:.68em;vertical-align:middle}
+.dd-controls,.dd-controls form {display:flex;align-items:center;gap:var(--gap);font-size:clamp(12px,2.6dvmin,20px)}
+.dd-controls :is(input,button,select) {
+  height:clamp(38px,8.2dvmin,56px);
+  border:1px solid #e8d7b9;
+  background:#393235;
+  color:#fff4d7;
+  border-radius:8px;
+  padding:0 clamp(9px,2.6dvmin,25px);
+  font-size:clamp(12px,2.3dvmin,18px);
+  font-weight:700;
+  white-space:nowrap;
+}
+.dd-controls :is(input,select) {font-size:16px;background:#fff6df;color:#251f1b}
+.dd-controls input {width:min(22dvmax,240px);padding:0 8px}
+.dd-controls .dd-primary,.dd-controls button:hover {background:#ffcb60;color:#261a15;border-color:#ffdb8f}
+.dd-controls [data-move=flip] {text-transform:uppercase}
+.dd-team {
+  display:flex;
+  flex-direction:column;
+  align-self:center;
+  gap:var(--gap);
+  min-width:0;
+  color:#fff3d5;
+}
+.dd-team[data-team=red],.dd-game [data-role=red] {--tint:#ae2931;--accent:#ff8479}
+.dd-team[data-team=blue],.dd-game [data-role=blue] {--tint:#185d9b;--accent:#83cdff}
+.dd-game [data-role=courier] {--tint:#18614c}
+.dd-game [data-role=alarm] {--tint:#17151b}
+.dd-game [data-role=blank] {--tint:#6a6057}
+.dd-team h2 {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:var(--tint);
+  border-radius:7px;
+  padding:clamp(5px,1.7dvmin,16px);
+  color:white;
+  font-size:clamp(13px,3.3dvmin,30px);
+  border:1px solid var(--accent);
+  transition:box-shadow .35s;
+}
+.dd-team.dd-active h2 {box-shadow:0 0 0 2px #251e1e,0 0 0 4px var(--accent)}
+.dd-team h2 small {font-size:.65em}
+.dd-seat {
+  min-width:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:clamp(4px,1.2dvmin,12px);
+  padding:5px 3px;
+  text-align:left;
+  color:#fff6df;
+  font-size:clamp(11px,2.1dvmin,18px);
+  background:transparent;
+  border:none;
+  border-radius:7px;
+  opacity:1!important;
+  transition:background .3s;
+}
+.dd-seat:enabled {background:#fff1d411}
+.dd-seat:enabled:hover,.dd-seat[data-turn-active] {background:#fff1d425}
+.dd-seat span:last-child {min-width:0}
+.dd-seat strong,.dd-seat small {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.dd-seat small {font-size:.85em;color:var(--accent);font-weight:600}
+.dd-seat .avatar {flex:none;width:clamp(24px,6dvmin,54px);height:clamp(24px,6dvmin,54px);font-size:clamp(16px,4dvmin,37px)}
+.dd-board {
+  display:grid;
+  min-height:0;
+  grid-template:repeat(4,minmax(0,1fr)) / repeat(5,minmax(0,1fr));
+  gap:var(--gap);
+  container-type:size;
+}
+.dd-tile {
+  position:relative;
+  min-width:0;
+  border:none;
+  padding:0;
+  background:transparent;
+  perspective:850px;
+  opacity:1!important;
+  transition:translate .22s;
+}
+.dd-hinge,.dd-face {position:absolute;inset:0;border-radius:clamp(4px,1.1dvmin,11px)}
+.dd-hinge {transform-style:preserve-3d;transition:transform .58s cubic-bezier(.4,0,.2,1)}
+.dd-face {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:1cqh;
+  backface-visibility:hidden;
+  box-shadow:0 3px #998566,0 6px 10px #120e1633;
+  color:#211e1d;
+  border:1px solid #fff1d4;
+  background:linear-gradient(108deg,#fff7df,#eddab3);
+  font-size:min(3.2cqw,7cqh);
+  font-family:'Arial Narrow',Arial,sans-serif;
+  text-transform:uppercase;
+}
+.dd-front b {font-weight:800;letter-spacing:-.025em}
+.dd-front i {position:absolute;top:7%;left:6%;font:700 min(1.6cqw,3.6cqh) monospace;color:#8a7255}
+.dd-front::after {
+  content:"";position:absolute;top:9%;right:6%;width:20%;height:10%;
+  background:repeating-linear-gradient(90deg,#44352190 0 1px,transparent 1px 3px,#44352190 3px 5px,transparent 5px 6px);
+}
+.dd-tag {
+  background:var(--tint);color:white;display:inline-block;border-radius:4px;
+  font:bold .6em/1.1 Arial,sans-serif;letter-spacing:.06em;padding:.18em .55em;text-transform:uppercase;
+}
+.dd-front .dd-tag {position:absolute;bottom:4%;font-size:.54em}
+.dd-front:has(.dd-tag) {border-bottom:3px solid var(--tint)}
+.dd-back {
+  transform:rotateY(180deg);
+  background:repeating-linear-gradient(130deg,#fff1 0 1px,transparent 1px 5px),var(--tint);
+  color:white;
+  border-color:#fff6;
+  box-shadow:0 3px #150f12, inset 0 0 0 3px var(--tint),inset 0 0 0 4px #fff4;
+}
+.dd-back b {font:bold .86em monospace;letter-spacing:.04em;transform:rotate(-5deg);border:1px solid;padding:.04em .2em}
+.dd-back small {font-weight:700;font-size:.65em}
+.dd-open .dd-hinge {transform:rotateY(180deg)}
+.dd-point {
+  position:absolute;
+  translate:-50% -50%;
+  z-index:10;
+  pointer-events:none;
+  border:2px solid #fff6df;
+  border-radius:50%;
+  color:white;
+  background:var(--tint);
+  box-shadow:0 4px 12px #0006;
+  font-weight:800;
+  font-size:clamp(15px,3dvmin,24px);
+  width:2.1em;
+  aspect-ratio:1;
+  display:grid;
+  place-items:center;
+}
+.dd-tile[aria-pressed=true] {translate:0 -5%;z-index:2}
+.dd-tile[aria-pressed=true] .dd-front {outline:3px solid #ffbd3e;box-shadow:0 4px 12px #120f0c99;background:#fff}
+@media (hover:hover) {
+  .dd-tile:enabled:hover {translate:0 -5%}
+}
+@media (max-aspect-ratio: 5/4) and (min-aspect-ratio: 4/5), (max-width:700px) and (orientation:landscape), (max-height:700px) and (orientation:portrait) {
+  .dd-seat {flex-direction:column;gap:1px;text-align:center;padding:1px}
+  .dd-seat span:last-child {max-width:100%}
+  .dd-seat small {font-size:9px}
+  .dd-front .dd-tag {font-size:max(8px,.54em);bottom:2%;line-height:1;padding:.1em .35em}
+  .dd-front:has(.dd-tag) {border-bottom-width:1px}
+  .dd-status strong {overflow-wrap:anywhere}
+  .dd-seat .avatar {width:20px;height:20px;font-size:14px}
+  .dd-team {gap:4px}
+  .dd-team h2 {font-size:12px;padding:5px 3px}
+  .dd-controls button {padding:0 7px;font-size:11px}
+  .dd-controls input {font-size:14px}
+  .dd-status strong {font-size:15px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .dd-game * {transition:none!important}
+}

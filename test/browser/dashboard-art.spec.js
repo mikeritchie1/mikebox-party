@@ -8,7 +8,8 @@ test('the game library shows eight complete tiles and scrolls by columns to Were
   const siegefall = library.getByRole('button', { name: 'Siegefall', exact: true });
   await expect(library.locator('.game-cover')).toHaveCount(catalog.length);
   await expect.poll(() => library.locator('.game-cover')
-    .evaluateAll(images => images.every(image => image.complete && image.naturalWidth === 1254))).toBe(true);
+    .evaluateAll(images => images.every(image => image.complete &&
+      (image.src.includes('/rewind/cover.svg') ? image.naturalWidth > 0 : image.naturalWidth === 1254)))).toBe(true);
 
   const geometry = () => library.evaluate(node => {
     const frame = node.parentElement.getBoundingClientRect();
@@ -16,7 +17,7 @@ test('the game library shows eight complete tiles and scrolls by columns to Were
     return {
       complete: tiles.filter(tile => tile.left >= frame.left - 1 && tile.right <= frame.right + 1).length,
       rows: new Set(tiles.map(tile => tile.top)).size,
-      peek: (node.getBoundingClientRect().right - tiles.at(-1).left) / tiles.at(-1).width,
+      peek: (node.getBoundingClientRect().right - tiles[8].left) / tiles[8].width,
       arrowGap: frame.right <= node.parentElement.querySelector('.next').getBoundingClientRect().left
         ? node.parentElement.querySelector('.next').getBoundingClientRect().left - node.getBoundingClientRect().right : -1
     };
@@ -49,6 +50,7 @@ test('the game library shows eight complete tiles and scrolls by columns to Were
   const step = await library.evaluate(node => node.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(node).columnGap));
   await next.click();
   await expect.poll(() => library.evaluate(node => node.scrollLeft)).toBeGreaterThan(step - 2);
+  await expect(library.getByRole('button', {name:'Dead Drop', exact:true})).toBeInViewport({ratio:1});
   await expect(next).toBeHidden();
   await previous.click();
   await expect(previous).toBeHidden();

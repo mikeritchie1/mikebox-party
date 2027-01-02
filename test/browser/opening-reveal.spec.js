@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { catalog } from '../../games/index.js';
 
 const setupItems={
+  'dead-drop':'.dd-tile',
   corridor:'.corridor-pawn',
   drawing:'[data-booklet-station]',
   durak:'.opponent-cards',
@@ -23,6 +24,10 @@ for(const {id,comingSoon,entryOnly} of catalog){
       await expect(lobbySeats).toHaveCount(2);
       await host.getByRole('button',{name:'Add bot to empty slot 2',exact:true}).click();
       await expect(lobbySeats).toHaveCount(3);
+      if(id==='dead-drop'){
+        await host.getByRole('button',{name:'Add bot to empty slot 3',exact:true}).click();
+        await expect(lobbySeats).toHaveCount(4);
+      }
       const expected=await lobbySeats.evaluateAll(seats=>seats.map(seat=>seat.dataset.playerId));
       const spectator=await context.newPage();
       await spectator.goto('/?watch='+code);

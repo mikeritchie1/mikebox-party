@@ -29,6 +29,30 @@ async function start(socket) {
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 30));
 
+test('Dead Drop lets a spectator host lock a board and watch bots without seeing the key',async t=>{
+  const {connect}=await setup(t,{timerScale:.01});
+  const host=await connect(), guest=await connect();
+  const {code}=await ask(host,'create-room',{game:'dead-drop',name:'Host',spectator:true});
+  await ask(guest,'join-room',{code,name:'Watcher',spectator:true});
+  for(let slot=0;slot<4;slot++) assert.ok((await ask(host,'add-bot',{slot})).ok);
+  assert.ok((await start(host)).ok);
+  const gameId=host.state.game.id;
+  const begin={gameId,activity:0,type:'begin'};
+  assert.equal((await ask(guest,'move',begin)).ok,false);
+  assert.ok((await ask(host,'move',begin)).ok);
+  assert.equal((await ask(host,'move',{gameId,activity:1,type:'clue',word:'undercover',count:1})).ok,false);
+  const deadline=Date.now()+5000;
+  while(!host.state.game.finished && Date.now()<deadline){
+    for(const socket of [guest,host]){
+      const g=socket.state.game;
+      if(!g.finished) assert.ok(g.cards.every(c=>c.open||c.role===null));
+    }
+    await tick();
+  }
+  assert.ok(host.state.game.finished);
+  assert.ok(host.state.game.cards.every(c=>c.role));
+});
+
 test('card games wait and deal before enabling moves or starting player clocks',async t=>{
  const {connect,party}=await setup(t,{timerScale:.1,botDelay:60000});
  for(const game of ['durak','shithead','love-letter']){

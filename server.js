@@ -89,6 +89,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   clientAssets.push('games/corridor.js','games/corridor.css','images/games/corridor.webp');
   clientAssets.push('images/games/werewolf.webp');
   clientAssets.push('games/calendar.js','games/calendar.css','images/games/calendar.webp');
+  clientAssets.push('games/dead-drop.js','games/dead-drop.css','images/games/dead-drop.webp');
   clientAssets.push('games/rewind.js','games/rewind.css','rewind/records.json','rewind/packs.json','rewind/cover.svg');
   clientAssets.push('games/card-table.js','games/card-table.css','games/card-table/deck.json','images/games/card-table.webp');
   clientAssets.push('games/pandemic/blue-card-template.png','games/pandemic/barlow-condensed-700.woff2','games/pandemic/diseases.svg');
@@ -132,7 +133,7 @@ export function createPartyServer({ botDelay = 680, timerScale = 1, worldDirecto
   const publicSeat = p => ({ id: p.id, slot: p.slot, name: p.name, avatar: p.avatar, avatarImage: p.avatarImage || null, bot: p.bot, ...(siegeStyles[p.style]?{strategyRank:siegeStyles[p.style].rank}:{}), ready: !!p.ready, connected: p.bot || !!p.socketId });
   function view(room, playerId) {
     const clock=room.game&&engine(room).turnClock(room.game,context(room));
-    const game=room.game&&engine(room).gameView(room.game,playerId,room.gameId==='rewind'?context(room):undefined);
+    const game=room.game&&engine(room).gameView(room.game,playerId,['rewind','dead-drop'].includes(room.gameId)?context(room):undefined);
     if(game&&(room.opening||cardFlightActive(room))){
       game.legal=[];
       if(room.gameId==='rewind')game.links=game.startTime=game.botYoutubeUrl=null;

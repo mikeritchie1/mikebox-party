@@ -2,6 +2,10 @@
 
 Titles are rendered by code rather than included in cover images.
 
+## Dead Drop
+
+`public/images/games/dead-drop.webp` (1254 × 1254) is an original imagegen illustration converted to WebP. A secret agent holds a sealed envelope, with red and blue figures reflected in dark glasses. Ochre paper and charcoal shadows match the lobby and game board.
+
 ## Durak
 
 File: `public/images/games/durak.webp` (1254 × 1254). Generated with the built-in imagegen tool and saved as WebP. A smirking, laughing jester in bottle green, warm ivory and coral replaces the earlier three-card design. The face is the main symbol, with no playing cards.
