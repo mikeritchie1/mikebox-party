@@ -24,7 +24,7 @@ export const games = {
   shithead:{id:'shithead',title:'Shithead',symbol:'♠',minimumPlayers:2,...shithead,defaults:shithead.DEFAULT_OPTIONS},
   corridor:{id:'corridor',title:'Quoridor',symbol:'\u25a6',minimumPlayers:2,maxPlayers:4,...corridor,defaults:corridor.DEFAULT_OPTIONS,canDeal:()=>true},
   calendar:{id:'calendar',title:'Colander',symbol:'\u25a4',minimumPlayers:4,...calendar,defaults:calendar.DEFAULT_OPTIONS},
-  'dead-drop':{id:'dead-drop',title:'Dead Drop',symbol:'✉',minimumPlayers:4,...deadDrop,defaults:deadDrop.DEFAULT_OPTIONS},
+  'dead-drop':{id:'dead-drop',title:'Codenames',symbol:'✉',minimumPlayers:4,...deadDrop,defaults:deadDrop.DEFAULT_OPTIONS},
   'card-table': {id:'card-table',title:'Slay the Spire',comingSoon:true,symbol:'\u2666',minimumPlayers:2,...cardTable,defaults:cardTable.DEFAULT_OPTIONS}
 };
 export function getGame(id='durak') { if(!Object.hasOwn(games,id))throw new Error('Unknown game.');return games[id]; }

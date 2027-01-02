@@ -50,7 +50,7 @@ test('the game library shows eight complete tiles and scrolls by columns to Were
   const step = await library.evaluate(node => node.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(node).columnGap));
   await next.click();
   await expect.poll(() => library.evaluate(node => node.scrollLeft)).toBeGreaterThan(step - 2);
-  await expect(library.getByRole('button', {name:'Dead Drop', exact:true})).toBeInViewport({ratio:1});
+  await expect(library.getByRole('button', {name:'Codenames', exact:true})).toBeInViewport({ratio:1});
   await expect(next).toBeHidden();
   await previous.click();
   await expect(previous).toBeHidden();

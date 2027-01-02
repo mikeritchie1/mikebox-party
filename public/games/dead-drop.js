@@ -16,7 +16,7 @@ window.DeadDrop = (() => {
   }
 
   function help() {
-    return `<h2 id="modal-title">How to play Dead Drop</h2>
+    return `<h2 id="modal-title">How to play Codenames</h2>
       <p><b>Red vs Blue</b> · Find all six of your agents to win. Use your own phone and keep the clue-givers’ screens private.</p>
       <p><b>Setup</b> · The host can randomize the words, shuffle teams and tap a teammate to make them the clue-giver. OK locks the board and picks a starting team.</p>
       <p><b>Clues</b> · Both clue-givers see the secret key. Link your team’s words by meaning with one new word and a number. For example, “forest 2” could mean moss and leaf. Avoid spelling, positions and forms of visible words. Type your clue or say it aloud and send just the number. Type for bot teammates.</p>

@@ -45,9 +45,9 @@ For automatic server restart while developing, use `npm run dev`. Restarting cle
 
 The same tab can reconnect and recover its seat or spectator-host controls. Offline player seats can be replaced by bots using the host's bot control. Explicitly leaving a running game hands your seat to a bot. If a host disconnects, controls can move to another connected human after 15 seconds. Bots play while someone is connected, including a spectator.
 
-## Dead Drop
+## Codenames
 
-Open **Dead Drop** in the library for a 4–8 player spy word game. Empty seats can be filled with bots. Everyone can see the 20 words during setup. The host can randomize the board, shuffle teams and tap a player to make them their team's clue-giver. **OK** locks the words and picks a starting team.
+Open **Codenames** in the library for a 4–8 player spy word game. Empty seats can be filled with bots. Everyone can see the 20 words during setup. The host can randomize the board, shuffle teams and tap a player to make them their team's clue-giver. **OK** locks the words and picks a starting team.
 
 Both clue-givers see the secret key on their phones. Give one word about the meaning of your targets, then choose how many words it connects. Leave the text field empty for a spoken clue. Type clues for bot guessers, who use a small built-in vocabulary and guess randomly if they don't recognize the clue.
 

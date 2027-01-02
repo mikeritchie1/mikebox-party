@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createPartyServer } from '../../server.js';
 
-test('Dead Drop keeps one board through setup, guesses, reconnect and a rematch', async ({browser}) => {
+test('Codenames keeps one board through setup, guesses, reconnect and a rematch', async ({browser}) => {
   test.setTimeout(60000);
   const party = createPartyServer({timerScale:.12});
   await new Promise(resolve => party.http.listen(0,'127.0.0.1',resolve));
@@ -16,14 +16,15 @@ test('Dead Drop keeps one board through setup, guesses, reconnect and a rematch'
   try {
     for (const page of pages) page.on('pageerror',e=>errors.push(e.message));
     await host.goto('/');
-    await host.getByRole('button',{name:'Dead Drop',exact:true}).click();
+    await host.getByRole('button',{name:'Codenames',exact:true}).click();
+    await expect(host.locator('.game-picker-top h1')).toHaveText('Codenames');
     await host.getByRole('button',{name:'Host game',exact:true}).click();
     const code = await host.locator('.room-code').innerText();
     const room = party.rooms.get(code);
     await expect(host.locator('body')).toHaveClass(/dd-theme/);
     await expect(host.locator('.dd-intro')).toContainText('Avoid the assassin');
     await host.locator('[data-action=rules]').click();
-    await expect(host.locator('#modal-title')).toContainText('Dead Drop');
+    await expect(host.locator('#modal-title')).toContainText('Codenames');
     await host.locator('[data-action=close]').click();
     for (const [i,page] of [blue,redAgent,blueAgent].entries()) {
       await page.goto('/?room='+code);
@@ -43,6 +44,8 @@ test('Dead Drop keeps one board through setup, guesses, reconnect and a rematch'
     await watch.evaluate(()=>{ window.firstHinge = document.querySelector('.dd-hinge'); });
     await host.locator('[data-move=randomize]').click();
     await expect.poll(()=>watch.evaluate(()=>firstHinge.getAnimations().length)).toBeGreaterThan(0);
+    // Both faces stay mounted until the last tile finishes turning.
+    await expect.poll(()=>words(host)).toEqual(room.game.cards.map(card=>card.word));
     await expect(host.locator('.dd-game')).not.toHaveAttribute('inert','');
     const fresh = await words(host);
     expect(fresh).toHaveLength(20);

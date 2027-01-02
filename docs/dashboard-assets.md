@@ -2,7 +2,7 @@
 
 Titles are rendered by code rather than included in cover images.
 
-## Dead Drop
+## Codenames
 
 `public/images/games/dead-drop.webp` (1254 × 1254) is an original imagegen illustration converted to WebP. A secret agent holds a sealed envelope, with red and blue figures reflected in dark glasses. Ochre paper and charcoal shadows match the lobby and game board.
 

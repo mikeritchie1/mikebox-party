@@ -70,7 +70,7 @@ function assignTeams(players) {
 }
 
 export function createGame(seats, random = randomInt) {
-  if (!canDeal(seats)) throw new Error('Dead Drop needs four to eight players.');
+  if (!canDeal(seats)) throw new Error('Codenames needs four to eight players.');
   const players = seats.map(({ id }) => ({ id }));
   assignTeams(players);
   const game = {
