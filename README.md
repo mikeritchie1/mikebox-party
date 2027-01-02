@@ -53,6 +53,8 @@ Both clue-givers see the secret key on their phones. Give one word about the mea
 
 To supply a local word list, set `CODENAMES_WORD_FILE` or put the full path to a UTF-8 text file in `games/dead-drop-word-source.local` and restart the server. Use one entry per line and at least 40 distinct entries. When a list is configured, every board draws from that file. Bot clues use the built-in associations for entries they recognize.
 
+The lobby defaults to **Normal**. To enable **Not safe for work**, configure a separate list with `CODENAMES_ADULT_WORD_FILE` or `games/dead-drop-adult-word-source.local` and restart the server. The host can select either list in the lobby. Randomizing and replaying use the room's selected deck.
+
 Discuss as a team. The highlighted guesser taps a word and confirms the flip. Teammates take turns guessing up to the clue count and can stop after any successful guess. The board has six red agents, six blue agents, seven neutrals and one assassin. Each agent counts for its own team. Finding an opposing agent ends your turn. A neutral ends your turn without scoring. Find all six of your agents to win. Reveal the assassin and your team loses immediately.
 
 ## Hitster

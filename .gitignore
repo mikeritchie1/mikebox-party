@@ -3,6 +3,7 @@ test-results/
 playwright-report/
 .env
 /games/dead-drop-word-source.local
+/games/dead-drop-adult-word-source.local
 wildkeep-saves/
 hitster-data/
 *.log

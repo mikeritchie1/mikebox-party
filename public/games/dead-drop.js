@@ -11,8 +11,14 @@ window.DeadDrop = (() => {
   const name = id => ctx.esc(seat(id).name);
   const role = key => '<span class="dd-tag" data-role="'+key+'">'+label[key]+'</span>';
 
-  function lobbyOptions() {
-    return '<div class="dd-intro"><b>Two teams</b> · Find all 6 agents · Avoid the assassin</div>';
+  function lobbyOptions({options, isHost, adultDeckAvailable}) {
+    const adultSelected = options.wordDeck === 'adult';
+    return `<fieldset class="dd-deck-options" ${isHost?'':'disabled'}>
+      <legend>Word deck</legend>
+      <label><input type="radio" name="dd-word-deck" value="normal" ${adultSelected?'':'checked'}> Normal</label>
+      <label><input type="radio" name="dd-word-deck" value="adult" ${adultSelected?'checked':''} ${adultDeckAvailable?'':'disabled'}> Not safe for work${adultDeckAvailable?'':' (unavailable)'}</label>
+    </fieldset>
+    <div class="dd-intro"><b>Two teams</b> · Find all 6 agents · Avoid the assassin</div>`;
   }
 
   function help() {

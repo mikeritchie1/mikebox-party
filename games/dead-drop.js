@@ -1,8 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
-export const DEFAULT_OPTIONS = Object.freeze({});
-export const validateOptions = () => ({});
+export const DEFAULT_OPTIONS = Object.freeze({ wordDeck: 'normal' });
+export function validateOptions({ wordDeck = 'normal' } = {}) {
+  if (wordDeck !== 'normal' && wordDeck !== 'adult') throw new Error('Choose a valid word deck.');
+  if (wordDeck === 'adult' && !adultDeckAvailable) throw new Error('The Not safe for work word file is not configured on this server.');
+  return { wordDeck };
+}
 export const deckSizeFor = () => null;
 export const canDeal = seats => seats.length >= 4 && seats.length <= 8;
 export const turnClock = () => null;
@@ -47,11 +51,11 @@ const defaultDeck = Object.entries(families).flatMap(([family, pairs]) =>
 );
 const defaultClues = new Map(defaultDeck.map(card => [card.word, card]));
 
-function loadDeck() {
-  const localConfig = new URL('./dead-drop-word-source.local', import.meta.url);
-  const source = process.env.CODENAMES_WORD_FILE ||
+function loadDeck(environmentKey, configFile) {
+  const localConfig = new URL(configFile, import.meta.url);
+  const source = process.env[environmentKey] ||
     (existsSync(localConfig) && readFileSync(localConfig, 'utf8').trim());
-  if (!source) return defaultDeck;
+  if (!source) return null;
 
   const lines = readFileSync(source, 'utf8').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const entries = /^The following \d+ pages are in this category/i.test(lines[0])
@@ -62,7 +66,9 @@ function loadDeck() {
   return [...words].map(([key, word]) => ({ ...defaultClues.get(key), word }));
 }
 
-const deck = loadDeck();
+const normalDeck = loadDeck('CODENAMES_WORD_FILE', './dead-drop-word-source.local') ?? defaultDeck;
+const adultDeck = loadDeck('CODENAMES_ADULT_WORD_FILE', './dead-drop-adult-word-source.local');
+export const adultDeckAvailable = adultDeck !== null;
 
 function shuffle(items, random) {
   const copy = [...items];
@@ -75,6 +81,7 @@ function shuffle(items, random) {
 
 function deal(game) {
   const old = new Set(game.cards?.map(card => card.word));
+  const deck = game.wordDeck === 'adult' ? adultDeck : normalDeck;
   const roles = shuffle([...teams.flatMap(team => Array(goal).fill(team)),
     ...Array(7).fill('neutral'), 'assassin'], game.random);
   game.cards = shuffle(deck.filter(card => !old.has(card.word)), game.random)
@@ -88,12 +95,13 @@ function assignTeams(players) {
   });
 }
 
-export function createGame(seats, random = randomInt) {
+export function createGame(seats, random = randomInt, options) {
   if (!canDeal(seats)) throw new Error('Codenames needs four to eight players.');
+  const { wordDeck } = validateOptions(options);
   const players = seats.map(({ id }) => ({ id }));
   assignTeams(players);
   const game = {
-    id: randomUUID(), random, players, phase: 'setup', activity: 0, actor: null,
+    id: randomUUID(), random, players, wordDeck, phase: 'setup', activity: 0, actor: null,
     team: null, scores: { red: 0, blue: 0 }, next: { red: 0, blue: 0 },
     clue: null, left: 0, last: null, finished: false, winner: null
   };

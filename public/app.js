@@ -1942,7 +1942,7 @@ function rewindOption(key, values, label, format = String) {
 }
 const gameScreens={
   'dead-drop':{
-    lobbyOptions:()=>window.DeadDrop.lobbyOptions(),
+    lobbyOptions:()=>window.DeadDrop.lobbyOptions(state),
     render:()=>{
       renderSharedGameHeader();
       window.DeadDrop.render({app,state,esc,request,avatar,toast,reactionPicker,rect:cardRect,sound:cardSound});
@@ -2472,6 +2472,13 @@ document.addEventListener('click', event => {
   openRoomPlayer(seat.dataset.playerId);
 });
 document.addEventListener('change', async event => {
+  if(event.target.name==='dd-word-deck' && state?.gameId==='dead-drop' && state.status==='lobby' && host()){
+    const {value, checked} = event.target;
+    if (!checked) return;
+    try { await request('set-options',{wordDeck:value}); }
+    catch(error){toast(error.message);render();}
+    return;
+  }
   if(event.target.id==='rewind-pack' && state?.gameId==='rewind'){
     event.target.disabled=true;
     try{await request('set-options',{pack:event.target.value});}
