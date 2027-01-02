@@ -159,6 +159,7 @@ body.dd-theme.in-game #app .dd-game {
   text-transform:uppercase;
 }
 .dd-front b {font-weight:800;letter-spacing:-.025em}
+.dd-front b,.dd-back small {max-width:94%;text-align:center;overflow-wrap:anywhere;line-height:1}
 .dd-front i {position:absolute;top:7%;left:6%;font:700 min(1.6cqw,3.6cqh) monospace;color:#8a7255}
 .dd-front::after {
   content:"";position:absolute;top:9%;right:6%;width:20%;height:10%;

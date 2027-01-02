@@ -117,10 +117,14 @@ window.DeadDrop = (() => {
       const who = g.actorId && name(g.actorId);
       if (g.finished) title = label[g.winner] + ' wins!';
       else if (g.phase === 'clue') title = role(g.team) + (can('clue')?' Give your clue':' '+who+' is giving a clue');
-      else title = role(g.team)+' '+(g.clue.word ? ctx.esc(g.clue.word) : 'Spoken clue')+' · '+g.clue.count;
+      else {
+        const handler = g.players.find(player => player.team === g.team && player.handler);
+        const clue = g.clue.word || (seat(handler.id)?.bot ? 'Bot has no clue' : 'Spoken clue');
+        title = role(g.team)+' '+ctx.esc(clue)+' · '+g.clue.count;
+      }
       const card = g.last && g.cards[g.last.index];
-      if (card?.role === 'assassin') subtitle = `${label[g.last.team]} found the assassin · ${card.word}`;
-      else if (card) subtitle = `${card.word} · ${label[card.role]}${g.last.point ? ' · +1 '+label[g.last.point] : ' · Turn over'}`;
+      if (card?.role === 'assassin') subtitle = `${label[g.last.team]} found the assassin · ${ctx.esc(card.word)}`;
+      else if (card) subtitle = `${ctx.esc(card.word)} · ${label[card.role]}${g.last.point ? ' · +1 '+label[g.last.point] : ' · Turn over'}`;
       else subtitle = 'Find all 6 agents · Avoid the assassin';
     }
     const header = find('.dd-status');
@@ -142,7 +146,7 @@ window.DeadDrop = (() => {
         <button class="dd-primary" type="submit">Send clue</button></form>`;
     } else if (can('flip')) {
       html = `<span>${g.left} left</span>` + (selected == null ? '<b>Tap a word</b>' :
-        `<button class="dd-primary" data-move="flip">Flip ${g.cards[selected].word}</button>`) +
+        `<button class="dd-primary" data-move="flip">Flip ${ctx.esc(g.cards[selected].word)}</button>`) +
         (can('end') ? '<button data-move="end">End turn</button>' : '');
     } else if (g.phase === 'guess') {
       html = '<b>'+name(g.actorId)+' is guessing</b> · '+g.left+' left';
@@ -161,7 +165,7 @@ window.DeadDrop = (() => {
 
   function front(card, i) {
     const key = card.role && !card.open ? role(card.role) : '';
-    return `<span class="dd-face dd-front"><i>${String(i+1).padStart(2,'0')}</i><b>${card.word}</b>${key}</span>`;
+    return `<span class="dd-face dd-front"><i>${String(i+1).padStart(2,'0')}</i><b>${ctx.esc(card.word)}</b>${key}</span>`;
   }
 
   function flyPoint({index, point}) {
@@ -202,7 +206,7 @@ window.DeadDrop = (() => {
       if (!initial && card.word === old.word && card.open === old.open && card.role === old.role) return;
       if (card.open) {
         if (!hinge.firstChild) hinge.innerHTML = front(card, i);
-        hinge.insertAdjacentHTML('beforeend', `<span class="dd-face dd-back" data-role="${card.role}"><b>${label[card.role]}</b><small>${card.word}</small></span>`);
+        hinge.insertAdjacentHTML('beforeend', `<span class="dd-face dd-back" data-role="${card.role}"><b>${label[card.role]}</b><small>${ctx.esc(card.word)}</small></span>`);
         tile.classList.add('dd-open');
       } else {
         const face = front(card, i);

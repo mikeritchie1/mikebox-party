@@ -51,6 +51,8 @@ Open **Codenames** in the library for a 4–8 player spy word game. Empty seats 
 
 Both clue-givers see the secret key on their phones. Give one word about the meaning of your targets, then choose how many words it connects. Leave the text field empty for a spoken clue. Type clues for bot guessers, who use a small built-in vocabulary and guess randomly if they don't recognize the clue.
 
+To supply a local word list, set `CODENAMES_WORD_FILE` or put the full path to a UTF-8 text file in `games/dead-drop-word-source.local` and restart the server. Use one entry per line and at least 40 distinct entries. When a list is configured, every board draws from that file. Bot clues use the built-in associations for entries they recognize.
+
 Discuss as a team. The highlighted guesser taps a word and confirms the flip. Teammates take turns guessing up to the clue count and can stop after any successful guess. The board has six red agents, six blue agents, seven neutrals and one assassin. Each agent counts for its own team. Finding an opposing agent ends your turn. A neutral ends your turn without scoring. Find all six of your agents to win. Reveal the assassin and your team loses immediately.
 
 ## Hitster

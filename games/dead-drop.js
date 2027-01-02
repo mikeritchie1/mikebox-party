@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 
 export const DEFAULT_OPTIONS = Object.freeze({});
 export const validateOptions = () => ({});
@@ -38,12 +39,30 @@ const families = {
   school: 'chalk:board book:read class:lesson bell:chime test:exam ruler:measure pencil:write lunch:noon',
   treasure: 'gold:metal chest:box coin:mint ruby:gem chain:links pirate:plunder island:shore silver:grey'
 };
-const deck = Object.entries(families).flatMap(([family, pairs]) =>
+const defaultDeck = Object.entries(families).flatMap(([family, pairs]) =>
   pairs.split(' ').map(pair => {
     const [word, hint] = pair.split(':');
     return { word, hint, family };
   })
 );
+const defaultClues = new Map(defaultDeck.map(card => [card.word, card]));
+
+function loadDeck() {
+  const localConfig = new URL('./dead-drop-word-source.local', import.meta.url);
+  const source = process.env.CODENAMES_WORD_FILE ||
+    (existsSync(localConfig) && readFileSync(localConfig, 'utf8').trim());
+  if (!source) return defaultDeck;
+
+  const lines = readFileSync(source, 'utf8').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const entries = /^The following \d+ pages are in this category/i.test(lines[0])
+    ? lines.slice(1).filter(line => !/^[A-Z]$/.test(line))
+    : lines;
+  const words = new Map(entries.map(word => [word.toLowerCase(), word]));
+  if (words.size < 40) throw new Error('The Codenames word file needs at least 40 distinct entries.');
+  return [...words].map(([key, word]) => ({ ...defaultClues.get(key), word }));
+}
+
+const deck = loadDeck();
 
 function shuffle(items, random) {
   const copy = [...items];
@@ -146,7 +165,7 @@ export function act(game, id, move, context) {
     case 'clue': {
       const word = typeof move.word === 'string' ? move.word.trim().toLowerCase() : null;
       if (word === null || (word && !/^\p{L}{1,20}$/u.test(word))) throw new Error('Give one word, or leave it blank to speak.');
-      if (game.cards.some(c => !c.open && c.word === word)) throw new Error('That word is still on the board.');
+      if (game.cards.some(c => !c.open && c.word.toLowerCase() === word)) throw new Error('That word is still on the board.');
       if (!Number.isInteger(move.count) || move.count < 1 || move.count > goal) throw new Error('Choose a count from 1 to 6.');
       game.clue = { word, count: move.count, guesses: 0 };
       game.left = move.count;
@@ -174,12 +193,15 @@ export function botAction(game, id, context) {
   const cards = game.cards.filter(c => !c.open);
   if (game.phase === 'clue') {
     const targets = cards.filter(c => c.role === game.team);
-    const best = targets.map(c => cards.filter(x => x.family === c.family))
+    const visibleWords = new Set(cards.map(c => c.word.toLowerCase()));
+    const knownTargets = targets.filter(c => c.hint && c.family);
+    const best = knownTargets.filter(c => !visibleWords.has(c.family))
+      .map(c => cards.filter(x => x.family === c.family))
       .filter(group => group.every(c => targets.includes(c)))
       .sort((a, b) => b.length - a.length)[0];
     if (best?.length > 1) return { ...move, type: 'clue', word: best[0].family, count: Math.min(goal, best.length) };
-    const target = targets.find(c => !cards.some(x => x.word === c.hint)) || targets[0];
-    return { ...move, type: 'clue', word: cards.some(c => c.word === target.hint) ? target.family : target.hint, count: 1 };
+    const word = knownTargets.flatMap(c => [c.hint, c.family]).find(clue => !visibleWords.has(clue)) ?? '';
+    return { ...move, type: 'clue', word, count: 1 };
   }
   // Guess from the clue vocabulary alone. Never consult hidden affiliations.
   const word = game.clue.word;
