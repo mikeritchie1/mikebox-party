@@ -1,6 +1,6 @@
 window.DeadDrop = (() => {
   const teams = ['red', 'blue'];
-  const label = {red:'Red', blue:'Blue', blank:'Blank', alarm:'Alarm', courier:'Courier'};
+  const label = {red:'Red', blue:'Blue', neutral:'Neutral', assassin:'Assassin'};
   const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let ctx, root, previous, selected, pending, timer;
   const queued = [];
@@ -12,17 +12,18 @@ window.DeadDrop = (() => {
   const role = key => '<span class="dd-tag" data-role="'+key+'">'+label[key]+'</span>';
 
   function lobbyOptions() {
-    return '<div class="dd-intro"><b>Two teams</b> · One clue-giver per side · First to 6 points</div>';
+    return '<div class="dd-intro"><b>Two teams</b> · Find all 6 agents · Avoid the assassin</div>';
   }
 
   function help() {
     return `<h2 id="modal-title">How to play Dead Drop</h2>
-      <p><b>Red vs Blue</b> · First to 6 points wins. Use your own phone and keep the clue-givers’ screens private.</p>
+      <p><b>Red vs Blue</b> · Find all six of your agents to win. Use your own phone and keep the clue-givers’ screens private.</p>
       <p><b>Setup</b> · The host can randomize the words, shuffle teams and tap a teammate to make them the clue-giver. OK locks the board and picks a starting team.</p>
       <p><b>Clues</b> · Both clue-givers see the secret key. Link your team’s words by meaning with one new word and a number. For example, “forest 2” could mean moss and leaf. Avoid spelling, positions and forms of visible words. Type your clue or say it aloud and send just the number. Type for bot teammates.</p>
       <p><b>Guessing</b> · Talk it over. The highlighted guesser taps a word and confirms the flip. Teammates take turns flipping, up to the clue count. After one guess you can end early.</p>
-      <p><b>Files</b> · Red or blue scores 1 for that team. Keep guessing on your own color. An enemy file or a blank ends the turn.</p>
-      <p><b>Courier</b> · Score 1 for your team and keep the guess. <b>Alarm</b> · Give your rivals 1 point and the turn. There are two of each.</p>`;
+      <p><b>Red and blue agents</b> · Each agent counts toward its own team’s total. Finding an opposing agent also ends your turn.</p>
+      <p><b>Neutral</b> · Your turn ends. Neither team scores.</p>
+      <p><b>Assassin</b> · Your team loses immediately.</p>`;
   }
 
   function unmount() {
@@ -108,7 +109,7 @@ window.DeadDrop = (() => {
     let title, subtitle;
     if (ctx.state.opening) {
       title = 'Meet the teams';
-      subtitle = 'First to 6 points';
+      subtitle = 'Find all 6 agents · Avoid the assassin';
     } else if (g.phase === 'setup') {
       title = 'Choose the board';
       subtitle = can('begin') ? 'Tap a player to make them clue-giver' : 'Waiting for the host to confirm';
@@ -118,8 +119,9 @@ window.DeadDrop = (() => {
       else if (g.phase === 'clue') title = role(g.team) + (can('clue')?' Give your clue':' '+who+' is giving a clue');
       else title = role(g.team)+' '+(g.clue.word ? ctx.esc(g.clue.word) : 'Spoken clue')+' · '+g.clue.count;
       const card = g.last && g.cards[g.last.index];
-      subtitle = card ? `${card.word} · ${label[card.role]}${g.last.point ? ' · +1 '+label[g.last.point] : ' · Turn over'}`
-        : 'First to 6 points';
+      if (card?.role === 'assassin') subtitle = `${label[g.last.team]} found the assassin · ${card.word}`;
+      else if (card) subtitle = `${card.word} · ${label[card.role]}${g.last.point ? ' · +1 '+label[g.last.point] : ' · Turn over'}`;
+      else subtitle = 'Find all 6 agents · Avoid the assassin';
     }
     const header = find('.dd-status');
     header.innerHTML = '<strong>'+title+'</strong><span>'+subtitle+'</span>';

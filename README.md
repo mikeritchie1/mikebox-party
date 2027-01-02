@@ -51,7 +51,7 @@ Open **Dead Drop** in the library for a 4–8 player spy word game. Empty seats 
 
 Both clue-givers see the secret key on their phones. Give one word about the meaning of your targets, then choose how many words it connects. Leave the text field empty for a spoken clue. Type clues for bot guessers, who use a small built-in vocabulary and guess randomly if they don't recognize the clue.
 
-Discuss as a team. The highlighted guesser taps a word and confirms the flip. Each flip passes control to the next guesser on that team. A red or blue file scores for its color. Finding a courier scores for the active team and refunds the guess. A blank, an enemy file or an alarm ends the turn. An alarm also gives the other team a point. Stop after any successful guess or play to the clue count. The first team to 6 points wins.
+Discuss as a team. The highlighted guesser taps a word and confirms the flip. Teammates take turns guessing up to the clue count and can stop after any successful guess. The board has six red agents, six blue agents, seven neutrals and one assassin. Each agent counts for its own team. Finding an opposing agent ends your turn. A neutral ends your turn without scoring. Find all six of your agents to win. Reveal the assassin and your team loses immediately.
 
 ## Hitster
 

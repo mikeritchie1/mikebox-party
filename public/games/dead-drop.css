@@ -86,9 +86,8 @@ body.dd-theme.in-game #app .dd-game {
 }
 .dd-team[data-team=red],.dd-game [data-role=red] {--tint:#ae2931;--accent:#ff8479}
 .dd-team[data-team=blue],.dd-game [data-role=blue] {--tint:#185d9b;--accent:#83cdff}
-.dd-game [data-role=courier] {--tint:#18614c}
-.dd-game [data-role=alarm] {--tint:#17151b}
-.dd-game [data-role=blank] {--tint:#6a6057}
+.dd-game [data-role=assassin] {--tint:#0b0a0c}
+.dd-game [data-role=neutral] {--tint:#6a6057}
 .dd-team h2 {
   display:flex;
   align-items:center;

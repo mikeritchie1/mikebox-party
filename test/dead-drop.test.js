@@ -24,6 +24,9 @@ test('host can set up from the spectator seats, no key leaks before confirmation
   assert.ok(before.cards.every(c => c.role === null));
   assert.throws(() => move(g,'begin',{},'p0'));
   move(g,'randomize');
+  assert.deepEqual(g.cards.map(c=>c.role).sort(), [
+    'assassin', ...Array(6).fill('blue'), ...Array(7).fill('neutral'), ...Array(6).fill('red')
+  ]);
   assert.ok(g.cards.every(c => !before.cards.some(old => old.word === c.word)));
   move(g,'shuffle');
   const chosen = g.players.find(p => !p.handler);
@@ -62,29 +65,51 @@ test('only legal clues and current moves are accepted, including spoken clues', 
   assert.equal(g.phase,'clue');
 });
 
-test('couriers refund guesses, agents rotate, alarms and enemy files can award a win', () => {
+test('guessers rotate, neutrals end the turn without scoring and enemy agents can award a win', () => {
   const g = start();
-  move(g,'clue',{word:'stealth',count:1});
+  move(g,'clue',{word:'stealth',count:2});
   assert.equal(active(g),'p2');
-  flip(g,'courier');
+  flip(g,'red');
   assert.equal(active(g),'p4');
   assert.equal(g.left,1);
   assert.equal(gameView(g,'watcher',host).cards.filter(c => c.role).length,1);
   flip(g,'red');
   assert.equal(g.team,'blue');
   assert.equal(g.scores.red,2);
-  for(const role of ['alarm','red','alarm','red']) {
-    move(g,'clue',{word:'stealth',count:1});
-    flip(g,role);
+  for(let red=3;red<=6;red++) {
+    move(g,'clue',{word:'stealth',count:2});
+    flip(g,'red');
     if(!g.finished) {
-      move(g,'clue',{word:'stealth',count:1});
-      flip(g,'blank');
+      assert.equal(g.team,'red');
+      move(g,'clue',{word:'stealth',count:2});
+      flip(g,'neutral');
+      assert.equal(g.team,'blue');
+      assert.deepEqual(g.scores,{red,blue:0});
     }
   }
   assert.equal(g.winner,'red');
   assert.equal(g.scores.red,6);
   assert.ok(gameView(g,'watcher',host).cards.every(c => c.role));
   assert.throws(() => move(g,'begin'));
+});
+
+test('either team loses immediately on the assassin, even when ahead', () => {
+  for (const team of ['red','blue']) {
+    const g = start();
+    if (team === 'blue') {
+      move(g,'clue',{word:'',count:1});
+      flip(g,'neutral');
+    }
+    move(g,'clue',{word:'',count:2});
+    flip(g,team);
+    flip(g,'assassin');
+    assert.equal(g.finished,true);
+    assert.equal(g.winner,team === 'red' ? 'blue' : 'red');
+    assert.equal(g.scores[g.winner],0);
+    assert.equal(g.scores[team],1);
+    assert.equal(g.last.point,null);
+    assert.throws(()=>move(g,'end'));
+  }
 });
 
 test('house players complete random boards, with no access to the key needed to guess', () => {
@@ -97,6 +122,7 @@ test('house players complete random boards, with no access to the key needed to 
       assert.ok(g.activity <= 40);
       act(g,id,action,host);
     }
-    assert.equal(g.scores[g.winner],6);
+    if(g.cards[g.last.index].role === 'assassin') assert.notEqual(g.winner,g.last.team);
+    else assert.equal(g.scores[g.winner],6);
   }
 });

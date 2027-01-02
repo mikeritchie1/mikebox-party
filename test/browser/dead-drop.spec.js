@@ -21,7 +21,7 @@ test('Dead Drop keeps one board through setup, guesses, reconnect and a rematch'
     const code = await host.locator('.room-code').innerText();
     const room = party.rooms.get(code);
     await expect(host.locator('body')).toHaveClass(/dd-theme/);
-    await expect(host.locator('.dd-intro')).toContainText('First to 6');
+    await expect(host.locator('.dd-intro')).toContainText('Avoid the assassin');
     await host.locator('[data-action=rules]').click();
     await expect(host.locator('#modal-title')).toContainText('Dead Drop');
     await host.locator('[data-action=close]').click();
@@ -80,6 +80,17 @@ test('Dead Drop keeps one board through setup, guesses, reconnect and a rematch'
     await host.locator('[data-action=restart]').click();
     await expect(host.locator('[data-move=begin]')).toBeVisible();
     await expect(watch.locator('.dd-open')).toHaveCount(0);
+    await host.locator('[data-move=begin]').click();
+    const [nextHandler,nextAgent] = room.game.team==='red'?[host,redAgent]:[blue,blueAgent];
+    await expect(nextHandler.locator('.dd-tag[data-role=neutral]')).toHaveCount(7);
+    await expect(nextHandler.locator('.dd-tag[data-role=assassin]')).toHaveCount(1);
+    await nextHandler.getByRole('button',{name:'Send clue'}).click();
+    const assassin = room.game.cards.find(c=>c.role==='assassin');
+    await nextAgent.getByRole('button',{name:assassin.word,exact:true}).click();
+    await nextAgent.locator('[data-move=flip]').click();
+    await expect(watch.locator('.dd-status')).toContainText('found the assassin');
+    await expect(watch.locator('.dd-back[data-role=assassin]')).toHaveCount(1);
+    await expect(host.locator('[data-action=restart]')).toBeVisible();
     await host.locator('[data-action=pause-game]').click();
     await host.locator('[data-action=pause-lobby]').click();
     await expect(host.locator('.room-code')).toHaveText(code);

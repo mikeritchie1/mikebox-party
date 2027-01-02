@@ -57,7 +57,7 @@ function shuffle(items, random) {
 function deal(game) {
   const old = new Set(game.cards?.map(card => card.word));
   const roles = shuffle([...teams.flatMap(team => Array(goal).fill(team)),
-    'courier','courier','alarm','alarm','blank','blank','blank','blank'], game.random);
+    ...Array(7).fill('neutral'), 'assassin'], game.random);
   game.cards = shuffle(deck.filter(card => !old.has(card.word)), game.random)
     .slice(0, roles.length).map((card, i) => ({ ...card, role: roles[i], open: false }));
 }
@@ -112,16 +112,14 @@ function reveal(game, index) {
   if (!Number.isInteger(index) || !card || card.open) throw new Error('Pick a face-down word.');
   card.open = true;
   const team = game.team;
-  const point = card.role === 'alarm' ? other(team) : card.role === 'courier' ? team :
-    card.role === 'blank' ? null : card.role;
+  const point = teams.includes(card.role) ? card.role : null;
   if (point) game.scores[point]++;
   game.last = { index, point, team };
   game.clue.guesses++;
   game.next[team]++;
-  // A courier scores for the finder and refunds the guess.
-  if (card.role !== 'courier') game.left--;
-  if (point && game.scores[point] >= goal) {
-    game.winner = point;
+  game.left--;
+  if (card.role === 'assassin' || (point && game.scores[point] >= goal)) {
+    game.winner = card.role === 'assassin' ? other(team) : point;
     game.finished = true;
     game.phase = 'finished';
     game.actor = null;
@@ -175,7 +173,7 @@ export function botAction(game, id, context) {
   const move = { gameId: game.id, activity: game.activity };
   const cards = game.cards.filter(c => !c.open);
   if (game.phase === 'clue') {
-    const targets = cards.filter(c => [game.team, 'courier'].includes(c.role));
+    const targets = cards.filter(c => c.role === game.team);
     const best = targets.map(c => cards.filter(x => x.family === c.family))
       .filter(group => group.every(c => targets.includes(c)))
       .sort((a, b) => b.length - a.length)[0];
